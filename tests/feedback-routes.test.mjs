@@ -3,8 +3,16 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import ts from 'typescript';
+import { legacyDatabase, unusedModule } from './fixtures/legacy-route-modules.mjs';
 const require=createRequire(import.meta.url);
-function load(path,deps){const exports={};new Function('require','exports',ts.transpileModule(readFileSync(new URL('../'+path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true,target:ts.ScriptTarget.ES2022}}).outputText)(name=>deps[name]||require(name),exports);return exports;}
+const legacyModules = {
+  '@/lib/database/preview': legacyDatabase,
+  '@/lib/database/d1-follow-http': unusedModule('D1 follow'),
+  '@/lib/database/d1-reader': unusedModule('D1 reader'),
+  '@/lib/auth/session': unusedModule('D1 session'),
+  '@/lib/reader/preferences': unusedModule('D1 reader preferences'),
+};
+function load(path,deps){const exports={};new Function('require','exports',ts.transpileModule(readFileSync(new URL('../'+path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true,target:ts.ScriptTarget.ES2022}}).outputText)(name=>deps[name]||legacyModules[name]||require(name),exports);return exports;}
 const chapter='30000000-0000-0000-0000-000000000001',other='30000000-0000-0000-0000-000000000002',parent='30000000-0000-0000-0000-000000000003';
 function comments({actor=true,visible=true,parentChapter=chapter}={}){
  const inserts=[];

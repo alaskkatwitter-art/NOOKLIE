@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import ts from 'typescript';
+import { legacyDatabase, unusedModule } from './fixtures/legacy-route-modules.mjs';
 import { PGlite } from '@electric-sql/pglite';
 const require = createRequire(import.meta.url),
   id = (n) => '70000000-0000-0000-0000-' + String(n).padStart(12, '0');
@@ -167,6 +168,18 @@ function fixture({
       req.headers.get('origin') === new URL(req.url).origin,
   };
   const modules = {
+    '@/lib/database/preview': legacyDatabase,
+    '@/lib/database/d1-auth': unusedModule('D1 auth'),
+    '@/lib/database/d1-feed': unusedModule('D1 feed'),
+    '@/lib/database/d1-feed-read': unusedModule('D1 feed pagination'),
+    '@/lib/auth/session': unusedModule('D1 session'),
+    '@/lib/media/preview-images': unusedModule('D1 image storage'),
+    '@/lib/media/storage': load('lib/media/storage.ts', {
+      '@/lib/media/r2-binding': { getMediaBucket: () => undefined },
+    }),
+    '@/lib/social/feed-links': load('lib/social/feed-links.ts', {
+      './mentions': load('lib/social/mentions.ts', {}),
+    }),
     '@/lib/chat/server': server,
     '@/lib/security/rate-key': { rateLimitKey: () => 'hash' },
     '@/lib/security/uploads': {

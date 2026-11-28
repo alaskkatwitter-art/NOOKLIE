@@ -2,12 +2,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import ts from 'typescript';
+import { legacyDatabase, unusedModule } from './fixtures/legacy-route-modules.mjs';
 const exports = {};
 let queries=0;
 const query={select(){return this;},eq(){return this;},async maybeSingle(){return {data:null,error:null};}};
 const db={from(){queries++;return query;}};
 const code=ts.transpileModule(readFileSync(new URL('../lib/admin/authorization.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true,target:ts.ScriptTarget.ES2022}}).outputText;
 new Function('require','exports',code)(name=>{
+ if(name==='@/lib/database/preview')return legacyDatabase;
+ if(name==='@/lib/database/d1-staff'||name==='@/lib/database/d1-permissions')return unusedModule(name);
  if(name==='@supabase/supabase-js')return {createClient:()=>db};
  if(name==='next/headers')return {cookies:async()=>({get:()=>undefined})};
  if(name==='crypto')return {};

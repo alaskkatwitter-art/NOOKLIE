@@ -361,27 +361,35 @@ before(async () => {
   const appPort = await getAvailablePort();
   baseUrl = `http://127.0.0.1:${appPort}`;
 
+  const appEnv = {
+    ...process.env,
+    NODE_ENV: 'production',
+    NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${mockPort}`,
+    SUPABASE_URL: `http://127.0.0.1:${mockPort}`,
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'ci-placeholder',
+    SUPABASE_SECRET_KEY: 'ci-placeholder',
+    NEXT_PUBLIC_SITE_URL: baseUrl,
+    NEXT_TELEMETRY_DISABLED: '1',
+  };
+  for (const key of ['NOOKLIE_D1_PRODUCTION', 'NOOKLIE_D1_PREVIEW', 'NOOKLIE_D1_PREVIEW_FEATURES']) {
+    delete appEnv[key];
+  }
+  let serverOutput = '';
   appServer = spawn(
     process.execPath,
     [join(process.cwd(), 'node_modules', 'next', 'dist', 'bin', 'next'), 'start', '--hostname', '127.0.0.1', '--port', String(appPort)],
-    {
-      stdio: 'ignore',
-      env: {
-        ...process.env,
-        NODE_ENV: 'production',
-        NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${mockPort}`,
-        SUPABASE_URL: `http://127.0.0.1:${mockPort}`,
-        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'ci-placeholder',
-        SUPABASE_SECRET_KEY: 'ci-placeholder',
-        NEXT_PUBLIC_SITE_URL: baseUrl,
-        NEXT_TELEMETRY_DISABLED: '1',
-      },
-    },
+    { stdio: ['ignore', 'pipe', 'pipe'], env: appEnv },
   );
+  for (const stream of [appServer.stdout, appServer.stderr]) {
+    stream.setEncoding('utf8');
+    stream.on('data', chunk => {
+      serverOutput = (serverOutput + chunk).slice(-4000);
+    });
+  }
 
   const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
-    if (appServer.exitCode !== null) throw new Error(`Next.js exited before ready (code ${appServer.exitCode}).`);
+    if (appServer.exitCode !== null) throw new Error(`Next.js exited before ready (code ${appServer.exitCode}).\n${serverOutput}`);
     try {
       if ((await fetch(baseUrl)).ok) return;
     } catch {
@@ -390,7 +398,7 @@ before(async () => {
     await delay(500);
   }
   appServer.kill('SIGTERM');
-  throw new Error('Next.js did not become ready within 60 seconds.');
+  throw new Error(`Next.js did not become ready within 60 seconds.\n${serverOutput}`);
 });
 
 after(async () => {
