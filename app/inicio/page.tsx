@@ -6,7 +6,9 @@ import OriginalsShelf from '@/components/OriginalsShelf';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowUpRight, BookOpen, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowUpRight, BookOpen, CalendarDays, Compass, LibraryBig, NotebookPen, Search } from 'lucide-react';
+import EditorialShortcut from '@/components/EditorialShortcut';
+import { NooklieCloud } from '@/components/NooklieCloud';
 import DiscoveryShelf from '@/components/DiscoveryShelf';
 import type { DiscoveryHome } from '@/lib/discovery/types';
 
@@ -26,20 +28,25 @@ export default function ReaderHome() {
     void load();return()=>controller.abort();
   },[router,revision]);
   return <main className="discovery-home nook-reader-home"><div className="mx-auto max-w-6xl px-4 pb-16 pt-7 sm:px-8 sm:pt-12">
-    <LiteraryEventHighlight />
-    <header className="home-heading">
-      <div>
-        <p className="home-kicker">Início</p>
+    <div className="editorial-reader-panel">
+      <header className="home-heading">
         <h1>Olá{home ? `, ${home.user.display_name || home.user.username}` : ''}!<AccountBadge account={home?.user} size="normal" /></h1>
-      </div>
-      <Link href="/preferencias" className="home-text-link"><SlidersHorizontal size={16} aria-hidden="true" /> Meus fandoms</Link>
-    </header>
-    <form action="/explorar" className="home-search">
-      <Search size={20} className="shrink-0" aria-hidden="true" />
-      <label htmlFor="home-search" className="sr-only">Buscar histórias, autores, tags ou fandoms</label>
-      <input id="home-search" name="q" maxLength={100} placeholder="Buscar histórias, autores ou fandoms" />
-      <button type="submit">Buscar</button>
-    </form>
+        <NooklieCloud className="editorial-reader-cloud" />
+      </header>
+      <form action="/explorar" className="home-search">
+        <Search size={20} className="shrink-0" aria-hidden="true" />
+        <label htmlFor="home-search" className="sr-only">Buscar histórias, autores, tags ou fandoms</label>
+        <input id="home-search" name="q" maxLength={100} placeholder="Buscar histórias, autores ou fandoms" />
+        <button type="submit">Buscar</button>
+      </form>
+      <nav className="editorial-shortcuts mt-3" aria-label="Atalhos do início">
+        <EditorialShortcut href="/biblioteca" icon={LibraryBig}>Biblioteca</EditorialShortcut>
+        <EditorialShortcut href="/preferencias" icon={Compass}>Meus fandoms</EditorialShortcut>
+        <EditorialShortcut href="/calendario" icon={CalendarDays}>Calendário</EditorialShortcut>
+        <EditorialShortcut href="/minhas-historias" icon={NotebookPen}>Minhas histórias</EditorialShortcut>
+      </nav>
+    </div>
+    <LiteraryEventHighlight />
     {error && <div role="alert" className="my-8 rounded-2xl border border-rose-300/25 p-5"><p>{error}</p><button type="button" className="mt-3 min-h-11 text-[#ffc4df] underline" onClick={()=>setRevision(n=>n+1)}>Tentar novamente</button></div>}
     {!home && !error && <p className="py-12 text-white/60" role="status">Preparando suas leituras…</p>}
     {home && <>

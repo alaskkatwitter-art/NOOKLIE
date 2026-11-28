@@ -502,7 +502,7 @@ export default function BibliotecaPage() {
 
         {/* HEADER */}
 
-        <header className="mb-8 flex items-center justify-between gap-4">
+        <header className="editorial-library-header">
           <div className="flex min-w-0 items-center gap-3">
 
 
@@ -512,11 +512,7 @@ export default function BibliotecaPage() {
             </div>
 
             <div className="min-w-0">
-              <p className="text-[10px] font-black uppercase tracking-[0.28em] text-[#ff78b9]/70">
-                Nooklie
-              </p>
-
-              <h1 className="mt-1 truncate text-xl font-black tracking-tight text-white sm:text-2xl">
+              <h1 className="text-xl font-black tracking-tight sm:text-3xl">
                 Minha biblioteca
               </h1>
             </div>
@@ -524,7 +520,7 @@ export default function BibliotecaPage() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <Link href="/listas-de-leitura" className="rounded-xl border border-pink-300/25 px-3 py-3 text-center text-xs font-bold text-pink-200">
+            <Link href="/listas-de-leitura" className="editorial-action">
               Listas de leitura
             </Link>
           <button
@@ -552,28 +548,6 @@ export default function BibliotecaPage() {
           </div>
         </header>
 
-        {/* HERO */}
-
-        <section className="mb-7 overflow-hidden rounded-[30px] border border-[#ff78b9]/10 bg-gradient-to-br from-[#ff78b9]/[0.09] via-[#100c11]/90 to-[#c63dff]/[0.05] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.24)] sm:p-8">
-
-          <p className="text-[10px] font-black uppercase tracking-[0.25em] text-[#ff78b9]">
-            Seu cantinho de leitura
-          </p>
-
-          <h2 className="mt-2 text-2xl font-black tracking-tight text-white sm:text-3xl">
-            Histórias que você
-            escolheu guardar.
-          </h2>
-
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-white/40 sm:text-[15px]">
-            Encontre aqui as histórias
-            que você adicionou à sua
-            biblioteca e acompanhe seu
-            progresso de leitura.
-          </p>
-
-        </section>
-
         {/* ERRO */}
 
         {error && (
@@ -600,8 +574,7 @@ export default function BibliotecaPage() {
 
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#ff78b9]">Salvos</p>
-            <h2 className="mt-1 text-xl font-black text-white">Sua biblioteca</h2>
+            <h2 className="text-xl font-black text-white">Histórias salvas</h2>
           </div>
           <div className="library-view-options" role="group" aria-label="Visualização da biblioteca">
             <button type="button" aria-pressed={view === 'grid'} onClick={() => changeView('grid')}><LayoutGrid size={16} aria-hidden="true" /> Grade</button>

@@ -18,8 +18,6 @@ const categoryIcons = {
   Ficção: Feather,
 };
 
-const tones = ['rose', 'violet', 'blue', 'peach', 'mint', 'violet'];
-
 export function DiscoveryCategory({ title, href, index, description }: {
   title: string;
   href: string;
@@ -28,7 +26,7 @@ export function DiscoveryCategory({ title, href, index, description }: {
 }) {
   const Icon = categoryIcons[title as keyof typeof categoryIcons] ?? Compass;
   return (
-    <Link href={href} className="discovery-category" data-tone={tones[index % tones.length]}>
+    <Link href={href} className="discovery-category" data-tone={index % 2 === 0 ? 'light' : undefined}>
       <span className="discovery-category-icon"><Icon size={19} aria-hidden="true" /></span>
       <span className="min-w-0">
         <span className="block font-semibold">{title}</span>

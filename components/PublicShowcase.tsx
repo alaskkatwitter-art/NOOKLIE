@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, BookOpen, Feather, UserRound } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Feather, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { contentMediaUrl } from '@/lib/security/content-media';
 
@@ -28,7 +28,8 @@ export default function PublicShowcase() {
   const [shelf, setShelf] = useState<Showcase>();
   const [failed, setFailed] = useState(false);
   const strip = useRef<HTMLUListElement>(null);
-  const showNavigation = Boolean(shelf && shelf.stories.length > 2);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const storyCount = shelf?.stories.length ?? 0;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -42,47 +43,55 @@ export default function PublicShowcase() {
     return () => controller.abort();
   }, []);
 
-  function move(direction: number) {
+  function selectStory(index: number) {
+    setSelectedIndex(index);
     const list = strip.current;
-    if (!list) return;
-    list.scrollBy({
-      left: direction * list.clientWidth * 0.9,
+    const item = list?.children.item(index);
+    if (!list || !(item instanceof HTMLElement)) return;
+
+    const left = list.scrollLeft + item.getBoundingClientRect().left - list.getBoundingClientRect().left;
+    list.scrollTo({
+      left: left - (list.clientWidth - item.offsetWidth) / 2,
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     });
   }
 
+  const selectedStory = shelf?.stories[selectedIndex];
+
   return (
     <>
-      <section aria-labelledby="public-stories-title" className="pb-12">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 id="public-stories-title" className="text-2xl font-bold sm:text-3xl">Histórias da comunidade</h2>
-          <div className="flex items-center gap-2">
-            <Link href="/explorar" className="mr-2 text-sm font-semibold text-[#ffacd3] hover:underline">Ver todas</Link>
-            {showNavigation && (
-              <>
-                <button type="button" aria-label="Histórias anteriores" aria-controls="public-stories" className="public-shelf-button" onClick={() => move(-1)}><ArrowLeft size={18} aria-hidden="true" /></button>
-                <button type="button" aria-label="Próximas histórias" aria-controls="public-stories" className="public-shelf-button" onClick={() => move(1)}><ArrowRight size={18} aria-hidden="true" /></button>
-              </>
-            )}
-          </div>
+      <section aria-labelledby="public-stories-title" className="editorial-shelf">
+        <div className="editorial-shelf-heading">
+          <h2 id="public-stories-title">Histórias da comunidade</h2>
+          <Link href="/explorar" className="editorial-text-link">Ver todas <ArrowUpRight size={16} aria-hidden="true" /></Link>
         </div>
-        {shelf?.stories.length ? (
-          <ul ref={strip} id="public-stories" className="public-story-strip flex snap-x gap-4 overflow-x-auto px-1 pb-4">
-            {shelf.stories.map(story => (
-              <li key={story.id} className="w-[8.75rem] shrink-0 snap-start sm:w-40">
-                <Link href={`/historia/${story.id}`} className="group block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-300">
-                  <div className="relative grid aspect-[3/4] place-items-center overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-[#593550] to-[#241927] text-pink-200">
+        {selectedStory && shelf ? (
+          <>
+            <ul ref={strip} id="public-stories" className="editorial-shelf-strip" aria-label="Escolher obra em destaque">
+              {shelf.stories.map((story, index) => (
+                <li key={story.id}>
+                  <button type="button" className="editorial-shelf-cover" aria-controls="public-story-detail" aria-pressed={selectedIndex === index} aria-label={story.title} onClick={() => selectStory(index)}>
                     {story.cover_url ? (
-                      <img src={contentMediaUrl(story.cover_url, 'cover')} alt="" width={160} height={213} loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-opacity motion-reduce:transition-none group-hover:opacity-85" />
-                    ) : <BookOpen size={35} aria-hidden="true" />}
-                  </div>
-                  <p className="mt-2 truncate text-[11px] font-semibold tracking-wide text-[#ffacd3]">{story.story_kind === 'original' ? 'Original' : story.fandom || 'Fanfic'}</p>
-                  <h3 className="mt-0.5 line-clamp-2 text-sm font-bold group-hover:text-pink-200">{story.title}</h3>
-                  <p className="mt-1 truncate text-xs text-white/65">{story.display_name || `@${story.username}`}</p>
-                </Link>
-              </li>
-            ))}
-          </ul>
+                      <img src={contentMediaUrl(story.cover_url, 'cover')} alt="" width={128} height={176} loading="lazy" />
+                    ) : <BookOpen size={27} aria-hidden="true" />}
+                    <span>{story.title}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="editorial-shelf-toolbar">
+              {storyCount > 1 && <button type="button" aria-label="História anterior" aria-controls="public-story-detail" className="public-shelf-button" disabled={selectedIndex === 0} onClick={() => selectStory(selectedIndex - 1)}><ArrowLeft size={19} aria-hidden="true" /></button>}
+              <div id="public-story-detail" className="editorial-shelf-detail">
+                <div aria-live="polite" aria-atomic="true">
+                  <p className="editorial-story-kind">{selectedStory.story_kind === 'original' ? 'Original' : selectedStory.fandom || 'Fanfic'}</p>
+                  <h3>{selectedStory.title}</h3>
+                  <p className="editorial-story-author">{selectedStory.display_name || `@${selectedStory.username}`}</p>
+                </div>
+                <Link href={`/historia/${selectedStory.id}`} className="editorial-text-link" aria-label={`Ver história: ${selectedStory.title}`}>Ver história <ArrowUpRight size={16} aria-hidden="true" /></Link>
+              </div>
+              {storyCount > 1 && <button type="button" aria-label="Próxima história" aria-controls="public-story-detail" className="public-shelf-button" disabled={selectedIndex === storyCount - 1} onClick={() => selectStory(selectedIndex + 1)}><ArrowRight size={19} aria-hidden="true" /></button>}
+            </div>
+          </>
         ) : (
           <p role="status" className="rounded-xl border border-white/10 px-4 py-5 text-sm text-white/70">
             {failed ? 'A vitrine está indisponível no momento.' : shelf ? 'As histórias públicas vão aparecer aqui.' : 'Carregando histórias…'}
@@ -90,7 +99,7 @@ export default function PublicShowcase() {
         )}
       </section>
       {shelf && shelf.authors.length > 0 && (
-        <section aria-labelledby="public-authors-title" className="pb-12">
+        <section aria-labelledby="public-authors-title" className="editorial-discovery-section pb-10">
           <h2 id="public-authors-title" className="flex items-center gap-2 text-2xl font-bold"><Feather size={22} className="text-[#ffacd3]" aria-hidden="true" /> Autores do mês</h2>
           <p className="mb-4 mt-1 text-sm text-white/65">Quem mais publicou capítulos de histórias públicas neste mês.</p>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

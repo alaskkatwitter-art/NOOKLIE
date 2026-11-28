@@ -33,6 +33,7 @@ import {
   Search,
   Bookmark,
   ChevronDown,
+  ArrowUpRight,
 } from "lucide-react";
 
 import { notificationReturnParam, notificationsPath } from '@/lib/notifications/presentation';
@@ -393,6 +394,7 @@ export default function SiteNavigation() {
                 <Icon size={20} />
               </span>
               {label}
+              <ArrowUpRight size={14} className="drawer-link-arrow" aria-hidden="true" />
             </Link>
           ))}
           {staff && (

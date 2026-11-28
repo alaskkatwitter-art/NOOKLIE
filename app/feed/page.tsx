@@ -25,10 +25,11 @@ import {
 } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Ellipsis, Trash2, Heart, Share2, Plus, Repeat2 } from 'lucide-react';
+import { Ellipsis, Trash2, Heart, Share2, Plus, Repeat2, Bookmark, CalendarDays, NotebookPen, Sparkles } from 'lucide-react';
 import { PostMention } from '@/components/PostMention';
 import NookPostComposer from '@/components/NookPostComposer';
 import StoryComposer from '@/components/StoryComposer';
+import EditorialShortcut from '@/components/EditorialShortcut';
 
 /* =========================================================
    TIPOS
@@ -3248,6 +3249,25 @@ export default function FeedPage() {
       ================================================= */}
 
       <div className="relative mx-auto min-h-screen w-full max-w-[680px] px-4 pb-20 pt-4 sm:px-6 lg:px-8 lg:pt-6">
+        <section className="editorial-feed-header" aria-labelledby="feed-title">
+          <div className="editorial-feed-title">
+            <h1 id="feed-title">Feed</h1>
+            <NooklieCloud className="editorial-feed-cloud" />
+            {currentUser && (
+              <button type="button" className="editorial-action" data-primary onClick={() => setComposerOpen(true)}>
+                <Plus size={19} aria-hidden="true" /> Criar publicação
+              </button>
+            )}
+          </div>
+          <nav className="editorial-shortcuts editorial-feed-shortcuts" aria-label="Atalhos do feed">
+            <EditorialShortcut href="/calendario" icon={CalendarDays}>Calendário</EditorialShortcut>
+            <EditorialShortcut href="/nookview" icon={Sparkles}>Nookview</EditorialShortcut>
+            {currentUser && <>
+              <EditorialShortcut href="/respostas-salvas" icon={Bookmark}>Respostas salvas</EditorialShortcut>
+              <EditorialShortcut href="/minhas-historias" icon={NotebookPen}>Minhas histórias e planejamento</EditorialShortcut>
+            </>}
+          </nav>
+        </section>
         <LiteraryEventHighlight />
         <StoriesRow
           stories={stories}
@@ -3260,7 +3280,6 @@ export default function FeedPage() {
         {activeTag && <Link href="/feed" className="my-3 inline-flex rounded-full border border-pink-300/30 px-3 py-2 text-sm text-pink-200">#{activeTag} · Limpar filtro</Link>}
           <div>
 
-          <button type="button" onClick={() => setComposerOpen(true)} aria-label="Criar publicação" className="feed-compose"><span className="feed-compose-plus" aria-hidden="true">+</span></button>
           {/* ERROR */}
 
           {error && (
