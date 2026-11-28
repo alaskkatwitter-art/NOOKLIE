@@ -1,9 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import EventList from '@/components/LiteraryEvents';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import UpcomingUpdatesCalendar, { type CalendarStatus, type UpcomingUpdate } from '@/components/UpcomingUpdatesCalendar';
 
 export default function CalendarioPage() {
+  const [view,setView] = useState<'updates'|'events'>('updates');
   const [updates, setUpdates] = useState<UpcomingUpdate[]>([]);
   const [status, setStatus] = useState<CalendarStatus>('loading');
   const pending = useRef<AbortController | null>(null);
@@ -36,9 +38,10 @@ export default function CalendarioPage() {
   }, [load]);
 
   return (
-    <main className="mx-auto w-full max-w-xl px-4 py-6 sm:px-6">
-      <h1 className="sr-only">Calendário de atualizações</h1>
-      <UpcomingUpdatesCalendar updates={updates} status={status} onRetry={load} />
-    </main>
+    <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
+      <h1 className="mb-4 text-2xl font-bold">Calendário e eventos</h1>
+      <div role="group" aria-label="Calendários" className="mb-5 flex flex-wrap gap-3">{([['updates','Atualizações das histórias'],['events','Eventos literários']] as const).map(([key,label])=><button type="button" key={key} aria-pressed={view===key} onClick={()=>setView(key)} className={'rounded-full border px-4 py-3 '+(view===key?'bg-pink-200 text-black':'border-white/20')}>{label}</button>)}</div>
+      {view==='updates'?<main className="max-w-xl"><UpcomingUpdatesCalendar updates={updates} status={status} onRetry={load} /></main>:<Suspense fallback={<p>Carregando eventos…</p>}><EventList /></Suspense>}
+    </div>
   );
 }

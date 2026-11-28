@@ -58,20 +58,15 @@ const links = [
   ["/escrever", "Escrever", NotebookPen],
 ] as const;
 const drawerLinks = [
-  ["/calendario", "Calendário de atualizações", CalendarDays],
+  ["/calendario", "Calendário e eventos", CalendarDays],
   ["/chat", "Mensagens", MessageCircle],
-  ["/minhas-historias", "Minhas histórias", NotebookPen],
-  ["/convites", "Convites", Users],
+  ["/minhas-historias", "Minhas histórias e planejamento", NotebookPen],
+  ["/conexoes", "Conexões e convites", Users],
   ["/nookview", "Nookview", Sparkles],
   ["/designers-e-servicos", "Designers e serviços", Briefcase],
   ["/noticias", "Jornal Nooklie", Newspaper],
-  ["/eventos", "Eventos literários", CalendarDays],
-  ["/fandoms", "Meus universos", Sparkles],
-  ["/personagens", "Personagens favoritos", Sparkles],
-  ["/solicitacoes", "Solicitações de seguidores", Users],
-  ["/doacoes", "Doação voluntária", Heart],
-  ["/equipe", "Equipe do Nooklie", Users],
-  ["/oportunidades", "Faça parte da equipe", Briefcase],
+  ["/fandoms", "Universos e favoritos", Sparkles],
+  ["/equipe", "Equipe e oportunidades", Users],
 ] as const;
 
 export default function SiteNavigation() {
@@ -346,14 +341,12 @@ export default function SiteNavigation() {
           </span>
         </div>
         <nav aria-label="Mais áreas" className="drawer-links">
-          <a href="/feed?buscar=1" onClick={() => drawer.current?.close()}>
-            <span><Search size={20} aria-hidden="true" /></span>
-            Buscar no Feed
-          </a>
-          <Link href="/respostas-salvas">
-            <span><Bookmark size={20} aria-hidden="true" /></span>
-            Respostas salvas
-          </Link>
+          <details className="rounded-xl px-4 py-3">
+            <summary className="cursor-pointer">Feed e itens salvos</summary>
+            <Link href="/feed">Publicações</Link>
+            <Link href="/feed?buscar=1">Buscar no feed</Link>
+            <Link href="/respostas-salvas">Respostas salvas</Link>
+          </details>
           {drawerLinks.map(([href, label, Icon]) => (
             <Link
               href={href}
@@ -392,18 +385,12 @@ export default function SiteNavigation() {
             </span>
             Configurações
           </Link>
-          <Link href="/ouvidoria">
-            <span>
-              <HeartHandshake size={20} />
-            </span>
-            Ouvidoria e ajuda
-          </Link>
-          <Link href="/politicas">
-            <span>
-              <Library size={20} />
-            </span>
-            Políticas da comunidade
-          </Link>
+          <details className="rounded-xl px-4 py-3">
+            <summary className="cursor-pointer">Ajuda e comunidade</summary>
+            <Link href="/ouvidoria">Ouvidoria e ajuda</Link>
+            <Link href="/politicas">Políticas da comunidade</Link>
+            <Link href="/doacoes">Doação voluntária</Link>
+          </details>
           {admin && (
             <Link href="/admin">
               <span>

@@ -388,7 +388,7 @@ function StoryCard({
                 className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.025] px-4 py-2.5 text-xs font-bold text-white/55 transition hover:border-[#ff78b9]/25 hover:text-[#ff78b9]"
               >
                 <EditIcon />
-                Editar
+                Editar e planejar
               </Link>
             </div>
           </div>

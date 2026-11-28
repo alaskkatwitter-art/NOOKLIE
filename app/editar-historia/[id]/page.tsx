@@ -1,4 +1,5 @@
 'use client';
+import StoryPlanner from '@/components/StoryPlanner';
 import { SpotifyField } from '@/components/SpotifyLink';
 import type { SpotifyLink } from '@/lib/spotify/link';
 import ChapterBanner from '@/components/ChapterBanner';
@@ -2473,6 +2474,7 @@ export default function EditarHistoriaPage() {
                 </p>
               </div>
 
+              <StoryPlanner storyId={story.id} />
               <StoryPublicationControls storyId={story.id} publication={story.publication ?? 'draft'}
                 releaseAt={story.release_at} hasPublishedChapter={story.chapters.some(chapter => chapter.published)}
                 onChange={(publication, release_at) => setStory(current => current ? { ...current, publication, release_at } : current)} />

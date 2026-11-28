@@ -72,12 +72,12 @@ async function loadTeam() {
 
 export default async function TeamPage() {
   const team = await loadTeam();
-  if (!team) return <main className="mx-auto max-w-5xl p-6"><h1 className="text-2xl font-bold">Equipe do Nooklie</h1><p role="alert">Não foi possível carregar a equipe agora.</p></main>;
+  if (!team) return <main className="mx-auto max-w-5xl p-6"><h1 className="text-2xl font-bold">Equipe do Nooklie</h1><Link href="/oportunidades" className="discovery-secondary mt-4 inline-block">Faça parte da equipe · Ver oportunidades</Link><p role="alert">Não foi possível carregar a equipe agora.</p></main>;
   const { groups, profileById } = team;
   return <main className="mx-auto min-h-screen max-w-5xl space-y-8 p-5 text-white sm:p-8">
     <header className="rounded-3xl border border-pink-300/20 bg-gradient-to-br from-pink-300/15 to-purple-400/5 p-6">
       <Link href="/sobre" className="text-sm text-pink-200">Sobre o Nooklie</Link>
-      <h1 className="mt-2 text-3xl font-black">Equipe do Nooklie</h1>
+      <h1 className="mt-2 text-3xl font-black">Equipe do Nooklie</h1><Link href="/oportunidades" className="discovery-secondary mt-4 inline-block">Faça parte da equipe · Ver oportunidades</Link>
       <p className="mt-2 text-white/75">Conheça quem cuida da plataforma e da comunidade.</p>
     </header>
     {groups.length === 0 && <p>A equipe ainda não tem perfis públicos disponíveis.</p>}

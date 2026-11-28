@@ -1,0 +1,37 @@
+'use client';
+import { useEffect, useState } from 'react';
+type Task={title:string;date:string;done:boolean};
+type Plan={plot:string;characters:string;chapters:string;notes:string;external:string;goal:number;words:number;tasks:Task[]};
+const empty:Plan={plot:'',characters:'',chapters:'',notes:'',external:'',goal:50000,words:0,tasks:[]};
+export default function StoryPlanner({storyId}:{storyId:string}){
+ const [plan,setPlan]=useState<Plan>(empty),[loaded,setLoaded]=useState(false),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[dirty,setDirty]=useState(false);
+ const [tab,setTab]=useState<'plot'|'characters'|'chapters'|'notes'>('plot');
+ const [month,setMonth]=useState(()=>new Date(new Date().getFullYear(),new Date().getMonth(),1));
+ const [title,setTitle]=useState(''),[date,setDate]=useState('');
+ const url='/api/story-planning?story='+encodeURIComponent(storyId);
+ async function load(){setMessage('');try{const r=await fetch(url,{cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.error);setPlan(d.plan??empty);setLoaded(true);}catch(e){setMessage(e instanceof Error?e.message:'Não foi possível carregar.');}}
+ useEffect(()=>{void load();},[storyId]);
+ useEffect(()=>{if(!dirty)return;const warn=(e:BeforeUnloadEvent)=>e.preventDefault();window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[dirty]);
+ function change(p:Partial<Plan>){setPlan(v=>({...v,...p}));setDirty(true);setMessage('');}
+ async function save(){setBusy(true);try{const r=await fetch(url,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(plan)});const d=await r.json();if(!r.ok)throw Error(d.error);setDirty(false);setMessage('Planejamento salvo.');}catch(e){setMessage(e instanceof Error?e.message:'Não foi possível salvar.');}finally{setBusy(false);}}
+ const done=plan.tasks.filter(t=>t.done).length;
+ const field='w-full rounded-xl border border-pink-200/20 bg-black/30 p-3 text-white';
+ return <details id="planejamento" className="mb-7 rounded-3xl border border-pink-200/20 bg-pink-200/5 p-5">
+  <summary className="cursor-pointer text-lg font-semibold text-pink-200">Planejamento da história · Privado</summary>
+  <p className="my-4 text-sm text-white/65">Seu espaço para organizar esta obra. Só você pode acessar este planejamento, inclusive se a história tiver coautores.</p>
+  {!loaded?<><p role="status">{message||'Carregando planejamento…'}</p>{message&&<button type="button" onClick={load}>Tentar novamente</button>}</>:<>
+   <div className="grid gap-4 sm:grid-cols-3"><label>Meta de palavras<input className={field} type="number" min="0" max="10000000" value={plan.goal} onChange={e=>change({goal:Number(e.target.value)})}/></label><label>Palavras escritas<input className={field} type="number" min="0" max="10000000" value={plan.words} onChange={e=>change({words:Number(e.target.value)})}/></label><div className="rounded-xl bg-black/20 p-3"><p>{plan.goal?Math.min(100,Math.round(plan.words/plan.goal*100)):0}% da meta</p><progress aria-label="Progresso da meta de palavras" className="w-full accent-pink-300" max={plan.goal||1} value={plan.words}/><p className="text-sm">{done} de {plan.tasks.length} tarefas concluídas</p></div></div>
+   <div className="my-5 flex flex-wrap gap-2" role="group" aria-label="Seções do planejamento">{([['plot','Enredo'],['characters','Personagens'],['chapters','Capítulos'],['notes','Notas e referências']] as const).map(([key,label])=><button key={key} type="button" aria-pressed={tab===key} onClick={()=>setTab(key)} className={'rounded-full border px-4 py-2 '+(tab===key?'bg-pink-200 text-black':'border-white/20')}>{label}</button>)}</div>
+   <label className="block">{({plot:'Enredo e linha do tempo',characters:'Fichas e relações dos personagens',chapters:'Estrutura e resumo dos capítulos',notes:'Notas e referências'})[tab]}<textarea className={field+' mt-2 min-h-56'} maxLength={30000} value={plan[tab]} onChange={e=>change({[tab]:e.target.value})}/></label>
+   <label className="my-5 block">Link de planejamento externo (opcional)<input className={field} type="url" maxLength={2000} placeholder="https://…" value={plan.external} onChange={e=>change({external:e.target.value})}/></label>
+   <h3 className="mb-3 font-semibold">Agenda de escrita</h3>
+   <section aria-label="Calendário do planejamento" className="mb-5 rounded-2xl border border-pink-200/20 p-4">
+    <div className="mb-4 flex items-center justify-between gap-3"><button type="button" aria-label="Mês anterior" onClick={()=>setMonth(new Date(month.getFullYear(),month.getMonth()-1,1))}>Anterior</button><h4 aria-live="polite" className="font-semibold">{month.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h4><button type="button" aria-label="Próximo mês" onClick={()=>setMonth(new Date(month.getFullYear(),month.getMonth()+1,1))}>Próximo</button></div>
+    <div className="grid grid-cols-7 gap-1 text-center text-sm">{['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(d=><span key={d} className="py-2 text-white/60">{d}</span>)}{Array.from({length:month.getDay()},(_,i)=><span key={'empty'+i}/>)}{Array.from({length:new Date(month.getFullYear(),month.getMonth()+1,0).getDate()},(_,i)=>{const day=`${month.getFullYear()}-${String(month.getMonth()+1).padStart(2,'0')}-${String(i+1).padStart(2,'0')}`;const count=plan.tasks.filter(t=>t.date===day&&!t.done).length;return <button key={day} type="button" aria-label={`${i+1}, ${count} tarefas pendentes`} aria-pressed={date===day} onClick={()=>setDate(day)} className={'min-h-12 rounded-lg border p-1 '+(date===day?'border-pink-200 bg-pink-200/20':'border-white/5')}><span>{i+1}</span>{count>0&&<span className="block text-xs text-pink-200">{count} tarefa{count>1?'s':''}</span>}</button>;})}</div>
+   </section><p className="mb-3 text-sm text-white/60">Organize sessões, revisões e prazos. As datas são pessoais e não agendam a publicação.</p>
+   <div className="flex flex-wrap gap-2"><input className={field+' flex-1'} aria-label="Nova tarefa" maxLength={300} placeholder="O que você quer planejar?" value={title} onChange={e=>setTitle(e.target.value)}/><input className={field+' sm:w-auto'} aria-label="Prazo da tarefa" type="date" value={date} onChange={e=>setDate(e.target.value)}/><button type="button" disabled={!title.trim()||plan.tasks.length>=200} onClick={()=>{change({tasks:[...plan.tasks,{title:title.trim(),date,done:false}]});setTitle('');setDate('');}} className="rounded-xl bg-pink-200 px-4 py-3 text-black disabled:opacity-40">Adicionar</button></div>
+   <ul className="my-4 space-y-3">{plan.tasks.map((t,i)=><li key={i} className="flex items-center gap-3 rounded-xl bg-black/20 p-3"><input type="checkbox" aria-label={'Concluir '+t.title} checked={t.done} onChange={()=>change({tasks:plan.tasks.map((v,j)=>j===i?{...v,done:!v.done}:v)})}/><span className={'flex-1 '+(t.done?'line-through opacity-60':'')}>{t.title}{t.date&&<time className="ml-2 text-sm text-pink-200" dateTime={t.date}>{t.date.split('-').reverse().join('/')}</time>}</span><button type="button" aria-label={'Remover '+t.title} onClick={()=>change({tasks:plan.tasks.filter((_,j)=>i!==j)})}>Remover</button></li>)}</ul>
+   <button type="button" disabled={busy} onClick={save} className="rounded-full bg-pink-200 px-5 py-3 font-bold text-black disabled:opacity-50">{busy?'Salvando…':'Salvar planejamento'}</button><span className="ml-3 text-sm" role="status">{message||(dirty?'Alterações não salvas':'')}</span>
+  </>}
+ </details>;
+}
