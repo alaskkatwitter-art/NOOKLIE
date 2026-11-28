@@ -2,6 +2,7 @@
 
 
 import { NooklieCloud } from "@/components/NooklieCloud";
+import { DiscoveryCategory } from '@/components/DiscoveryCategory';
 import AccountBadge from '@/components/AccountBadge';
 import {contentMediaUrl} from '@/lib/security/content-media';
 import Link from 'next/link';
@@ -18,48 +19,36 @@ const fandoms = [
     description:
       'Dragões, Targaryen e as disputas pelo Trono de Ferro.',
     slug: 'house-of-the-dragon',
-    gradient:
-      'from-[#5a2345] to-[#21121d]',
   },
   {
     name: 'Game of Thrones',
     description:
       'Westeros, grandes casas, guerras e intrigas.',
     slug: 'game-of-thrones',
-    gradient:
-      'from-[#46284f] to-[#171018]',
   },
   {
     name: 'Harry Potter',
     description:
       'Magia, Hogwarts e o mundo bruxo.',
     slug: 'harry-potter',
-    gradient:
-      'from-[#303e59] to-[#13131b]',
   },
   {
     name: 'Marvel',
     description:
       'Heróis, vilões e universos extraordinários.',
     slug: 'marvel',
-    gradient:
-      'from-[#58332f] to-[#1a1015]',
   },
   {
     name: 'DC',
     description:
       'Gotham, Metropolis e os maiores heróis da DC.',
     slug: 'dc',
-    gradient:
-      'from-[#3d4b42] to-[#121714]',
   },
   {
     name: 'K-pop',
     description:
       'Ídolos, grupos, música e histórias inspiradas no K-pop.',
     slug: 'k-pop',
-    gradient:
-      'from-[#523f62] to-[#17121c]',
   },
 ];
 
@@ -324,37 +313,15 @@ export default function FandomsContent() {
         <section className="relative pb-20">
           {filteredFandoms.length > 0 ? (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredFandoms.map(
-                (fandom) => (
-                  <Link
-                    key={fandom.slug}
-                    href={`/explorar?fandom=${encodeURIComponent(
-                      fandom.name
-                    )}`}
-                    className={`group relative overflow-hidden rounded-2xl border bg-gradient-to-br ${fandom.gradient} p-6 transition duration-300 hover:-translate-y-1 hover:border-[#ff78b9]/30`}
-                  >
-                    <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full border border-white/5 bg-white/5 transition duration-500 group-hover:scale-125" />
-
-                    <div className="relative">
-                      <span className="text-xs font-medium uppercase tracking-[0.15em] text-white/35">
-                        Fandom
-                      </span>
-
-                      <h2 className="mt-3 text-2xl font-black transition group-hover:text-[#ff9bca]">
-                        {fandom.name}
-                      </h2>
-
-                      <p className="mt-3 max-w-sm text-sm leading-6 text-white/45">
-                        {fandom.description}
-                      </p>
-
-                      <span className="mt-6 inline-flex text-sm font-semibold text-[#ff78b9] transition group-hover:text-[#ff9bca]">
-                        Explorar histórias →
-                      </span>
-                    </div>
-                  </Link>
-                )
-              )}
+              {filteredFandoms.map((fandom, index) => (
+                <DiscoveryCategory
+                  key={fandom.slug}
+                  title={fandom.name}
+                  description={fandom.description}
+                  href={`/explorar?fandom=${encodeURIComponent(fandom.name)}`}
+                  index={index}
+                />
+              ))}
             </div>
           ) : (
             <div className="rounded-2xl border border-white/10 bg-[#191219] px-6 py-12 text-center">

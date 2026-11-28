@@ -30,7 +30,7 @@ if (config.name !== 'nooklie-preview') {
 config.vars = {
   NOOKLIE_CLOUDFLARE_RUNTIME: '1',
   NOOKLIE_MEDIA_ORIGIN: production
-    ? 'https://nooklie.nooklie-the-app.workers.dev'
+    ? 'https://nooklie.app'
     : 'https://nooklie-preview.nooklie-the-app.workers.dev',
 };
 config.r2_buckets = [{
@@ -86,7 +86,7 @@ const previewSecrets = Object.fromEntries(previewKeys.map(name => [name, process
 const validPublicConfig = process.env.NEXT_PUBLIC_SUPABASE_URL === supabaseUrl &&
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_');
 const validTargetConfig = production
-  ? process.env.NEXT_PUBLIC_SITE_URL === 'https://nooklie.nooklie-the-app.workers.dev'
+  ? process.env.NEXT_PUBLIC_SITE_URL === 'https://nooklie.app'
   : previewSecrets.SUPABASE_SECRET_KEY?.startsWith('sb_secret_') &&
     /^[a-f0-9]{64}$/i.test(previewSecrets[previewKeys.at(-1)] ?? '');
 if (!dryRun && !reusePreviewSecrets && (!validPublicConfig || !validTargetConfig)) {

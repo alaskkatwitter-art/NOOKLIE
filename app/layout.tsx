@@ -1,6 +1,7 @@
 import './globals.css';
 import './social-visual.css';
 import './platform-theme.css';
+import './discovery-public.css';
 import VideoAutoplayPreference from '@/components/VideoAutoplayPreference';
 import SiteNavigation from '@/components/SiteNavigation';
 import { ReactNode } from 'react';
@@ -9,7 +10,7 @@ import { nooklieBody, nooklieHeading } from '@/lib/fonts/interface';
 
 export const metadata = {
 title: 'Nooklie — seu cantinho de histórias',
-icons: { icon: '/icon.svg' },
+icons: { icon: { url: '/nooklie-icon.svg', type: 'image/svg+xml', sizes: 'any' } },
 description: 'Um cantinho para histórias que nunca aconteceram.',
 };
 

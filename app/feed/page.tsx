@@ -16,6 +16,7 @@ import RepostAttribution from '@/components/RepostAttribution';
 import LinkedNewsCard from '@/components/LinkedNewsCard';
 import LinkedStoryCard from '@/components/LinkedStoryCard';
 import {
+  Suspense,
   useCallback,
   useRef,
   useEffect,
@@ -23,6 +24,7 @@ import {
   useState,
 } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Ellipsis, Trash2, Heart, Share2, Plus, Repeat2 } from 'lucide-react';
 import { PostMention } from '@/components/PostMention';
 import NookPostComposer from '@/components/NookPostComposer';
@@ -2598,6 +2600,13 @@ function FeedSearchModal({
    FEED PAGE
 ========================================================= */
 
+function FeedSearchLocation({ onChange }: { onChange: (open: boolean) => void }) {
+  const searchParams = useSearchParams();
+  const isOpen = searchParams.get('buscar') === '1';
+  useEffect(() => onChange(isOpen), [isOpen, onChange]);
+  return null;
+}
+
 export default function FeedPage() {
   const detailDialog = useRef<HTMLDialogElement>(null);
   const deletedPostIds = useRef(new Set<string>());
@@ -2636,7 +2645,6 @@ export default function FeedPage() {
     const url = new URL(window.location.href);
     const tag = normalizeHashtag(url.searchParams.get('tag') || '');
     setActiveTag(tag);
-    setSearchOpen(url.searchParams.get('buscar') === '1');
     const post = url.searchParams.get('post') || url.hash.match(/^#post-(.+)$/)?.[1];
     if (post) void open(post);
     const quotePost = url.searchParams.get('quotePost');
@@ -3214,6 +3222,7 @@ export default function FeedPage() {
           BUSCA
       ================================================= */}
 
+      <Suspense fallback={null}><FeedSearchLocation onChange={setSearchOpen} /></Suspense>
       <FeedSearchModal
         open={searchOpen}
         query={searchQuery}

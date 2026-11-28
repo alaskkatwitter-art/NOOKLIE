@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 
 const PRODUCTION_HOST = 'nooklie.vercel.app';
 const CLOUDFLARE_HOST = 'nooklie.nooklie-the-app.workers.dev';
+const CUSTOM_HOST = 'nooklie.app';
 
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
@@ -10,7 +11,8 @@ export function proxy(request: NextRequest) {
   const protocol = process.env.VERCEL === '1' ? 'https:' : request.nextUrl.protocol;
   const originForHost = protocol + '//' + host;
   const isApi = pathname.startsWith('/api/');
-  const isCloudflareProduction = request.nextUrl.hostname === CLOUDFLARE_HOST;
+  const hostname = request.nextUrl.hostname;
+  const isCloudflareProduction = hostname === CLOUDFLARE_HOST || hostname === CUSTOM_HOST;
   if (isCloudflareProduction && request.nextUrl.protocol !== 'https:') {
     if (!['GET', 'HEAD'].includes(request.method)) {
       return NextResponse.json(
@@ -20,6 +22,13 @@ export function proxy(request: NextRequest) {
     }
     const url = request.nextUrl.clone();
     url.protocol = 'https:';
+    url.port = '';
+    return NextResponse.redirect(url, 308);
+  }
+  if (hostname === CLOUDFLARE_HOST && !isApi && ['GET', 'HEAD'].includes(request.method)) {
+    const url = request.nextUrl.clone();
+    url.protocol = 'https:';
+    url.hostname = CUSTOM_HOST;
     url.port = '';
     return NextResponse.redirect(url, 308);
   }
@@ -43,7 +52,6 @@ export function proxy(request: NextRequest) {
   }
   // Keep previews on their own hosts for testing.
   if (process.env.VERCEL_ENV !== 'production') return response;
-  const hostname = host.split(':')[0];
 
   // Qualquer outro domínio do Vercel que esteja
   // servindo o projeto será enviado para o domínio oficial.

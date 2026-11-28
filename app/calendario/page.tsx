@@ -1,11 +1,18 @@
 'use client';
 
+import { BookOpen, CalendarHeart } from 'lucide-react';
+import { HolidaySprig } from '@/components/HolidayArtwork';
 import EventList from '@/components/LiteraryEvents';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import UpcomingUpdatesCalendar, { type CalendarStatus, type UpcomingUpdate } from '@/components/UpcomingUpdatesCalendar';
 
+const calendars = [
+  { id: 'updates', label: 'Atualizações', caption: 'Capítulos das histórias que você acompanha', icon: BookOpen },
+  { id: 'events', label: 'Eventos literários', caption: 'Mostras, desafios e encontros da comunidade', icon: CalendarHeart },
+] as const;
+
 export default function CalendarioPage() {
-  const [view,setView] = useState<'updates'|'events'>('updates');
+  const [view, setView] = useState<'updates' | 'events'>('updates');
   const [updates, setUpdates] = useState<UpcomingUpdate[]>([]);
   const [status, setStatus] = useState<CalendarStatus>('loading');
   const pending = useRef<AbortController | null>(null);
@@ -39,9 +46,33 @@ export default function CalendarioPage() {
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
-      <h1 className="mb-4 text-2xl font-bold">Calendário e eventos</h1>
-      <div role="group" aria-label="Calendários" className="mb-5 flex flex-wrap gap-3">{([['updates','Atualizações das histórias'],['events','Eventos literários']] as const).map(([key,label])=><button type="button" key={key} aria-pressed={view===key} onClick={()=>setView(key)} className={'rounded-full border px-4 py-3 '+(view===key?'bg-pink-200 text-black':'border-white/20')}>{label}</button>)}</div>
-      {view==='updates'?<main className="max-w-xl"><UpcomingUpdatesCalendar updates={updates} status={status} onRetry={load} /></main>:<Suspense fallback={<p>Carregando eventos…</p>}><EventList /></Suspense>}
+      <header className="relative mb-5 overflow-hidden rounded-3xl border border-[var(--ui-border)] bg-[var(--ui-surface)] px-5 py-6 sm:px-7">
+        <HolidaySprig className="pointer-events-none absolute -bottom-2 right-0 h-24 w-32 opacity-60 sm:right-6" />
+        <h1 className="relative text-2xl font-bold sm:text-3xl">Calendário e eventos</h1>
+      </header>
+      <div role="group" aria-label="Escolher calendário" className="mb-6 grid gap-2 sm:grid-cols-2">
+        {calendars.map(({ id, label, caption, icon: Icon }) => (
+          <button
+            type="button"
+            key={id}
+            aria-pressed={view === id}
+            aria-controls="calendar-panel"
+            className="calendar-option"
+            data-calendar={id}
+            onClick={() => setView(id)}
+          >
+            <span className="calendar-option-icon"><Icon size={21} aria-hidden="true" /></span>
+            <span><span className="block font-bold">{label}</span><span className="mt-1 block text-xs leading-4 text-[var(--ui-muted)]">{caption}</span></span>
+          </button>
+        ))}
+      </div>
+      <main id="calendar-panel">
+        {view === 'updates' ? (
+          <div className="max-w-xl"><UpcomingUpdatesCalendar updates={updates} status={status} onRetry={load} /></div>
+        ) : (
+          <Suspense fallback={<p>Carregando eventos…</p>}><EventList /></Suspense>
+        )}
+      </main>
     </div>
   );
 }

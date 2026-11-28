@@ -2023,3 +2023,51 @@ body:has(.site-drawer[open]) {
     --site-shell-height: 60px;
   }
 }
+
+.drawer-group summary {
+  display: flex;
+  min-height: 47px;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 12px;
+  border-radius: 15px;
+  color: #e2cede;
+  cursor: pointer;
+  font-size: 13px;
+  list-style: none;
+}
+.drawer-group summary::-webkit-details-marker { display: none; }
+.drawer-group summary:hover, .drawer-group[open] summary { background: #e8a1c41a; color: #ffe2ef; }
+.drawer-group-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 11px;
+  background: #f5aed01f;
+  color: #f6add0;
+}
+.drawer-group-chevron { margin-inline-start: auto; flex: none; transition: transform 160ms ease; }
+.drawer-group[open] .drawer-group-chevron { transform: rotate(180deg); }
+.drawer-group ul {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 5px 27px;
+  padding-inline-start: 9px;
+  border-inline-start: 1px solid #f5aed04d;
+  list-style: none;
+}
+.drawer-group li a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  color: #e2cede;
+  font-size: 13px;
+}
+.drawer-group li a:hover { background: #e8a1c41a; color: #ffe2ef; }
+.drawer-group :is(summary, a):focus-visible { outline: 2px solid #f6add0; outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .drawer-group-chevron { transition: none; } }

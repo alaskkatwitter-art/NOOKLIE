@@ -2,6 +2,7 @@
 
 import { SetVideoAutoplay } from '@/components/VideoAutoplayPreference';
 import UiThemeControl from '@/components/UiThemeControl';
+import { HolidayLogo } from "@/components/HolidayArtwork";
 import AccountBadge from '@/components/AccountBadge';
 import { contentMediaUrl } from "@/lib/security/content-media";
 import Link from "next/link";
@@ -31,6 +32,7 @@ import {
   LogOut,
   Search,
   Bookmark,
+  ChevronDown,
 } from "lucide-react";
 
 import { notificationReturnParam, notificationsPath } from '@/lib/notifications/presentation';
@@ -68,6 +70,45 @@ const drawerLinks = [
   ["/fandoms", "Universos e favoritos", Sparkles],
   ["/equipe", "Equipe e oportunidades", Users],
 ] as const;
+
+const feedLinks = [
+  ["/feed", "Publicações", MessageCircle],
+  ["/feed?buscar=1", "Buscar no feed", Search],
+  ["/respostas-salvas", "Respostas salvas", Bookmark],
+] as const;
+
+const helpLinks = [
+  ["/ouvidoria", "Ouvidoria e ajuda", HeartHandshake],
+  ["/politicas", "Políticas da comunidade", ShieldCheck],
+  ["/doacoes", "Doação voluntária", Heart],
+] as const;
+
+function DrawerGroup({ label, icon: Icon, items, onNavigate }: {
+  label: string;
+  icon: typeof MessageCircle;
+  items: readonly (readonly [string, string, typeof MessageCircle])[];
+  onNavigate: () => void;
+}) {
+  const pathname = usePathname();
+  return (
+    <details className="drawer-group">
+      <summary>
+        <span className="drawer-group-icon"><Icon size={20} aria-hidden="true" /></span>
+        {label}
+        <ChevronDown size={16} className="drawer-group-chevron" aria-hidden="true" />
+      </summary>
+      <ul>
+        {items.map(([href, text, ItemIcon]) => (
+          <li key={href}>
+            <Link href={href} onClick={onNavigate} aria-current={pathname === href ? "page" : undefined}>
+              <ItemIcon size={16} aria-hidden="true" />{text}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 export default function SiteNavigation() {
   const pathname = usePathname();
@@ -207,8 +248,8 @@ export default function SiteNavigation() {
             aria-label="Nooklie — início"
             className="site-shell-brand"
           >
-            <img src="/icon.svg" alt="" width={48} height={34} />
-            <span className="hidden font-black tracking-[.18em] sm:block">
+            <HolidayLogo className="h-[34px] w-12 text-[#ff78b9]" />
+            <span className="hidden font-black tracking-[.18em] font-nooklie-logo sm:block">
               NOOKLIE
             </span>
           </Link>
@@ -341,12 +382,7 @@ export default function SiteNavigation() {
           </span>
         </div>
         <nav aria-label="Mais áreas" className="drawer-links">
-          <details className="rounded-xl px-4 py-3">
-            <summary className="cursor-pointer">Feed e itens salvos</summary>
-            <Link href="/feed">Publicações</Link>
-            <Link href="/feed?buscar=1">Buscar no feed</Link>
-            <Link href="/respostas-salvas">Respostas salvas</Link>
-          </details>
+          <DrawerGroup label="Feed e itens salvos" icon={MessageCircle} items={feedLinks} onNavigate={() => drawer.current?.close()} />
           {drawerLinks.map(([href, label, Icon]) => (
             <Link
               href={href}
@@ -385,12 +421,7 @@ export default function SiteNavigation() {
             </span>
             Configurações
           </Link>
-          <details className="rounded-xl px-4 py-3">
-            <summary className="cursor-pointer">Ajuda e comunidade</summary>
-            <Link href="/ouvidoria">Ouvidoria e ajuda</Link>
-            <Link href="/politicas">Políticas da comunidade</Link>
-            <Link href="/doacoes">Doação voluntária</Link>
-          </details>
+          <DrawerGroup label="Ajuda e comunidade" icon={HeartHandshake} items={helpLinks} onNavigate={() => drawer.current?.close()} />
           {admin && (
             <Link href="/admin">
               <span>
