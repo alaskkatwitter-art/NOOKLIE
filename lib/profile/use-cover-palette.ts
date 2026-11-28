@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { contentMediaUrl } from '@/lib/security/content-media';
 import { coverPalette } from './cover-palette';
 
+const legacyMediaOrigin = 'https://nooklie.nooklie-the-app.workers.dev';
+
 export function useCoverPalette(cover: string | null | undefined) {
   const source = contentMediaUrl(cover);
   const [sample, setSample] = useState<{ source: string; colors: ReturnType<typeof coverPalette> } | null>(null);
@@ -27,13 +29,17 @@ export function useCoverPalette(cover: string | null | undefined) {
         // A cover without CORS permission still displays normally in the banner.
       }
     };
-    image.src = source;
+    const legacyCover = legacyMediaOrigin + '/api/public-media/profile-covers/';
+    // Covers saved before the domain move still point to the same bucket.
+    image.src = window.location.hostname === 'nooklie.app' && source.startsWith(legacyCover)
+      ? source.slice(legacyMediaOrigin.length)
+      : source;
     return () => { active = false; image.onload = null; };
   }, [source]);
 
   const colors = sample && sample.source === source ? sample.colors : null;
-  return {
-    '--profile-cover-primary': colors?.[0].join(' ') || '0 0 0',
-    '--profile-cover-secondary': colors?.[1].join(' ') || '0 0 0',
-  };
+  return colors ? {
+    '--profile-cover-primary': `rgb(${colors[0].join(' ')})`,
+    '--profile-cover-secondary': `rgb(${colors[1].join(' ')})`,
+  } : {};
 }

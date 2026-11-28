@@ -103,15 +103,32 @@ body:has([data-visual-shell="neon"]) .site-shell-brand > span { display:none; }
 .chat-group-media p { grid-column:1/-1; font-size:.8125rem; }
 .chat-group-leave { padding:12px 16px; min-height:44px; color:#ff9dc6; font-size:.875rem; }
 
-/* The banner fades into the identity and the page, including below the tabs. */
-.profile-reference { position:relative; isolation:isolate; background:var(--profile-theme-background,#000); padding-bottom:112px; }
-.profile-reference::before { content:""; position:absolute; z-index:-1; inset:0 0 auto; height:min(54rem,100%); pointer-events:none; background:radial-gradient(ellipse at 75% 20%,rgb(var(--profile-cover-primary,0 0 0) / .24),transparent 60%),radial-gradient(ellipse at 15% 40%,rgb(var(--profile-cover-secondary,0 0 0) / .14),transparent 62%); }
+/* Continue the cover colors behind the profile before fading to its theme. */
+.profile-reference {
+  --profile-cover-tint: color-mix(in srgb, var(--profile-cover-primary, var(--profile-theme-background, #000)) 32%, var(--profile-theme-background, #000));
+  position:relative;
+  isolation:isolate;
+  background:var(--profile-theme-background,#000);
+  padding-bottom:112px;
+}
+.profile-reference::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:0 0 auto;
+  height:min(48rem,100%);
+  pointer-events:none;
+  background:linear-gradient(180deg, var(--profile-cover-tint) 52%,
+    color-mix(in srgb, var(--profile-cover-secondary, var(--profile-theme-background, #000)) 13%, var(--profile-theme-background, #000)) 72%, transparent);
+}
 .profile-reference-inner { --profile-gutter:0px; padding:0 var(--profile-gutter); }
 .profile-reference-header { border:0; border-radius:0; box-shadow:none; background:transparent; }
 .profile-reference-header .profile-banner { height:clamp(12.5rem,38vw,23rem); margin-inline:calc(-1 * var(--profile-gutter)); background:transparent; }
 .profile-reference-header[data-profile-layout="immersive"] > .profile-banner { height:clamp(16rem,45vw,28rem); }
-.profile-reference-header .profile-banner::after { background:linear-gradient(0deg,var(--profile-theme-background,#170c16),transparent 85%); }
-.profile-reference-header .profile-banner-image { mask-image:linear-gradient(#000 40%,transparent); }
+.profile-reference-header[data-profile-layout] > .profile-banner::after {
+  background:linear-gradient(180deg, transparent 45%, var(--profile-cover-tint));
+  pointer-events:none;
+}
 .profile-header-details { display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:16px; align-items:start; }
 .profile-reference .profile-header-row--visitor { display:flex; flex-direction:column; align-items:center; gap:8px; grid-column:1; grid-row:1; margin-top:-20px; z-index:1; }
 .profile-reference [data-avatar-position="right"] .profile-header-row--visitor { grid-column:2; }
@@ -187,7 +204,6 @@ body:has([data-visual-shell="neon"]) .site-shell-brand > span { display:none; }
 .feed-post-identity > div { grid-column:2; grid-row:1; }
 .feed-post-content > :not(.feed-post-identity) { grid-column:2; margin-left:0; }
 .feed-post-content > .feed-post-body { margin-top:0; }
-.profile-reference-header .profile-banner::after { background:none; }
 .profile-reference[data-profile-theme] { background:var(--profile-theme-background,#000); }
 
 .feed-story-create { position:relative; }

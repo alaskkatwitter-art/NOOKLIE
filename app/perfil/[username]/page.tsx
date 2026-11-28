@@ -36,7 +36,6 @@ import {
 } from 'next/navigation';
 import OfficialBadge from '../../components/OfficialBadge';
 import ProfileActions from '@/components/ProfileActions';
-import AuthorInviteLink from '@/components/AuthorInviteLink';
 
 type User = {
   spotify_link?: SpotifyLink | null;
@@ -904,8 +903,6 @@ export default function PublicProfilePage() {
                       : requested ? 'Solicitado · cancelar' : 'Seguir'}
                 </button></div>
               )}
-
-              {isSelf && <AuthorInviteLink username={user.username} />}
 
               {isSelf && (
                 <button
