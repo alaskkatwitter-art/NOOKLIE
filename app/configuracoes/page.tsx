@@ -5,6 +5,7 @@ import { NooklieCloud } from "@/components/NooklieCloud";
 import { SetVideoAutoplay } from '@/components/VideoAutoplayPreference';
 import UiThemeControl from '@/components/UiThemeControl';
 import AccountBadge from '@/components/AccountBadge';
+import BrowserNotifications from '@/components/BrowserNotifications';
 import {contentMediaUrl} from '@/lib/security/content-media';
 import Link from 'next/link';
 import { useContext, useEffect, useState } from 'react';
@@ -372,7 +373,7 @@ export default function ConfiguracoesPage() {
                 </div>
 
                 <div>
-                  <h2 className="font-bold">Notificações</h2>
+                  <h2 id="notificacoes" className="scroll-mt-24 font-bold">Notificações</h2>
                   <p className="text-xs text-white/35">
                     Escolha o que você quer receber.
                   </p>
@@ -380,6 +381,7 @@ export default function ConfiguracoesPage() {
               </div>
 
               <div className="divide-y divide-white/6">
+                {profile && <BrowserNotifications />}
                 <div className="flex items-center justify-between gap-5 px-6 py-5">
                   <div>
                     <h3 className="text-sm font-semibold">

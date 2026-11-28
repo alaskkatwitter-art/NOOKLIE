@@ -101,17 +101,27 @@ try {
   }
   if (d1Features?.split(',').includes('auth')) {
     cpSync('cloudflare/d1-scheduled.mjs', join(directory, 'bundle/d1-scheduled.mjs'));
+    cpSync('lib/notifications/d1-browser-push.mjs', join(directory, 'bundle/d1-browser-push.mjs'));
+    cpSync('lib/notifications/web-push.mjs', join(directory, 'bundle/web-push.mjs'));
     if (prepareD1Production) cpSync('cloudflare/d1-cutover-gate.mjs', join(directory, 'bundle/d1-cutover-gate.mjs'));
     writeFileSync(join(directory, 'bundle/d1-preview-entry.js'), `
       import worker from './index.js';
       import { publishScheduledChapters } from './d1-scheduled.mjs';
+      import { deliverBrowserPush } from './d1-browser-push.mjs';
       ${prepareD1Production ? "import { cutoverFetch, cutoverPaused } from './d1-cutover-gate.mjs';" : ''}
       export * from './index.js';
       export default {
         ...worker,
         fetch: ${prepareD1Production ? '(request, env, ctx) => cutoverFetch(worker, request, env, ctx)' : 'worker.fetch.bind(worker)'},
         scheduled(controller, env, ctx) {
-          ctx.waitUntil(${prepareD1Production ? '(async () => { if (!await cutoverPaused(env.NOOKLIE_DB)) await publishScheduledChapters(env.NOOKLIE_DB, controller.scheduledTime); })()' : 'publishScheduledChapters(env.NOOKLIE_DB, controller.scheduledTime)'});
+          ctx.waitUntil((async () => {
+            ${prepareD1Production ? 'if (await cutoverPaused(env.NOOKLIE_DB)) return;' : ''}
+            try {
+              await publishScheduledChapters(env.NOOKLIE_DB, controller.scheduledTime);
+            } finally {
+              await deliverBrowserPush(env.NOOKLIE_DB, env.NOOKLIE_WEB_PUSH_JWK);
+            }
+          })());
         },
       };
     `);
