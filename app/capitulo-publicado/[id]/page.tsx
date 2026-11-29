@@ -2,6 +2,8 @@
 
 import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import NookPostComposer from '@/components/NookPostComposer';
+import { changeStoryPublication, type StoryPublication } from '@/lib/stories/publication';
+import Link from 'next/link';
 import {contentMediaUrl} from '@/lib/security/content-media';
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -23,7 +25,7 @@ type Story = {
   id: string;
   title: string;
   cover_url: string | null;
-  publication?: string;
+  publication?: StoryPublication;
 };
 
 type ChapterResponse = {
@@ -50,10 +52,30 @@ export default function CapituloPublicadoPage() {
   const [error, setError] =
     useState('');
 
+  const [publishing, setPublishing] = useState(false);
+  const [publicationError, setPublicationError] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
   const [shared, setShared] = useState(false);
   const [copied, setCopied] =
     useState(false);
+
+  const canPublishStory = story?.publication === 'draft' || story?.publication === 'unpublished';
+
+  async function publishStory() {
+    if (!story || !canPublishStory || publishing) return;
+    if (!window.confirm('Colocar a história e seus capítulos publicados no ar agora?')) return;
+
+    setPublishing(true);
+    setPublicationError('');
+    try {
+      const publication = await changeStoryPublication(story.id, 'publish');
+      setStory({ ...story, publication });
+    } catch (failure) {
+      setPublicationError(failure instanceof Error ? failure.message : 'Não foi possível publicar a história.');
+    } finally {
+      setPublishing(false);
+    }
+  }
 
   useEffect(() => {
     if (!id) {
@@ -264,7 +286,9 @@ export default function CapituloPublicadoPage() {
           </div>
 
           {story?.publication !== 'published' && <p className="mt-4 text-sm text-pink-200">
-            O capítulo ficará disponível aos leitores quando a obra estiver no ar.
+            {story?.publication === 'scheduled'
+              ? 'A história está agendada. O capítulo ficará visível quando ela entrar no ar.'
+              : 'O capítulo está pronto. Publique a história para disponibilizá-lo aos leitores.'}
           </p>}
           {story?.cover_url ? (
             <div className="mx-auto mt-9 w-36 overflow-hidden rounded-2xl border border-white/10 bg-black/20 shadow-[0_20px_60px_rgba(0,0,0,0.35)] sm:w-40">
@@ -284,6 +308,18 @@ export default function CapituloPublicadoPage() {
           )}
 
           <div className="mx-auto mt-9 flex w-full max-w-md flex-col gap-3">
+            {canPublishStory && (
+              <button type="button" onClick={() => void publishStory()} disabled={publishing}
+                className="w-full rounded-xl bg-pink-500 px-5 py-3.5 text-sm font-medium text-white hover:bg-pink-400 disabled:opacity-50">
+                {publishing ? 'Publicando história…' : 'Publicar história agora'}
+              </button>
+            )}
+            {publicationError && <p role="alert" className="text-sm text-rose-200">{publicationError}</p>}
+            {story?.publication === 'scheduled' && (
+              <Link href={`/editar-historia/${chapter.story_id}`} className="text-sm text-pink-200 underline">
+                Gerenciar publicação agendada
+              </Link>
+            )}
             <button
               type="button"
               onClick={

@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import AccountBadge from './AccountBadge';
+import AnimatedProfileImage from './AnimatedProfileImage';
+import type { ProfileAnimation } from '@/lib/profile/animation';
 import { contentMediaUrl } from '@/lib/security/content-media';
 
 type Reply = {
   content: string;
   image_url: string | null;
-  author: { username: string; display_name: string | null; avatar_url: string | null; verified?: boolean; is_official?: boolean } | null;
+  author: { username: string; display_name: string | null; avatar_url: string | null; avatar_animation?: ProfileAnimation | null; verified?: boolean; is_official?: boolean } | null;
 };
 
 export default function QuotedReply({ postId, replyId }: { postId: string; replyId: string }) {
@@ -24,7 +26,11 @@ export default function QuotedReply({ postId, replyId }: { postId: string; reply
   if (reply === null) return <p className="mt-2 rounded-xl border border-white/10 p-3 text-sm text-white/55">Resposta indisponível.</p>;
   return <a href={href} className="mt-2 block rounded-xl border border-white/15 p-3 hover:border-pink-300/45">
     {reply?.author && <span className="mb-2 flex items-center gap-2 text-sm font-bold">
-      {reply.author.avatar_url && <img src={reply.author.avatar_url} alt="" className="h-7 w-7 rounded-full object-cover" />}
+      {reply.author.avatar_animation
+        ? <AnimatedProfileImage poster={reply.author.avatar_url} animation={reply.author.avatar_animation}
+            kind="avatar" className="size-7 shrink-0 rounded-full" loading="lazy" />
+        : reply.author.avatar_url && <img src={contentMediaUrl(reply.author.avatar_url)} alt=""
+            className="size-7 rounded-full object-cover" loading="lazy" />}
       {reply.author.display_name || reply.author.username}<AccountBadge account={reply.author} />
       <span className="text-xs font-normal text-white/60">@{reply.author.username}</span>
     </span>}

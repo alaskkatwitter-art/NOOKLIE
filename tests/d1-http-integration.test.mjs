@@ -2027,6 +2027,10 @@ test('D1 displays verification for active team members across feed, comments and
     assert.equal((await readFeed()).is_official,false);
     assert.equal((await readProfile()).verified,true);
     assert.equal((await readComments()).verified,true);
+    const animation = { url: '/api/public-media/avatars/peer/avatar.gif', zoom: 1.5, x: 20, y: 70 };
+    f.sqlite.prepare('UPDATE profiles SET avatar_animation=? WHERE id=?').run(JSON.stringify(animation),peer.profile);
+    assert.deepEqual((await readFeed()).avatar_animation,animation);
+    assert.deepEqual((await readComments()).avatar_animation,animation);
     assert.equal(f.sqlite.prepare('SELECT verified FROM profiles WHERE id=?').get(peer.profile).verified,0);
     f.sqlite.exec("UPDATE team_roles SET status='archived' WHERE id='team-role'");
     assert.equal((await readFeed()).verified,false);

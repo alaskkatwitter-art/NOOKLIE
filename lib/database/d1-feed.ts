@@ -44,9 +44,12 @@ export function d1Feed(db: NooklieD1) {
      .first<Record<string, unknown>>();
   },
   async author(profileId: string) {
-   const row = await db.prepare('SELECT id,username,display_name,avatar_url,display_verified AS verified,is_official FROM d1_profiles_with_badges WHERE id=?')
+   const row = await db.prepare('SELECT id,username,display_name,avatar_url,avatar_animation,display_verified AS verified,is_official FROM d1_profiles_with_badges WHERE id=?')
      .bind(profileId).first<Record<string, unknown>>();
-   return row ? { ...row, verified: Boolean(row.verified), is_official: Boolean(row.is_official) } : null;
+   return row ? { ...row,
+     avatar_animation: typeof row.avatar_animation === 'string' ? JSON.parse(row.avatar_animation) : null,
+     verified: Boolean(row.verified), is_official: Boolean(row.is_official),
+   } : null;
   },
   async edit(hash:string,id:string,body:string){session(hash);text(body,true);
    return db.prepare(`UPDATE nook_posts SET body=?3,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?2
@@ -58,7 +61,7 @@ export function d1Feed(db: NooklieD1) {
   async replyCards(hash: string | null, postId: string | null, replyId: string | null, savedOnly: boolean) {
    session(hash);
    const result = await db.prepare(context + ` SELECT c.id,c.post_id,c.author_id,c.content,c.parent_id,c.image_url,c.created_at,c.updated_at,
-     a.username,a.display_name,a.avatar_url,a.display_verified AS verified,a.is_official,
+     a.username,a.display_name,a.avatar_url,a.avatar_animation,a.display_verified AS verified,a.is_official,
      (SELECT count(*) FROM nook_comment_reactions WHERE comment_id=c.id AND emoji='❤️') AS likes,
      EXISTS(SELECT 1 FROM nook_comment_reactions WHERE comment_id=c.id AND emoji='❤️'
        AND user_id=(SELECT profile_id FROM viewer)) AS liked,
@@ -72,14 +75,14 @@ export function d1Feed(db: NooklieD1) {
        WHERE comment_id=c.id AND user_id=(SELECT profile_id FROM viewer)) END DESC, c.created_at,c.id
      LIMIT CASE WHEN ?4=1 THEN 100 ELSE 300 END`)
      .bind(hash,postId,replyId,Number(savedOnly)).all<{ id: string; post_id: string; content: string; parent_id: string|null;
-       author_id: string; username: string; display_name: string|null; avatar_url: string|null;
+       author_id: string; username: string; display_name: string|null; avatar_url: string|null; avatar_animation: string|null;
        verified: number; is_official: number; liked: number; saved: number }>();
    if (!result.success) throw Error('Replies unavailable');
    const ids = new Set(result.results.map(row => row.id));
-   return result.results.map(({ username,display_name,avatar_url,verified,is_official,liked,saved,...row }) => savedOnly
+   return result.results.map(({ username,display_name,avatar_url,avatar_animation,verified,is_official,liked,saved,...row }) => savedOnly
      ? { id: row.id, post_id: row.post_id, content: row.content }
      : { ...row, parent_id: row.parent_id && ids.has(row.parent_id) ? row.parent_id : null,
-         author: { id: row.author_id, username, display_name, avatar_url, verified: Boolean(verified), is_official: Boolean(is_official) },
+         author: { id: row.author_id, username, display_name, avatar_url, avatar_animation: avatar_animation ? JSON.parse(avatar_animation) : null, verified: Boolean(verified), is_official: Boolean(is_official) },
          liked: Boolean(liked), saved: Boolean(saved) });
   },
   async comment(hash:string,id:string,postId:string,body:string,parent:string|null=null,image:string|null=null){session(hash);text(body,Boolean(image));

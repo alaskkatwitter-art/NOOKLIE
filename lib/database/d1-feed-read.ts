@@ -1,7 +1,7 @@
 import type { NooklieD1 } from './d1';
 
 const author = `json_object('id', a.id, 'username', a.username, 'display_name', a.display_name, 'pronouns', a.pronouns,
-  'avatar_url', a.avatar_url, 'verified', json(CASE WHEN a.display_verified THEN 'true' ELSE 'false' END),
+  'avatar_url', a.avatar_url, 'avatar_animation', json(a.avatar_animation), 'verified', json(CASE WHEN a.display_verified THEN 'true' ELSE 'false' END),
   'is_official', json(CASE WHEN a.is_official THEN 'true' ELSE 'false' END))`;
 
 type FeedRow = {

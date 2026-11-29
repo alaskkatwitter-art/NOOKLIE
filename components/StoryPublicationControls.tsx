@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import type { StoryPublication } from '@/lib/stories/publication';
+import { changeStoryPublication, type StoryPublication } from '@/lib/stories/publication';
 
 const labels: Record<StoryPublication, string> = {
   published: 'Publicada',
@@ -33,14 +33,8 @@ export default function StoryPublicationControls({ storyId, publication, release
     setError('');
     setMessage('');
     try {
-      const response = await fetch('/api/stories/' + storyId + '/publication', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, scheduledFor }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
-      onChange(result.publication, scheduledFor);
+      const nextPublication = await changeStoryPublication(storyId, action, scheduledFor);
+      onChange(nextPublication, scheduledFor);
       setConfirmation(null);
       if (action === 'publish') router.push('/historia/' + storyId);
       else setMessage(action === 'schedule' ? 'Publicação agendada.' : 'A obra foi retirada do ar.');
@@ -59,7 +53,7 @@ export default function StoryPublicationControls({ storyId, publication, release
     {publication === 'scheduled' && releaseAt && <p className="text-sm">{new Date(releaseAt).toLocaleString('pt-BR')}</p>}
     {!hasPublishedChapter && <p className="text-sm text-white/70">A obra só fica visível com pelo menos um capítulo publicado. Você pode agendar o primeiro capítulo junto com a obra. <Link href={'/historia/' + storyId + '/novo-capitulo'} className="text-pink-200 underline">Escrever capítulo</Link></p>}
     <div className="flex flex-wrap gap-2">
-      {publication !== 'published' && <button type="button" disabled={busy || !hasPublishedChapter} className="nook-primary disabled:opacity-40" onClick={() => setConfirmation('publish')}>Publicar agora</button>}
+      {publication !== 'published' && <button type="button" disabled={busy || !hasPublishedChapter} className="nook-primary disabled:opacity-40" onClick={() => setConfirmation('publish')}>Publicar história agora</button>}
       {publication !== 'unpublished' && <button type="button" disabled={busy} className="discovery-secondary" onClick={() => setConfirmation('unpublish')}>{publication === 'scheduled' ? 'Cancelar agendamento' : publication === 'draft' ? 'Manter obra fora do ar' : 'Retirar do ar'}</button>}
     </div>
     {confirmation && <div className="space-y-2 rounded-xl border border-white/15 p-3">

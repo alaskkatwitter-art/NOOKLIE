@@ -7,7 +7,7 @@ import { getPublicProfileIds, isPublicPostVisible } from '@/lib/moderation/conte
 import { AttachmentError, removeFeedAttachments, uploadFeedAttachments } from '@/lib/social/upload-attachments';
 
 const fields = 'id,post_id,author_id,content,parent_id,image_url,created_at,updated_at';
-const authorFields = 'id,username,display_name,avatar_url,verified,is_official';
+const authorFields = 'id,username,display_name,avatar_url,avatar_animation,verified,is_official';
 const respond = (data: object, status = 200) => Response.json(data, { status, headers: privateHeaders });
 
 export async function GET(request: Request) {
