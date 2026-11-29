@@ -51,14 +51,14 @@ export async function spotifyUpdate(
   endpoint.searchParams.set('url', parsed.url);
   if (parsed.provider === 'YouTube') endpoint.searchParams.set('format', 'json');
   try {
-    const response = await fetch(endpoint, { signal: AbortSignal.timeout(4000), redirect: 'error' });
+    const response = await fetch(endpoint, { signal: AbortSignal.timeout(4000), redirect: 'manual' });
     if (response.ok) {
       const data = await response.json();
       const title = typeof data?.title === 'string' ? data.title.trim().slice(0, 300) : '';
       if (title) return { spotify_link: { url: parsed.url, title, image: parsed.thumbnail ?? spotifyImage(data.thumbnail_url) } };
     }
   } catch {
-    // A valid link remains usable when Spotify's preview endpoint is unavailable.
+    // A valid link remains usable when the preview endpoint is unavailable.
   }
   return sameLink && !existing.artists ? {} : { spotify_link: fallback };
 }
