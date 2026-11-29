@@ -271,7 +271,7 @@ export default function ConfiguracoesPage() {
     'Usuário';
 
   return (
-    <main className="min-h-screen overflow-x-hidden bg-[#080609] text-white"><UiThemeControl/>
+    <main className="min-h-screen overflow-x-hidden bg-[#080609] text-white">
       <header className="border-b border-white/8 bg-[#0c090d]/95">
         <div className="mx-auto flex h-20 max-w-5xl items-center justify-between px-5">
           <Link
@@ -437,23 +437,7 @@ export default function ConfiguracoesPage() {
                 </div>
               </div>
 
-              <div className="px-6 py-5">
-                <div className="flex items-center justify-between gap-5">
-                  <div>
-                    <h3 className="text-sm font-semibold">
-                      Tema
-                    </h3>
-
-                    <p className="mt-1 text-xs text-white/35">
-                      O Nooklie utiliza o tema escuro como padrão.
-                    </p>
-                  </div>
-
-                  <span className="rounded-full border border-[#ff78b9]/20 bg-[#ff78b9]/8 px-4 py-2 text-xs font-bold text-[#ff91c4]">
-                    Escuro
-                  </span>
-                </div>
-              </div>
+              <UiThemeControl />
             </section>
 
             <section className="overflow-hidden rounded-[2rem] border border-white/8 bg-white/[0.025]">

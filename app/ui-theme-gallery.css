@@ -1,0 +1,255 @@
+:root[data-ui-preset="casa-dos-dragoes"] {
+  --ui-bg: #140a0c;
+  --ui-surface: #231316;
+  --ui-text: #f5e9e4;
+  --theme-accent: #c8102e;
+  --theme-secondary: #d4a64a;
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 60%, var(--ui-text));
+  --ui-accent-text: #000000;
+  --theme-pattern: url('/temas/casa-dos-dragoes-padrao.svg');
+}
+
+:root[data-ui-preset="escola-de-magia"] {
+  --ui-bg: #0e1226;
+  --ui-surface: #1a2040;
+  --ui-text: #eef0fa;
+  --theme-accent: #e0b84c;
+  --theme-secondary: #7b8cde;
+  --ui-accent: var(--theme-accent);
+  --ui-accent-text: #000000;
+  --theme-pattern: url('/temas/escola-de-magia-padrao.svg');
+}
+
+:root[data-ui-preset="biblioteca-e-cha"] {
+  --ui-bg: #f6ecdc;
+  --ui-surface: #fffaf0;
+  --ui-text: #3b2a20;
+  --theme-accent: #a0522d;
+  --theme-secondary: #6b8f5e;
+  --ui-accent: var(--theme-accent);
+  --ui-accent-text: #ffffff;
+  --theme-pattern: url('/temas/biblioteca-e-cha-padrao.svg');
+}
+
+:root[data-ui-preset="noite-sombria"] {
+  --ui-bg: #0b0b0d;
+  --ui-surface: #17171b;
+  --ui-text: #e6e6e8;
+  --theme-accent: #8b1a1a;
+  --theme-secondary: #7d7f8c;
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 55%, var(--ui-text));
+  --ui-accent-text: #000000;
+  --theme-pattern: url('/temas/noite-sombria-padrao.svg');
+}
+
+:root[data-ui-preset="jardim-romantico"] {
+  --ui-bg: #fff0f3;
+  --ui-surface: #ffffff;
+  --ui-text: #4a2030;
+  --theme-accent: #e0587a;
+  --theme-secondary: #f2a6b8;
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 70%, var(--ui-text));
+  --ui-accent-text: #ffffff;
+  --theme-pattern: url('/temas/jardim-romantico-padrao.svg');
+}
+
+:root[data-ui-preset="noite-de-natal"] {
+  --ui-bg: #0f2a1f;
+  --ui-surface: #173a2b;
+  --ui-text: #fdf3e7;
+  --theme-accent: #d62839;
+  --theme-secondary: #e8c15a;
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 45%, var(--ui-text));
+  --ui-accent-text: #000000;
+  --theme-pattern: url('/temas/noite-de-natal-padrao.svg');
+}
+
+:root[data-ui-preset="arena"] {
+  --ui-bg: #120d0a;
+  --ui-surface: #221813;
+  --ui-text: #efe6dc;
+  --theme-accent: #e8641b;
+  --theme-secondary: #b08d57;
+  --ui-accent: var(--theme-accent);
+  --ui-accent-text: #000000;
+  --theme-pattern: url('/temas/arena-padrao.svg');
+}
+
+:root[data-ui-preset="biblioteca-classica"] {
+  --ui-bg: #1e1712;
+  --ui-surface: #2c2118;
+  --ui-text: #f0e4d0;
+  --theme-accent: #b8863b;
+  --theme-secondary: #3f6b4f;
+  --ui-accent: var(--theme-accent);
+  --ui-accent-text: #000000;
+  --theme-pattern: url('/temas/biblioteca-classica-padrao.svg');
+}
+
+:root[data-ui-preset="quadrinhos"] {
+  --ui-bg: #fff6d6;
+  --ui-surface: #ffffff;
+  --ui-text: #1a1a2e;
+  --theme-accent: #e23636;
+  --theme-secondary: #1e5bd8;
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 90%, var(--ui-text));
+  --ui-accent-text: #ffffff;
+  --theme-pattern: url('/temas/quadrinhos-padrao.svg');
+}
+
+:root[data-ui-preset="cosmos"] {
+  --ui-bg: #070b1f;
+  --ui-surface: #121a3a;
+  --ui-text: #e9edff;
+  --theme-accent: #8f7bff;
+  --theme-secondary: #ffd479;
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 95%, var(--ui-text));
+  --ui-accent-text: #000000;
+  --theme-pattern: url('/temas/cosmos-padrao.svg');
+}
+
+:root[data-ui-preset="tirinhas-de-domingo"] {
+  --ui-bg: #fff8e1;
+  --ui-surface: #ffffff;
+  --ui-text: #2a2a2a;
+  --theme-accent: #d93a2b;
+  --theme-secondary: #f2b632;
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 95%, var(--ui-text));
+  --ui-accent-text: #ffffff;
+  --theme-pattern: url('/temas/tirinhas-de-domingo-padrao.svg');
+}
+
+:root[data-ui-preset="rosa-boneca"] {
+  --ui-bg: #ffe3f1;
+  --ui-surface: #ffffff;
+  --ui-text: #4a1230;
+  --theme-accent: #e0218a;
+  --theme-secondary: #ff9ccc;
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 80%, var(--ui-text));
+  --ui-accent-text: #ffffff;
+  --theme-pattern: url('/temas/rosa-boneca-padrao.svg');
+}
+
+:root[data-ui-preset] {
+  --ui-surface-raised: color-mix(in srgb, var(--theme-secondary) 8%, var(--ui-surface));
+  --ui-muted: color-mix(in srgb, var(--ui-text) 78%, var(--ui-surface));
+  --ui-border: color-mix(in srgb, var(--theme-secondary) 45%, var(--ui-surface));
+  --ui-glow: color-mix(in srgb, var(--theme-accent) 16%, transparent);
+}
+
+:root[data-ui-preset] :is(.editorial-feed-header, .editorial-library-header, .editorial-reader-panel, .site-drawer .drawer-cover) {
+  position: relative;
+  isolation: isolate;
+}
+
+:root[data-ui-preset] :is(.editorial-feed-header, .editorial-library-header, .editorial-reader-panel, .site-drawer .drawer-cover)::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--theme-pattern) 0 0 / 48px 48px repeat;
+  mask-image: linear-gradient(to left, black, transparent 80%);
+  opacity: .24;
+  pointer-events: none;
+  content: '';
+}
+
+:root[data-ui-preset="biblioteca-e-cha"] .chat-message-row.mine .chat-bubble,
+:root[data-ui-preset="jardim-romantico"] .chat-message-row.mine .chat-bubble,
+:root[data-ui-preset="quadrinhos"] .chat-message-row.mine .chat-bubble,
+:root[data-ui-preset="tirinhas-de-domingo"] .chat-message-row.mine .chat-bubble,
+:root[data-ui-preset="rosa-boneca"] .chat-message-row.mine .chat-bubble {
+  background: color-mix(in srgb, var(--theme-accent) 14%, var(--ui-surface));
+}
+
+.ui-theme-gallery {
+  margin-top: .5rem;
+}
+
+.ui-theme-gallery > summary {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: .5rem;
+  padding: .45rem .7rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 8px;
+  background: var(--ui-surface);
+  cursor: pointer;
+  font-size: .75rem;
+  font-weight: 650;
+  list-style: none;
+}
+
+.ui-theme-gallery > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ui-theme-gallery > summary > svg {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--ui-accent);
+}
+
+.ui-theme-gallery[open] > summary > svg {
+  transform: rotate(180deg);
+}
+
+.ui-theme-gallery > summary:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 3px;
+}
+
+.ui-theme-current {
+  color: var(--ui-accent);
+  text-align: end;
+  margin-inline-start: auto;
+}
+
+.ui-theme-current + svg {
+  margin-inline-start: 0;
+}
+
+.ui-theme-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr));
+  gap: .5rem;
+  padding-top: .55rem;
+}
+
+.ui-theme-control .ui-theme-gallery-grid button {
+  display: grid;
+  gap: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  overflow: hidden;
+  padding: 0;
+  text-align: start;
+}
+
+.ui-theme-gallery-grid img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 5 / 2;
+  object-fit: cover;
+  background: var(--ui-surface-raised);
+}
+
+.ui-theme-gallery-grid button > span {
+  display: flex;
+  min-height: 2.25rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: .3rem;
+  padding: .35rem .5rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.ui-theme-gallery-grid button svg {
+  flex: none;
+}
+
+.ui-theme-gallery-grid button:hover {
+  border-color: var(--ui-accent);
+}
