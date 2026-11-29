@@ -45,6 +45,12 @@ export function d1Books(db: NooklieD1, sanitizeChapter: (html: string) => string
       return db.prepare(access+` SELECT s.* FROM accessible s WHERE s.id=?2`)
         .bind(hash,id).first<Record<string,unknown>>();
     },
+    async canReadCover(hash: string | null, urls: [string, string, string]) {
+      session(hash);
+      const cover = await db.prepare(access + ` SELECT 1 FROM accessible
+        WHERE cover_url IN (?2,?3,?4) LIMIT 1`).bind(hash, ...urls).first();
+      return cover !== null;
+    },
     async chapters(hash: string | null, storyId: string) {
       session(hash);
       return rows<{id:string;chapter_number:number;title:string;publication_status:string;entry_kind:string}>(access+`

@@ -16,6 +16,13 @@ export async function GET(request: NextRequest) {
     const summary = new URL(request.url).searchParams.get('summary') === '1';
     const db = getD1PreviewDatabase('auth');
     if (db) {
+      if (summary) {
+        const count = await db.prepare(`SELECT count(*) AS unread_count FROM (
+          SELECT n.read_at FROM user_notifications n JOIN d1_social_actors a ON a.user_id=n.user_id
+          WHERE a.token_hash=? ORDER BY n.created_at DESC,n.id DESC LIMIT 50
+        ) WHERE read_at IS NULL`).bind(user.sessionTokenHash).first<{ unread_count: number }>();
+        return NextResponse.json({ unread_count: count?.unread_count ?? 0 }, { headers: noStore });
+      }
       const result = await db.prepare(`SELECT n.id,n.notification_type,n.title,n.body,n.href,n.created_at,n.read_at,n.actor_id,
         CASE WHEN p.id IS NULL THEN NULL ELSE json_object('id',p.id,'username',p.username,'display_name',p.display_name,'avatar_url',p.avatar_url) END AS actor
         FROM user_notifications n JOIN d1_social_actors a ON a.user_id=n.user_id
@@ -24,7 +31,7 @@ export async function GET(request: NextRequest) {
         .all<{read_at:string|null;actor:string|null}>();
       if (!result.success) throw Error('Unable to read notifications');
       const unread_count = result.results.filter(item => !item.read_at).length;
-      return NextResponse.json(summary ? { unread_count } : {
+      return NextResponse.json({
         unread_count, notifications: result.results.map(row => ({ ...row, actor: row.actor ? JSON.parse(row.actor) : null })),
       }, { headers: noStore });
     }

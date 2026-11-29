@@ -1,5 +1,6 @@
 'use client';
 
+import { optimizeJpegUpload } from '@/lib/media/optimize-jpeg-client';
 import { feedImageTypes, feedVideoTypes, maxFeedUploadBytes } from '@/lib/social/attachments';
 import { activeMention } from '@/lib/social/mentions';
 import LinkedNewsCard from './LinkedNewsCard';
@@ -269,7 +270,7 @@ export default function NookPostComposer({
       for (const [key, value] of Object.entries(fields)) {
         if (value) form.set(key, value);
       }
-      for (const file of mediaFiles) form.append('files', file);
+      for (const file of mediaFiles) form.append('files', await optimizeJpegUpload(file));
       const response = mediaFiles.length
         ? await fetch('/api/nook-posts/attachments', { method: 'POST', body: form })
         : await fetch('/api/nook-posts', {

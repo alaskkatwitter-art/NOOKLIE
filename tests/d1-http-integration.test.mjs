@@ -15,8 +15,20 @@ const db={async batch(statements){
 },prepare(sql){let params=[];return{bind(...p){params=p;return this;},async first(){return sqlite.prepare(sql).get(...params)??null;},async all(){return{success:true,results:sqlite.prepare(sql).all(...params)};},async run(){const s=sqlite.prepare(sql);if(s.columns().length)return{success:true,results:s.all(...params),meta:{changes:0}};return{success:true,meta:{changes:Number(s.run(...params).changes)}};}};}};
 const objects = new Map();
 const mediaBucket = {
-  async put(key, data) { if (objects.has(key)) return null; objects.set(key, Buffer.from(data)); return {}; },
-  async get(key) { return objects.has(key) ? { size: objects.get(key).length, body: new Blob([objects.get(key)]).stream(), blob: async () => new Blob([objects.get(key)]) } : null; },
+  async put(key, data, options) {
+    if (objects.has(key)) return null;
+    const bytes = Buffer.from(data);
+    bytes.httpMetadata = options?.httpMetadata;
+    objects.set(key, bytes);
+    return {};
+  },
+  async get(key) {
+    const bytes = objects.get(key);
+    if (!bytes) return null;
+    const blob = new Blob([bytes]);
+    return { size: bytes.length, body: blob.stream(), blob: async () => blob,
+      httpEtag: bytes.httpEtag, httpMetadata: bytes.httpMetadata };
+  },
   async delete(keys) { for (const key of keys) objects.delete(key); },
 };
 const cache=new Map();function load(file){if(cache.has(file))return cache.get(file);const exports={};cache.set(file,exports);const code=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true,target:ts.ScriptTarget.ES2022}}).outputText;new Function('require','exports',code)(name=>{if(name==='@/lib/auth/session')return{getSessionTokenHash:async()=>token,getAuthenticatedUserContext:async()=>token&&sqlite.prepare('SELECT user_id AS userId,token_hash AS sessionTokenHash FROM d1_social_actors WHERE token_hash=?').get(token)||null};if(name==='@/lib/chat/server')return{sameOrigin:request=>request.headers.get('origin')===new URL(request.url).origin,uuid:/^[a-f0-9-]{36}$/i,privateHeaders:{'Cache-Control':'no-store'},chatActor:()=>{throw Error('Supabase used in D1 path');}};if(name==='@/lib/media/r2-binding')return{getMediaBucket:()=>mediaBucket,getHistoricalMediaBucket:()=>mediaBucket};if(name==='@/lib/media/optimize-upload')return{optimizeUploadedImage:async bytes=>bytes};if(name==='@/lib/media/storage')return{mediaStorage:()=>{throw Error('Live media used in D1 path');},r2MediaResponse:async(bucket,path)=>{const data=objects.get(bucket+'/'+path);return data?new Response(data):null;}};if(name==='@/lib/database/preview')return{getD1PreviewDatabase:()=>db};if(name==='@/lib/database/d1')return{getD1Database:()=>db};if(name==='next/server')return{NextResponse:class extends Response{static json(body,options){const response=Response.json(body,options);response.cookies={set(cookie,value){const entry=typeof cookie==='string'?{name:cookie,value}:cookie;response.headers.set('Set-Cookie',entry.name+'='+entry.value);}};return response;}}};if(name==='@supabase/supabase-js')return{createClient:()=>({from(){throw Error('Supabase used in D1 path');}})};if(name.startsWith('@/'))return load(root+'/'+name.slice(2)+'.ts');if(name.startsWith('.'))return load(path.resolve(path.dirname(file),name)+'.ts');return nativeRequire(name);},exports);return exports;}
@@ -419,8 +431,17 @@ test('D1 preview creates feed publications and reads nested replies', async () =
     assert.equal(mediaPost.status,201);
     const mediaPostId = (await mediaPost.json()).post.id;
     const media = f.sqlite.prepare('SELECT media_url FROM nook_post_media WHERE post_id=?').get(mediaPostId);
+    const key = 'nook-media/' + new URL(media.media_url, 'https://preview.invalid').searchParams.get('path');
+    const etag = '"0123456789abcdef0123456789abcdef"';
+    f.objects.get(key).httpEtag = etag;
     const served = await contentMedia.GET(f.request(media.media_url));
     assert.equal(served.status,200);
+    assert.equal(served.headers.get('etag'), etag);
+    assert.equal(served.headers.get('cache-control'), 'private, no-cache');
+    const conditional = () => contentMedia.GET(new Request(new URL(media.media_url, 'https://preview.invalid'), {
+      headers: { 'If-None-Match': etag },
+    }));
+    assert.equal((await conditional()).status, 304);
     assert.deepEqual(Buffer.from(await served.arrayBuffer()),image);
     const videoBytes = Buffer.concat([Buffer.from('0000001866747970','hex'),Buffer.alloc(8)]);
     const videoPost = await send(videoBytes,'video/mp4');
@@ -436,6 +457,7 @@ test('D1 preview creates feed publications and reads nested replies', async () =
 
     f.sqlite.prepare('UPDATE nook_posts SET moderation_hidden_at=? WHERE id=?').run(new Date().toISOString(),mediaPostId);
     assert.equal((await contentMedia.GET(f.request(media.media_url))).status,404);
+    assert.equal((await conditional()).status, 404);
     const publications = f.load(root + '/app/api/nook-posts/route.ts');
     const replies = f.load(root + '/app/api/nook-comments/route.ts');
     const result = await publications.POST(f.request('/api/nook-posts', 'POST', { body: 'Olá #literatura' }));

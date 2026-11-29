@@ -73,7 +73,7 @@ export async function GET(request: Request) {
         const historical = 'https://fwwgoyburkdybbqmvljk.supabase.co/storage/v1/object/public/' + bucket + '/';
         const encoded = historical + path.split('/').map(encodeURIComponent).join('/');
         const raw = historical + path;
-        const urls = isNew ? [relative,relative,relative] : [relative,encoded,raw];
+        const urls: [string, string, string] = isNew ? [relative, relative, relative] : [relative, encoded, raw];
         const legacy = bucket === 'stories';
         let allowed = false;
         if (bucket === 'chapter-media' || legacy) {
@@ -96,12 +96,7 @@ export async function GET(request: Request) {
           allowed = await canReadD1SocialStoryMedia(d1,hash,urls);
         }
         if (!allowed && (bucket === 'story-covers' || legacy)) {
-          const rows = await d1.prepare('SELECT id FROM stories WHERE cover_url IN (?,?,?)')
-            .bind(...urls).all<{id:string}>();
-          if (!rows.success) throw Error('Unable to look up story cover');
-          const books = d1Books(d1,safeChapterHtml);
-          const visible = await Promise.all(rows.results.map(({id})=>books.story(hash,id)));
-          allowed = visible.some(story=>story && urls.includes(String(story.cover_url)));
+          allowed = await d1Books(d1, safeChapterHtml).canReadCover(hash, urls);
         }
         if (!allowed && (bucket === 'nook-media' || legacy)) {
           const rows = await d1.prepare(`SELECT post_id,NULL AS reply_id FROM nook_post_media WHERE media_url IN (?1,?2,?3)
@@ -131,6 +126,19 @@ export async function GET(request: Request) {
         headers.set('Accept-Ranges','bytes');
         const range = request.headers.get('range');
         if (!range) {
+          if (revalidatable.has(bucket) && mime.startsWith('image/') && safeHistoricalTypes.has(mime)
+              && storageTagPattern.test(stored.httpEtag)) {
+            headers.set('Cache-Control', browserCache);
+            headers.set('ETag', stored.httpEtag);
+            const validators = request.headers.get('if-none-match')?.split(',') ?? [];
+            if (validators.some(value => {
+              const tag = value.trim().replace(/^W\//, '');
+              return tag === '*' || tag === stored.httpEtag;
+            })) {
+              await stored.body.cancel();
+              return new Response(null, { status: 304, headers });
+            }
+          }
           headers.set('Content-Length',String(stored.size));
           return new Response(stored.body,{headers});
         }

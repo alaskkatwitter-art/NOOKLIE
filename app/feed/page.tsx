@@ -25,7 +25,7 @@ import {
 } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Ellipsis, Trash2, Heart, Share2, Plus, Repeat2, Bookmark, CalendarDays, NotebookPen, Sparkles } from 'lucide-react';
+import { Ellipsis, Trash2, Heart, Share2, Plus, Repeat2, CalendarDays, Sparkles } from 'lucide-react';
 import { PostMention } from '@/components/PostMention';
 import NookPostComposer from '@/components/NookPostComposer';
 import StoryComposer from '@/components/StoryComposer';
@@ -3262,10 +3262,6 @@ export default function FeedPage() {
           <nav className="editorial-shortcuts editorial-feed-shortcuts" aria-label="Atalhos do feed">
             <EditorialShortcut href="/calendario" icon={CalendarDays}>Calendário</EditorialShortcut>
             <EditorialShortcut href="/nookview" icon={Sparkles}>Nookview</EditorialShortcut>
-            {currentUser && <>
-              <EditorialShortcut href="/respostas-salvas" icon={Bookmark}>Respostas salvas</EditorialShortcut>
-              <EditorialShortcut href="/minhas-historias" icon={NotebookPen}>Minhas histórias e planejamento</EditorialShortcut>
-            </>}
           </nav>
         </section>
         <LiteraryEventHighlight />
