@@ -1,3 +1,4 @@
+import { storyStatsColumns, type StoryStats } from './d1-story-stats';
 import type { D1Value, NooklieD1 } from './d1';
 import { d1Books } from './d1-books';
 import { safeChapterHtml } from '@/lib/security/html';
@@ -18,7 +19,7 @@ export async function d1StoryDetails(db:NooklieD1, hash:string|null, id:string, 
   if (!row) return null;
   const {title,description,cover_url}=row;
   if (summary) return {story:{id,title,description,cover_url}};
-  const [author, chapterRows, tags, likes, series] = await Promise.all([
+  const [author, chapterRows, tags, likes, series, stats] = await Promise.all([
     db.prepare('SELECT id,username,display_name,avatar_url,verified,is_official FROM profiles WHERE id=?')
       .bind(String(row.author_id)).first<{verified:number;is_official:number}>(),
     db.prepare(`SELECT c.id,c.story_id,c.chapter_number,c.entry_kind,c.title,c.body,c.published,c.publication_status,
@@ -34,6 +35,8 @@ export async function d1StoryDetails(db:NooklieD1, hash:string|null, id:string, 
     row.series_volume ? db.prepare(`SELECT id,title,series_volume FROM released_stories
       WHERE author_id=?1 AND lower(series_name)=lower(?2) AND series_volume IS NOT NULL
       ORDER BY series_volume,id`).bind(String(row.author_id),String(row.series_name)).all() : null,
+    db.prepare(`SELECT ${storyStatsColumns} FROM story_daily_engagement WHERE story_id=? AND reader_id<>?`)
+      .bind(id,String(row.author_id)).first<StoryStats>(),
   ]);
   if (!chapterRows.success || !tags.success || (series && !series.success)) throw Error('Story details unavailable');
   // Recheck after loading chapter content in case access or the release changed.
@@ -47,7 +50,7 @@ export async function d1StoryDetails(db:NooklieD1, hash:string|null, id:string, 
     fandom:row.fandom || tags.results.filter(t=>t.category_slug==='fandom').map(t=>t.name).join(', '),
     publication:storyPublication(row.release_at as string|null,chapters.some(c=>c.published)),
     series_books:series?.results ?? [],author:author ? {...author,verified:Boolean(author.verified),is_official:Boolean(author.is_official)} : null,
-    tags:tags.results,chapters,likes:likes?.likes ?? 0,liked:Boolean(likes?.liked),
+    tags:tags.results,chapters,...stats,likes:likes?.likes ?? 0,liked:Boolean(likes?.liked),
   },chapters};
 }
 

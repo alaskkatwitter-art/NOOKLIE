@@ -36,6 +36,7 @@ import EditorialShortcut from '@/components/EditorialShortcut';
 ========================================================= */
 
 type Profile = {
+  pronouns?: string | null;
   id: string;
   username: string;
   display_name: string | null;
@@ -1712,6 +1713,7 @@ function FeedPost({
                 >
                   @{post.author?.username || 'usuario'}
                 </Link>
+                {post.author?.pronouns && <p className="break-words text-xs text-white/65">{post.author.pronouns}</p>}
               </div>
 
               <div className="flex shrink-0 items-center gap-1 sm:gap-2">

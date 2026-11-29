@@ -41,6 +41,7 @@ type Story = {
   chapters_count?: number | null;
   likes_count?: number | null;
   views_count?: number | null;
+  readers_count?: number | null;
 };
 
 /* =========================================================
@@ -364,9 +365,11 @@ function StoryCard({
 
               {story.views_count != null && (
                 <span>
-                  {story.views_count} leituras
+                  {story.views_count} visitas
                 </span>
               )}
+
+              {story.readers_count != null && <span>{story.readers_count} leitores</span>}
 
               {story.updated_at && (
                 <span>
@@ -556,6 +559,7 @@ export default function MinhasHistoriasPage() {
                 likes_count:
                   story.likes_count ??
                   null,
+                readers_count: story.readers_count ?? null,
                 views_count:
                   story.views_count ??
                   null,

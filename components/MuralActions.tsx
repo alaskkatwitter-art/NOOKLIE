@@ -1,20 +1,33 @@
 "use client";
 
 import { NooklieCloud } from "@/components/NooklieCloud";
+import RepostActions from '@/components/RepostActions';
+import { contentMediaUrl } from '@/lib/security/content-media';
+import { PostMentions } from '@/components/PostMention';
 import AccountBadge from '@/components/AccountBadge';
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MessageCircle, Send } from "lucide-react";
 type Comment = {
   id: string;
   content: string;
+  parent_id?: string | null;
+  image_url?: string | null;
   author?: { username: string; display_name: string | null; verified?: boolean; is_official?: boolean } | null;
 };
-export default function MuralActions({ postId }: { postId: string }) {
+export default function MuralActions({ postId, visitor = false, initiallyOpen = false }: {
+  postId: string;
+  visitor?: boolean;
+  initiallyOpen?: boolean;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [parent, setParent] = useState<Comment | null>(null);
+  const endpoint = visitor ? '/api/profile/mural/replies' : '/api/nook-posts/comments';
+  const key = visitor ? 'message_id' : 'post_id';
   const actions = useRef<HTMLDivElement>(null);
   const [liked, setLiked] = useState(false),
     [likes, setLikes] = useState(0),
     [count, setCount] = useState(0),
-    [open, setOpen] = useState(false),
+    [open, setOpen] = useState(initiallyOpen),
     [comments, setComments] = useState<Comment[]>([]),
     [text, setText] = useState(""),
     [busy, setBusy] = useState(false),
@@ -31,15 +44,28 @@ export default function MuralActions({ postId }: { postId: string }) {
       setCount(d.comments_count);
     }
   }, [postId]);
-  const loadComments = useCallback(async () => {
+  const loadComments = useCallback(async (signal?: AbortSignal) => {
     const r = await fetch(
-      "/api/nook-posts/comments?post_id=" + encodeURIComponent(postId),
-      { cache: "no-store" },
+      endpoint + '?' + key + '=' + encodeURIComponent(postId),
+      { cache: 'no-store', signal },
     );
     if (!r.ok) throw Error("Não foi possível carregar os comentários.");
-    setComments((await r.json()).comments || []);
-  }, [postId]);
+    const data = await r.json();
+    if (!signal?.aborted) setComments(data.comments || []);
+  }, [endpoint, key, postId]);
   useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    void loadComments(controller.signal).catch(error => {
+      if (!controller.signal.aborted) setError(error.message);
+    });
+    return () => controller.abort();
+  }, [loadComments, open]);
+  useEffect(() => {
+    if (initiallyOpen) actions.current?.scrollIntoView({ block: 'center' });
+  }, [initiallyOpen]);
+  useEffect(() => {
+    if (visitor) return;
     const node = actions.current;
     if (!node || typeof IntersectionObserver === 'undefined') {
       void summary().catch(() => {});
@@ -52,11 +78,12 @@ export default function MuralActions({ postId }: { postId: string }) {
     }, { rootMargin: '160px 0px' });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [summary]);
+  }, [summary, visitor]);
+  const authors = new Map(comments.map(comment => [comment.id, comment.author?.username]));
   return (
     <div ref={actions} className="mt-4 border-t border-white/5 pt-2">
-      <div className="flex gap-4">
-        <button
+      <div className="flex flex-wrap items-center gap-4">
+        {!visitor && <button
           type="button"
           className="social-action"
           aria-label="Curtir publicação"
@@ -87,47 +114,59 @@ export default function MuralActions({ postId }: { postId: string }) {
         >
           <NooklieCloud size={20} fill={liked ? "currentColor" : "none"} />
           {likes}
-        </button>
+        </button>}
         <button
           type="button"
           className="social-action"
-          aria-label="Comentários da publicação"
+          aria-label={visitor ? 'Respostas da mensagem' : 'Comentários da publicação'}
           aria-expanded={open}
           onClick={() => {
+            setError('');
             setOpen(!open);
-            if (!open) void loadComments().catch((e) => setError(e.message));
           }}
         >
           <MessageCircle size={19} />
-          {count}
+          {visitor ? 'Responder' : count}
         </button>
+        {!visitor && <RepostActions postId={postId} />}
       </div>
       {open && (
         <div className="space-y-3 mt-3">
           {comments.map((c) => (
-            <article key={c.id} className="rounded-xl bg-white/5 px-3 py-2">
+            <article key={c.id} className={c.parent_id && authors.has(c.parent_id)
+              ? 'ml-4 rounded-xl border-l border-pink-200/30 bg-white/5 px-3 py-2' : 'rounded-xl bg-white/5 px-3 py-2'}>
               <p className="text-[11px] text-pink-200/70">
                 @{c.author?.username || "leitor"}<AccountBadge account={c.author} />
+                {c.parent_id && authors.get(c.parent_id) && <span className="ml-2 text-white/60">em resposta a @{authors.get(c.parent_id)}</span>}
               </p>
               <p className="text-sm whitespace-pre-wrap break-words mt-1">
-                {c.content}
+                <PostMentions text={c.content} />
               </p>
+              {c.image_url && <img src={contentMediaUrl(c.image_url, 'feed')} loading="lazy" alt="Imagem do comentário" className="mt-2 max-h-48 rounded-lg object-contain" />}
+              <button type="button" className="min-h-9 text-xs font-semibold text-pink-200 hover:underline"
+                onClick={() => { setParent(c); input.current?.focus(); }}>Responder</button>
             </article>
           ))}
+          {parent && <div className="flex flex-wrap items-center gap-2 text-xs text-white/70">
+            <span role="status">Respondendo a @{parent.author?.username || 'leitor'}</span>
+            <button type="button" className="min-h-8 text-pink-200 underline"
+              onClick={() => { setParent(null); input.current?.focus(); }}>Cancelar resposta</button>
+          </div>}
           <form
             className="flex gap-2"
             onSubmit={async (e) => {
               e.preventDefault();
+              if (busy || !text.trim()) return;
               setBusy(true);
               setError("");
               try {
-                const r = await fetch("/api/nook-posts/comments", {
+                const r = await fetch(endpoint, {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({
-                    post_id: postId,
+                    [key]: postId,
                     content: text,
-                    parent_id: null,
+                    parent_id: parent?.id ?? null,
                   }),
                 });
                 if (!r.ok)
@@ -137,7 +176,8 @@ export default function MuralActions({ postId }: { postId: string }) {
                       : "Não foi possível comentar.",
                   );
                 setText("");
-                await Promise.all([loadComments(), summary()]);
+                setParent(null);
+                await Promise.all([loadComments(), visitor ? undefined : summary()]);
               } catch (e) {
                 setError((e as Error).message);
               } finally {
@@ -146,21 +186,23 @@ export default function MuralActions({ postId }: { postId: string }) {
             }}
           >
             <label className="sr-only" htmlFor={"comment-" + postId}>
-              Seu comentário
+              {visitor || parent ? 'Sua resposta' : 'Seu comentário'}
             </label>
             <input
               id={"comment-" + postId}
-              className="nook-input"
+              ref={input}
+              className="nook-input min-w-0 flex-1"
+              disabled={busy}
               value={text}
               onChange={(e) => setText(e.target.value)}
               maxLength={2000}
               required
-              placeholder="Escreva um comentário…"
+              placeholder={visitor || parent ? 'Escreva uma resposta…' : 'Escreva um comentário…'}
             />
             <button
               className="shell-icon"
               disabled={busy || !text.trim()}
-              aria-label="Enviar comentário"
+              aria-label={visitor || parent ? 'Enviar resposta' : 'Enviar comentário'}
             >
               <Send size={18} />
             </button>

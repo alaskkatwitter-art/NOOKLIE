@@ -4,6 +4,8 @@
 import { NooklieCloud } from "@/components/NooklieCloud";
 import { SetVideoAutoplay } from '@/components/VideoAutoplayPreference';
 import UiThemeControl from '@/components/UiThemeControl';
+import UsernameChange from '@/components/UsernameChange';
+import AccountDeletion from '@/components/AccountDeletion';
 import AccountBadge from '@/components/AccountBadge';
 import BrowserNotifications from '@/components/BrowserNotifications';
 import {contentMediaUrl} from '@/lib/security/content-media';
@@ -345,6 +347,8 @@ export default function ConfiguracoesPage() {
                     <p className="mt-1 text-sm text-white/40">
                       @{profile?.username}
                     </p>
+                    {profile && !profile.is_official && <UsernameChange username={profile.username}
+                      onChange={username => setProfile(current => current && { ...current, username })} />}
 
                     {profile?.bio && (
                       <p className="mt-3 max-w-xl text-sm leading-6 text-white/50">
@@ -354,7 +358,7 @@ export default function ConfiguracoesPage() {
                   </div>
 
                   <Link
-                    href="/perfil"
+                    href="/configuracoes/perfil"
                     className="sm:ml-auto"
                   >
                     <span className="flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-bold text-white/65 transition hover:bg-white/10 hover:text-white">
@@ -523,6 +527,7 @@ export default function ConfiguracoesPage() {
                 </button>
               </div>
             </section>
+            <AccountDeletion />
           </div>
         </section>
       </div>

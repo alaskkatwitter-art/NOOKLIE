@@ -13,10 +13,14 @@ type Person = {
 export default function ProfileStats({
   profileId,
   stories,
+  posts,
+  onViewPosts,
   counts: providedCounts,
 }: {
   profileId: string;
   stories: number;
+  posts?: number;
+  onViewPosts?: () => void;
   counts?: { followers_count: number; following_count: number };
 }) {
   const [counts, setCounts] = useState({
@@ -71,7 +75,7 @@ export default function ProfileStats({
   }
   return (
     <>
-      <div className="profile-stat-strip" aria-label="Histórias e conexões">
+      <div className={posts === undefined ? 'profile-stat-strip' : 'profile-stat-strip profile-stat-strip-with-posts'} aria-label="Atividade e conexões" >
         <div>
           <strong>{stories}</strong>
           <span>Obras</span>
@@ -84,6 +88,7 @@ export default function ProfileStats({
           <strong>{visibleCounts.following_count}</strong>
           <span>Seguindo</span>
         </button>
+        {posts !== undefined && <button type="button" onClick={onViewPosts}><strong>{posts}</strong><span>Posts</span></button>}
       </div>
       <dialog
         ref={dialog}

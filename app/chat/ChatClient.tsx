@@ -1,4 +1,5 @@
 "use client";
+import { chatGroupLimit } from '@/lib/chat/group-limit';
 import MemberPicker, {type Person} from '@/components/MemberPicker';
 import GroupPhoto from '@/components/GroupPhoto';
 import GroupInvites from "@/components/GroupInvites";
@@ -559,7 +560,7 @@ export default function ChatClient() {
             <button
               type="button"
               className="shell-icon"
-              aria-label="Criar grupo de até 15 pessoas"
+              aria-label={`Criar grupo de até ${chatGroupLimit} pessoas`}
               onClick={() => group.current?.showModal()}
             >
               <Plus size={23} />
@@ -1186,7 +1187,7 @@ export default function ChatClient() {
           </div>
           <details className="chat-group-people"><summary><Users size={22}/>Participantes ({members.filter(m => m.status === 'accepted').length})<ChevronRight size={20}/></summary><div>{members.map(m => <Link key={m.profile_id} href={'/perfil/' + encodeURIComponent(m.profile?.username || '')} onClick={() => groupInfo.current?.close()}><Avatar peer={m.profile}/><span>{m.profile?.display_name || m.profile?.username}<AccountBadge account={m.profile}/><small>@{m.profile?.username}{m.status === 'pending' ? ' · convidado' : ''}</small></span></Link>)}</div></details>
           {thread.initiator_id === me && thread.status === 'accepted' && !thread.blocked && <div className="chat-group-manage" key={thread.id}>
-            <GroupInvites threadId={thread.id} remaining={15-members.length} onInvited={() => void refresh()}/>
+            <GroupInvites threadId={thread.id} remaining={chatGroupLimit-members.length} onInvited={() => void refresh()}/>
             <details><summary><Pencil size={20}/>Foto do grupo<ChevronRight size={20}/></summary><GroupPhoto threadId={thread.id} hasPhoto={!!thread.avatar_path} onSaved={() => void refresh()}/></details>
           </div>}
           <button type="button" className="chat-group-leave" disabled={busy} onClick={() => {groupInfo.current?.close(); void action('leave');}}>Sair do grupo</button>
@@ -1235,7 +1236,7 @@ export default function ChatClient() {
             </button>
           </div>
           <p className="nook-muted">
-            Até 15 pessoas, contando você. Cada pessoa recebe um convite e
+            Até {chatGroupLimit} pessoas, contando você. Cada pessoa recebe um convite e
             decide se quer entrar.
           </p>
           <label className="nook-field">

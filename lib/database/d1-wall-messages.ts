@@ -74,3 +74,51 @@ export async function removeWallMessage(db: NooklieD1, hash: string, id: string)
     AND (SELECT profile_id FROM d1_social_actors WHERE token_hash=?1) IN (profile_id,author_id)
     RETURNING id`).bind(hash, id).first<{ id: string }>();
 }
+
+const threadContext = `WITH viewer AS (
+  SELECT (SELECT profile_id FROM d1_social_actors WHERE token_hash=?1) AS id
+), message AS (
+  SELECT m.* FROM profile_wall_messages m CROSS JOIN viewer v
+  JOIN profiles wall ON wall.id=m.profile_id JOIN auth_accounts w ON w.id=wall.user_id
+  JOIN profiles author ON author.id=m.author_id JOIN auth_accounts a ON a.id=author.user_id
+  WHERE m.id=?2 AND wall.moderation_hidden_at IS NULL AND w.account_status='active'
+    AND author.moderation_hidden_at IS NULL AND a.account_status='active'
+    AND (wall.is_private=0 OR wall.id=v.id OR EXISTS (
+      SELECT 1 FROM follows WHERE follower_id=v.id AND following_id=wall.id))
+    AND (author.is_private=0 OR v.id IN (m.profile_id,m.author_id) OR EXISTS (
+      SELECT 1 FROM follows WHERE follower_id=v.id AND following_id=author.id))
+    AND ${blocked('wall.id', 'v.id')}
+    AND ${blocked('author.id', 'v.id')}
+    AND ${blocked('author.id', 'wall.id')}
+), visible_replies AS (
+  SELECT r.id,r.parent_id,r.body AS content,r.created_at,p.username,p.display_name,p.verified,p.is_official
+  FROM profile_wall_replies r JOIN message m ON m.id=r.message_id
+  JOIN profiles p ON p.id=r.author_id JOIN auth_accounts a ON a.id=p.user_id CROSS JOIN viewer v
+  WHERE p.moderation_hidden_at IS NULL AND a.account_status='active'
+    AND (p.is_private=0 OR v.id IN (r.author_id,m.profile_id) OR EXISTS (
+      SELECT 1 FROM follows WHERE follower_id=v.id AND following_id=r.author_id))
+    AND ${blocked('p.id', 'v.id')}
+    AND ${blocked('p.id', 'm.profile_id')}
+    AND ${blocked('p.id', 'm.author_id')}
+)`;
+
+export async function readWallReplies(db: NooklieD1, hash: string | null, messageId: string) {
+  const row = await db.prepare(`${threadContext}
+    SELECT (SELECT json_group_array(json_object('id',r.id,'parent_id',r.parent_id,'content',r.content,
+      'author',json_object('username',r.username,'display_name',r.display_name,
+        'verified',json(CASE WHEN r.verified THEN 'true' ELSE 'false' END),
+        'is_official',json(CASE WHEN r.is_official THEN 'true' ELSE 'false' END))))
+      FROM (SELECT * FROM visible_replies ORDER BY created_at,id LIMIT 300) r) AS comments
+    FROM message`).bind(hash,messageId).first<{comments:string}>();
+  return row ? JSON.parse(row.comments) : null;
+}
+
+export async function createWallReply(db: NooklieD1, hash: string, messageId: string,
+  id: string, content: string, parentId: string | null) {
+  return db.prepare(`${threadContext}
+    INSERT INTO profile_wall_replies(id,message_id,author_id,body,parent_id)
+    SELECT ?3,m.id,v.profile_id,?4,?5 FROM message m JOIN d1_social_actors v ON v.token_hash=?1
+    WHERE NOT EXISTS (SELECT 1 FROM d1_active_reprimand_restrictions r WHERE r.target_user_id=v.user_id)
+      AND (?5 IS NULL OR EXISTS (SELECT 1 FROM visible_replies WHERE id=?5))
+    RETURNING id`).bind(hash,messageId,id,content,parentId).first<{id:string}>();
+}

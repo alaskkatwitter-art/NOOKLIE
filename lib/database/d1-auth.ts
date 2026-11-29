@@ -24,9 +24,10 @@ export function d1Auth(db: NooklieD1) {
       if (officialHash !== null) requireHash(officialHash);
       const account = db.prepare(`INSERT INTO auth_accounts (id, username, password_hash, recovery_key_hash)
         SELECT ?1, ?2, ?3, ?4
-        WHERE (?2 <> 'nooklie' AND ?5 IS NULL) OR (?2 = 'nooklie' AND EXISTS (
+        WHERE NOT EXISTS (SELECT 1 FROM profile_username_aliases WHERE username=?2)
+        AND ((?2 <> 'nooklie' AND ?5 IS NULL) OR (?2 = 'nooklie' AND EXISTS (
           SELECT 1 FROM official_signup_tokens WHERE singleton = 1 AND used_at IS NULL AND token_hash = ?5
-        ))
+        )))
         ON CONFLICT(username) DO NOTHING`).bind(id, username, passwordHash, recoveryHash, officialHash);
       const profile = db.prepare(`INSERT INTO profiles (id, user_id, username, is_official)
         SELECT id, id, username, username = 'nooklie' FROM auth_accounts WHERE id = ?`).bind(id);
@@ -42,6 +43,7 @@ export function d1Auth(db: NooklieD1) {
         statements.push(db.prepare(`INSERT INTO author_invite_registrations(reader_user_id,author_id)
           SELECT reader.id,author.id FROM auth_accounts reader
           JOIN profiles author ON author.username=?2
+            OR author.id=(SELECT profile_id FROM profile_username_aliases WHERE username=?2)
           JOIN auth_accounts owner ON owner.id=author.user_id
           WHERE reader.id=?1 AND owner.id<>reader.id AND owner.account_status='active'
             AND author.moderation_hidden_at IS NULL AND author.is_private=0

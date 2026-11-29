@@ -1,3 +1,4 @@
+import { storyStatsColumns, type StoryStats } from '@/lib/database/d1-story-stats';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { getAuthenticatedUserContext } from '@/lib/auth/session';
 import { storyPublication } from '@/lib/stories/publication';
@@ -22,13 +23,16 @@ export async function GET() {
         s.updated_at,s.rating,s.fandom,s.release_at,s.status AS editorial_status,
         EXISTS(SELECT 1 FROM chapters c WHERE c.story_id=s.id AND c.published=1) AS published,
         (SELECT count(*) FROM chapters c WHERE c.story_id=s.id) AS chapters_count,
-        (SELECT count(*) FROM story_likes l WHERE l.story_id=s.id) AS likes_count
+        (SELECT count(*) FROM story_likes l WHERE l.story_id=s.id) AS likes_count,
+        (SELECT json_object('views_count',views_count,'readers_count',readers_count)
+          FROM (SELECT ${storyStatsColumns} FROM story_daily_engagement WHERE story_id=s.id AND reader_id<>s.author_id))
+          AS engagement
         FROM stories s JOIN d1_social_actors a ON a.profile_id=s.author_id
         WHERE a.token_hash=? ORDER BY s.updated_at DESC,s.id`).bind(user.sessionTokenHash)
-        .all<{release_at:string|null;published:number}>();
+        .all<{release_at:string|null;published:number;engagement:string}>();
       if (!result.success) throw Error('Unable to load stories');
-      return NextResponse.json({stories:result.results.map(({release_at,published,...row})=>({
-        ...row,status:storyPublication(release_at,Boolean(published)),views_count:0,genre:null,
+      return NextResponse.json({stories:result.results.map(({release_at,published,engagement,...row})=>({
+        ...row,status:storyPublication(release_at,Boolean(published)),...(JSON.parse(engagement) as StoryStats),genre:null,
       }))},{headers});
     }
     /* =====================================================

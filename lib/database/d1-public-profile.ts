@@ -3,7 +3,7 @@ import { readWallMessages } from './d1-wall-messages';
 import { parseProfileTheme } from '@/lib/profile/themes';
 import { readingListImageUrl } from '@/lib/reading-lists/image';
 
-const profileColumns = `p.id,p.username,p.display_name,p.bio,p.avatar_url,p.cover_url,p.header_layout,
+const profileColumns = `p.id,p.username,p.display_name,p.bio,p.pronouns,p.avatar_url,p.cover_url,p.header_layout,
   p.avatar_position,p.is_private,p.verified,p.is_official`;
 const storyJson = `json_object('id',s.id,'title',s.title,'description',s.description,'cover_url',s.cover_url,
   'status',s.status,'rating',s.rating,'created_at',s.created_at,'updated_at',s.updated_at)`;
@@ -21,7 +21,8 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
         AND NOT EXISTS(SELECT 1 FROM chat_blocks b WHERE (b.blocker_id=v.id AND b.blocked_id=p.id)
           OR (b.blocker_id=p.id AND b.blocked_id=v.id)) AS allowed
     FROM profiles p JOIN auth_accounts a ON a.id=p.user_id CROSS JOIN v
-    WHERE p.username=?2 AND p.moderation_hidden_at IS NULL AND a.account_status='active'`)
+    WHERE (p.username=?2 OR p.id=(SELECT profile_id FROM profile_username_aliases WHERE username=?2))
+      AND p.moderation_hidden_at IS NULL AND a.account_status='active'`)
     .bind(hash,username).first<Record<string,unknown> & {
       id:string;user_id:string;viewer:string|null;allowed:number|null;verified:number;is_official:number;is_private:number;
       spotify_link:string|null;avatar_animation:string|null;cover_animation:string|null;pinned_story_id:string|null;moderation_hidden_at:null;
