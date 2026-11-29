@@ -108,6 +108,18 @@
   --theme-pattern: url('/temas/cosmos-padrao.svg');
 }
 
+:root[data-ui-preset="minha-lua"] {
+  --ui-bg: #0d1236;
+  --ui-surface: #171e52;
+  --ui-text: #f3ecdc;
+  --theme-accent: #f2dca0;
+  --theme-secondary: #7f8fd6;
+  --ui-accent: var(--theme-accent);
+  --ui-accent-text: #000000;
+  --theme-pattern: url('/temas/minha-lua-textura.svg');
+  --theme-pattern-size: 512px;
+}
+
 :root[data-ui-preset="tirinhas-de-domingo"] {
   --ui-bg: #fff8e1;
   --ui-surface: #ffffff;
@@ -147,7 +159,7 @@
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  background: var(--theme-pattern) 0 0 / 48px 48px repeat;
+  background: var(--theme-pattern) 0 0 / var(--theme-pattern-size, 48px) repeat;
   mask-image: linear-gradient(to left, black, transparent 80%);
   opacity: .24;
   pointer-events: none;
