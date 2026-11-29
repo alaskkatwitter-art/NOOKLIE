@@ -83,7 +83,7 @@ test('The cron signs a generic encrypted push and removes the completed job', as
   assert.equal(delivery.mock.callCount(), 1);
   const [url, options] = delivery.mock.calls[0].arguments;
   assert.equal(url.href, endpoint);
-  assert.equal(options.redirect, 'error');
+  assert.equal(options.redirect, 'manual');
   assert.equal(options.headers['Content-Encoding'], 'aes128gcm');
 
   const [, jwt, key] = options.headers.Authorization.match(/^vapid t=([^,]+), k=(.+)$/);
