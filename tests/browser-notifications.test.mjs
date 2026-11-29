@@ -3,6 +3,7 @@ import { createDecipheriv, createECDH, generateKeyPairSync, hkdfSync, verify } f
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { deliverBrowserPush } from '../lib/notifications/d1-browser-push.mjs';
 import { pushEndpoint, readVapidKey } from '../lib/notifications/web-push.mjs';
 
@@ -52,6 +53,8 @@ test('Only opted-in current sessions queue alerts, coalesce unread events and re
     notify('a');
     assert.equal(count(), 1);
     assert.equal(sqlite.prepare('SELECT revision FROM browser_push_queue').get().revision, 1);
+    assert.equal(sqlite.prepare(`SELECT n.user_id FROM browser_push_queue q
+      JOIN user_notifications n ON n.id=q.notification_id`).get().user_id, 'a');
     sqlite.exec("DELETE FROM auth_sessions WHERE id='s'");
     assert.equal(count(), 0);
     assert.equal(sqlite.prepare('SELECT count(*) AS count FROM browser_push_subscriptions').get().count, 0);
@@ -60,7 +63,7 @@ test('Only opted-in current sessions queue alerts, coalesce unread events and re
   }
 });
 
-test('The cron signs a generic encrypted push and removes the completed job', async (t) => {
+test('The cron encrypts the newest follow preview and removes the completed job', async (t) => {
   const { sqlite, db, notify, subscribe } = fixture();
   t.after(() => sqlite.close());
   const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
@@ -69,10 +72,11 @@ test('The cron signs a generic encrypted push and removes the completed job', as
   const receiverPublic = receiver.generateKeys();
   const auth = Buffer.alloc(16, 7);
   subscribe(receiverPublic.toString('base64url'), auth.toString('base64url'));
+  notify('a');
   sqlite.exec(`INSERT INTO profiles(id,user_id,username) VALUES ('alice-profile','a','alice'),('bob-profile','b','bob');
     INSERT INTO follow_requests(requester_id,target_id) VALUES ('bob-profile','alice-profile')
     ON CONFLICT DO NOTHING;`);
-  const alerts = sqlite.prepare('SELECT user_id,notification_type,href FROM user_notifications').all();
+  const alerts = sqlite.prepare("SELECT user_id,notification_type,href FROM user_notifications WHERE notification_type='follows'").all();
   assert.equal(alerts.length, 1);
   assert.equal(alerts[0].user_id, 'a');
   assert.equal(alerts[0].notification_type, 'follows');
@@ -102,7 +106,12 @@ test('The cron signs a generic encrypted push and removes the completed job', as
   const nonce = hkdfSync('sha256', material, salt, 'Content-Encoding: nonce\0', 12);
   const decipher = createDecipheriv('aes-128-gcm', cipherKey, nonce);
   decipher.setAuthTag(ciphertext.subarray(-16));
-  assert.deepEqual(Buffer.concat([decipher.update(ciphertext.subarray(0, -16)), decipher.final()]), Buffer.from([123, 125, 2]));
+  const plaintext = Buffer.concat([decipher.update(ciphertext.subarray(0, -16)), decipher.final()]);
+  assert.equal(plaintext.at(-1), 2);
+  assert.deepEqual(JSON.parse(plaintext.subarray(0, -1)), {
+    title: 'Novo seguidor',
+    body: 'bob começou a seguir você.',
+  });
   assert.equal(sqlite.prepare('SELECT count(*) AS count FROM browser_push_queue').get().count, 0);
 });
 
@@ -112,4 +121,27 @@ test('Push endpoints are restricted to HTTPS browser providers', () => {
     assert.equal(pushEndpoint(url), null);
   }
   assert.equal(pushEndpoint(endpoint)?.href, endpoint);
+});
+
+test('The service worker shows the notification details and the Nooklie cloud', async () => {
+  const script = readFileSync(new URL('../public/nooklie-push.js', import.meta.url), 'utf8');
+  const events = new Map();
+  const shown = [];
+  runInNewContext(script, { self: {
+    addEventListener: (type, listener) => events.set(type, listener),
+    registration: { async showNotification(title, options) { shown.push({ title, ...options }); } },
+  } });
+  async function push(json) {
+    let display;
+    events.get('push')({ data: { json }, waitUntil: promise => { display = promise; } });
+    await display;
+  }
+  await push(() => ({ title: 'Novo seguidor', body: 'bob começou a seguir você.' }));
+  await push(() => { throw new SyntaxError('Invalid payload'); });
+  assert.equal(shown[0].title, 'Nooklie · Novo seguidor');
+  assert.equal(shown[0].body, 'bob começou a seguir você.');
+  assert.equal(shown[0].badge, '/nooklie-push-cloud.png');
+  assert.equal(shown[0].icon, shown[0].badge);
+  assert.equal(shown[1].title, 'Nooklie');
+  assert.equal(shown[1].body, 'Você tem novidades na sua central de notificações.');
 });
