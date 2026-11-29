@@ -1,6 +1,6 @@
 // Synthetic ciphertext envelopes test SQL authorization only. A separate test
 // exercises the real AES-GCM codec with a temporary test key.
-export async function verifyD1Chat(db,factory){
+export async function verifyD1Chat(db,factory,groupLimit=15){
  const chat=factory(db,2),tokens={alice:'a'.repeat(64),bob:'b'.repeat(64),carol:'c'.repeat(64),outsider:'d'.repeat(64)},checks=[];
  const cipher='v2:'+'A'.repeat(40),edited='v2:'+'B'.repeat(40);
  const run=(sql,...params)=>db.prepare(sql).bind(...params).run(),one=(sql,...params)=>db.prepare(sql).bind(...params).first();
@@ -86,14 +86,14 @@ export async function verifyD1Chat(db,factory){
   await fails(()=>chat.createGroup(tokens.alice,'c7_bad_group','Bad',['c7p_bob','c7p_bob']),'duplicate group participants rejected atomically');
   await chat.createGroup(tokens.alice,'c7_full_group','Full',['c7p_bob']);
   const extraSeed=[];
-  for(let i=0;i<14;i++){
+  for(let i=0;i<groupLimit-1;i++){
    extraSeed.push(db.prepare('INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,?,?,?)').bind('c7_extra_'+i,'c7_extra_'+i,'password','extra-key-'+i));
    extraSeed.push(db.prepare('INSERT INTO profiles(id,user_id,username) VALUES(?,?,?)').bind('c7p_extra_'+i,'c7_extra_'+i,'c7_extra_'+i));
-   if(i<13)extraSeed.push(db.prepare("INSERT INTO chat_group_members(thread_id,profile_id,status) VALUES('c7_full_group',?,'pending')").bind('c7p_extra_'+i));
+   if(i<groupLimit-2)extraSeed.push(db.prepare("INSERT INTO chat_group_members(thread_id,profile_id,status) VALUES('c7_full_group',?,'pending')").bind('c7p_extra_'+i));
   }
   await db.batch(extraSeed);
-  await fails(()=>chat.invite(tokens.alice,'c7_full_group','c7p_extra_13'),'group capacity includes pending invitations and caps at fifteen');
-  check((await one("SELECT count(*) n FROM chat_group_members WHERE thread_id='c7_full_group'")).n===15,'failed capacity overflow preserves group membership');
+  await fails(()=>chat.invite(tokens.alice,'c7_full_group','c7p_extra_'+(groupLimit-2)),'group capacity includes pending invitations and enforces the configured limit');
+  check((await one("SELECT count(*) n FROM chat_group_members WHERE thread_id='c7_full_group'")).n===groupLimit,'failed capacity overflow preserves group membership');
   await run("UPDATE chat_messages SET created_at=strftime('%Y-%m-%dT%H:%M:%fZ','now','-3 minutes') WHERE sender_id='c7p_alice'");
   await run("WITH RECURSIVE n(x) AS(VALUES(1) UNION ALL SELECT x+1 FROM n WHERE x<30) INSERT INTO chat_messages(id,thread_id,sender_id,body_cipher,cipher_version) SELECT 'c7_rate_'||x,'c7_other_direct','c7p_alice',?,2 FROM n",cipher);
   check(await chat.send(tokens.alice,'c7_rate_overflow','c7_other_direct',cipher)===null,'message rate limit enforced in atomic insert');
@@ -106,7 +106,7 @@ export async function verifyD1Chat(db,factory){
    db.prepare("DELETE FROM chat_threads WHERE id IN('c7_direct','c7_other_direct','c7_group','c7_full_group')"),
    db.prepare("DELETE FROM platform_admins WHERE user_id='c7_outsider'")];
   for(const name of Object.keys(tokens)){cleanup.push(db.prepare('DELETE FROM profiles WHERE id=?').bind('c7p_'+name),db.prepare('DELETE FROM auth_accounts WHERE id=?').bind('c7_'+name));}
-  for(let i=0;i<14;i++){cleanup.push(db.prepare('DELETE FROM profiles WHERE id=?').bind('c7p_extra_'+i),db.prepare('DELETE FROM auth_accounts WHERE id=?').bind('c7_extra_'+i));}
+  for(let i=0;i<groupLimit-1;i++){cleanup.push(db.prepare('DELETE FROM profiles WHERE id=?').bind('c7p_extra_'+i),db.prepare('DELETE FROM auth_accounts WHERE id=?').bind('c7_extra_'+i));}
   await db.batch(cleanup);
  }
 }

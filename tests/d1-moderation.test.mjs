@@ -15,5 +15,5 @@ test('D1 administrative decisions, scoped moderation and permanent audit',async(
  const result=await verifyD1Moderation(db,d1Moderation);assert.ok(result.passed>=35);assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(),[]);
 }finally{sqlite.close();}});
 test('D1 administrative schema preserves encrypted chat scenarios',async()=>{const{sqlite,db}=fixture();try{
- assert.equal((await verifyD1Chat(db,d1Chat)).passed,48);assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(),[]);
+ assert.equal((await verifyD1Chat(db,d1Chat,30)).passed,48);assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(),[]);
 }finally{sqlite.close();}});
