@@ -9,8 +9,10 @@ test('profile GIF limits distinguish avatars from covers and reject malformed da
   assert.equal(validateProfileGif(frames, 'cover'), null);
   assert.match(validateProfileGif(frames.subarray(0, -1), 'avatar'), /inválido/);
   assert.match(validateProfileGif(Buffer.from('<script>alert(1)</script>'), 'cover'), /inválido/);
-  assert.match(validateProfileGif(Buffer.alloc(profileGifLimits.avatar.bytes + 1), 'avatar'), /500 KB/);
-  assert.match(validateProfileGif(Buffer.alloc(profileGifLimits.cover.bytes + 1), 'cover'), /2 MB/);
+  assert.equal(profileGifLimits.avatar.bytes, 2_000_000);
+  assert.equal(profileGifLimits.cover.bytes, 3_500_000);
+  assert.match(validateProfileGif(Buffer.alloc(profileGifLimits.avatar.bytes + 1), 'avatar'), /2 MB/);
+  assert.match(validateProfileGif(Buffer.alloc(profileGifLimits.cover.bytes + 1), 'cover'), /3,5 MB/);
   const largeCanvas = Buffer.from(frames);
   largeCanvas.writeUInt16LE(513, 6);
   assert.match(validateProfileGif(largeCanvas, 'avatar'), /resolução/);

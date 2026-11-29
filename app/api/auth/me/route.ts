@@ -39,9 +39,9 @@ export async function GET(request: Request) {
       const headers = { 'Cache-Control': 'no-store, private', Vary: 'Cookie' };
       const session = await d1Auth(db).session(tokenHash);
       if (!session) return NextResponse.json({ authenticated: false, user: null }, { status: 401, headers });
-      const summaryFields = 'id, username, display_name, avatar_url, display_verified AS verified, is_official, video_autoplay';
+      const summaryFields = 'id, username, display_name, avatar_url, avatar_animation, display_verified AS verified, is_official, video_autoplay';
       const fields = summary ? summaryFields : `${summaryFields}, bio, pronouns, cover_url, theme_color, is_private,
-        header_layout, avatar_position, avatar_animation, cover_animation, spotify_link`;
+        header_layout, avatar_position, cover_animation, spotify_link`;
       const profile = await db.prepare(`SELECT ${fields} FROM d1_profiles_with_badges WHERE user_id = ?`)
         .bind(session.user_id).first<Record<string, unknown>>();
       if (!profile) return NextResponse.json({ authenticated: false, user: null }, { status: 401, headers });
@@ -49,11 +49,11 @@ export async function GET(request: Request) {
       for (const field of ['verified', 'is_official', 'video_autoplay', 'is_private']) {
         if (field in profile) profile[field] = Boolean(profile[field]);
       }
+      for (const field of ['avatar_animation', 'cover_animation']) {
+        const value = profile[field];
+        if (typeof value === 'string') profile[field] = JSON.parse(value);
+      }
       if (!summary) {
-        for (const field of ['avatar_animation', 'cover_animation']) {
-          const value = profile[field];
-          if (typeof value === 'string') profile[field] = JSON.parse(value);
-        }
         const [root, badges] = await Promise.all([
           db.prepare('SELECT 1 FROM platform_admins WHERE user_id = ?').bind(session.user_id).first(),
           db.prepare(`SELECT coalesce(nullif(r.badge_title, ''), r.name) AS title,
@@ -125,7 +125,7 @@ export async function GET(request: Request) {
     const fields = 'id, username, display_name, bio, avatar_url, cover_url, theme_color, is_private, verified, is_official, header_layout, avatar_position, video_autoplay';
     const profiles = supabase.from('profiles');
     const selection = summary
-      ? profiles.select(fields)
+      ? profiles.select(`${fields}, avatar_animation`)
       : profiles.select(`${fields}, avatar_animation, cover_animation, spotify_link`);
     const { data: profile, error: profileError } = await selection.eq('user_id', session.user_id).maybeSingle();
 
@@ -155,10 +155,10 @@ export async function GET(request: Request) {
     }
 
     if (summary) {
-      const { id, username, display_name, avatar_url, verified, is_official, video_autoplay } = profile;
+      const { id, username, display_name, avatar_url, avatar_animation, verified, is_official, video_autoplay } = profile;
       return NextResponse.json({
         authenticated: true,
-        user: { id, username, display_name, avatar_url, verified, is_official, video_autoplay },
+        user: { id, username, display_name, avatar_url, avatar_animation, verified, is_official, video_autoplay },
       });
     }
 

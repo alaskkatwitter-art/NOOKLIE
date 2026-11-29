@@ -1614,9 +1614,11 @@ export default function EditarHistoriaPage() {
 
     if(finalStatus==='scheduled'&&(!scheduledFor||!Number.isFinite(new Date(scheduledFor).getTime())||new Date(scheduledFor).getTime()<=Date.now())){setError('Escolha uma data e um horário no futuro.');return;}
     if (finalStatus === 'published' && !chapter.published) {
-      const message = story?.publication === 'unpublished' || story?.publication === 'scheduled'
-        ? 'Publicar o capítulo? Os leitores terão acesso quando a obra estiver no ar.'
-        : 'Publicar o capítulo e disponibilizá-lo para os leitores?';
+      const message = story?.publication === 'scheduled'
+        ? 'Preparar o capítulo para a publicação agendada da história?'
+        : story?.publication === 'unpublished' || story?.publication === 'draft'
+          ? 'Preparar o capítulo? Você poderá publicar a história na próxima tela.'
+          : 'Publicar o capítulo e disponibilizá-lo para os leitores?';
       if (!window.confirm(message)) return;
     }
     const body = syncEditorBody();

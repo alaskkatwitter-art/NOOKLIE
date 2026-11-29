@@ -9,8 +9,8 @@ export const profileImageLimits = {
   cover: { maxBytes: 8 * 1024 * 1024, previewBytes: 500_000 },
 };
 export const profileGifLimits = {
-  avatar: { bytes: 500_000, label: '500 KB', side: 512, framePixels: 16_000_000 },
-  cover: { bytes: 2_000_000, label: '2 MB', side: 1600, framePixels: 40_000_000 },
+  avatar: { bytes: 2_000_000, label: '2 MB', side: 512, framePixels: 16_000_000 },
+  cover: { bytes: 3_500_000, label: '3,5 MB', side: 1600, framePixels: 40_000_000 },
 };
 
 export function parseImageFraming(value: unknown): ImageFraming | null {

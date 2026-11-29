@@ -3,6 +3,8 @@
 import { NooklieCloud } from "@/components/NooklieCloud";
 import LiteraryEventHighlight from '@/components/LiteraryEventHighlight';
 import QuotedReply from '@/components/QuotedReply';
+import AnimatedProfileImage from '@/components/AnimatedProfileImage';
+import type { ProfileAnimation } from '@/lib/profile/animation';
 import FeedVideo from '@/components/FeedVideo';
 import SantaHat from './SantaHat';
 import { feedImageTypes, maxFeedUploadBytes } from '@/lib/social/attachments';
@@ -41,6 +43,7 @@ type Profile = {
   username: string;
   display_name: string | null;
   avatar_url: string | null;
+  avatar_animation?: ProfileAnimation | null;
   verified?: boolean;
   is_official?: boolean;
 };
@@ -51,6 +54,7 @@ type CurrentUser = {
   display_name: string | null;
   bio: string | null;
   avatar_url: string | null;
+  avatar_animation?: ProfileAnimation | null;
   cover_url: string | null;
   theme_color: string | null;
   verified?: boolean;
@@ -62,6 +66,7 @@ type FeedSearchUser = {
   username: string;
   display_name: string | null;
   avatar_url: string | null;
+  avatar_animation?: ProfileAnimation | null;
   verified?: boolean;
   is_official?: boolean;
 };
@@ -117,6 +122,7 @@ type StoryUser = {
   username: string;
   display_name: string | null; verified?: boolean; is_official?: boolean;
   avatar_url: string | null;
+  avatar_animation?: ProfileAnimation | null;
 };
 
 type UserStory = {
@@ -670,7 +676,10 @@ function Avatar({
     <div
       className={`${sizeClass} flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#ff78b9] font-black text-[#190d16]`}
     >
-      {profile?.avatar_url ? (
+      {profile?.avatar_animation ? (
+        <AnimatedProfileImage poster={profile.avatar_url} animation={profile.avatar_animation}
+          kind="avatar" className="size-full" loading="lazy" />
+      ) : profile?.avatar_url ? (
         <img
           loading="lazy"
           src={contentMediaUrl(profile.avatar_url)}

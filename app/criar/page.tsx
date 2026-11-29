@@ -130,18 +130,28 @@ export default function CriarPage() {
     }
   }
 
+  function validateStoryBasics() {
+    if (!title.trim()) {
+      setError('Dê um título para a história.');
+      return false;
+    }
+    if (!storyMetadata.story_kind) {
+      setError('Escolha Obra original ou Fanfic.');
+      return false;
+    }
+    return true;
+  }
+
   async function handleSubmit(
     event: React.FormEvent<HTMLFormElement>
   ) {
     event.preventDefault();
+    if (saving) return;
 
     setError('');
 
-    if (!title.trim()) {
+    if (!validateStoryBasics()) {
       goToStep(0);
-      setError(
-        'Digite um título para sua história.'
-      );
       return;
     }
 
@@ -171,13 +181,6 @@ export default function CriarPage() {
     }
 
     setSaving(true);
-
-    if (!storyMetadata.story_kind) {
-      setError('Escolha Obra original ou Fanfic.');
-      goToStep(0);
-      return;
-    }
-
     try {
       const formData = new FormData();
       if (spotifyUrl.trim()) formData.set('spotify_url', spotifyUrl);
@@ -251,7 +254,7 @@ export default function CriarPage() {
 
         <nav className="writing-steps" aria-label="Etapas da nova história">{['Sua história','Capa e descoberta','Avisos e permissões'].map((name,index)=><button type="button" key={name} aria-current={step===index?'step':undefined} onClick={()=>goToStep(index)}><span>{index+1}</span>{name}</button>)}</nav>
         <form
-          onSubmit={e=>{if(step<2){e.preventDefault();if(step===0&&!title.trim()){setError('Dê um título para a história.');return;}setError('');goToStep(step+1);}else void handleSubmit(e);}}
+          onSubmit={e=>{if(step<2){e.preventDefault();if (step === 0 && !validateStoryBasics()) return;setError('');goToStep(step+1);}else void handleSubmit(e);}}
           className="space-y-6"
         >
           {/* ================================================= */}
@@ -606,7 +609,7 @@ export default function CriarPage() {
           {/* BOTÃO */}
           {/* ================================================= */}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5"><button type="button" className="discovery-secondary" onClick={()=>step>0?goToStep(step-1):router.push('/minhas-historias')}>{step>0?'Etapa anterior':'Cancelar'}</button>{step<2?<button type="button" className="nook-primary" onClick={()=>{if(step===0&&!title.trim()){setError('Dê um título para a história.');return;}setError('');goToStep(step+1);}}>Continuar</button>:<button type="submit" disabled={saving} className="nook-primary">{saving?'Criando…':'Criar história'}</button>}</div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5"><button type="button" className="discovery-secondary" onClick={()=>step>0?goToStep(step-1):router.push('/minhas-historias')}>{step>0?'Etapa anterior':'Cancelar'}</button>{step<2?<button type="button" className="nook-primary" onClick={()=>{if (step === 0 && !validateStoryBasics()) return;setError('');goToStep(step+1);}}>Continuar</button>:<button type="submit" disabled={saving} className="nook-primary">{saving?'Criando…':'Criar história'}</button>}</div>
         </form>
       </div>
     </main>
