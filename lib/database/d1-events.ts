@@ -21,7 +21,17 @@ export function d1Events(db:NooklieD1) {
    SELECT e.id,s.id FROM story_events e JOIN works s ON s.id=?3 WHERE e.id=?2 AND e.active=1 AND julianday(e.starts_at)<=julianday('now') AND julianday(e.ends_at)>julianday('now')
    AND s.author_id=(SELECT profile_id FROM viewer) ON CONFLICT DO NOTHING RETURNING story_id`).bind(hash,eventId,storyId).first<{story_id:string}>();},
   async withdraw(hash:string,eventId:string,storyId:string){session(hash);return db.prepare(`DELETE FROM story_event_entries WHERE event_id=?2 AND story_id=?3 AND EXISTS(SELECT 1 FROM stories s JOIN d1_social_actors a ON a.profile_id=s.author_id WHERE s.id=?3 AND a.token_hash=?1) RETURNING story_id`).bind(hash,eventId,storyId).first<{story_id:string}>();},
-  async entries(hash:string|null,eventId:string){session(hash);const r=await db.prepare(visible+` SELECT s.id,s.title,s.cover_url FROM story_event_entries x JOIN works s ON s.id=x.story_id JOIN story_events e ON e.id=x.event_id WHERE x.event_id=?2 AND e.active=1 AND julianday(e.ends_at)>julianday('now') ORDER BY x.created_at,s.id LIMIT 200`).bind(hash,eventId).all<Record<string,unknown>>();if(!r.success)throw new Error('Entries unavailable');return r.results;},
+  async entries(hash: string | null, eventId: string, after: [string, string] | null = null, limit = 200) {
+   session(hash);
+   const result = await db.prepare(visible + ` SELECT s.id,s.title,s.cover_url,x.created_at
+     FROM story_event_entries x JOIN works s ON s.id=x.story_id JOIN story_events e ON e.id=x.event_id
+     WHERE x.event_id=?2 AND e.active=1
+     AND (?3 IS NULL OR (x.created_at,s.id)>(?3,?4))
+     ORDER BY x.created_at,s.id LIMIT ?5`).bind(hash,eventId,after?.[0] ?? null,after?.[1] ?? null,limit)
+     .all<{ id: string; title: string; cover_url: string | null; created_at: string }>();
+   if (!result.success) throw Error('Entries unavailable');
+   return result.results;
+  },
   async vote(hash:string,pollId:string,optionId:string){session(hash);return db.prepare(visible+` INSERT INTO poll_votes(poll_id,option_id,user_id)
    SELECT p.id,o.id,v.profile_id FROM polls p JOIN poll_options o ON o.poll_id=p.id JOIN chapters c ON c.id=p.chapter_id JOIN works s ON s.id=c.story_id JOIN viewer v
    WHERE p.id=?2 AND o.id=?3 AND c.published=1 ON CONFLICT DO NOTHING RETURNING poll_id`).bind(hash,pollId,optionId).first<{poll_id:string}>();},

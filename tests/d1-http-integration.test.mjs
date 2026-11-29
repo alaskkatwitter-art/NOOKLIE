@@ -2029,3 +2029,36 @@ test('D1 displays verification for active team members across feed, comments and
     assert.equal((await readFeed()).verified,true);
   } finally { f.sqlite.close(); }
 });
+
+test('D1 chapter PUT publishes multiple images in their inline document order in one save', async () => {
+  const f = fixture();
+  const story = '77000000-0000-4000-8000-000000000001';
+  const chapter = '77000000-0000-4000-8000-000000000002';
+  const first = '77000000-0000-4000-8000-000000000003';
+  const second = '77000000-0000-4000-8000-000000000004';
+  try {
+    f.sqlite.prepare("INSERT INTO stories(id,author_id,title) VALUES(?,?,'Story')").run(story, f.profile);
+    f.sqlite.prepare("INSERT INTO chapters(id,story_id,chapter_number,title,body) VALUES(?,?,1,'Chapter','Test')").run(chapter, story);
+    const path = '/api/chapters/' + chapter;
+    const route = f.load(root + '/app/api/chapters/[id]/route.ts');
+    const form = new FormData();
+    form.set('title', 'Capítulo com imagens');
+    form.set('body', `<p>Antes</p><div data-pending-media-id="${second}"></div><p>Entre</p><div data-pending-media-id="${first}"></div><p>Fim</p>`);
+    form.set('publication_status', 'published');
+    form.append('pending_media_ids', first);
+    form.append('media', new File([Buffer.from('GIF89a000000000000')], 'primeira.gif', {type:'image/gif'}));
+    form.append('pending_media_ids', second);
+    form.append('media', new File([Buffer.from([137,80,78,71,13,10,26,10,0,0,0,0])], 'segunda.png', {type:'image/png'}));
+    const response = await route.PUT(new Request('https://preview.invalid' + path, {
+      method:'PUT', headers:{origin:'https://preview.invalid'}, body:form,
+    }), {params:Promise.resolve({id:chapter})});
+    const result = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(result));
+    assert.equal(result.inline_media_saved, true);
+    assert.equal(result.chapter.publication_status, 'published');
+    assert.deepEqual(result.media.map(row => row.media_type), ['image','gif']);
+    assert.deepEqual(result.chapter.body.match(/data-media-id="[^"]+"/g),
+      result.media.map(row => 'data-media-id="' + row.id + '"'));
+    assert.equal(f.objects.size, 2);
+  } finally { f.sqlite.close(); }
+});

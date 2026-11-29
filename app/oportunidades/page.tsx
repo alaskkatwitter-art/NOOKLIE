@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import type { ApplicationInterview } from '@/lib/admin/interview';
 import { type FormEvent, useEffect, useState } from 'react';
 
 type Question = { id: string; prompt: string; required?: boolean };
@@ -12,6 +13,7 @@ type Opportunity = {
 type Application = {
   id: string; opportunity_id: string; status: string; created_at: string;
   answers: Record<string, string>;
+  interview?: ApplicationInterview | null;
   opportunity: { title: string; department: { name: string } | null } | null;
 };
 
@@ -21,12 +23,13 @@ const statusLabel: Record<string, string> = {
 };
 
 function formatDate(value: string) {
-  return new Date(value).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
+  return new Date(value).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'America/Sao_Paulo' });
 }
 
 export default function OpportunitiesPage() {
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [applications, setApplications] = useState<Application[]>([]);
+  const [interviewDrafts, setInterviewDrafts] = useState<Record<string, string>>({});
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [expanded, setExpanded] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -82,6 +85,25 @@ export default function OpportunitiesPage() {
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível enviar sua candidatura.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitInterview(event: FormEvent<HTMLFormElement>, id: string) {
+    event.preventDefault();
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const response = await fetch('/api/applications/mine', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, response: interviewDrafts[id] || '' }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error);
+      setNotice('Atividade enviada. Acompanhe o retorno nesta página.');
+      await load();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Não foi possível enviar a atividade.');
     } finally {
       setBusy(false);
     }
@@ -146,12 +168,30 @@ export default function OpportunitiesPage() {
             })}
         </section>
 
-        {applications.length > 0 && <section className="mt-12">
+        {applications.length > 0 && <section id="minhas-candidaturas" className="mt-12 scroll-mt-20">
           <h2 className="text-xl font-bold sm:text-2xl">Minhas candidaturas</h2>
           <div className="mt-4 space-y-3">{applications.map((application) => <article key={application.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#191219] p-4">
             <div><p className="font-bold">{application.opportunity?.title || 'Oportunidade'}</p><p className="mt-1 text-xs text-white/40">{application.opportunity?.department?.name || 'Nooklie'} · enviada em {formatDate(application.created_at)}</p></div>
-            <div className="flex items-center gap-2"><span className="rounded-full border border-[#ff78b9]/20 px-3 py-2 text-xs font-semibold text-[#ff9aca]">{statusLabel[application.status] || application.status}</span>
+            <div className="flex items-center gap-2"><span className="rounded-full border border-[#ff78b9]/20 px-3 py-2 text-xs font-semibold text-[#ff9aca]">{application.interview && application.status === 'in_review' ? 'Segunda fase' : statusLabel[application.status] || application.status}</span>
               {['submitted', 'in_review'].includes(application.status) && <button disabled={busy} type="button" onClick={() => void cancel(application)} className="rounded-full border border-white/10 px-3 py-2 text-xs text-white/50 hover:text-white">Cancelar inscrição</button>}</div>
+            {application.interview && <div className="w-full rounded-xl border border-pink-300/20 bg-pink-300/5 p-4">
+              <h3 className="font-bold text-pink-200">Segunda fase · atividade prática</h3>
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-white/80">{application.interview.prompt}</p>
+              <p className="mt-2 text-xs text-white/65">Prazo em {new Date(application.interview.due_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} (horário de Brasília)</p>
+              {application.interview.submitted_at ? <div className="mt-3 space-y-2 text-sm">
+                <p className="font-semibold text-pink-200">Atividade enviada</p>
+                <p className="whitespace-pre-wrap break-words text-white/75">{application.interview.response}</p>
+              </div> : application.status === 'in_review' && (
+                Date.parse(application.interview.due_at) > Date.now() ? <form className="mt-3 space-y-3" onSubmit={event => void submitInterview(event, application.id)}>
+                  <label className="block text-sm font-semibold">Sua resposta
+                    <textarea required minLength={20} maxLength={8000} rows={6} value={interviewDrafts[application.id] || ''}
+                      onChange={event => setInterviewDrafts(current => ({ ...current, [application.id]: event.target.value }))}
+                      className="mt-2 w-full rounded-xl border border-white/15 bg-[#100b12] p-3" />
+                  </label>
+                  <button disabled={busy} className="rounded-xl bg-pink-300 px-4 py-2 text-sm font-bold text-[#23121e] disabled:opacity-50">Enviar atividade</button>
+                </form> : <p className="mt-3 text-sm font-semibold">Prazo encerrado.</p>
+              )}
+            </div>}
           </article>)}</div>
         </section>}
       </div>

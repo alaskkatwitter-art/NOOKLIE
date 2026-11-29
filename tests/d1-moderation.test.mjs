@@ -17,3 +17,41 @@ test('D1 administrative decisions, scoped moderation and permanent audit',async(
 test('D1 administrative schema preserves encrypted chat scenarios',async()=>{const{sqlite,db}=fixture();try{
  assert.equal((await verifyD1Chat(db,d1Chat,30)).passed,48);assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(),[]);
 }finally{sqlite.close();}});
+
+test('an interview invitation and response are private and respect the approval limit', async () => {
+ const { d1ApplicationCards, d1InviteApplicationInterview, d1ReviewApplication, d1SubmitApplicationInterview } =
+   await import('../lib/database/d1-applications.ts');
+ const { sqlite, db } = fixture();
+ const token = { admin: 'a'.repeat(64), candidate: 'b'.repeat(64), other: 'c'.repeat(64) };
+ try {
+   for (const [id, hash] of Object.entries(token)) {
+     sqlite.prepare("INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,?,'p',?)").run(id,id,id);
+     sqlite.prepare('INSERT INTO profiles(id,user_id,username) VALUES(?,?,?)').run(id,id,id);
+     sqlite.prepare("INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES(?,?,?,'2099-01-01')").run(id,id,hash);
+   }
+   sqlite.exec(`INSERT INTO platform_admins(user_id) VALUES('admin');
+     INSERT INTO departments(id,name,slug) VALUES('department','Editorial','equipe-editorial');
+     INSERT INTO team_roles(id,department_id,name) VALUES('role','department','Editor');
+     INSERT INTO opportunities(id,department_id,title,openings,opens_at,closes_at,status)
+       VALUES('vacancy','department','Editorial',1,'2020-01-01','2099-01-01','open');
+     INSERT INTO applications(id,opportunity_id,user_id) VALUES('one','vacancy','candidate'),('two','vacancy','other');`);
+   const prompt = 'Descreva sua proposta para a equipe editorial.';
+   const answer = 'Minha proposta para a equipe editorial seria revisar sinopses com os autores.';
+   const due = '2099-01-01T00:00:00Z';
+   assert.equal(await d1InviteApplicationInterview(db, token.other, 'one', prompt, due, ''), false);
+   assert.equal(await d1InviteApplicationInterview(db, token.admin, 'one', prompt, due, 'Interno'), true);
+   assert.equal(await d1InviteApplicationInterview(db, token.admin, 'one', prompt, due, ''), false);
+   assert.equal(await d1ReviewApplication(db, token.admin, 'one', 'approved', '', 'role'), false);
+   assert.equal(await d1SubmitApplicationInterview(db, token.other, 'one', answer), false);
+   assert.equal(await d1SubmitApplicationInterview(db, token.candidate, 'one', answer), true);
+   assert.equal(await d1SubmitApplicationInterview(db, token.candidate, 'one', answer), false);
+   const application = (await d1ApplicationCards(db, token.admin, 'vacancy')).find(row => row.id === 'one');
+   assert.equal(application.interview.response, answer);
+   assert.equal(application.internal_notes, 'Interno');
+   assert.equal((await d1ApplicationCards(db, token.other, 'vacancy')).length, 0);
+   assert.equal(await d1ReviewApplication(db, token.admin, 'one', 'approved', '', 'role'), true);
+   assert.equal(await d1ReviewApplication(db, token.admin, 'two', 'approved', '', 'role'), false);
+   assert.equal(sqlite.prepare("SELECT count(*) AS n FROM user_notifications WHERE user_id='candidate' AND notification_type='application_interview'").get().n, 1);
+   assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(), []);
+ } finally { sqlite.close(); }
+});

@@ -1093,16 +1093,17 @@ function SpotifyPreview({
 ========================================================= */
 
 function PostBody({
-  body,
+  body, compact = false,
 }: {
   body: string | null;
+  compact?: boolean;
 }) {
   if (!body) {
     return null;
   }
 
   return (
-    <div className="feed-post-body mt-4 whitespace-pre-wrap break-words text-[15px] leading-7 text-white/85">
+    <div className={compact ? "mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--ui-text)]" : "feed-post-body mt-4 whitespace-pre-wrap break-words text-[15px] leading-7 text-white/85"}>
       {body.split(feedTokenPattern).map((piece, index) => {
         if (index % 2 === 0) return piece;
         if (piece.startsWith('@')) return <PostMention key={index} token={piece} />;
@@ -1211,8 +1212,8 @@ function CommentItem({ comment, children, replyCount, onReply, onChange }: {
     }
   }
 
-  return <article id={'reply-' + comment.id} className="feed-reply scroll-mt-16 border-b border-[var(--ui-border)] px-1 py-3 sm:px-3">
-    <div className="flex gap-3">
+  return <article id={'reply-' + comment.id} className="feed-reply min-w-0 scroll-mt-20">
+    <div className="feed-reply-card">
       <Avatar profile={comment.author} size="small" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-2">
@@ -1222,9 +1223,9 @@ function CommentItem({ comment, children, replyCount, onReply, onChange }: {
           </Link> : <span>Usuário</span>}
           <span className="text-xs text-white/55">{formatPostDateTime(comment.created_at)}</span>
         </div>
-        <PostBody body={comment.content} />
+        <PostBody body={comment.content} compact />
         {comment.image_url && <img loading="lazy" src={contentMediaUrl(comment.image_url, 'feed')} alt="Imagem anexada à resposta" className="mt-3 max-h-80 w-full rounded-xl object-contain" />}
-        <div className="feed-post-actions feed-reply-actions">
+        <div className="feed-reply-actions">
           <button type="button" aria-label="Responder" onClick={() => onReply(comment)}>
             <CommentIcon />{replyCount > 0 && <span>{replyCount}</span>}
           </button>
@@ -1641,10 +1642,11 @@ function FeedPost({
 
   const mainComments = commentsByParent.get(null) || [];
 
+  const commentSection = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!expanded || !comments.length) return;
     const reply = new URL(window.location.href).searchParams.get('reply');
-    if (reply) document.getElementById('reply-' + reply)?.scrollIntoView({ block: 'start' });
+    if (reply) commentSection.current?.querySelector('#reply-' + CSS.escape(reply))?.scrollIntoView({ block: 'start' });
   }, [expanded, comments.length]);
 
   function renderComment(comment: Comment, depth = 0): React.ReactNode {
@@ -1652,14 +1654,14 @@ function FeedPost({
     return <CommentItem key={comment.id} comment={comment} replyCount={replies.length}
       onChange={updated => setComments(current => current.map(item => item.id === updated.id ? updated : item))}
       onReply={target => { setReplyingTo(target); replyInput.current?.focus(); }}>
-      {replies.length > 0 && <div className={depth < 2 ? 'ml-4 border-l border-pink-200/20 pl-3 sm:ml-6' : ''}>
+      {replies.length > 0 && <div className={depth < 2 ? 'feed-replies-nested' : 'feed-replies-flat'}>
         {replies.map(reply => renderComment(reply, depth + 1))}
       </div>}
     </CommentItem>;
   }
 
   return (
-    <article className="feed-post" onClick={e=>{if(!expanded && e.target instanceof Element && !e.target.closest('a,button,input,textarea,dialog,video,audio,details,label'))window.dispatchEvent(new CustomEvent('nooklie:open-post',{detail:post.id}));}}>
+    <article className="feed-post" onClick={e=>{if(!expanded && e.target instanceof Element && !e.target.closest('a,button,input,textarea,dialog,video,audio,details,label,.feed-comments'))window.dispatchEvent(new CustomEvent('nooklie:open-post',{detail:post.id}));}}>
       {post.repost&&<div className="border-b border-white/10 px-5 py-4"><RepostAttribution author={post.repost.author} comment={post.repost.comment}/></div>}
       <div className="feed-post-content">
         <div className="feed-post-identity flex items-start gap-3">
@@ -1819,7 +1821,8 @@ function FeedPost({
       </div>
 
       {commentsOpen && (
-        <div className="border-t border-white/10 bg-black/15 px-3 py-5 sm:px-6">
+        <section className="feed-comments" ref={commentSection}>
+          <h2 className="mb-3 text-base font-bold">Comentários</h2>
           {replyingTo && (
             <div className="mb-3 flex items-center justify-between rounded-xl border border-[#ff78b9]/15 bg-[#ff78b9]/[0.05] px-3 py-2">
               <span className="text-xs text-white/50">
@@ -1844,14 +1847,9 @@ function FeedPost({
             </div>
           )}
 
-          <h2 className="mb-4 text-lg font-bold">Respostas</h2>
           {commentError && <p role="alert" className="mb-2 text-sm text-rose-200">{commentError}</p>}
-          <div className="mb-3 flex gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ff78b9]/20 text-xs font-black text-[#ff78b9]">
-              N
-            </div>
-
-            <div className="flex min-w-0 flex-1 items-end gap-2 rounded-2xl border border-white/[0.08] bg-white/[0.035] px-3 py-2">
+          <div className="feed-comment-compose">
+            <div className="flex min-w-0 items-end gap-2">
               <textarea
                 ref={replyInput}
                 aria-label="Escrever resposta"
@@ -1868,7 +1866,7 @@ function FeedPost({
                   if (
                     event.key ===
                       'Enter' &&
-                    !event.shiftKey
+                    !event.shiftKey && !event.nativeEvent.isComposing
                   ) {
                     event.preventDefault();
                     submitComment();
@@ -1880,12 +1878,13 @@ function FeedPost({
                     : 'Escreva um comentário...'
                 }
                 rows={1}
-                className="max-h-32 min-h-9 flex-1 resize-none bg-transparent py-1.5 text-sm text-white outline-none placeholder:text-white/25"
+                className="max-h-32 min-h-10 min-w-0 flex-1 resize-y rounded-lg bg-transparent px-1 py-2 text-sm text-[var(--ui-text)] placeholder:text-[var(--ui-muted)]"
               />
 
               <button
                 type="button"
                 onClick={submitComment}
+                aria-label="Enviar comentário"
                 disabled={
                   (!commentText.trim() && !commentImage) ||
                   sendingComment
@@ -1895,10 +1894,9 @@ function FeedPost({
                 <SendIcon />
               </button>
             </div>
-          </div>
 
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <label className="cursor-pointer rounded-xl border border-white/15 px-3 py-2 text-sm text-pink-200">
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <label className="cursor-pointer rounded-lg px-2 py-2 text-xs font-semibold text-[var(--ui-accent)] focus-within:outline-2">
               Anexar imagem
               <input type="file" className="sr-only" accept={feedImageTypes.join(',')} disabled={sendingComment} onChange={event => {
                 const image = event.target.files?.[0];
@@ -1909,6 +1907,7 @@ function FeedPost({
               }} />
             </label>
             {commentImage && <button type="button" disabled={sendingComment} onClick={() => setCommentImage(null)} className="break-all text-sm text-pink-200">{commentImage.name} · Remover</button>}
+          </div>
           </div>
           {commentsLoading ? (
             <div className="py-6 text-center text-xs text-white/30">
@@ -1926,11 +1925,11 @@ function FeedPost({
               </p>
             </div>
           ) : (
-            <div className="space-y-5">
+            <div className="mt-4 space-y-2">
               {mainComments.map(comment => renderComment(comment))}
             </div>
           )}
-        </div>
+        </section>
       )}
     </article>
   );
