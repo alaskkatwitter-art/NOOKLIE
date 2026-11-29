@@ -1153,6 +1153,35 @@ test('D1 story creation saves the draft, tags and gated cover together', async (
   } finally { f.sqlite.close(); }
 });
 
+test('D1 story creation accepts a soundtrack when Workers refuses to follow a preview redirect', async (t) => {
+  const f = fixture();
+  try {
+    const route = f.load(root+'/app/api/stories/create/route.ts');
+    const playlist = 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M';
+    const fetchPreview = t.mock.method(globalThis, 'fetch', async (_input, options) => {
+      if (options?.redirect === 'error') throw new TypeError('Unsupported redirect mode in Workers');
+      return new Response(null, {status:302, headers:{location:'https://example.com/preview'}});
+    });
+    const form = new FormData();
+    form.set('title','História com trilha');
+    form.set('story_kind','original');
+    form.set('rating','18');
+    form.set('content_warnings','Aviso de conteúdo da obra.');
+    form.set('spotify_url',playlist);
+    const response = await route.POST(new Request('https://preview.invalid/api/stories/create',{method:'POST',body:form}));
+    assert.equal(response.status,201);
+    assert.equal(fetchPreview.mock.callCount(),1);
+    const [endpoint,options] = fetchPreview.mock.calls[0].arguments;
+    assert.equal(endpoint.origin,'https://open.spotify.com');
+    assert.equal(options.redirect,'manual');
+    const {story} = await response.json();
+    const saved = f.sqlite.prepare('SELECT rating, content_warnings, spotify_link FROM stories WHERE id=?').get(story.id);
+    assert.equal(saved.rating,'18');
+    assert.equal(saved.content_warnings,'Aviso de conteúdo da obra.');
+    assert.equal(JSON.parse(saved.spotify_link).url,playlist);
+  } finally { f.sqlite.close(); }
+});
+
 test('D1 application review rejects self-appointment and atomically appoints an applicant', async () => {
   const f = fixture();
   try {
