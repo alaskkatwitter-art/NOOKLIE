@@ -1,4 +1,5 @@
 import type { NooklieD1 } from './d1';
+import { readWallMessages } from './d1-wall-messages';
 import { parseProfileTheme } from '@/lib/profile/themes';
 import { readingListImageUrl } from '@/lib/reading-lists/image';
 
@@ -31,7 +32,7 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
   const user = {...publicCard,verified:Boolean(verified),is_official:Boolean(is_official),is_private:Boolean(is_private)};
   const is_self = row.id===viewer;
   if (!allowed) return {user,is_self,restricted:true,stories:[],posts:[],reading_lists:[],fic_clubs:[]};
-  const [stories,posts,lists,clubs,badges,theme] = await Promise.all([
+  const [stories,posts,lists,clubs,badges,theme,wall_messages] = await Promise.all([
     db.prepare('SELECT * FROM released_stories WHERE author_id=? ORDER BY julianday(updated_at) DESC,id')
       .bind(row.id).all<Record<string,unknown> & {id:string;spotify_link:string|null}>(),
     db.prepare(`SELECT n.id,n.user_id,n.body,n.image_url,n.story_id,n.news_slug,n.pinned,n.created_at,n.updated_at,
@@ -60,10 +61,12 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
       JOIN departments d ON d.id=m.department_id AND d.status='active' WHERE m.user_id=?1 AND m.status='active'`)
       .bind(user_id).all<{title:string;description:string}>(),
     db.prepare('SELECT active FROM profile_themes WHERE user_id=?').bind(user_id).first<{active:string|null}>(),
+    readWallMessages(db, row.id, viewer),
   ]);
   if ([stories,posts,lists,clubs,badges].some(result=>!result.success)) throw Error('Profile unavailable');
   return {
-    restricted:false,is_self,
+    restricted:false,is_self,wall_messages,
+    can_write_wall: Boolean(viewer && !is_self),
     user:{...user,spotify_link:spotify_link ? JSON.parse(spotify_link) : null,
       avatar_animation:avatar_animation ? JSON.parse(avatar_animation) : null,
       cover_animation:cover_animation ? JSON.parse(cover_animation) : null,

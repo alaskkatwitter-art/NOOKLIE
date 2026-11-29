@@ -8,6 +8,7 @@ const posts = new Set([
   '/api/nook-posts/comments',
   '/api/nook-posts/media',
   '/api/nook-posts/reposts',
+  '/api/profile/mural',
 ]);
 
 export async function reprimandGate(request, db) {
