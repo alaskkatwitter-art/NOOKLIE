@@ -1,7 +1,20 @@
+self.addEventListener('install', event => {
+  event.waitUntil(self.skipWaiting());
+});
+
 self.addEventListener('push', event => {
-  event.waitUntil(self.registration.showNotification('Nooklie', {
-    body: 'Você tem novidades na sua central de notificações.',
-    icon: '/nooklie-icon.svg',
+  let preview;
+  try {
+    preview = event.data?.json();
+  } catch {
+    preview = null;
+  }
+  const title = typeof preview?.title === 'string' && preview.title ? 'Nooklie · ' + preview.title : 'Nooklie';
+  const body = typeof preview?.body === 'string' && preview.body ? preview.body : 'Você tem novidades na sua central de notificações.';
+  event.waitUntil(self.registration.showNotification(title, {
+    body,
+    icon: '/nooklie-push-cloud.png',
+    badge: '/nooklie-push-cloud.png',
     tag: 'nooklie-inbox',
   }));
 });

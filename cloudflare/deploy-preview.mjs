@@ -2,6 +2,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { browserPushAssetModule } from './push-assets.mjs';
 
 const output = '.cloudflare/output/v0/workers/default';
 const production = process.env.NOOKLIE_CLOUDFLARE_PRODUCTION === '1';
@@ -104,12 +105,14 @@ try {
     cpSync('cloudflare/d1-scheduled.mjs', join(directory, 'bundle/d1-scheduled.mjs'));
     cpSync('lib/notifications/d1-browser-push.mjs', join(directory, 'bundle/d1-browser-push.mjs'));
     cpSync('lib/notifications/web-push.mjs', join(directory, 'bundle/web-push.mjs'));
+    writeFileSync(join(directory, 'bundle/push-public-assets.mjs'), browserPushAssetModule());
     if (prepareD1Production) cpSync('cloudflare/d1-cutover-gate.mjs', join(directory, 'bundle/d1-cutover-gate.mjs'));
     writeFileSync(join(directory, 'bundle/d1-preview-entry.js'), `
       import worker from './index.js';
       import { reprimandGate } from './reprimand-gate.mjs';
       import { publishScheduledChapters } from './d1-scheduled.mjs';
       import { deliverBrowserPush } from './d1-browser-push.mjs';
+      import { pushAsset } from './push-public-assets.mjs';
       ${prepareD1Production ? "import { cutoverFetch, cutoverPaused } from './d1-cutover-gate.mjs';" : ''}
       export * from './index.js';
       export default {
@@ -117,7 +120,7 @@ try {
         async fetch(request, env, ctx) {
           const guarded = {
             async fetch(request, env, ctx) {
-              return await reprimandGate(request, env.NOOKLIE_DB) ?? await worker.fetch(request, env, ctx);
+              return pushAsset(request) ?? await reprimandGate(request, env.NOOKLIE_DB) ?? await worker.fetch(request, env, ctx);
             },
           };
           return ${prepareD1Production ? 'cutoverFetch(guarded, request, env, ctx)' : 'guarded.fetch(request, env, ctx)'};
