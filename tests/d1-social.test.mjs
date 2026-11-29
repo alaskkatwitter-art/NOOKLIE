@@ -9,7 +9,7 @@ import { verifyD1Social } from './fixtures/d1-social-scenarios.mjs';
 function fixture() {
   const sqlite=new DatabaseSync(':memory:');
   sqlite.exec('PRAGMA foreign_keys=ON;');
-  for(const file of ['0001_auth_foundation.sql','0002_profiles_social_permissions.sql']) {
+  for(const file of ['0001_auth_foundation.sql','0002_profiles_social_permissions.sql','0025_team_display_verification.sql']) {
     sqlite.exec(readFileSync(new URL('../d1/migrations/'+file,import.meta.url),'utf8'));
   }
   const adapter={

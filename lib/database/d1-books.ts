@@ -287,10 +287,12 @@ export function d1Books(db: NooklieD1, sanitizeChapter: (html: string) => string
         EXISTS(SELECT 1 FROM chapter_favorites f JOIN chapters fc ON f.chapter_id=fc.id
           WHERE f.user_id=v.profile_id AND fc.story_id=s.id AND fc.published=1) AS has_favorite_chapter,
         p.username AS author_username,p.display_name AS author_display_name,
-        json_object('id',p.id,'username',p.username,'display_name',p.display_name,'avatar_url',p.avatar_url) AS author
+        json_object('id',p.id,'username',p.username,'display_name',p.display_name,'avatar_url',p.avatar_url,
+          'verified',json(CASE WHEN p.display_verified THEN 'true' ELSE 'false' END),
+          'is_official',json(CASE WHEN p.is_official THEN 'true' ELSE 'false' END)) AS author
         FROM viewer v JOIN reading_lists l ON l.user_id=v.profile_id AND l.name='Biblioteca'
         JOIN reading_list_items i ON i.list_id=l.id JOIN accessible s ON s.id=i.story_id JOIN released_stories rs ON rs.id=s.id
-        JOIN profiles p ON p.id=s.author_id LEFT JOIN reading_progress r ON r.user_id=v.profile_id AND r.story_id=s.id
+        JOIN d1_profiles_with_badges p ON p.id=s.author_id LEFT JOIN reading_progress r ON r.user_id=v.profile_id AND r.story_id=s.id
         LEFT JOIN chapters c ON c.id=r.chapter_id AND c.story_id=s.id AND c.published=1
         ORDER BY i.added_at DESC,i.id`).bind(hash).all<{
           title:string;description:string|null;status:string|null;rating:string|null;cover_url:string|null;

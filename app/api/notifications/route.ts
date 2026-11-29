@@ -24,9 +24,11 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ unread_count: count?.unread_count ?? 0 }, { headers: noStore });
       }
       const result = await db.prepare(`SELECT n.id,n.notification_type,n.title,n.body,n.href,n.created_at,n.read_at,n.actor_id,
-        CASE WHEN p.id IS NULL THEN NULL ELSE json_object('id',p.id,'username',p.username,'display_name',p.display_name,'avatar_url',p.avatar_url) END AS actor
+        CASE WHEN p.id IS NULL THEN NULL ELSE json_object('id',p.id,'username',p.username,'display_name',p.display_name,'avatar_url',p.avatar_url,
+          'verified',json(CASE WHEN p.display_verified THEN 'true' ELSE 'false' END),
+          'is_official',json(CASE WHEN p.is_official THEN 'true' ELSE 'false' END)) END AS actor
         FROM user_notifications n JOIN d1_social_actors a ON a.user_id=n.user_id
-        LEFT JOIN profiles p ON p.id=n.actor_id AND p.moderation_hidden_at IS NULL
+        LEFT JOIN d1_profiles_with_badges p ON p.id=n.actor_id AND p.moderation_hidden_at IS NULL
         WHERE a.token_hash=? ORDER BY n.created_at DESC,n.id DESC LIMIT 50`).bind(user.sessionTokenHash)
         .all<{read_at:string|null;actor:string|null}>();
       if (!result.success) throw Error('Unable to read notifications');

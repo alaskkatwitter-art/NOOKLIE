@@ -5,7 +5,7 @@ const headers = { 'Cache-Control': 'no-store, private', Vary: 'Cookie' };
 const threadFields = `t.id,t.initiator_id,t.recipient_id,t.member_status AS status,
   t.kind,t.name,t.avatar_path,t.created_at,t.updated_at`;
 const profileFields = `'id',p.id,'username',p.username,'display_name',p.display_name,
-  'avatar_url',p.avatar_url,'verified',json(CASE WHEN p.verified THEN 'true' ELSE 'false' END),
+  'avatar_url',p.avatar_url,'verified',json(CASE WHEN p.display_verified THEN 'true' ELSE 'false' END),
   'is_official',json(CASE WHEN p.is_official THEN 'true' ELSE 'false' END)`;
 const messageFields = `m.id,m.sender_id,m.body_cipher,m.media_type,m.is_sticker,m.reply_to,
   m.created_at,m.read_at,m.edited_at,m.revoked_at`;
@@ -28,7 +28,7 @@ export async function readD1Chat(db: NooklieD1, hash: string | null, request: Re
   if (!id) {
     const rows = await db.prepare(`SELECT ${threadFields},
       CASE WHEN p.id IS NULL THEN NULL ELSE json_object(${profileFields}) END AS peer
-      FROM d1_chat_access t LEFT JOIN profiles p ON t.kind = 'direct'
+      FROM d1_chat_access t LEFT JOIN d1_profiles_with_badges p ON t.kind = 'direct'
         AND p.id = CASE WHEN t.initiator_id = t.actor_id THEN t.recipient_id ELSE t.initiator_id END
       WHERE t.token_hash = ? ORDER BY t.updated_at DESC, t.id LIMIT 100`)
       .bind(hash).all<{ peer: string | null }>();
@@ -94,7 +94,7 @@ export async function readD1Chat(db: NooklieD1, hash: string | null, request: Re
     if (!read.success) throw Error('Unable to mark chat messages read');
   } else {
     const rows = await db.prepare(`SELECT g.profile_id,g.status,json_object(${profileFields}) AS profile
-      FROM chat_group_members g JOIN profiles p ON p.id = g.profile_id
+      FROM chat_group_members g JOIN d1_profiles_with_badges p ON p.id = g.profile_id
       JOIN d1_chat_access t ON t.id = g.thread_id
       WHERE t.token_hash = ? AND t.id = ? AND t.member_status = 'accepted' AND t.blocked = 0
       ORDER BY g.joined_at,g.profile_id`).bind(hash, id).all<{ profile: string }>();

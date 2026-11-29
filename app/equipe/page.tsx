@@ -52,8 +52,8 @@ async function loadTeam() {
     JOIN departments d ON d.id=m.department_id AND d.status='active'
     JOIN team_roles r ON r.id=m.role_id AND r.department_id=d.id AND r.status='active'
     WHERE m.status='active'
-  ) SELECT m.id,m.name,m.role,p.user_id,p.username,p.display_name,p.avatar_url,p.verified,p.is_official
-    FROM memberships m JOIN profiles p ON p.user_id=m.user_id JOIN auth_accounts a ON a.id=p.user_id
+  ) SELECT m.id,m.name,m.role,p.user_id,p.username,p.display_name,p.avatar_url,p.display_verified AS verified,p.is_official
+    FROM memberships m JOIN d1_profiles_with_badges p ON p.user_id=m.user_id JOIN auth_accounts a ON a.id=p.user_id
     WHERE p.is_private=0 AND p.moderation_hidden_at IS NULL AND a.account_status='active'
     ORDER BY m.kind,m.ordering,m.id,p.username,m.role`)
     .all<Profile & { id: string; name: string; role: string }>();

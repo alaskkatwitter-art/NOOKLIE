@@ -215,7 +215,8 @@ export async function PATCH(request: Request) {
         column === 'spotify_link' && value !== null ? JSON.stringify(value) : value);
       const profile = await db.prepare(`UPDATE profiles SET ${entries.map(([column]) => column + '=?').join(',')}
         WHERE id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?)
-        RETURNING id,username,display_name,bio,pronouns,avatar_url,cover_url,theme_color,verified,is_official,
+        RETURNING id,username,display_name,bio,pronouns,avatar_url,cover_url,theme_color,
+          (SELECT bp.display_verified FROM d1_profiles_with_badges bp WHERE bp.id=profiles.id) AS verified,is_official,
           header_layout,avatar_position,spotify_link`).bind(...values, actor.hash).first<{
             verified: number; is_official: number; spotify_link: string | null;
           }>();

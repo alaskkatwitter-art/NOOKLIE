@@ -18,8 +18,8 @@ export function d1Social(db: NooklieD1) {
       validSessionHash(tokenHash);
       return db.prepare(`WITH viewer AS (SELECT profile_id FROM d1_social_actors WHERE token_hash=?1)
         SELECT p.id,p.username,p.display_name,p.bio,p.avatar_url,p.cover_url,
-          p.is_private,p.verified,p.is_official
-        FROM profiles p JOIN auth_accounts a ON a.id=p.user_id
+          p.is_private,p.display_verified AS verified,p.is_official
+        FROM d1_profiles_with_badges p JOIN auth_accounts a ON a.id=p.user_id
         WHERE p.id=?2 AND p.moderation_hidden_at IS NULL AND a.account_status='active'
           AND (p.is_private=0 OR p.id=(SELECT profile_id FROM viewer)
             OR EXISTS(SELECT 1 FROM follows f WHERE f.following_id=p.id AND f.follower_id=(SELECT profile_id FROM viewer)))

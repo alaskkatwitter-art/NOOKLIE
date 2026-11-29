@@ -18,10 +18,10 @@ export async function GET(request: Request) {
       const result=await db.prepare(`WITH page AS (
         SELECT CASE WHEN ?1=1 THEN follower_id ELSE following_id END AS id FROM follows
         WHERE CASE WHEN ?1=1 THEN following_id ELSE follower_id END=?2 ORDER BY id LIMIT 50 OFFSET ?3
-      ) SELECT page.id,p.username,p.display_name,p.avatar_url,p.verified,p.is_official,
+      ) SELECT page.id,p.username,p.display_name,p.avatar_url,p.display_verified AS verified,p.is_official,
         p.moderation_hidden_at IS NULL AND a.account_status='active' AND NOT EXISTS(SELECT 1 FROM chat_blocks b WHERE
           (b.blocker_id=?4 AND b.blocked_id=p.id) OR (b.blocker_id=p.id AND b.blocked_id=?4)) AS visible
-        FROM page JOIN profiles p ON p.id=page.id JOIN auth_accounts a ON a.id=p.user_id ORDER BY page.id`)
+        FROM page JOIN d1_profiles_with_badges p ON p.id=page.id JOIN auth_accounts a ON a.id=p.user_id ORDER BY page.id`)
         .bind(Number(kind==='followers'),target,offset,actor.id).all<{visible:number;verified:number;is_official:number}>();
       if (!result.success) throw Error('Unable to list follows');
       return NextResponse.json({people:result.results.filter(person=>person.visible).map(({visible,verified,is_official,...person})=>({

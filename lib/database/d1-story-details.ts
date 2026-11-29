@@ -20,7 +20,7 @@ export async function d1StoryDetails(db:NooklieD1, hash:string|null, id:string, 
   const {title,description,cover_url}=row;
   if (summary) return {story:{id,title,description,cover_url}};
   const [author, chapterRows, tags, likes, series, stats] = await Promise.all([
-    db.prepare('SELECT id,username,display_name,avatar_url,verified,is_official FROM profiles WHERE id=?')
+    db.prepare('SELECT id,username,display_name,avatar_url,display_verified AS verified,is_official FROM d1_profiles_with_badges WHERE id=?')
       .bind(String(row.author_id)).first<{verified:number;is_official:number}>(),
     db.prepare(`SELECT c.id,c.story_id,c.chapter_number,c.entry_kind,c.title,c.body,c.published,c.publication_status,
       c.original_published_at,c.republished_at,c.created_at,c.updated_at,sc.scheduled_for

@@ -33,8 +33,8 @@ export async function GET(request: Request) {
           AND member_status='accepted' AND blocked=0 AND initiator_id=actor_id`).bind(hash,threadId).first();
         if (!allowed) return new NextResponse(null,{status:403,headers:privateHeaders});
       }
-      const result = await db.prepare(`SELECT p.id,p.username,p.display_name,p.avatar_url,p.verified,p.is_official
-        FROM profiles p JOIN auth_accounts a ON a.id=p.user_id
+      const result = await db.prepare(`SELECT p.id,p.username,p.display_name,p.avatar_url,p.display_verified AS verified,p.is_official
+        FROM d1_profiles_with_badges p JOIN auth_accounts a ON a.id=p.user_id
         JOIN d1_social_actors v ON v.token_hash=?1
         WHERE p.id<>v.profile_id AND a.account_status='active' AND p.moderation_hidden_at IS NULL
           AND instr(lower(p.username),?2)>0

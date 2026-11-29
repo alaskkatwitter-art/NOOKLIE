@@ -2,8 +2,8 @@ import type { NooklieD1 } from './d1';
 
 const visible = `WITH viewer AS (SELECT profile_id FROM d1_social_actors WHERE token_hash=?1),
   visible AS (
-    SELECT s.*,p.username,p.avatar_url,p.verified,p.is_official
-    FROM social_stories s JOIN profiles p ON p.id=s.user_id
+    SELECT s.*,p.username,p.avatar_url,p.display_verified AS verified,p.is_official
+    FROM social_stories s JOIN d1_profiles_with_badges p ON p.id=s.user_id
     JOIN auth_accounts a ON a.id=p.user_id CROSS JOIN viewer v
     WHERE julianday(s.expires_at)>julianday('now') AND a.account_status='active' AND p.moderation_hidden_at IS NULL
       AND (s.user_id=v.profile_id OR EXISTS(SELECT 1 FROM follows WHERE follower_id=v.profile_id AND following_id=s.user_id))
