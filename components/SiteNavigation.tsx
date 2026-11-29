@@ -42,7 +42,7 @@ function NotificationsBackLink() {
   const search = useSearchParams();
   const pathname = usePathname();
   if (pathname === notificationsPath || search.get(notificationReturnParam) !== 'notificacoes') return null;
-  return <Link href={notificationsPath} className="inline-flex min-h-11 items-center gap-2 px-4 text-sm font-semibold text-pink-200 hover:underline">
+  return <Link prefetch={false} href={notificationsPath} className="inline-flex min-h-11 items-center gap-2 px-4 text-sm font-semibold text-pink-200 hover:underline">
     <ArrowLeft size={16} aria-hidden="true" /> Voltar às notificações
   </Link>;
 }
@@ -101,7 +101,7 @@ function DrawerGroup({ label, icon: Icon, items, onNavigate }: {
       <ul>
         {items.map(([href, text, ItemIcon]) => (
           <li key={href}>
-            <Link href={href} onClick={onNavigate} aria-current={pathname === href ? "page" : undefined}>
+            <Link prefetch={false} href={href} onClick={onNavigate} aria-current={pathname === href ? "page" : undefined}>
               <ItemIcon size={16} aria-hidden="true" />{text}
             </Link>
           </li>
@@ -133,7 +133,7 @@ export default function SiteNavigation() {
       // validates the current session and permissions on the server.
       const authTransition = pathname === '/login' || pathname === '/logout' || pathname === '/cadastro';
       if (authTransition) lastLoaded.current = 0;
-      if (!authTransition && Date.now() - lastLoaded.current < 30000) return;
+      if (!authTransition && Date.now() - lastLoaded.current < 60000) return;
       try {
         const response = await fetch("/api/auth/me?summary=1", {
           cache: "no-store",
@@ -163,6 +163,7 @@ export default function SiteNavigation() {
           if (!controller.signal.aborted) setUnread(result?.unread_count || 0);
           lastLoaded.current = Date.now();
         } else {
+          if (!authTransition && response.status === 401) lastLoaded.current = Date.now();
           setUnread(0);
           setStaff(false);
           setAdmin(false);
@@ -244,7 +245,7 @@ export default function SiteNavigation() {
               <Menu size={22} />
             </button>
           </div>
-          <Link
+          <Link prefetch={false}
             href={user ? "/inicio" : "/"}
             aria-label="Nooklie — início"
             className="site-shell-brand"
@@ -255,7 +256,7 @@ export default function SiteNavigation() {
             </span>
           </Link>
           <div className="flex items-center gap-2">
-            <Link
+            <Link prefetch={false}
               href="/notificacoes"
               className="shell-icon relative"
               aria-label={
@@ -295,7 +296,7 @@ export default function SiteNavigation() {
                     ["/configuracoes", "Configurações"],
                     ["/preferencias", "Fandoms favoritos"],
                   ].map(([href, label]) => (
-                    <Link
+                    <Link prefetch={false}
                       href={href}
                       key={href}
                       className="block rounded-xl px-3 py-3 text-sm hover:bg-white/10"
@@ -319,7 +320,7 @@ export default function SiteNavigation() {
                 </div>
               </details>
             ) : (
-              <Link
+              <Link prefetch={false}
                 href="/login"
                 className="rounded-full bg-[#ff9bcc] px-4 py-2.5 text-sm font-bold text-[#20101a]"
               >
@@ -362,7 +363,7 @@ export default function SiteNavigation() {
           </button>
         </div>
         <div className="drawer-identity">
-          <Link href={user ? "/perfil" : "/login"} className="drawer-photo">
+          <Link prefetch={false} href={user ? "/perfil" : "/login"} className="drawer-photo">
             {user?.avatar_url ? (
               <img src={contentMediaUrl(user.avatar_url)} alt="" />
             ) : (
@@ -385,7 +386,7 @@ export default function SiteNavigation() {
         <nav aria-label="Mais áreas" className="drawer-links">
           <DrawerGroup label="Feed e itens salvos" icon={MessageCircle} items={feedLinks} onNavigate={() => drawer.current?.close()} />
           {drawerLinks.map(([href, label, Icon]) => (
-            <Link
+            <Link prefetch={false}
               href={href}
               key={href}
               aria-current={pathname === href ? "page" : undefined}
@@ -398,7 +399,7 @@ export default function SiteNavigation() {
             </Link>
           ))}
           {staff && (
-            <Link href="/moderacao">
+            <Link prefetch={false} href="/moderacao">
               <span>
                 <ShieldCheck size={20} />
               </span>
@@ -411,13 +412,13 @@ export default function SiteNavigation() {
           aria-label="Sua conta e ajuda"
           className="drawer-links drawer-bottom"
         >
-          <Link href="/perfil">
+          <Link prefetch={false} href="/perfil">
             <span>
               <UserRound size={20} />
             </span>
             Meu perfil
           </Link>
-          <Link href="/configuracoes">
+          <Link prefetch={false} href="/configuracoes">
             <span>
               <Settings size={20} />
             </span>
@@ -425,7 +426,7 @@ export default function SiteNavigation() {
           </Link>
           <DrawerGroup label="Ajuda e comunidade" icon={HeartHandshake} items={helpLinks} onNavigate={() => drawer.current?.close()} />
           {admin && (
-            <Link href="/admin">
+            <Link prefetch={false} href="/admin">
               <span>
                 <ShieldCheck size={20} />
               </span>

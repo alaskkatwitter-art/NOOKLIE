@@ -8,7 +8,7 @@ export default function EditorialShortcut({ href, icon: Icon, children }: {
   children: ReactNode;
 }) {
   return (
-    <Link href={href} className="editorial-shortcut">
+    <Link prefetch={false} href={href} className="editorial-shortcut">
       <Icon className="editorial-shortcut-icon" size={19} aria-hidden="true" />
       <span>{children}</span>
       <ArrowUpRight size={15} className="editorial-shortcut-arrow" aria-hidden="true" />
