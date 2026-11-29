@@ -20,9 +20,9 @@ const viewer = `WITH viewer AS (SELECT (SELECT profile_id FROM d1_social_actors 
 export async function d1Explore(db:NooklieD1,hash:string|null,options:Options) {
   const profile = hash ? await db.prepare('SELECT profile_id FROM d1_social_actors WHERE token_hash=?').bind(hash).first() : null;
   const [profiles, stories] = await Promise.all([
-    db.prepare(viewer + ` SELECT p.id,p.username,p.display_name,p.avatar_url,p.verified,p.is_official,
+    db.prepare(viewer + ` SELECT p.id,p.username,p.display_name,p.avatar_url,p.display_verified AS verified,p.is_official,
       coalesce(p.id=v.id,0) AS own,EXISTS(SELECT 1 FROM follows WHERE follower_id=v.id AND following_id=p.id) AS following
-      FROM profiles p JOIN auth_accounts a ON a.id=p.user_id CROSS JOIN viewer v
+      FROM d1_profiles_with_badges p JOIN auth_accounts a ON a.id=p.user_id CROSS JOIN viewer v
       WHERE ?2<>'' AND (instr(lower(p.username),lower(?2))>0 OR instr(lower(p.display_name),lower(?2))>0)
         AND a.account_status='active' AND p.moderation_hidden_at IS NULL
         AND NOT EXISTS(SELECT 1 FROM chat_blocks b WHERE
@@ -34,14 +34,14 @@ export async function d1Explore(db:NooklieD1,hash:string|null,options:Options) {
       s.created_at,s.updated_at,(SELECT min(coalesce(c.original_published_at,c.created_at)) FROM chapters c
         WHERE c.story_id=s.id AND c.published=1) AS debut,
       json_object('id',p.id,'username',p.username,'display_name',p.display_name,'avatar_url',p.avatar_url,
-        'verified',p.verified,'is_official',p.is_official) AS author_json,
+        'verified',p.display_verified,'is_official',p.is_official) AS author_json,
       (SELECT json_group_array(json_object('name',t.name,'slug',t.slug,'category',tc.name,'category_slug',tc.slug))
         FROM story_tags st JOIN tags t ON t.id=st.tag_id LEFT JOIN tag_categories tc ON tc.id=t.category_id
         WHERE st.story_id=s.id) AS tags_json,
       EXISTS(SELECT 1 FROM reading_list_items i JOIN reading_lists l ON l.id=i.list_id
         WHERE i.story_id=s.id AND l.user_id=v.id AND l.name='Biblioteca') AS saved,
       coalesce(s.author_id=v.id,0) AS own
-      FROM released_stories s JOIN profiles p ON p.id=s.author_id JOIN auth_accounts a ON a.id=p.user_id CROSS JOIN viewer v
+      FROM released_stories s JOIN d1_profiles_with_badges p ON p.id=s.author_id JOIN auth_accounts a ON a.id=p.user_id CROSS JOIN viewer v
       WHERE (?2 IS NULL OR s.rating=?2) AND (?3 IS NULL OR s.status=?3)
         AND (?4 IS NULL OR s.story_kind=?4) AND (?5 IS NULL OR s.story_format=?5)
         AND a.account_status='active' AND p.moderation_hidden_at IS NULL

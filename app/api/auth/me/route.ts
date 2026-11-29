@@ -39,10 +39,10 @@ export async function GET(request: Request) {
       const headers = { 'Cache-Control': 'no-store, private', Vary: 'Cookie' };
       const session = await d1Auth(db).session(tokenHash);
       if (!session) return NextResponse.json({ authenticated: false, user: null }, { status: 401, headers });
-      const summaryFields = 'id, username, display_name, avatar_url, verified, is_official, video_autoplay';
+      const summaryFields = 'id, username, display_name, avatar_url, display_verified AS verified, is_official, video_autoplay';
       const fields = summary ? summaryFields : `${summaryFields}, bio, pronouns, cover_url, theme_color, is_private,
         header_layout, avatar_position, avatar_animation, cover_animation, spotify_link`;
-      const profile = await db.prepare(`SELECT ${fields} FROM profiles WHERE user_id = ?`)
+      const profile = await db.prepare(`SELECT ${fields} FROM d1_profiles_with_badges WHERE user_id = ?`)
         .bind(session.user_id).first<Record<string, unknown>>();
       if (!profile) return NextResponse.json({ authenticated: false, user: null }, { status: 401, headers });
 

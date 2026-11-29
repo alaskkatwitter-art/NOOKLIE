@@ -6,8 +6,8 @@ export async function GET(){try{const db=getD1PreviewDatabase('auth');
 if(db){
   const actor=await d1FollowActor(db);
   if(!actor)return new NextResponse(null,{status:401});
-  const rows=await db.prepare(`SELECT r.requester_id,r.created_at,p.id,p.username,p.display_name,p.avatar_url,p.verified,p.is_official
-    FROM follow_requests r JOIN profiles p ON p.id=r.requester_id AND p.moderation_hidden_at IS NULL
+  const rows=await db.prepare(`SELECT r.requester_id,r.created_at,p.id,p.username,p.display_name,p.avatar_url,p.display_verified AS verified,p.is_official
+    FROM follow_requests r JOIN d1_profiles_with_badges p ON p.id=r.requester_id AND p.moderation_hidden_at IS NULL
     JOIN auth_accounts a ON a.id=p.user_id AND a.account_status='active'
     JOIN d1_social_actors v ON v.profile_id=r.target_id WHERE v.token_hash=?
     ORDER BY r.created_at DESC,r.requester_id LIMIT 100`).bind(actor.hash).all<{

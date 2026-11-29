@@ -36,7 +36,7 @@ export function d1Feed(db: NooklieD1) {
      .first<Record<string, unknown>>();
   },
   async author(profileId: string) {
-   const row = await db.prepare('SELECT id,username,display_name,avatar_url,verified,is_official FROM profiles WHERE id=?')
+   const row = await db.prepare('SELECT id,username,display_name,avatar_url,display_verified AS verified,is_official FROM d1_profiles_with_badges WHERE id=?')
      .bind(profileId).first<Record<string, unknown>>();
    return row ? { ...row, verified: Boolean(row.verified), is_official: Boolean(row.is_official) } : null;
   },
@@ -50,12 +50,12 @@ export function d1Feed(db: NooklieD1) {
   async replyCards(hash: string | null, postId: string | null, replyId: string | null, savedOnly: boolean) {
    session(hash);
    const result = await db.prepare(context + ` SELECT c.id,c.post_id,c.author_id,c.content,c.parent_id,c.image_url,c.created_at,c.updated_at,
-     a.username,a.display_name,a.avatar_url,a.verified,a.is_official,
+     a.username,a.display_name,a.avatar_url,a.display_verified AS verified,a.is_official,
      (SELECT count(*) FROM nook_comment_reactions WHERE comment_id=c.id AND emoji='❤️') AS likes,
      EXISTS(SELECT 1 FROM nook_comment_reactions WHERE comment_id=c.id AND emoji='❤️'
        AND user_id=(SELECT profile_id FROM viewer)) AS liked,
      EXISTS(SELECT 1 FROM nook_saved_replies WHERE comment_id=c.id AND user_id=(SELECT profile_id FROM viewer)) AS saved
-     FROM replies c JOIN profiles a ON a.id=c.author_id
+     FROM replies c JOIN d1_profiles_with_badges a ON a.id=c.author_id
      WHERE (?2 IS NULL OR c.post_id=?2) AND (?3 IS NULL OR c.id=?3)
      AND (a.is_private=0 OR a.id=(SELECT profile_id FROM viewer) OR EXISTS(
        SELECT 1 FROM follows WHERE follower_id=(SELECT profile_id FROM viewer) AND following_id=a.id))

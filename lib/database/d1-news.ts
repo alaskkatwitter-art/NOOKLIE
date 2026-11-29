@@ -18,10 +18,10 @@ export function d1News(db:NooklieD1,articleSlugs:readonly string[]){
     CASE WHEN c.deleted_at IS NULL THEN p.username END AS username,
     CASE WHEN c.deleted_at IS NULL THEN p.display_name END AS display_name,
     CASE WHEN c.deleted_at IS NULL THEN p.avatar_url END AS avatar_url,
-    CASE WHEN c.deleted_at IS NULL THEN p.verified END AS verified,
+    CASE WHEN c.deleted_at IS NULL THEN p.display_verified END AS verified,
     CASE WHEN c.deleted_at IS NULL THEN p.is_official END AS is_official,
     CASE WHEN c.deleted_at IS NULL AND p.id=(SELECT profile_id FROM viewer) THEN 1 ELSE 0 END AS can_delete
-    FROM news_comments c JOIN profiles p ON p.id=c.author_id JOIN auth_accounts u ON u.id=p.user_id
+    FROM news_comments c JOIN d1_profiles_with_badges p ON p.id=c.author_id JOIN auth_accounts u ON u.id=p.user_id
     WHERE c.article_slug=?2 AND u.account_status='active' AND p.moderation_hidden_at IS NULL
     AND (p.is_private=0 OR p.id=(SELECT profile_id FROM viewer) OR EXISTS(SELECT 1 FROM follows f WHERE f.following_id=p.id AND f.follower_id=(SELECT profile_id FROM viewer)))
     AND NOT EXISTS(SELECT 1 FROM chat_blocks b WHERE (b.blocker_id=p.id AND b.blocked_id=(SELECT profile_id FROM viewer)) OR (b.blocked_id=p.id AND b.blocker_id=(SELECT profile_id FROM viewer)))

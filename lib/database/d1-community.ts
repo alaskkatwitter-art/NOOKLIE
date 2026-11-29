@@ -7,7 +7,7 @@ const participant = (p:string) => `${p}.moderation_hidden_at IS NULL
  AND NOT EXISTS(SELECT 1 FROM chat_blocks b WHERE (b.blocker_id=v.id AND b.blocked_id=${p}.id) OR (b.blocked_id=v.id AND b.blocker_id=${p}.id))`;
 const visible = (p:string) => `${participant(p)} AND (${p}.is_private=0 OR ${p}.id=v.id OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=v.id AND f.following_id=${p}.id))`;
 const entriesFrom = `FROM nookview_entries e JOIN released_stories s ON s.id=e.story_id
- JOIN profiles author ON author.id=s.author_id JOIN profiles p ON p.id=e.profile_id CROSS JOIN v
+ JOIN profiles author ON author.id=s.author_id JOIN d1_profiles_with_badges p ON p.id=e.profile_id CROSS JOIN v
  WHERE ${visible('p')} AND ${visible('author')} AND (e.is_public=1 OR e.profile_id=v.id)`;
 const providersFrom = `FROM service_profiles sp JOIN profiles p ON p.id=sp.profile_id CROSS JOIN v WHERE ${visible('p')}`;
 export function d1Community(db:NooklieD1) {
@@ -17,6 +17,7 @@ export function d1Community(db:NooklieD1) {
   async actor(hash:string|null){return db.prepare('SELECT profile_id FROM d1_social_actors WHERE token_hash=?').bind(hash).first<{profile_id:string}>();},
   async entries(hash:string|null,scope:string,story:string|null,page:number){
    return all(viewer+` SELECT e.*,s.title,s.cover_url,s.story_kind,p.username,p.display_name,p.avatar_url,
+    p.display_verified AS verified,p.is_official,
     (SELECT count(*) FROM nookview_likes WHERE entry_id=e.id) AS likes,
     EXISTS(SELECT 1 FROM nookview_likes WHERE entry_id=e.id AND profile_id=v.id) AS liked,
     coalesce(e.profile_id=v.id,0) AS own ${entriesFrom}

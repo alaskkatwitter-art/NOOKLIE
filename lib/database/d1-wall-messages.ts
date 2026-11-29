@@ -29,8 +29,8 @@ function toMessage(row: WallRow, wall: string, viewer: string | null): WallMessa
 
 export async function readWallMessages(db: NooklieD1, wall: string, viewer: string | null) {
   const result = await db.prepare(`SELECT m.id,m.body,m.pinned,m.created_at,m.author_id,
-    p.username,p.display_name,p.avatar_url,p.verified,p.is_official
-    FROM profile_wall_messages m JOIN profiles p ON p.id=m.author_id
+    p.username,p.display_name,p.avatar_url,p.display_verified AS verified,p.is_official
+    FROM profile_wall_messages m JOIN d1_profiles_with_badges p ON p.id=m.author_id
     JOIN auth_accounts a ON a.id=p.user_id
     WHERE m.profile_id=?1 AND p.moderation_hidden_at IS NULL AND a.account_status='active'
     AND (coalesce(p.is_private,0)=0 OR ?2 IN (m.profile_id,m.author_id) OR EXISTS (
@@ -57,7 +57,7 @@ export async function createWallMessage(db: NooklieD1, hash: string, id: string,
       (SELECT username FROM profiles WHERE id=author_id) AS username,
       (SELECT display_name FROM profiles WHERE id=author_id) AS display_name,
       (SELECT avatar_url FROM profiles WHERE id=author_id) AS avatar_url,
-      (SELECT verified FROM profiles WHERE id=author_id) AS verified,
+      (SELECT display_verified FROM d1_profiles_with_badges WHERE id=author_id) AS verified,
       (SELECT is_official FROM profiles WHERE id=author_id) AS is_official`)
     .bind(hash, id, wall, body).first<WallRow>();
   return row ? toMessage(row, wall, row.author_id) : null;
@@ -91,9 +91,9 @@ const threadContext = `WITH viewer AS (
     AND ${blocked('author.id', 'v.id')}
     AND ${blocked('author.id', 'wall.id')}
 ), visible_replies AS (
-  SELECT r.id,r.parent_id,r.body AS content,r.created_at,p.username,p.display_name,p.verified,p.is_official
+  SELECT r.id,r.parent_id,r.body AS content,r.created_at,p.username,p.display_name,p.display_verified AS verified,p.is_official
   FROM profile_wall_replies r JOIN message m ON m.id=r.message_id
-  JOIN profiles p ON p.id=r.author_id JOIN auth_accounts a ON a.id=p.user_id CROSS JOIN viewer v
+  JOIN d1_profiles_with_badges p ON p.id=r.author_id JOIN auth_accounts a ON a.id=p.user_id CROSS JOIN viewer v
   WHERE p.moderation_hidden_at IS NULL AND a.account_status='active'
     AND (p.is_private=0 OR v.id IN (r.author_id,m.profile_id) OR EXISTS (
       SELECT 1 FROM follows WHERE follower_id=v.id AND following_id=r.author_id))

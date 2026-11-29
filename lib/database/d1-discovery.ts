@@ -19,9 +19,9 @@ const visibility = `WITH viewer AS (SELECT profile_id,user_id FROM d1_social_act
   )`;
 
 export async function d1Discovery(db: NooklieD1, hash: string): Promise<DiscoveryHome | null> {
-  const profile = await db.prepare(`SELECT p.id,p.username,p.display_name,p.avatar_url,p.verified,p.is_official,
+  const profile = await db.prepare(`SELECT p.id,p.username,p.display_name,p.avatar_url,p.display_verified AS verified,p.is_official,
     p.moderation_hidden_at,coalesce(f.favorite_fandoms,'[]') AS favorites
-    FROM d1_social_actors a JOIN profiles p ON p.id=a.profile_id
+    FROM d1_social_actors a JOIN d1_profiles_with_badges p ON p.id=a.profile_id
     LEFT JOIN discovery_preferences f ON f.user_id=a.user_id WHERE a.token_hash=?`)
     .bind(hash).first<Omit<DiscoveryHome['user'],'verified'|'is_official'> & {favorites:string; verified:number; is_official:number}>();
   if (!profile) return null;
@@ -35,7 +35,7 @@ export async function d1Discovery(db: NooklieD1, hash: string): Promise<Discover
     FROM story_daily_engagement e JOIN visible s ON s.id=e.story_id GROUP BY e.story_id
   ) SELECT s.id,s.author_id,s.title,substr(s.description,1,240) AS description,s.cover_url,s.fandom,
     s.rating,s.work_has_ai,s.cover_has_ai,s.has_content_warnings,s.content_warnings,s.created_at,s.updated_at,
-    p.username,p.display_name,p.verified,p.is_official,
+    p.username,p.display_name,p.display_verified AS verified,p.is_official,
     (SELECT min(coalesce(c.original_published_at,c.created_at)) FROM chapters c WHERE c.story_id=s.id AND c.published=1)
       AS first_published_at,
     (SELECT json_group_array(t.slug) FROM story_tags st JOIN tags t ON t.id=st.tag_id
@@ -44,7 +44,7 @@ export async function d1Discovery(db: NooklieD1, hash: string): Promise<Discover
       JOIN tag_categories tc ON tc.id=t.category_id WHERE st.story_id=s.id AND tc.slug='fandom') AS fandom_tags,
     coalesce(m.views,0) AS views,coalesce(m.reads,0) AS reads,
     coalesce(m.week_views,0) AS week_views,coalesce(m.week_reads,0) AS week_reads
-    FROM visible s JOIN profiles p ON p.id=s.author_id LEFT JOIN metrics m ON m.story_id=s.id`;
+    FROM visible s JOIN d1_profiles_with_badges p ON p.id=s.author_id LEFT JOIN metrics m ON m.story_id=s.id`;
   const [stories, progress, affinity, events] = await Promise.all([
     db.prepare(query).bind(hash).all<StoryRow>(),
     db.prepare(visibility + ` SELECT s.id,s.title,s.cover_url,c.id AS chapter_id,c.title AS chapter_title,

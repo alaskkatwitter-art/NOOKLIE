@@ -1997,3 +1997,35 @@ test('D1 story stats use recorded visits, distinct readers and owner visibility'
     assert.equal(await details.d1StoryDetails(f.db,null,story,false),null);
   } finally { f.sqlite.close(); }
 });
+
+test('D1 displays verification for active team members across feed, comments and profiles', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const postId = '11000000-0000-4000-8000-000000000119';
+    f.sqlite.prepare("INSERT INTO nook_posts(id,user_id,body) VALUES(?,?,'Team post')").run(postId,peer.profile);
+    f.sqlite.prepare("INSERT INTO nook_comments(id,post_id,author_id,content) VALUES('staff-comment',?,?,'Team comment')").run(postId,peer.profile);
+    f.sqlite.exec("INSERT INTO departments(id,name,slug) VALUES('community','Comunidade','comunidade'); INSERT INTO team_roles(id,department_id,name) VALUES('team-role','community','Secretária');");
+    f.sqlite.prepare("INSERT INTO team_memberships(id,user_id,department_id,role_id) VALUES('membership',?,'community','team-role')").run(peer.user);
+    const feed = f.load(root+'/app/api/feed/route.ts');
+    const profile = f.load(root+'/lib/database/d1-public-profile.ts');
+    const comments = f.load(root+'/app/api/nook-comments/route.ts');
+    const readFeed = async () => (await (await feed.GET(f.request('/api/feed'))).json()).posts[0].author;
+    const readProfile = async () => (await profile.d1PublicProfile(f.db,f.hash,'http_peer')).user;
+    const readComments = async () => (await (await comments.GET(f.request('/api/nook-comments?post_id='+postId))).json()).comments[0].author;
+
+    assert.equal((await readFeed()).verified,true);
+    assert.equal((await readFeed()).is_official,false);
+    assert.equal((await readProfile()).verified,true);
+    assert.equal((await readComments()).verified,true);
+    assert.equal(f.sqlite.prepare('SELECT verified FROM profiles WHERE id=?').get(peer.profile).verified,0);
+    f.sqlite.exec("UPDATE team_roles SET status='archived' WHERE id='team-role'");
+    assert.equal((await readFeed()).verified,false);
+    assert.equal((await readComments()).verified,false);
+    f.sqlite.exec("UPDATE team_roles SET status='active' WHERE id='team-role'");
+    f.sqlite.exec("UPDATE team_memberships SET status='removed',removed_at='2026-11-29' WHERE id='membership'");
+    assert.equal((await readProfile()).verified,false);
+    f.sqlite.prepare('UPDATE profiles SET verified=1 WHERE id=?').run(peer.profile);
+    assert.equal((await readFeed()).verified,true);
+  } finally { f.sqlite.close(); }
+});

@@ -40,10 +40,10 @@ export async function GET(
       const result = await db.prepare(`WITH viewer AS (SELECT profile_id FROM d1_social_actors WHERE token_hash=?1)
         SELECT s.id,s.author_id,s.title,s.description,s.cover_url,s.status,s.rating,s.created_at,s.updated_at,
         json_object('id',p.id,'username',p.username,'display_name',p.display_name,'avatar_url',p.avatar_url,
-          'verified',json(CASE WHEN p.verified THEN 'true' ELSE 'false' END),
+          'verified',json(CASE WHEN p.display_verified THEN 'true' ELSE 'false' END),
           'is_official',json(CASE WHEN p.is_official THEN 'true' ELSE 'false' END)) AS author
         FROM story_tags x JOIN released_stories s ON s.id=x.story_id
-        JOIN profiles p ON p.id=s.author_id AND p.moderation_hidden_at IS NULL
+        JOIN d1_profiles_with_badges p ON p.id=s.author_id AND p.moderation_hidden_at IS NULL
         JOIN auth_accounts a ON a.id=p.user_id AND a.account_status='active'
         WHERE x.tag_id=?2 AND (p.is_private=0 OR p.id=(SELECT profile_id FROM viewer) OR EXISTS(
           SELECT 1 FROM follows WHERE follower_id=(SELECT profile_id FROM viewer) AND following_id=p.id))

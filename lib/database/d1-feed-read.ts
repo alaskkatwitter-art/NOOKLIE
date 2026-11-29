@@ -1,7 +1,7 @@
 import type { NooklieD1 } from './d1';
 
 const author = `json_object('id', a.id, 'username', a.username, 'display_name', a.display_name, 'pronouns', a.pronouns,
-  'avatar_url', a.avatar_url, 'verified', json(CASE WHEN a.verified THEN 'true' ELSE 'false' END),
+  'avatar_url', a.avatar_url, 'verified', json(CASE WHEN a.display_verified THEN 'true' ELSE 'false' END),
   'is_official', json(CASE WHEN a.is_official THEN 'true' ELSE 'false' END))`;
 
 type FeedRow = {
@@ -18,7 +18,7 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
   const result = await db.prepare(`
     WITH viewer AS (SELECT (SELECT profile_id FROM d1_social_actors WHERE token_hash = ?1) AS profile_id),
     authors AS (
-      SELECT p.* FROM profiles p JOIN auth_accounts u ON u.id = p.user_id CROSS JOIN viewer v
+      SELECT p.* FROM d1_profiles_with_badges p JOIN auth_accounts u ON u.id = p.user_id CROSS JOIN viewer v
       WHERE p.moderation_hidden_at IS NULL AND u.account_status = 'active'
         AND (p.is_private = 0 OR p.id = v.profile_id OR EXISTS (
           SELECT 1 FROM follows WHERE follower_id = v.profile_id AND following_id = p.id

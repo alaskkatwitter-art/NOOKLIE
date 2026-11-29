@@ -13,7 +13,7 @@ import { safeChapterHtml } from '../lib/security/html.ts';
 
 function fixture() {
   const sqlite=new DatabaseSync(':memory:');sqlite.exec('PRAGMA foreign_keys=ON;');
-  for(const file of ['0001_auth_foundation.sql','0002_profiles_social_permissions.sql','0003_books_reading.sql','0004_comments_reader_beta.sql']) {
+  for(const file of ['0001_auth_foundation.sql','0002_profiles_social_permissions.sql','0003_books_reading.sql','0004_comments_reader_beta.sql','0025_team_display_verification.sql']) {
     sqlite.exec(readFileSync(new URL('../d1/migrations/'+file,import.meta.url),'utf8'));
   }
   const db={prepare(sql){let params=[];return {

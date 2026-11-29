@@ -246,7 +246,7 @@ export async function POST(
      * Confirma que o perfil existe.
      */
     const {data:profile,error:profileError} = db ? {
-      data:await db.prepare('SELECT id,username,avatar_url,verified,is_official FROM profiles WHERE id=?')
+      data:await db.prepare('SELECT id,username,avatar_url,display_verified AS verified,is_official FROM d1_profiles_with_badges WHERE id=?')
         .bind(userId).first<{id:string;username:string;avatar_url:string|null;verified:number;is_official:number}>(),
       error:null,
     } : await supabaseAdmin.from('profiles').select('id, username, avatar_url, verified, is_official')
