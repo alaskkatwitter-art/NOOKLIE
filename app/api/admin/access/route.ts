@@ -1,5 +1,6 @@
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { getSessionTokenHash } from '@/lib/auth/session';
+import { getReprimandAccess } from '@/lib/database/d1-moderation-reprimands';
 import { d1Permissions } from '@/lib/database/d1-permissions';
 import { NextResponse } from 'next/server';
 import {
@@ -17,10 +18,13 @@ export async function GET() {
       const headers = { 'Cache-Control': 'no-store' };
       if (!hash) return NextResponse.json({ allowed: false }, { headers });
       const { hasPermission } = d1Permissions(db);
-      const [allowed, view, manage] = await Promise.all(
-        ['admin.view', 'moderation.view', 'moderation.manage'].map(permission => hasPermission(hash, permission)),
-      );
-      return NextResponse.json({ allowed, moderation_allowed: view || manage }, { headers });
+      const [allowed, view, manage, reprimands] = await Promise.all([
+        hasPermission(hash, 'admin.view'),
+        hasPermission(hash, 'moderation.view'),
+        hasPermission(hash, 'moderation.manage'),
+        getReprimandAccess(db, hash),
+      ]);
+      return NextResponse.json({ allowed, moderation_allowed: view || manage || Boolean(reprimands?.max_level) }, { headers });
     }
     const staff = await getStaffContext();
     if (!staff) return NextResponse.json({ allowed: false }, { headers: { 'Cache-Control': 'no-store' } });

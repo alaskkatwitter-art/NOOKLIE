@@ -11,6 +11,8 @@ new Function('require','exports',code)(name=>{
  if(name==='@supabase/supabase-js')return {createClient:()=>db};
  if(name==='next/headers')return {cookies:async()=>({get:()=>undefined})};
  if(name==='crypto')return {};
+ if(name==='@/lib/database/preview')return {getD1PreviewDatabase:()=>undefined};
+ if(name==='@/lib/database/d1-staff'||name==='@/lib/database/d1-permissions')return {};
  throw Error(name);
 },exports);
 test('ordinary readers do not trigger permission catalogue queries and staff still require a valid grant',async()=>{

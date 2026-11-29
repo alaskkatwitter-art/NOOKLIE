@@ -43,6 +43,7 @@ test('reprimand levels follow active moderation roles and do not open other mode
         ('n', 'news-moderator', 'news', 'news-moderator');
     `);
     sqlite.exec(readFileSync(new URL(migration, directory), 'utf8'));
+    sqlite.exec(readFileSync(new URL('../d1/permissions/moderation-reprimands.sql', import.meta.url), 'utf8'));
 
     const db = {
       prepare(sql) {

@@ -1566,3 +1566,150 @@ test('Gallery upload rejects anonymous, cross-origin, invalid and oversized file
   await assert.rejects(()=>serviceBody(new Request('https://preview.invalid/api/services',{method:'POST',duplex:'half',headers:{'content-type':'multipart/form-data; boundary=test'},body:stream})),/12 MB/);
  }finally{f.sqlite.close();}
 });
+
+test('Reprimand HTTP flow validates permissions, stores private evidence, expires strikes, and accepts appeals without granting sessions', async () => {
+  const f = fixture();
+  try {
+    const { createHash, randomUUID } = nativeRequire('node:crypto');
+    const bcrypt = nativeRequire('bcryptjs');
+    const password = 'synthetic-reprimand-password';
+    const [owner, secretary, moderator, stranger] = ['owner','secretary','moderator','stranger'].map(username => ({
+      username, id: randomUUID(), raw: createHash('sha256').update('cookie:'+username).digest('hex'),
+    })).map(user => ({ ...user, hash: createHash('sha256').update(user.raw).digest('hex') }));
+    f.sqlite.prepare('UPDATE auth_accounts SET password_hash=? WHERE id=?').run(await bcrypt.hash(password,4),f.user);
+    f.sqlite.prepare('INSERT INTO auth_sessions (id,user_id,token_hash,expires_at) VALUES (?,?,?,?)')
+      .run(randomUUID(),f.user,f.hash,'2099-01-01');
+    for (const user of [owner, secretary, moderator, stranger]) {
+      f.sqlite.prepare('INSERT INTO auth_accounts (id,username,password_hash,recovery_key_hash) VALUES (?,?,?,?)')
+        .run(user.id,user.username,await bcrypt.hash(password,4),randomUUID());
+      f.sqlite.prepare('INSERT INTO auth_sessions (id,user_id,token_hash,expires_at) VALUES (?,?,?,?)')
+        .run(randomUUID(),user.id,user.hash,'2099-01-01');
+    }
+    f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES (?)').run(owner.id);
+    f.sqlite.exec(`
+      INSERT INTO departments(id,name,slug) VALUES('moderation','Moderação','moderacao');
+      INSERT INTO team_roles(id,department_id,name) VALUES
+        ('secretary','moderation','Secretário da Comunidade'),('moderator','moderation','Moderador');
+    `);
+    f.sqlite.exec(readFileSync(root+'/d1/permissions/moderation-reprimands.sql','utf8'));
+    for (const user of [secretary, moderator]) {
+      f.sqlite.prepare('INSERT INTO team_memberships(id,user_id,department_id,role_id) VALUES (?,?,?,?)')
+        .run(randomUUID(),user.id,'moderation',user.username);
+    }
+
+    const staff = f.load(root+'/app/api/moderation/reprimands/route.ts');
+    const mine = f.load(root+'/app/api/moderation/reprimands/mine/route.ts');
+    const evidence = f.load(root+'/app/api/moderation/reprimands/evidence/[id]/[file]/route.ts');
+    const login = f.load(root+'/app/api/auth/login/route.ts');
+    const access = f.load(root+'/app/api/admin/access/route.ts');
+    const { reprimandGate } = await import('../cloudflare/reprimand-gate.mjs');
+    const url = '/api/moderation/reprimands';
+    const send = (id, fields = {}, image = false) => {
+      const form = new FormData();
+      for (const [key,value] of Object.entries({
+        id, username:'@http_reader', rule:'respect', reason:'Justificativa sintética para moderação.',
+        mode:'apply', level:'1', links:'/feed', ...fields,
+      })) form.set(key,value);
+      if (image) form.set('evidence',new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/nb8AAAAASUVORK5CYII=','base64')],{type:'image/png'}),'test.png');
+      return staff.POST(new Request('https://preview.invalid'+url,{method:'POST',headers:{origin:'https://preview.invalid'},body:form}));
+    };
+    const decide = (id, action, fields = {}, origin) =>
+      staff.PATCH(f.request(url,'PATCH',{id,action,...fields},origin));
+    const signIn = body => login.POST(f.request('/api/auth/login','POST',{
+      username:'http_reader', password, ...body,
+    }));
+    const appeal = (id, reason='Este recurso é um teste sintético.') =>
+      mine.POST(f.request(url+'/mine','POST',{id,reason}));
+    const history = async () => (await (await mine.GET()).json()).cases;
+    const creds = (target) => f.sqlite.prepare('SELECT count(*) AS n FROM auth_sessions WHERE user_id=?').get(target).n;
+    const count = () => f.sqlite.prepare('SELECT count(*) AS n FROM moderation_reprimands').get().n;
+
+    f.setToken(null);
+    assert.equal((await staff.GET(f.request(url))).status,401);
+    f.setToken(stranger.hash);
+    assert.equal((await send(randomUUID())).status,403);
+    f.setToken(secretary.hash);
+    assert.deepEqual(await (await access.GET()).json(),{allowed:false,moderation_allowed:true});
+    assert.equal((await send(randomUUID(),{level:'4',days:'3'},true)).status,403);
+    assert.equal((await send(randomUUID(),{level:'5'})).status,403);
+    assert.equal(count(),0);
+    assert.equal(f.objects.size,0);
+
+    const guidance = randomUUID(), warning = randomUUID(), strike = randomUUID(), forwarded = randomUUID(), pending = randomUUID();
+    assert.equal((await send(guidance)).status,201);
+    assert.equal((await send(warning,{level:'2'},true)).status,201);
+    assert.equal((await send(strike,{level:'3'})).status,201);
+    assert.equal((await send(pending,{mode:'open'})).status,201);
+    assert.equal((await decide(pending,'apply',{level:4,days:7})).status,403);
+    assert.equal((await decide(pending,'apply',{level:1},'https://elsewhere.invalid')).status,403);
+    assert.equal((await send(forwarded,{mode:'forward'})).status,201);
+    assert.equal((await decide(forwarded,'apply',{level:1})).status,403);
+    assert.equal(creds(f.user),1);
+    assert.equal(f.sqlite.prepare(`SELECT round((julianday(expires_at)-julianday(applied_at))*24) AS hours
+      FROM moderation_reprimands WHERE id=?`).get(strike).hours,24);
+    const found = await (await staff.GET(f.request(url+'?username=%40http_reader'))).json();
+    const file = found.cases.find(item=>item.id===warning).evidence_files[0];
+    const evidenceRequest = () => evidence.GET(f.request(url),{params:Promise.resolve({id:warning,file})});
+    assert.equal(found.target.id,f.user);
+    assert.equal(found.state.pending,1);
+    assert.equal(found.state.forwarded,1);
+    assert.equal((await evidenceRequest()).status,200);
+    assert.equal((await send(warning,{level:'2'},true)).status,409);
+    assert.equal(f.objects.size,1);
+    assert.equal(found.state.active,1);
+    assert.equal((await decide(warning,'revoke',{reason:'Apenas a administração revoga.'})).status,403);
+
+    const raw = '0123456789abcdef'.repeat(4);
+    const readerHash = createHash('sha256').update(raw).digest('hex');
+    f.sqlite.prepare('UPDATE auth_sessions SET token_hash=? WHERE user_id=?').run(readerHash,f.user);
+    f.setToken(readerHash);
+    assert.equal((await evidenceRequest()).status,404);
+    const post = () => f.sqlite.prepare('INSERT INTO nook_posts(id,user_id,body) VALUES (?,?,?)')
+      .run(randomUUID(),f.profile,'Synthetic');
+    assert.throws(post,/Interaction restricted/);
+    const gated = method => reprimandGate(new Request('https://preview.invalid/api/nook-posts',{
+      method, headers:{cookie:'toriland_session='+raw},
+    }),f.db);
+    assert.equal((await gated('POST')).status,403);
+    assert.equal(await gated('GET'),null);
+    assert.equal((await appeal(guidance)).status,409);
+    assert.equal((await appeal(warning)).status,201);
+    assert.equal((await appeal(warning)).status,409);
+    const personal = await history();
+    assert.equal(personal.length,3);
+    assert.ok(personal.every(item=>!('evidence_files' in item) && !('created_by' in item)));
+    f.sqlite.prepare("UPDATE moderation_reprimands SET expires_at='2001-01-01' WHERE id=?").run(strike);
+    assert.equal(await gated('POST'),null);
+    assert.doesNotThrow(post);
+
+    f.setToken(moderator.hash);
+    assert.equal((await decide(forwarded,'apply',{level:4,days:4})).status,400);
+    assert.equal((await decide(forwarded,'apply',{level:4,days:7})).status,200);
+    assert.equal(creds(f.user),0);
+    assert.equal(f.sqlite.prepare(`SELECT round(julianday(expires_at)-julianday(applied_at)) AS days
+      FROM moderation_reprimands WHERE id=?`).get(forwarded).days,7);
+    assert.equal((await decide(warning,'uphold',{reason:'A decisão pertence à administração.'})).status,403);
+    assert.equal((await (await signIn({password:'wrong'})).json()).reprimands,undefined);
+    const suspended = await signIn({});
+    assert.equal(suspended.status,403);
+    assert.equal(suspended.headers.get('set-cookie'),null);
+    assert.deepEqual((await suspended.json()).reprimands.map(item=>item.id),[forwarded]);
+    assert.equal((await signIn({ appeal:{id:forwarded,reason:'Contestação sintética da suspensão.'} })).status,201);
+    assert.equal(creds(f.user),0);
+    const banned = randomUUID();
+    assert.equal((await send(banned,{level:'5'})).status,201);
+    const locked = await signIn({});
+    assert.equal(locked.status,403);
+    assert.equal((await locked.json()).reprimands[0].id,banned);
+
+    f.setToken(owner.hash);
+    assert.equal((await decide(warning,'uphold',{reason:'A advertência foi mantida pela administração.'})).status,200);
+    assert.equal((await decide(banned,'revoke',{reason:'A administração revogou o banimento.'})).status,200);
+    assert.equal((await signIn({})).status,403,'suspension remains independent of the revoked ban');
+    f.sqlite.prepare("UPDATE moderation_reprimands SET expires_at='2001-01-01' WHERE id=?").run(forwarded);
+    assert.equal((await signIn({})).status,200,'temporary suspension expires without a cron');
+    assert.equal(f.sqlite.prepare("SELECT count(*) AS n FROM user_notifications WHERE notification_type='moderation_reprimand'").get().n,7);
+    assert.throws(()=>f.sqlite.exec("DELETE FROM admin_audit_log WHERE subject_type='moderation_reprimand'"),/permanent/i);
+    assert.deepEqual(f.sqlite.prepare('PRAGMA foreign_key_check').all(),[]);
+  } finally { f.sqlite.close(); }
+});

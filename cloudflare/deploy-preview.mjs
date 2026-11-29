@@ -100,19 +100,28 @@ try {
     cpSync(join(output, part), join(directory, part), { recursive: true });
   }
   if (d1Features?.split(',').includes('auth')) {
+    cpSync('cloudflare/reprimand-gate.mjs', join(directory, 'bundle/reprimand-gate.mjs'));
     cpSync('cloudflare/d1-scheduled.mjs', join(directory, 'bundle/d1-scheduled.mjs'));
     cpSync('lib/notifications/d1-browser-push.mjs', join(directory, 'bundle/d1-browser-push.mjs'));
     cpSync('lib/notifications/web-push.mjs', join(directory, 'bundle/web-push.mjs'));
     if (prepareD1Production) cpSync('cloudflare/d1-cutover-gate.mjs', join(directory, 'bundle/d1-cutover-gate.mjs'));
     writeFileSync(join(directory, 'bundle/d1-preview-entry.js'), `
       import worker from './index.js';
+      import { reprimandGate } from './reprimand-gate.mjs';
       import { publishScheduledChapters } from './d1-scheduled.mjs';
       import { deliverBrowserPush } from './d1-browser-push.mjs';
       ${prepareD1Production ? "import { cutoverFetch, cutoverPaused } from './d1-cutover-gate.mjs';" : ''}
       export * from './index.js';
       export default {
         ...worker,
-        fetch: ${prepareD1Production ? '(request, env, ctx) => cutoverFetch(worker, request, env, ctx)' : 'worker.fetch.bind(worker)'},
+        async fetch(request, env, ctx) {
+          const guarded = {
+            async fetch(request, env, ctx) {
+              return await reprimandGate(request, env.NOOKLIE_DB) ?? await worker.fetch(request, env, ctx);
+            },
+          };
+          return ${prepareD1Production ? 'cutoverFetch(guarded, request, env, ctx)' : 'guarded.fetch(request, env, ctx)'};
+        },
         scheduled(controller, env, ctx) {
           ctx.waitUntil((async () => {
             ${prepareD1Production ? 'if (await cutoverPaused(env.NOOKLIE_DB)) return;' : ''}

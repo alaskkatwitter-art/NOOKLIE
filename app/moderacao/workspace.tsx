@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import ModerationPanel from "@/app/admin/ModerationPanel";
 import WarningAction from "@/components/WarningAction";
@@ -33,8 +34,10 @@ const labels: Record<string, string> = {
 };
 export default function ModerationWorkspace({
   canManage,
+  canAccessReprimands,
 }: {
   canManage: boolean;
+  canAccessReprimands: boolean;
 }) {
   const [tab, setTab] = useState("reports");
   const [tickets, setTickets] = useState<Ticket[]>([]),
@@ -110,6 +113,7 @@ export default function ModerationWorkspace({
             {label}
           </button>
         ))}
+        {canAccessReprimands && <Link href="/moderacao/repreensoes" className="discovery-secondary">Repreensões</Link>}
       </div>
       {error && (
         <p role="alert" className="nook-status mb-4">

@@ -6,12 +6,18 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import AuthorInvitation from "@/components/AuthorInvitation";
+import PersonalReprimands from "@/components/PersonalReprimands";
+import { reprimandPath, type PersonalReprimand } from "@/lib/moderation/reprimands";
 
 export default function LoginPage() {
   const router = useRouter();
   const [invitedBy, setInvitedBy] = useState("");
+  const [returnToReprimands, setReturnToReprimands] = useState(false);
+  const [restrictedCases, setRestrictedCases] = useState<PersonalReprimand[]>([]);
   useEffect(() => {
-    const author = new URLSearchParams(window.location.search).get("convite") || "";
+    const query = new URLSearchParams(window.location.search);
+    const author = query.get("convite") || "";
+    if (query.has("repreensoes")) { setMode("login"); setReturnToReprimands(true); }
     if (/^[a-z0-9_]{3,30}$/.test(author)) setInvitedBy(author);
   }, []);
 
@@ -74,6 +80,7 @@ export default function LoginPage() {
     event.preventDefault();
 
     setError("");
+    setRestrictedCases([]);
     setLoading(true);
 
     try {
@@ -91,19 +98,29 @@ export default function LoginPage() {
       const data = await response.json();
 
       if (!response.ok) {
+        if (Array.isArray(data.reprimands)) setRestrictedCases(data.reprimands);
         setError(data.error || "Username ou senha incorretos.");
         return;
       }
 
       // Login realizado com sucesso:
       // envia o usuário para a área personalizada de leitura.
-      router.replace(invitedBy ? `/convite/${invitedBy}?boasvindas=1` : "/inicio");
+      router.replace(returnToReprimands ? reprimandPath : invitedBy ? `/convite/${invitedBy}?boasvindas=1` : "/inicio");
       router.refresh();
     } catch {
       setError("Não foi possível conectar ao Nooklie.");
     } finally {
       setLoading(false);
     }
+  }
+
+  async function appealRestriction(id: string, reason: string) {
+    const response = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password, appeal: { id, reason } }),
+    });
+    if (!response.ok) throw Error((await response.json()).error);
   }
 
   async function handleRecovery(event: React.FormEvent) {
@@ -250,6 +267,7 @@ export default function LoginPage() {
             <button
               onClick={() => {
                 setMode("signup");
+                setRestrictedCases([]);
                 setError("");
               }}
               className={`rounded-full py-2.5 text-xs font-semibold transition ${
@@ -264,6 +282,7 @@ export default function LoginPage() {
             <button
               onClick={() => {
                 setMode("login");
+                setRestrictedCases([]);
                 setError("");
               }}
               className={`rounded-full py-2.5 text-xs font-semibold transition ${
@@ -278,6 +297,7 @@ export default function LoginPage() {
             <button
               onClick={() => {
                 setMode("recover");
+                setRestrictedCases([]);
                 setError("");
               }}
               className={`rounded-full py-2.5 text-xs font-semibold transition ${
@@ -307,9 +327,10 @@ export default function LoginPage() {
 
               <input
                 value={username}
-                onChange={(event) =>
-                  setUsername(event.target.value)
-                }
+                onChange={(event) => {
+                  setUsername(event.target.value);
+                  setRestrictedCases([]);
+                }}
                 placeholder="seu_username"
                 autoComplete="username"
                 maxLength={30}
@@ -353,9 +374,10 @@ export default function LoginPage() {
                 <input
                   type="password"
                   value={password}
-                  onChange={(event) =>
-                    setPassword(event.target.value)
-                  }
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    setRestrictedCases([]);
+                  }}
                   placeholder="Sua senha"
                   autoComplete={
                     mode === "signup"
@@ -467,6 +489,9 @@ export default function LoginPage() {
                     : "Alterar minha senha"}
             </button>
           </form>
+          {mode === "login" && restrictedCases.length > 0 && <section className="mt-6" aria-label="Medidas da moderação">
+            <PersonalReprimands cases={restrictedCases} onAppeal={appealRestriction} />
+          </section>}
 
           <div className="mt-7 border-t border-white/5 pt-5 text-center">
             <p className="text-xs leading-5 text-white/25">

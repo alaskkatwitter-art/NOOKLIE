@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
+import { d1Reprimands } from '@/lib/database/d1-moderation-reprimands';
+import { reprimandId } from '@/lib/moderation/reprimands';
 import { d1Auth } from '@/lib/database/d1-auth';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { clientIpForAuth } from '@/lib/security/rate-key';
@@ -81,6 +83,27 @@ export async function POST(request: Request) {
     if (!account || !passwordIsValid) {
       return NextResponse.json({ error: 'Username ou senha incorretos.' }, { status: 401, headers: noStoreHeaders() });
     }
+    const reprimands = db ? d1Reprimands(db) : null;
+    const restrictedResponse = async () => {
+      const cases = await reprimands?.blockingReprimands(account.id);
+      return cases?.length ? NextResponse.json({
+        error: 'Seu acesso está suspenso pela moderação.',
+        reprimands: cases,
+      }, { status: 403, headers: noStoreHeaders() }) : null;
+    };
+    if (payload.appeal !== undefined) {
+      const { id, reason: input } = payload.appeal ?? {};
+      const reason = typeof input === 'string' ? input.trim() : '';
+      if (!reprimands || typeof id !== 'string' || !reprimandId.test(id) || reason.length < 10 || reason.length > 2000) {
+        return NextResponse.json({ error: 'Escreva um recurso de 10 a 2.000 caracteres.' }, { status: 400, headers: noStoreHeaders() });
+      }
+      const appeal = await reprimands.appeal(id, reason, { userId: account.id, passwordHash: account.password_hash });
+      return appeal
+        ? NextResponse.json({ ok: true }, { status: 201, headers: noStoreHeaders() })
+        : NextResponse.json({ error: 'Esta repreensão não aceita um novo recurso.' }, { status: 409, headers: noStoreHeaders() });
+    }
+    const restriction = await restrictedResponse();
+    if (restriction) return restriction;
     if (account.account_status !== 'active') {
       return NextResponse.json({ error: 'Esta conta está suspensa. Entre em contato com o suporte do Nooklie.' }, { status: 403, headers: noStoreHeaders() });
     }
@@ -88,7 +111,15 @@ export async function POST(request: Request) {
     const sessionToken = crypto.randomBytes(32).toString('hex');
     const tokenHash = crypto.createHash('sha256').update(sessionToken).digest('hex');
     const expiresAt = new Date(Date.now() + SESSION_SECONDS * 1000).toISOString();
-    if (auth) await auth.createSession(crypto.randomUUID(), account.id, tokenHash, expiresAt);
+    if (auth) {
+      try {
+        await auth.createSession(crypto.randomUUID(), account.id, tokenHash, expiresAt);
+      } catch (error) {
+        const restriction = await restrictedResponse();
+        if (restriction) return restriction;
+        throw error;
+      }
+    }
     const { error: sessionError } = auth ? { error: null } : await supabase.from('auth_sessions').insert({
       id: crypto.randomUUID(),
       user_id: account.id,

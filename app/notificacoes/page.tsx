@@ -4,6 +4,7 @@ import {contentMediaUrl} from '@/lib/security/content-media';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { Bell, BellRing, CheckCheck, RefreshCw } from 'lucide-react';
+import { reprimandPath } from '@/lib/moderation/reprimands';
 import { notificationDestination } from '@/lib/notifications/presentation';
 
 type NotificationItem = {
@@ -88,7 +89,10 @@ export default function NotificationsPage() {
       <div><div className="flex items-center gap-3"><Bell className="text-[#ffb7da]" size={28} aria-hidden="true"/><h1 className="text-3xl font-bold">Notificações</h1></div><p className="mt-3 text-sm leading-7 text-white/65">Atualizações da sua conta e avisos da equipe Nooklie.</p></div>
       <button type="button" disabled={loading || busy} onClick={() => { setMessage(''); void loadNotifications(); }} className="discovery-secondary disabled:opacity-40"><RefreshCw size={16} aria-hidden="true"/>Atualizar</button>
     </div>
-    {!loading && !needsLogin && !error && <Link href="/configuracoes#notificacoes" className="discovery-secondary mt-5"><BellRing size={16} aria-hidden="true"/>Configurar alertas</Link>}
+    {!loading && !needsLogin && !error && <div className="mt-5 flex flex-wrap gap-3">
+      <Link href="/configuracoes#notificacoes" className="discovery-secondary"><BellRing size={16} aria-hidden="true"/>Configurar alertas</Link>
+      <Link href={reprimandPath} className="discovery-secondary">Minhas repreensões</Link>
+    </div>}
     {!needsLogin && <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-5">
       <div role="group" aria-label="Filtrar notificações" className="flex gap-2">{([['all','Todas'],['unread','Não lidas']] as const).map(([value,label]) => <button key={value} type="button" aria-pressed={filter===value} onClick={() => setFilter(value)} className={`min-h-11 rounded-full border px-4 text-sm ${filter===value ? 'border-[#ffb7da]/50 bg-[#ffb7da]/15 text-[#ffd1e7]' : 'border-white/15 text-white/65 hover:bg-white/5'}`}>{label}{value==='unread' && !loading && <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-xs">{unread}</span>}</button>)}</div>
       {unread > 0 && <button type="button" disabled={loading || busy} onClick={() => void markRead()} className="flex min-h-11 items-center gap-2 text-sm text-[#ffc4df] disabled:opacity-40"><CheckCheck size={17} aria-hidden="true"/>Marcar todas como lidas</button>}
