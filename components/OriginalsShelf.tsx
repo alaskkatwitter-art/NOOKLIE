@@ -1,5 +1,6 @@
 'use client';
 
+import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import AccountBadge from '@/components/AccountBadge';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -49,8 +50,9 @@ export default function OriginalsShelf() {
         <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
           {stories.map(story => (
             <Link key={story.id} href={`/historia/${story.id}`} className="group min-w-0 rounded-2xl focus-visible:outline-pink-300">
-              <div className="originals-cover grid aspect-[3/4] place-items-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#5a2a46] to-[#1a101d] text-pink-200">
+              <div className="originals-cover relative grid aspect-[3/4] place-items-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#5a2a46] to-[#1a101d] text-pink-200">
                 {story.cover_url ? <img src={contentMediaUrl(story.cover_url, 'cover')} alt="" loading="lazy" className="h-full w-full object-cover group-hover:opacity-85" /> : <BookOpen size={32} />}
+                {story.cover_url && <ChristmasStoryBadge storyId={story.id} />}
               </div>
               <h3 className="mt-2 line-clamp-2 text-sm font-bold group-hover:text-pink-200">{story.title}</h3>
               <p className="mt-1 truncate text-xs text-white/60">{story.author?.display_name || story.author?.username}<AccountBadge account={story.author} /></p>

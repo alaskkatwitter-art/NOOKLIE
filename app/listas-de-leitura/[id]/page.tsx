@@ -1,5 +1,6 @@
 'use client';
 
+import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -167,8 +168,10 @@ function ReadingListDetail({ id }: { id: string }) {
             <GripVertical size={18} aria-hidden="true" />
           </span>
           <Link href={'/historia/' + story.id} className="flex min-w-0 flex-1 items-center gap-3 hover:text-pink-200">
-            {story.cover_url && <img src={contentMediaUrl(story.cover_url, 'cover')} alt=""
-              className="hidden h-16 w-11 shrink-0 rounded object-cover sm:block" loading="lazy" />}
+            {story.cover_url && <div className="relative hidden h-16 w-11 shrink-0 overflow-hidden rounded sm:block">
+              <img src={contentMediaUrl(story.cover_url, 'cover')} alt="" className="h-full w-full object-cover" loading="lazy" />
+              <ChristmasStoryBadge storyId={story.id} />
+            </div>}
             <span className="break-words text-sm">{story.title}</span>
           </Link>
           <div className="flex shrink-0 flex-col">

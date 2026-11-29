@@ -1,5 +1,6 @@
 'use client';
 
+import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import NookPostComposer from '@/components/NookPostComposer';
 import {contentMediaUrl} from '@/lib/security/content-media';
 import { useEffect, useState } from 'react';
@@ -267,12 +268,13 @@ export default function CapituloPublicadoPage() {
           </p>}
           {story?.cover_url ? (
             <div className="mx-auto mt-9 w-36 overflow-hidden rounded-2xl border border-white/10 bg-black/20 shadow-[0_20px_60px_rgba(0,0,0,0.35)] sm:w-40">
-              <div className="aspect-[2/3]">
+              <div className="relative aspect-[2/3]">
                 <img
                   src={contentMediaUrl(story.cover_url)}
                   alt={`Capa de ${story.title}`}
                   className="h-full w-full object-cover"
                 />
+                <ChristmasStoryBadge storyId={story.id} />
               </div>
             </div>
           ) : (

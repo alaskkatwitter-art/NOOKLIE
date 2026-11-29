@@ -1,6 +1,7 @@
 'use client';
 
 
+import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import { NooklieCloud } from "@/components/NooklieCloud";
 import type { AccountBadgeFlags } from '@/components/AccountBadge';
 import { isReadingStatus, readingStatuses, type ReadingStatus } from '@/lib/library/reading-status';
@@ -678,10 +679,11 @@ export default function BibliotecaPage() {
               return (
                 <li key={item.story_id} className="min-w-0">
                   <Link href={href} className={onShelf ? 'library-shelf-book' : 'library-grid-book'}>
-                    <div className={onShelf ? 'library-shelf-cover' : 'library-grid-cover'}>
+                    <div className={onShelf ? 'library-shelf-cover relative' : 'library-grid-cover relative'}>
                       {item.story_cover_url
                         ? <img src={contentMediaUrl(item.story_cover_url, 'cover')} alt="" loading="lazy" decoding="async" />
                         : <span className="grid h-full place-items-center text-pink-300" aria-hidden="true"><BookIcon /></span>}
+                      {item.story_cover_url && <ChristmasStoryBadge storyId={item.story_id} />}
                     </div>
                     <span className={onShelf ? 'library-shelf-title' : 'library-grid-title'}>{item.story_title}</span>
                   </Link>

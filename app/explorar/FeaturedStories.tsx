@@ -1,5 +1,6 @@
 'use client';
 
+import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import AccountBadge from '@/components/AccountBadge';
 import { contentMediaUrl } from '@/lib/security/content-media';
 import { BookOpen, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -123,13 +124,14 @@ export default function FeaturedStories({ stories }: { stories: ExploreStory[] }
             aria-label={item.title}
             aria-current={index === active ? 'true' : undefined}
             onClick={() => navigate(index)}
-            className="aspect-[2/3] w-[min(46cqw,11rem)] shrink-0 snap-center overflow-hidden rounded-2xl border border-white/20 bg-[#301c30] opacity-75 shadow-xl transition motion-safe:scale-90 aria-[current=true]:opacity-100 motion-safe:aria-[current=true]:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-200 sm:w-[min(46cqw,15rem)]"
+            className="relative aspect-[2/3] w-[min(46cqw,11rem)] shrink-0 snap-center overflow-hidden rounded-2xl border border-white/20 bg-[#301c30] opacity-75 shadow-xl transition motion-safe:scale-90 aria-[current=true]:opacity-100 motion-safe:aria-[current=true]:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-200 sm:w-[min(46cqw,15rem)]"
           >
             {item.cover_url ? (
               <img src={contentMediaUrl(item.cover_url, 'cover')} alt="" loading={index < 2 ? 'eager' : 'lazy'} decoding="async" className="h-full w-full object-cover" />
             ) : (
               <span className="grid h-full place-items-center p-4 text-pink-200"><BookOpen aria-hidden="true" /></span>
             )}
+            {item.cover_url && <ChristmasStoryBadge storyId={item.id} />}
           </button>
         ))}
       </div>

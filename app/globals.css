@@ -2071,3 +2071,20 @@ body:has(.site-drawer[open]) {
 .drawer-group li a:hover { background: #e8a1c41a; color: #ffe2ef; }
 .drawer-group :is(summary, a):focus-visible { outline: 2px solid #f6add0; outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) { .drawer-group-chevron { transition: none; } }
+
+.christmas-story-badge {
+  position: absolute;
+  right: clamp(2px, 4%, 7px);
+  bottom: clamp(2px, 3%, 7px);
+  z-index: 1;
+  width: min(38%, clamp(18px, 30%, 58px));
+  aspect-ratio: 1;
+  background: url('/selo-natal-participante.svg') center / contain no-repeat;
+  filter: drop-shadow(0 1px 3px #0009);
+  pointer-events: none;
+}
+
+.christmas-story-badge-top {
+  top: clamp(2px, 3%, 7px);
+  bottom: auto;
+}
