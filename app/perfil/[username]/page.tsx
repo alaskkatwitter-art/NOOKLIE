@@ -4,6 +4,7 @@ import ReadingListImage from '@/components/ReadingListImage';
 import { SpotifyCard } from '@/components/SpotifyLink';
 import type { SpotifyLink } from '@/lib/spotify/link';
 import { PostMentions } from '@/components/PostMention';
+import { wallMessageLimit, type WallMessage } from '@/lib/social/wall-messages';
 import FeedVideo from '@/components/FeedVideo';
 import AccountBadge from '@/components/AccountBadge';
 import ProfileStats from '@/components/ProfileStats';
@@ -130,6 +131,8 @@ type ProfileResponse = {
   theme?: ProfileTheme | null;
   stories?: Story[];
   posts?: NookPost[];
+  wall_messages?: WallMessage[];
+  can_write_wall?: boolean;
   reading_lists?: ReadingList[];
   fic_clubs?: FicClub[];
   error?: string;
@@ -173,7 +176,7 @@ function formatDate(
 }
 
 function getDisplayName(
-  user: User
+  user: Pick<User, 'display_name' | 'username'>
 ) {
   return (
     user.display_name?.trim() ||
@@ -402,6 +405,19 @@ export default function PublicProfilePage() {
   const [repostsOpen, setRepostsOpen] = useState(false);
   const [posts, setPosts] =
     useState<NookPost[]>([]);
+  const [wallMessages, setWallMessages] = useState<WallMessage[]>([]);
+  const [canWriteWall, setCanWriteWall] = useState(false);
+  const [wallDraft, setWallDraft] = useState('');
+  const [wallBusy, setWallBusy] = useState(false);
+  const [wallError, setWallError] = useState('');
+  const wallRequest = useRef<AbortController | null>(null);
+  const wallEntries = [
+    ...posts.map(post => ({ ...post, visitor: false as const, author: null, can_remove: false })),
+    ...wallMessages.map(message => ({
+      ...message, visitor: true as const, story_id: null, news_slug: null, image_url: null, media: [],
+    })),
+  ].sort((a, b) => Number(b.pinned) - Number(a.pinned) ||
+    Date.parse(b.created_at) - Date.parse(a.created_at) || a.id.localeCompare(b.id));
 
   const [
     readingLists,
@@ -478,6 +494,11 @@ export default function PublicProfilePage() {
 
     const controller = new AbortController();
     setVisiblePostCount(12);
+    setWallDraft('');
+    setWallError('');
+    setWallBusy(false);
+    setCanWriteWall(false);
+    setWallMessages([]);
     setFollowersCount(0);
     setFollowingCount(0);
     setIsFollowing(false);
@@ -525,6 +546,8 @@ export default function PublicProfilePage() {
         setUser(data.user);
         setIsSelf(Boolean(data.is_self));
         setRestricted(Boolean(data.restricted));
+        setWallMessages(data.wall_messages || []);
+        setCanWriteWall(Boolean(data.can_write_wall));
         setTheme(data.restricted ? null : parseProfileTheme(data.theme));
 
         setStories(
@@ -624,8 +647,53 @@ export default function PublicProfilePage() {
     }
 
     void loadProfile();
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      wallRequest.current?.abort();
+    };
   }, [username]);
+
+  async function updateWall(
+    action: { type: 'publish' } | { type: 'pin'; id: string; pinned: boolean; visitor: boolean } |
+      { type: 'remove'; id: string },
+  ) {
+    if (!user || wallBusy) return;
+    if (action.type === 'remove' && !window.confirm('Remover esta mensagem do mural?')) return;
+    const controller = new AbortController();
+    wallRequest.current = controller;
+    const ownPost = action.type === 'pin' && !action.visitor;
+    const url = ownPost ? '/api/nook-posts/' + encodeURIComponent(action.id) : '/api/profile/mural';
+    const method = action.type === 'publish' ? 'POST' : action.type === 'pin' ? 'PATCH' : 'DELETE';
+    const body = action.type === 'publish' ? { profile_id: user.id, body: wallDraft.trim() }
+      : action.type === 'pin' ? { id: action.id, pinned: action.pinned } : { id: action.id };
+    setWallBusy(true);
+    setWallError('');
+    try {
+      const response = await fetch(url, {
+        method, headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body), signal: controller.signal,
+      });
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error || 'Não foi possível atualizar o mural.');
+      if (controller.signal.aborted) return;
+      if (action.type === 'publish') {
+        setWallMessages(current => [data.message as WallMessage, ...current]);
+        setWallDraft('');
+      } else if (action.type === 'remove') {
+        setWallMessages(current => current.filter(message => message.id !== action.id));
+      } else if (action.visitor) {
+        setWallMessages(current => current.map(message =>
+          message.id === action.id ? { ...message, pinned: action.pinned } : message));
+      } else {
+        setPosts(current => current.map(post =>
+          post.id === action.id ? { ...post, pinned: Boolean(data.post.pinned) } : post));
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) setWallError(error instanceof Error ? error.message : 'Não foi possível atualizar o mural.');
+    } finally {
+      if (!controller.signal.aborted) setWallBusy(false);
+    }
+  }
 
   async function handleFollow() {
     if (
@@ -1077,17 +1145,31 @@ export default function PublicProfilePage() {
                   <span>Publique alguma coisa no seu mural…</span>
                 </button>
               )}
-              {posts.length ===
-              0 ? (
+              {canWriteWall && <form className="profile-themed-surface mx-auto mb-4 max-w-2xl space-y-3 rounded-3xl border border-white/10 p-4"
+                onSubmit={event => { event.preventDefault(); void updateWall({ type: 'publish' }); }}>
+                <label htmlFor="visitor-wall-message" className="profile-themed-text block text-sm font-bold">
+                  Escrever no mural de {getDisplayName(user)}
+                </label>
+                <textarea id="visitor-wall-message" rows={2} maxLength={wallMessageLimit} value={wallDraft}
+                  disabled={wallBusy} onChange={event => setWallDraft(event.target.value)}
+                  className="w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white"
+                  placeholder="Deixe uma mensagem…" required />
+                <button type="submit" disabled={wallBusy || !wallDraft.trim()} className="library-filter min-h-11 disabled:opacity-50">
+                  Publicar mensagem
+                </button>
+              </form>}
+              {wallError && <p role="alert" className="mx-auto mb-4 max-w-2xl text-sm text-pink-200">{wallError}</p>}
+              {wallEntries.length === 0 ? (
                 <EmptyState
                   icon={<BookOpen size={28}/>}
                   title="Nenhuma publicação ainda"
-                  description={`${getDisplayName(user)} ainda não publicou nada no Mural.`}
+                  description="As publicações e mensagens aparecem aqui."
                 />
               ) : (
                 <div className="mx-auto w-full max-w-2xl space-y-4">
-                  {posts.slice(0, visiblePostCount).map(
-                    (post) => (
+                  {wallEntries.slice(0, visiblePostCount).map(post => {
+                    const author = post.author ?? user;
+                    return (
                       <article
                         key={
                           post.id
@@ -1096,10 +1178,10 @@ export default function PublicProfilePage() {
                       >
                         <div className="p-5 sm:p-6">
                           <div className="flex items-center gap-3">
-                            {user.avatar_url ? (
+                            {author.avatar_url ? (
                               <img
                                 src={
-                                  contentMediaUrl(user.avatar_url)
+                                  contentMediaUrl(author.avatar_url)
                                 }
                                 alt=""
                                 className="h-11 w-11 rounded-full object-cover"
@@ -1107,7 +1189,7 @@ export default function PublicProfilePage() {
                             ) : (
                               <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#241c24] font-black text-white/40">
                                 {getDisplayName(
-                                  user
+                                  author
                                 )
                                   .charAt(
                                     0
@@ -1118,15 +1200,15 @@ export default function PublicProfilePage() {
 
                             <div className="min-w-0 flex-1">
                               <p className="profile-themed-text truncate text-sm font-black text-white">
-                                {getDisplayName(
-                                  user
-                                )}<AccountBadge account={user} />
+                                {post.visitor ? <Link href={'/perfil/' + encodeURIComponent(author.username)}>
+                                  {getDisplayName(author)}
+                                </Link> : getDisplayName(author)}<AccountBadge account={author} />
                               </p>
 
                               <p className="profile-themed-text text-xs text-white/35">
                                 @
                                 {
-                                  user.username
+                                  author.username
                                 }
                                 {' · '}
                                 {formatDate(
@@ -1135,14 +1217,9 @@ export default function PublicProfilePage() {
                               </p>
                             </div>
 
-                            {post.pinned && (
-                              <span
-                                title="Publicação fixada"
-                                className="text-sm"
-                              >
-                                <Pin size={15}/>
-                              </span>
-                            )}
+                            {post.pinned && <span title="Publicação fixada" className="text-pink-200">
+                              <Pin size={15} aria-label="Publicação fixada" />
+                            </span>}
                           </div>
 
                           {post.story_id && <LinkedStoryCard storyId={post.story_id}/>}<LinkedNewsCard slug={post.news_slug}/>{post.body && (
@@ -1202,14 +1279,24 @@ export default function PublicProfilePage() {
                                   )}
                               </div>
                             )}
-                          <MuralActions postId={post.id}/>
+                          {(isSelf || post.can_remove) && <div className="mt-4 flex flex-wrap items-center gap-2">
+                            {isSelf && <button type="button" disabled={wallBusy}
+                              className="min-h-11 rounded-full border border-pink-300/25 px-3 text-xs font-semibold text-pink-200 disabled:opacity-50"
+                              onClick={() => void updateWall({ type: 'pin', id: post.id, pinned: !post.pinned, visitor: post.visitor })}>
+                              {post.pinned ? 'Desafixar do mural' : 'Fixar no mural'}
+                            </button>}
+                            {post.can_remove && <button type="button" disabled={wallBusy}
+                              className="min-h-11 px-3 text-xs font-semibold text-pink-200 underline disabled:opacity-50"
+                              onClick={() => void updateWall({ type: 'remove', id: post.id })}>Remover mensagem</button>}
+                          </div>}
+                          {!post.visitor && <MuralActions postId={post.id} />}
                         </div>
                       </article>
-                    )
-                  )}
+                    );
+                  })}
                 </div>
               )}
-              {posts.length > visiblePostCount && (
+              {wallEntries.length > visiblePostCount && (
                 <button type="button" className="library-filter mx-auto mt-4 block" onClick={() => setVisiblePostCount(count => count + 12)}>
                   Mostrar mais publicações
                 </button>

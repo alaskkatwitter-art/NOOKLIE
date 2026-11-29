@@ -262,7 +262,8 @@ export async function PATCH(
         ? updates.image_url
         : existingPost.image_url;
 
-    if (!finalBody && !finalImage && !(updates.news_slug === undefined ? existingPost.news_slug : updates.news_slug)) {
+    const pinOnly = updates.pinned !== undefined && Object.keys(updates).length === 1;
+    if (!pinOnly && !finalBody && !finalImage && !(updates.news_slug === undefined ? existingPost.news_slug : updates.news_slug)) {
       return NextResponse.json(
         {
           error:

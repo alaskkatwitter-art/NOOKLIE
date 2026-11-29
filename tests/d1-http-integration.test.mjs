@@ -1735,3 +1735,81 @@ test('Reprimand HTTP flow validates permissions, stores private evidence, expire
     assert.deepEqual(f.sqlite.prepare('PRAGMA foreign_key_check').all(),[]);
   } finally { f.sqlite.close(); }
 });
+
+test('D1 mural enforces visitor privacy and gives the wall owner pin and removal controls', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const wall = f.load(root + '/app/api/profile/mural/route.ts');
+    const publicProfile = f.load(root + '/app/api/public-profile/[username]/route.ts');
+    const read = async username => (await publicProfile.GET(f.request('/api/public-profile/' + username), {
+      params: Promise.resolve({ username }),
+    })).json();
+    const publish = (origin, body = '  Olá, vizinha!  ') => wall.POST(f.request('/api/profile/mural', 'POST', {
+      profile_id: peer.profile, body,
+    }, origin));
+    const pin = (id, pinned) => wall.PATCH(f.request('/api/profile/mural', 'PATCH', { id, pinned }));
+    const remove = id => wall.DELETE(f.request('/api/profile/mural', 'DELETE', { id }));
+
+    f.setToken(null);
+    assert.equal((await read('http_peer')).can_write_wall, false);
+    assert.equal((await publish()).status, 401);
+    f.setToken(f.hash);
+    assert.equal((await publish('https://foreign.invalid')).status, 403);
+    assert.equal((await publish(undefined, '   ')).status, 400);
+    f.sqlite.prepare('UPDATE profiles SET is_private=1 WHERE id=?').run(peer.profile);
+    assert.equal((await publish()).status, 403);
+    f.sqlite.prepare('INSERT INTO follows(follower_id,following_id) VALUES(?,?)').run(f.profile, peer.profile);
+    assert.equal((await read('http_peer')).can_write_wall, true);
+
+    const created = await publish();
+    assert.equal(created.status, 201, await created.clone().text());
+    const { message } = await created.json();
+    assert.equal(message.body, 'Olá, vizinha!');
+    assert.equal(message.author.username, 'http_reader');
+    assert.equal(message.can_remove, true);
+    assert.equal((await read('http_reader')).wall_messages.length, 0);
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM nook_posts').get().n, 0);
+    assert.equal((await pin(message.id, true)).status, 404);
+
+    f.setToken(peer.hash);
+    assert.equal((await pin(message.id, true)).status, 200);
+    assert.equal((await read('http_peer')).wall_messages[0].pinned, true);
+    assert.equal((await pin(message.id, false)).status, 200);
+
+    f.setToken(f.hash);
+    f.sqlite.prepare('INSERT INTO chat_blocks(blocker_id,blocked_id) VALUES(?,?)').run(peer.profile, f.profile);
+    assert.equal((await publish()).status, 403);
+    f.setToken(peer.hash);
+    assert.deepEqual((await read('http_peer')).wall_messages, []);
+    f.sqlite.prepare('DELETE FROM chat_blocks WHERE blocker_id=? AND blocked_id=?').run(peer.profile, f.profile);
+    assert.equal((await remove(message.id)).status, 200);
+    assert.deepEqual((await read('http_peer')).wall_messages, []);
+
+    f.sqlite.prepare('INSERT OR IGNORE INTO follows(follower_id,following_id) VALUES(?,?)').run(f.profile, peer.profile);
+    f.setToken(f.hash);
+    const republished = await publish();
+    assert.equal(republished.status, 201, await republished.clone().text());
+    const { message: second } = await republished.json();
+    assert.equal((await remove(second.id)).status, 200);
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 post author can pin and unpin a post with only attachments', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const id = '33000000-0000-4000-8000-000000000090';
+    f.sqlite.prepare("INSERT INTO nook_posts(id,user_id,body,publication_origin) VALUES(?,?,'','mural')").run(id, f.profile);
+    f.sqlite.prepare("INSERT INTO nook_post_media(id,post_id,media_url,media_type) VALUES('image',?,'example','image')").run(id);
+    const post = f.load(root + '/app/api/nook-posts/[id]/route.ts');
+    const pin = pinned => post.PATCH(f.request('/api/nook-posts/' + id, 'PATCH', { pinned }), {
+      params: Promise.resolve({ id }),
+    });
+    f.setToken(peer.hash);
+    assert.equal((await pin(true)).ok, false);
+    f.setToken(f.hash);
+    assert.equal((await (await pin(true)).json()).post.pinned, true);
+    assert.equal((await (await pin(false)).json()).post.pinned, false);
+  } finally { f.sqlite.close(); }
+});
