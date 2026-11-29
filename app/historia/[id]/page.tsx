@@ -60,9 +60,13 @@ type Story = {
   allows_download?: boolean;
   tags: Tag[];
   chapters: Chapter[];
+  views_count?: number;
+  readers_count?: number;
   likes: number;
   liked: boolean;
 };
+
+const formatCount = new Intl.NumberFormat('pt-BR');
 
 export default function HistoriaPage() {
   const params = useParams();
@@ -292,6 +296,16 @@ export default function HistoriaPage() {
                 )}
                 <li className="px-1">{chapterCount}</li>
               </ul>
+              {story.views_count != null && story.readers_count != null && (
+                <section aria-label="Estatísticas da história" className="mt-4">
+                  <dl className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-pink-100/80 sm:text-sm">
+                    <div><dt>Visitas registradas</dt><dd className="font-bold text-white">{formatCount.format(story.views_count)}</dd></div>
+                    <div><dt>Leitores únicos</dt><dd className="font-bold text-white">{formatCount.format(story.readers_count)}</dd></div>
+                    <div><dt>Curtidas</dt><dd className="font-bold text-white">{formatCount.format(story.likes)}</dd></div>
+                  </dl>
+                  <p className="mt-2 text-xs text-white/55">Uma visita por conta e por dia. Leitores são contas com leitura registrada.</p>
+                </section>
+              )}
             </div>
 
             <div className="col-span-2 row-start-3 min-w-0 border-t border-white/10 pt-4 lg:mt-6 lg:pt-5">

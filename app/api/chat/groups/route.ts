@@ -1,3 +1,4 @@
+import { chatGroupLimit } from '@/lib/chat/group-limit';
 import { randomUUID } from 'node:crypto';
 import { getAuthenticatedUserContext } from '@/lib/auth/session';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
@@ -19,19 +20,20 @@ export async function POST(request: Request) {
     const raw = await request.text();
     if (raw.length > 1600) return new NextResponse(null, { status: 400 });
     const body = JSON.parse(raw);
+    const maxInvites = (db ? chatGroupLimit : 15) - 1;
     if (
       typeof body.name !== "string" ||
       !body.name.trim() ||
       body.name.trim().length > 60 ||
       !Array.isArray(body.usernames) ||
       body.usernames.length < 1 ||
-      body.usernames.length > 14 ||
+      body.usernames.length > maxInvites ||
       body.usernames.some(
         (n: unknown) => typeof n !== "string" || !/^[a-z0-9_]{3,30}$/.test(n),
       )
     )
       return NextResponse.json(
-        { error: "Informe um nome e de 1 a 14 usernames válidos." },
+        { error: `Informe um nome e de 1 a ${maxInvites} usernames válidos.` },
         { status: 400 },
       );
     const names = [...new Set(body.usernames as string[])];

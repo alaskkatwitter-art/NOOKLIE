@@ -990,12 +990,20 @@ test('D1 profile update changes only the authenticated profile', async () => {
     const route = f.load(root+'/app/api/profile/update/route.ts');
     const patch = body => route.PATCH(f.request('/api/profile/update','PATCH',body));
     assert.equal((await patch({theme_color:'invalid'})).status,400);
-    const response = await patch({id:peer.profile,display_name:' Leitora ',bio:'',theme_color:'#ABCDEF',spotify_url:null});
+    assert.equal((await patch({pronouns:'x'.repeat(41)})).status,400);
+    const response = await patch({id:peer.profile,display_name:' Leitora ',bio:'',pronouns:' ela/dela ',theme_color:'#ABCDEF',spotify_url:null});
     assert.equal(response.status,200);
     const {user} = await response.json();
     assert.equal(user.id,f.profile);
     assert.equal(user.display_name,'Leitora');
     assert.equal(user.bio,null);
+    assert.equal(user.pronouns,'ela/dela');
+    const feed = f.load(root+'/lib/database/d1-feed-read.ts');
+    const publicProfile = f.load(root+'/lib/database/d1-public-profile.ts');
+    f.sqlite.prepare("INSERT INTO nook_posts(id,user_id,body) VALUES('pronouns-post',?,'Post')").run(f.profile);
+    assert.equal((await feed.readD1Feed(f.db,null,false,'',null,20)).posts[0].author.pronouns,'ela/dela');
+    assert.equal((await publicProfile.d1PublicProfile(f.db,null,'http_reader')).user.pronouns,'ela/dela');
+    assert.equal((await (await patch({pronouns:''})).json()).user.pronouns,null);
     assert.equal(user.theme_color,'#abcdef');
     assert.equal(user.spotify_link,null);
     assert.equal(typeof user.verified,'boolean');
@@ -1840,5 +1848,152 @@ test('D1 post author can pin and unpin a post with only attachments', async () =
     f.setToken(f.hash);
     assert.equal((await (await pin(true)).json()).post.pinned, true);
     assert.equal((await (await pin(false)).json()).post.pinned, false);
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 mural threads link replies, reject another thread’s parent, and respect blocks', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const wall = f.load(root + '/app/api/profile/mural/route.ts');
+    const replies = f.load(root + '/app/api/profile/mural/replies/route.ts');
+    const path = '/api/profile/mural/replies';
+    const makeMessage = async () => {
+      const response = await wall.POST(f.request('/api/profile/mural', 'POST', { profile_id: peer.profile, body: 'Oi!' }));
+      assert.equal(response.status, 201);
+      return (await response.json()).message.id;
+    };
+    const first = await makeMessage();
+    const second = await makeMessage();
+    const read = message => replies.GET(f.request(path + '?message_id=' + message));
+    const write = (message, parent = null) => replies.POST(f.request(path, 'POST', {
+      message_id: message, parent_id: parent, content: 'Uma resposta',
+    }));
+    f.setToken(null);
+    assert.equal((await write(first)).status, 401);
+    f.setToken(peer.hash);
+    const created = await write(first);
+    assert.equal(created.status, 201, await created.clone().text());
+    const { id } = await created.json();
+    assert.equal((await write(second, id)).status, 404);
+    f.setToken(f.hash);
+    assert.equal((await write(first, id)).status, 201);
+    const { comments } = await (await read(first)).json();
+    assert.equal(comments.find(comment => comment.author.username === 'http_reader').parent_id, id);
+    f.sqlite.prepare('INSERT INTO chat_blocks(blocker_id,blocked_id) VALUES(?,?)').run(peer.profile, f.profile);
+    assert.equal((await read(first)).status, 404);
+    assert.equal((await wall.DELETE(f.request('/api/profile/mural', 'DELETE', { id: first }))).status, 200);
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS count FROM profile_wall_replies').get().count, 0);
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 username change keeps profile links, reserves old names, and updates login', async () => {
+  const f = fixture();
+  try {
+    addMigrationPeer(f);
+    const password = 'synthetic-password';
+    const bcrypt = nativeRequire('bcryptjs');
+    f.sqlite.prepare('UPDATE auth_accounts SET password_hash=? WHERE id=?').run(await bcrypt.hash(password, 4), f.user);
+    f.sqlite.prepare("INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES('new-session',?,?,'2099-01-01')").run(f.user,f.hash);
+    const route = f.load(root + '/app/api/auth/account/username/route.ts');
+    const patch = (username, pass = password) => route.PATCH(f.request('/api/auth/account/username','PATCH',{username,password:pass}));
+    assert.equal((await patch('too-short!')).status, 400);
+    assert.equal((await patch('name_test','wrong')).status, 403);
+    assert.equal((await patch('http_peer')).status, 409);
+    assert.equal((await patch('@Name_Test')).status, 200);
+    const { d1PublicProfile } = f.load(root + '/lib/database/d1-public-profile.ts');
+    assert.equal((await d1PublicProfile(f.db,f.hash,'http_reader')).user.username,'name_test');
+    assert.equal((await d1PublicProfile(f.db,null,'name_test')).user.id,f.profile);
+    const { d1Auth } = f.load(root + '/lib/database/d1-auth.ts');
+    assert.equal(await d1Auth(f.db).accountForLogin('http_reader'),null);
+    assert.equal((await d1Auth(f.db).accountForLogin('name_test')).id,f.user);
+    assert.equal(await d1Auth(f.db).register('other','http_reader','password','recovery',null),false);
+    assert.equal((await patch('http_reader')).status,200);
+    assert.equal((await d1PublicProfile(f.db,null,'name_test')).user.username,'http_reader');
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 account deletion confirms identity and revokes every session permanently', async () => {
+  const f = fixture();
+  try {
+    const bcrypt = nativeRequire('bcryptjs');
+    const password = 'synthetic-password';
+    const passwordHash = await bcrypt.hash(password, 4);
+    f.sqlite.prepare('UPDATE auth_accounts SET password_hash=? WHERE id=?').run(passwordHash,f.user);
+    const sessions = f.sqlite.prepare("INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES(?,?,?,'2099-01-01')");
+    sessions.run('new-session',f.user,f.hash);
+    sessions.run('other-device',f.user,'f'.repeat(64));
+    f.sqlite.prepare("UPDATE profiles SET bio='Bio',pronouns='ela/dela' WHERE id=?").run(f.profile);
+
+    const route = f.load(root + '/app/api/auth/account/route.ts');
+    const remove = (body, origin) => route.DELETE(f.request('/api/auth/account','DELETE',body,origin));
+    const approved = { password, confirmation: 'EXCLUIR' };
+    assert.equal((await remove(approved,'https://foreign.invalid')).status,403);
+    assert.equal((await remove({ password })).status,400);
+    assert.equal((await remove({ ...approved, password:'wrong' })).status,403);
+    const result = await remove(approved);
+    assert.equal(result.status,200,await result.clone().text());
+    assert.equal(result.headers.get('set-cookie'),'toriland_session=');
+    const account = f.sqlite.prepare('SELECT * FROM auth_accounts WHERE id=?').get(f.user);
+    assert.ok(account.deleted_at);
+    assert.notEqual(account.password_hash,passwordHash);
+    assert.notEqual(account.recovery_key_hash,'synthetic');
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM auth_sessions WHERE user_id=?').get(f.user).n,0);
+    const profile = f.sqlite.prepare('SELECT bio,pronouns FROM profiles WHERE id=?').get(f.profile);
+    assert.equal(profile.bio,null);
+    assert.equal(profile.pronouns,null);
+    const { d1PublicProfile } = f.load(root + '/lib/database/d1-public-profile.ts');
+    assert.equal(await d1PublicProfile(f.db,null,'http_reader'),null);
+    assert.throws(() => f.sqlite.prepare("UPDATE auth_accounts SET account_status='active' WHERE id=?").run(f.user));
+    assert.equal((await remove(approved)).status,401);
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 chat capacity is 30 including the owner and pending invitations', async () => {
+  const f = fixture();
+  try {
+    const groups = f.load(root + '/app/api/chat/groups/route.ts');
+    const invites = f.load(root + '/app/api/chat/groups/invitations/route.ts');
+    const names = Array.from({length:31},(_,index)=>'participant_' + index);
+    const account = f.sqlite.prepare("INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,?,'pw',?)");
+    const profile = f.sqlite.prepare('INSERT INTO profiles(id,user_id,username) VALUES(?,?,?)');
+    for (const name of names) {
+      account.run(name,name,name);
+      profile.run(name,name,name);
+    }
+    const create = usernames => groups.POST(f.request('/api/chat/groups','POST',{name:'Grupo',usernames}));
+    assert.equal((await create(names.slice(0,30))).status,400);
+    const created = await create(names.slice(0,28));
+    assert.equal(created.status,201);
+    const { thread_id } = await created.json();
+    const invite = username => invites.PATCH(f.request('/api/chat/groups/invitations','PATCH',{thread_id,usernames:[username]}));
+    assert.equal((await invite(names[28])).status,200);
+    assert.equal((await invite(names[29])).status,409);
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM chat_group_members WHERE thread_id=?').get(thread_id).n,30);
+    assert.throws(() => f.sqlite.prepare("INSERT INTO chat_group_members(thread_id,profile_id,status) VALUES(?,?,'pending')").run(thread_id,names[29]), /Group limit is 30/);
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 story stats use recorded visits, distinct readers and owner visibility', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const story = '11000000-0000-4000-8000-000000000079';
+    f.sqlite.prepare("INSERT INTO stories(id,author_id,title) VALUES(?,?,'Metrics')").run(story,f.profile);
+    f.sqlite.prepare("INSERT INTO chapters(id,story_id,chapter_number,title,body,published) VALUES('metrics-chapter',?,1,'Chapter','Text',1)").run(story);
+    const daily = f.sqlite.prepare('INSERT INTO story_daily_engagement(story_id,reader_id,activity_day,viewed,read) VALUES(?,?,?,1,1)');
+    daily.run(story,peer.profile,'2026-11-28');
+    daily.run(story,peer.profile,'2026-11-29');
+    daily.run(story,f.profile,'2026-11-29');
+    const listing = f.load(root + '/app/api/my-stories/route.ts');
+    const {stories} = await (await listing.GET()).json();
+    assert.equal(stories[0].views_count,2);
+    assert.equal(stories[0].readers_count,1);
+    const details = f.load(root + '/lib/database/d1-story-details.ts');
+    const visible = await details.d1StoryDetails(f.db,null,story,false);
+    assert.equal(visible.story.views_count,2);
+    assert.equal(visible.story.readers_count,1);
+    f.sqlite.prepare('UPDATE profiles SET is_private=1 WHERE id=?').run(f.profile);
+    assert.equal(await details.d1StoryDetails(f.db,null,story,false),null);
   } finally { f.sqlite.close(); }
 });

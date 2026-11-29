@@ -1,3 +1,4 @@
+import { chatGroupLimit } from '@/lib/chat/group-limit';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { d1Auth } from '@/lib/database/d1-auth';
@@ -25,7 +26,7 @@ async function manage(request: Request) {
       : await chatDb.rpc('consume_auth_rate_limit',{p_key_hash:rateKey,p_limit:40,p_window_seconds:3600});
     if (rate.error || rate.data !== true) return NextResponse.json({error:'Aguarde antes de enviar mais convites.'},{status:429,headers:privateHeaders});
     if (request.method === 'PATCH') {
-      if (!Array.isArray(body.usernames) || body.usernames.length < 1 || body.usernames.length > 14 || body.usernames.some((name:unknown) => typeof name !== 'string' || !/^[a-z0-9_]{3,30}$/.test(name))) return new NextResponse(null,{status:400});
+      if (!Array.isArray(body.usernames) || body.usernames.length < 1 || body.usernames.length >= (db ? chatGroupLimit : 15) || body.usernames.some((name:unknown) => typeof name !== 'string' || !/^[a-z0-9_]{3,30}$/.test(name))) return new NextResponse(null,{status:400});
       const names = [...new Set(body.usernames as string[])];
       if (db) {
         const invited = await d1Chat(db,chatCipherVersion()).inviteUsernames(actor.sessionTokenHash,body.thread_id,names);

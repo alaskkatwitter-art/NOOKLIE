@@ -1,3 +1,4 @@
+import { chatGroupLimit } from '@/lib/chat/group-limit';
 import type { NooklieD1 } from './d1';
 
 // Encrypted persistence only. Existing AES-GCM encryption/decryption and its
@@ -41,7 +42,7 @@ export function d1Chat(db:NooklieD1,version:1|2=2) {
      .bind(hash, threadId).first());
   },
   async createGroup(hash:string,threadId:string,name:string,members:string[]){session(hash);id(threadId);
-   if(typeof name!=='string'||!name.trim()||name.trim().length>60||!Array.isArray(members)||members.length<1||members.length>14||new Set(members).size!==members.length)throw new Error('Invalid group');
+   if(typeof name!=='string'||!name.trim()||name.trim().length>60||!Array.isArray(members)||members.length<1||members.length>=chatGroupLimit||new Set(members).size!==members.length)throw new Error('Invalid group');
    members.forEach(id);const r=await db.prepare('INSERT INTO d1_chat_group_commands(id,token_hash,name,members) VALUES(?,?,?,?)').bind(threadId,hash,name.trim(),JSON.stringify(members)).run();
    if(!r.success)throw new Error('Unable to create group');return{id:threadId};},
   async inviteUsernames(hash:string,threadId:string,names:string[]) {
@@ -55,7 +56,7 @@ export function d1Chat(db:NooklieD1,version:1|2=2) {
    INSERT INTO chat_group_members(thread_id,profile_id,status)
    SELECT t.id,c.id,'pending' FROM d1_chat_access t CROSS JOIN candidates c
    WHERE t.token_hash=?1 AND t.id=?2 AND t.kind='group' AND t.initiator_id=t.actor_id AND t.member_status='accepted'
-   AND (SELECT count(*) FROM candidates)=json_array_length(?3) AND (SELECT count(*) FROM everyone)<=15
+   AND (SELECT count(*) FROM candidates)=json_array_length(?3) AND (SELECT count(*) FROM everyone)<=${chatGroupLimit}
    AND NOT EXISTS(SELECT 1 FROM chat_blocks b JOIN candidates member
      ON member.id IN(b.blocker_id,b.blocked_id)
      JOIN everyone e ON e.id=CASE WHEN b.blocker_id=member.id THEN b.blocked_id ELSE b.blocker_id END)

@@ -3,6 +3,7 @@ import AccountBadge from './AccountBadge';
 import { contentMediaUrl } from '@/lib/security/content-media';
 export type RepostAuthor = {
   username: string;
+  pronouns?: string | null;
   display_name: string | null;
   avatar_url?: string | null;
   verified?: boolean;
@@ -42,6 +43,7 @@ export default function RepostAttribution({
             @{author.username}
           </span>
         </Link>
+        {author.pronouns && <p className="break-words text-xs text-white/65">{author.pronouns}</p>}
         <p className="text-xs text-pink-200">
           Nooklou {comment ? 'com comentário' : 'esta publicação'}
         </p>

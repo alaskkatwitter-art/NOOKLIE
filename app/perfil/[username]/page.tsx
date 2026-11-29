@@ -46,6 +46,7 @@ type User = {
   username: string;
   display_name: string | null;
   bio: string | null;
+  pronouns?: string | null;
   avatar_url: string | null;
   cover_url: string | null;
   avatar_animation?: ProfileAnimation | null;
@@ -405,6 +406,7 @@ export default function PublicProfilePage() {
   const [repostsOpen, setRepostsOpen] = useState(false);
   const [posts, setPosts] =
     useState<NookPost[]>([]);
+  const [highlightedMessage, setHighlightedMessage] = useState('');
   const [wallMessages, setWallMessages] = useState<WallMessage[]>([]);
   const [canWriteWall, setCanWriteWall] = useState(false);
   const [wallDraft, setWallDraft] = useState('');
@@ -494,6 +496,8 @@ export default function PublicProfilePage() {
 
     const controller = new AbortController();
     setVisiblePostCount(12);
+    setHighlightedMessage(new URLSearchParams(window.location.search).get('mural') || '');
+    setActiveTab('nook');
     setWallDraft('');
     setWallError('');
     setWallBusy(false);
@@ -1009,7 +1013,9 @@ export default function PublicProfilePage() {
 
               <p className="profile-username profile-themed-text mt-1 text-sm font-semibold text-white/70">
                 @{user.username}
+                {user.pronouns && <span className="ml-2 break-words font-normal">{user.pronouns}</span>}
               </p>
+              {!restricted && user.bio && <p className="profile-themed-text mt-2 whitespace-pre-wrap break-words text-sm leading-6">{user.bio}</p>}
               {user.staff_badges?.map((badge, index) => (
                 <p key={`${badge.title}-${index}`} className="mt-1 text-xs font-medium text-[#ff9aca]">
                   <span className="font-bold">{badge.title}</span>
@@ -1021,7 +1027,7 @@ export default function PublicProfilePage() {
 
             </div>
             {!restricted && <SpotifyCard value={user.spotify_link} label="Música do perfil" />}
-            {!restricted && <ProfileStats profileId={user.id} stories={stories.length} counts={{followers_count:followersCount,following_count:followingCount}}/>}
+            {!restricted && <ProfileStats profileId={user.id} stories={stories.length} posts={posts.length} onViewPosts={() => setActiveTab('nook')} counts={{followers_count:followersCount,following_count:followingCount}}/>}
             {!isSelf&&<div className="mt-4 flex items-center justify-end gap-2"><ProfileActions profileId={user.id} username={user.username}/></div>}
           </div>
         </section>
@@ -1167,7 +1173,7 @@ export default function PublicProfilePage() {
                 />
               ) : (
                 <div className="mx-auto w-full max-w-2xl space-y-4">
-                  {wallEntries.slice(0, visiblePostCount).map(post => {
+                  {wallEntries.filter((post, index) => index < visiblePostCount || post.id === highlightedMessage).map(post => {
                     const author = post.author ?? user;
                     return (
                       <article
@@ -1289,7 +1295,7 @@ export default function PublicProfilePage() {
                               className="min-h-11 px-3 text-xs font-semibold text-pink-200 underline disabled:opacity-50"
                               onClick={() => void updateWall({ type: 'remove', id: post.id })}>Remover mensagem</button>}
                           </div>}
-                          {!post.visitor && <MuralActions postId={post.id} />}
+                          <MuralActions postId={post.id} visitor={post.visitor} initiallyOpen={highlightedMessage === post.id} />
                         </div>
                       </article>
                     );

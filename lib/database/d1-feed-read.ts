@@ -1,6 +1,6 @@
 import type { NooklieD1 } from './d1';
 
-const author = `json_object('id', a.id, 'username', a.username, 'display_name', a.display_name,
+const author = `json_object('id', a.id, 'username', a.username, 'display_name', a.display_name, 'pronouns', a.pronouns,
   'avatar_url', a.avatar_url, 'verified', json(CASE WHEN a.verified THEN 'true' ELSE 'false' END),
   'is_official', json(CASE WHEN a.is_official THEN 'true' ELSE 'false' END))`;
 

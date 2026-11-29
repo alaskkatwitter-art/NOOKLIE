@@ -1,4 +1,5 @@
 'use client';
+import { chatGroupLimit } from '@/lib/chat/group-limit';
 import { useEffect, useId, useState } from 'react';
 import { contentMediaUrl } from '@/lib/security/content-media';
 import AccountBadge from './AccountBadge';
@@ -14,7 +15,7 @@ export default function MemberPicker({
   value,
   onChange,
   threadId,
-  max = 14,
+  max = chatGroupLimit - 1,
   disabled = false,
 }: {
   value: Person[];
