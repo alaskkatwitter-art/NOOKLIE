@@ -1,5 +1,6 @@
 'use client';
 
+import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Feather, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -70,11 +71,12 @@ export default function PublicShowcase() {
             <ul ref={strip} id="public-stories" className="editorial-shelf-strip" aria-label="Escolher obra em destaque">
               {shelf.stories.map((story, index) => (
                 <li key={story.id}>
-                  <button type="button" className="editorial-shelf-cover" aria-controls="public-story-detail" aria-pressed={selectedIndex === index} aria-label={story.title} onClick={() => selectStory(index)}>
+                  <button type="button" className="editorial-shelf-cover relative" aria-controls="public-story-detail" aria-pressed={selectedIndex === index} aria-label={story.title} onClick={() => selectStory(index)}>
                     {story.cover_url ? (
                       <img src={contentMediaUrl(story.cover_url, 'cover')} alt="" width={128} height={176} loading="lazy" />
                     ) : <BookOpen size={27} aria-hidden="true" />}
                     <span>{story.title}</span>
+                    {story.cover_url && <ChristmasStoryBadge storyId={story.id} top />}
                   </button>
                 </li>
               ))}

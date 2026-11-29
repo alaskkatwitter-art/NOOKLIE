@@ -1,4 +1,5 @@
 'use client';
+import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import ReadingListImage from '@/components/ReadingListImage';
 import { SpotifyCard } from '@/components/SpotifyLink';
 import type { SpotifyLink } from '@/lib/spotify/link';
@@ -271,6 +272,7 @@ function StoryCard({
               Livro
             </div>
           )}
+          {story.cover_url && <ChristmasStoryBadge storyId={story.id} />}
         </div>
 
         <div className="min-w-0 flex-1">
@@ -1238,7 +1240,10 @@ export default function PublicProfilePage() {
                       {isSelf && <Link href={'/listas-de-leitura/' + list.id} className="mb-3 inline-flex min-h-11 items-center text-sm text-pink-200">Editar lista</Link>}
                       {!list.items.some(item => item.story) && <p className="text-sm text-white/60">Esta lista ainda está vazia.</p>}
                       {list.items.map(item => item.story && <Link key={item.id} href={'/historia/' + item.story.id} className="flex min-w-0 gap-2 border-t border-white/10 py-3">
-                        {item.story.cover_url && <img src={contentMediaUrl(item.story.cover_url)} alt="" loading="lazy" className="h-16 w-11 shrink-0 object-contain" />}
+                        {item.story.cover_url && <div className="relative h-16 w-11 shrink-0">
+                          <img src={contentMediaUrl(item.story.cover_url)} alt="" loading="lazy" className="h-full w-full object-contain" />
+                          <ChristmasStoryBadge storyId={item.story.id} />
+                        </div>}
                         <span className="break-words text-sm font-semibold">{item.story.title}</span>
                       </Link>)}
                     </div>

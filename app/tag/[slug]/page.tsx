@@ -1,5 +1,6 @@
 'use client';
 
+import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import AccountBadge from '@/components/AccountBadge';
 import {contentMediaUrl} from '@/lib/security/content-media';
 import { useEffect, useState } from 'react';
@@ -182,7 +183,7 @@ export default function TagPage() {
               >
                 <div className="flex min-h-[190px]">
                   {/* CAPA */}
-                  <div className="w-[125px] shrink-0 bg-white/[0.03]">
+                  <div className="relative w-[125px] shrink-0 bg-white/[0.03]">
                     {story.cover_url ? (
                       <img
                         src={contentMediaUrl(story.cover_url)}
@@ -194,6 +195,7 @@ export default function TagPage() {
                         Sem capa
                       </div>
                     )}
+                    {story.cover_url && <ChristmasStoryBadge storyId={story.id} />}
                   </div>
 
                   {/* INFORMAÇÕES */}

@@ -1,6 +1,7 @@
 'use client';
 
 
+import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import { NooklieCloud } from "@/components/NooklieCloud";
 import AccountBadge from '@/components/AccountBadge';
 import {contentMediaUrl} from '@/lib/security/content-media';
@@ -705,7 +706,7 @@ export default function ExplorarContent() {
                             <div className="flex items-start gap-3 p-3 sm:gap-4 sm:p-4">
                               <Link
                                 href={`/historia/${story.id}`}
-                                className="h-36 w-24 shrink-0 overflow-hidden rounded-2xl bg-[#21151e] sm:h-44 sm:w-28"
+                                className="relative h-36 w-24 shrink-0 overflow-hidden rounded-2xl bg-[#21151e] sm:h-44 sm:w-28"
                               >
                                 {story.cover_url ? (
                                   <img
@@ -719,6 +720,7 @@ export default function ExplorarContent() {
                                     <CloudLogo small />
                                   </div>
                                 )}
+                                {story.cover_url && <ChristmasStoryBadge storyId={story.id} />}
                               </Link>
 
                               <div className="min-w-0 flex-1">

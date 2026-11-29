@@ -1,6 +1,7 @@
 'use client';
 
 
+import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import { NooklieCloud } from "@/components/NooklieCloud";
 import {contentMediaUrl} from '@/lib/security/content-media';
 import Link from 'next/link';
@@ -231,6 +232,7 @@ export default function LerDepoisPage() {
                         </div>
                       )}
 
+                      {item.cover && <ChristmasStoryBadge storyId={item.storyId} />}
                       <div className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-[#ff91c4] backdrop-blur-sm">
                         <BookmarkIcon filled />
                       </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRef, useState, type KeyboardEvent } from 'react';
@@ -145,7 +146,10 @@ export default function UpcomingUpdatesCalendar({ updates, status, onRetry, onCl
             {visible.map(({ update, date }) => (
               <li key={update.id}>
                 <Link href={`/historia/${update.story_id}`} onClick={onClose} className="feed-calendar-story group flex items-start gap-2.5 rounded-xl border p-2.5">
-                  {update.story_cover_url && <img src={contentMediaUrl(update.story_cover_url, 'cover')} alt="" loading="lazy" decoding="async" className="aspect-[2/3] w-9 shrink-0 rounded object-cover sm:w-10" />}
+                  {update.story_cover_url && <div className="relative aspect-[2/3] w-9 shrink-0 overflow-hidden rounded sm:w-10">
+                    <img src={contentMediaUrl(update.story_cover_url, 'cover')} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                    <ChristmasStoryBadge storyId={update.story_id} />
+                  </div>}
                   <div className="min-w-0 flex-1">
                     <p className="mb-1 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-pink-200">
                       <Clock3 size={12} aria-hidden="true" /> Programado

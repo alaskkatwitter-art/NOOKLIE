@@ -1,6 +1,7 @@
 'use client';
 
 
+import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import { NooklieCloud } from "@/components/NooklieCloud";
 import {contentMediaUrl} from '@/lib/security/content-media';
 import {
@@ -294,6 +295,7 @@ function StoryCard({
           )}
 
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+          {story.cover_url && <ChristmasStoryBadge storyId={story.id} />}
         </Link>
 
         <div className="flex min-w-0 flex-1 flex-col p-5 sm:p-6">
