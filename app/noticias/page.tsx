@@ -3,7 +3,7 @@
 
 import { NooklieCloud } from "@/components/NooklieCloud";
 import Link from "next/link";
-import { newsArticles } from "@/lib/news/articles";
+import { newsArticles, openingEditionSlug } from "@/lib/news/articles";
 import AuthStatus from "../../components/AuthStatus";
 
 const menu = [
@@ -14,7 +14,8 @@ const menu = [
   { label: "Notícias", href: "/noticias" },
 ];
 
-const latestEdition = newsArticles["nooklie-de-volta"];
+const openingEdition = newsArticles[openingEditionSlug];
+const reopeningEdition = newsArticles["nooklie-de-volta"];
 const donationsEdition = newsArticles["doacoes-e-novidades"];
 
 const welcome = {
@@ -82,6 +83,12 @@ export default function NoticiasPage() {
         </section>
 
         <section className="mt-12" aria-label="Edições do Jornal Nooklie">
+          <article className="mb-5 rounded-3xl border border-pink-300/40 bg-gradient-to-br from-[#4e203e] via-[#291522] to-[#171018] p-7 sm:p-10">
+            <p className="text-sm font-bold uppercase tracking-widest text-pink-300">Novidades da plataforma · <time dateTime="2026-11-29">29 de novembro de 2026</time></p>
+            <h2 className="mt-4 text-3xl font-black">{openingEdition.title}</h2>
+            <p className="mt-4 max-w-xl leading-7 text-white/75">{openingEdition.description}</p>
+            <Link href={`/noticias/${openingEditionSlug}`} className="mt-6 inline-flex min-h-11 items-center font-bold text-pink-200 hover:underline">Ler a edição de 29 de novembro</Link>
+          </article>
           <article className="mb-5 rounded-3xl border border-pink-300/30 bg-gradient-to-br from-[#421c35] via-[#291522] to-[#171018] p-7 sm:p-10">
             <p className="text-sm font-bold uppercase tracking-widest text-pink-300">Comunidade · <time dateTime="2026-11-20">20 de novembro de 2026</time></p>
             <h2 className="mt-4 text-3xl font-black">{newsArticles['convites-e-vagas-moderacao'].title}</h2>
@@ -90,8 +97,8 @@ export default function NoticiasPage() {
           </article>
           <article className="mb-5 rounded-3xl border border-pink-300/30 bg-gradient-to-br from-[#421c35] via-[#291522] to-[#171018] p-7 sm:p-10">
             <p className="text-xs font-bold uppercase tracking-widest text-pink-300">Novidades · <time dateTime="2026-11-14">14 de novembro de 2026</time></p>
-            <h2 className="mt-4 text-3xl font-black">{latestEdition.title}</h2>
-            <p className="mt-4 max-w-xl leading-7 text-white/75">{latestEdition.description}</p>
+            <h2 className="mt-4 text-3xl font-black">{reopeningEdition.title}</h2>
+            <p className="mt-4 max-w-xl leading-7 text-white/75">{reopeningEdition.description}</p>
             <Link href="/noticias/nooklie-de-volta" className="mt-6 inline-flex min-h-11 items-center font-bold text-pink-200 hover:underline">Ler a nova edição →</Link>
           </article>
           <article className="mb-5 rounded-3xl border border-pink-300/30 bg-gradient-to-br from-[#421c35] via-[#291522] to-[#171018] p-7 sm:p-10">
