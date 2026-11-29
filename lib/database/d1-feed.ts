@@ -1,5 +1,13 @@
 import type { NooklieD1 } from './d1';
 
+export const d1ShareableStory = `SELECT 1 FROM released_stories s
+  JOIN profiles p ON p.id=s.author_id JOIN auth_accounts u ON u.id=p.user_id
+  WHERE s.id=STORY_ID AND p.moderation_hidden_at IS NULL AND u.account_status='active'
+  AND (p.id=a.profile_id OR p.is_private=0)
+  AND NOT EXISTS(SELECT 1 FROM chat_blocks b WHERE
+    (b.blocker_id=p.id AND b.blocked_id=a.profile_id) OR
+    (b.blocker_id=a.profile_id AND b.blocked_id=p.id))`;
+
 export function d1Feed(db: NooklieD1) {
  function session(hash:string|null){if(hash!==null&&!/^[0-9a-f]{64}$/.test(hash))throw new Error('Invalid session hash');}
  function text(body:string,optional=false){if(typeof body!=='string'||body.length>5000||(!optional&&!body.trim()))throw new Error('Invalid text');}
@@ -30,7 +38,7 @@ export function d1Feed(db: NooklieD1) {
    session(hash);
    return db.prepare(`INSERT INTO nook_posts(id,user_id,body,publication_origin,image_url,story_id,news_slug,hashtags)
      SELECT ?2,a.profile_id,?3,?4,?5,?6,?7,?8 FROM d1_social_actors a WHERE a.token_hash=?1
-     AND (?6 IS NULL OR EXISTS(SELECT 1 FROM released_stories s WHERE s.id=?6 AND s.author_id=a.profile_id))
+     AND (?6 IS NULL OR EXISTS(${d1ShareableStory.replace('STORY_ID', '?6')}))
      RETURNING id,user_id,body,image_url,story_id,news_slug,pinned,created_at,updated_at`)
      .bind(hash,id,input.body,input.origin,input.image,input.story,input.news,JSON.stringify(input.tags))
      .first<Record<string, unknown>>();

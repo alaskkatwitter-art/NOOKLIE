@@ -2,6 +2,8 @@
 
 import {contentMediaUrl} from '@/lib/security/content-media';
 import Link from 'next/link';
+import InterviewReview from './InterviewReview';
+import type { ApplicationInterview } from '@/lib/admin/interview';
 import ModerationPanel from './ModerationPanel';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 
@@ -34,9 +36,9 @@ type Opportunity = {
 type AdminApplication = {
   id: string; opportunity_id: string; user_id: string; answers: Record<string, string>;
   status: 'submitted' | 'in_review' | 'approved' | 'rejected' | 'cancelled';
-  internal_notes: string; created_at: string;
+  internal_notes: string; created_at: string; interview?: ApplicationInterview | null;
   applicant: { username: string; display_name: string | null; avatar_url: string | null } | null;
-  opportunity: { id: string; department_id: string; title: string; questions: OpportunityQuestion[] } | null;
+  opportunity: { id: string; department_id: string; title: string; questions: OpportunityQuestion[]; department_slug?: string } | null;
 };
 type AuditEntry = {
   id: string; action: string; subject_type: string; subject_id: string | null;
@@ -406,18 +408,18 @@ export default function AdminConsole({
     setApplicationRoleId(matches.length===1?matches[0].id:'');
   }
 
-  async function reviewApplication(status: 'in_review' | 'approved' | 'rejected') {
+  async function reviewApplication(status: 'in_review' | 'approved' | 'rejected' | 'interview', prompt?: string, dueAt?: string) {
     if (!selectedApplication) return;
     if ((status === 'approved' || status === 'rejected') &&
         !window.confirm(status === 'approved' ? 'Aprovar e nomear esta pessoa para o cargo selecionado?' : 'Recusar esta candidatura?')) return;
     setBusy(true); setError(''); setMessage('');
     try {
       await request('/api/admin/applications', { method: 'PATCH', body: JSON.stringify({
-        id: selectedApplication.id, status, internal_notes: internalNotes,
+        id: selectedApplication.id, status, internal_notes: internalNotes, prompt, due_at: dueAt,
         role_id: status === 'approved' ? applicationRoleId : null,
         confirm: status === 'approved' || status === 'rejected',
       }) });
-      setMessage(status === 'approved' ? 'Candidatura aprovada e nomeação registrada.' : status === 'rejected' ? 'Candidatura recusada.' : 'Candidatura movida para análise.');
+      setMessage(status === 'approved' ? 'Candidatura aprovada e nomeação registrada.' : status === 'rejected' ? 'Candidatura recusada.' : status === 'interview' ? 'Convite para a segunda fase enviado.' : 'Candidatura movida para análise.');
       setSelectedApplication(null); await loadApplications(tab === 'opportunities' ? expandedVacancy : undefined); await loadOverview();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Falha ao analisar candidatura.'); }
     finally { setBusy(false); }
@@ -433,17 +435,20 @@ export default function AdminConsole({
                 <button type="button" aria-expanded={opened} onClick={() => openApplication(item)} className="flex w-full flex-wrap items-center justify-between gap-3 text-left">
                   <span className="min-w-0"><span className="block font-bold">{item.applicant?.display_name || item.applicant?.username || 'Candidata/o'}</span>
                     <span className="mt-1 block text-xs text-white/40">@{item.applicant?.username || 'usuário'} · {item.opportunity?.title || 'Oportunidade'} · {dateLabel(item.created_at)}</span></span>
-                  <span className="rounded-full border border-[#ff78b9]/20 px-3 py-2 text-xs font-semibold text-[#ff9aca]">{item.status === 'submitted' ? 'Enviada' : item.status === 'in_review' ? 'Em análise' : item.status === 'approved' ? 'Aprovada' : item.status === 'rejected' ? 'Recusada' : 'Cancelada'}</span>
+                  <span className="rounded-full border border-[#ff78b9]/20 px-3 py-2 text-xs font-semibold text-[#ff9aca]">{item.status === 'submitted' ? 'Enviada' : item.status === 'in_review' ? (item.interview ? 'Segunda fase' : 'Em análise') : item.status === 'approved' ? 'Aprovada' : item.status === 'rejected' ? 'Recusada' : 'Cancelada'}</span>
                 </button>
                 {opened && <div className="mt-5 space-y-4 border-t border-white/10 pt-4">
                   <div className="space-y-3">{Object.entries(item.answers || {}).map(([questionId, answer]) => {
                     const question = item.opportunity?.questions?.find((candidate) => candidate.id === questionId);
                     return <div key={questionId} className="rounded-xl bg-[#100b12] p-4"><p className="text-xs font-bold text-[#ff9aca]">{question?.prompt || 'Resposta'}</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/75">{answer}</p></div>;
                   })}</div>
+                  <InterviewReview interview={item.interview} department={item.opportunity?.department_slug || ''}
+                    canInvite={canDecide && Boolean(item.opportunity?.department_slug)} busy={busy}
+                    onInvite={(prompt, due) => void reviewApplication('interview', prompt, due)} />
                   <label className="block text-xs font-semibold text-white/60">Observações internas<textarea maxLength={8000} rows={4} className={inputClass + ' mt-2'} value={internalNotes} onChange={(event) => setInternalNotes(event.target.value)} /></label>
                   {canDecide && <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                     <button type="button" disabled={busy} className={secondaryButton} onClick={() => void reviewApplication('in_review')}>Salvar análise</button>
-                    <button type="button" disabled={busy || !canAppoint || !applicationRoleId} className={primaryButton} onClick={() => void reviewApplication('approved')}>Aprovar e nomear</button>
+                    <button type="button" disabled={busy || !canAppoint || !applicationRoleId || Boolean(item.interview && !item.interview.submitted_at)} className={primaryButton} onClick={() => void reviewApplication('approved')}>Aprovar e nomear</button>
                     <button type="button" disabled={busy} className={secondaryButton} onClick={() => void reviewApplication('rejected')}>Recusar</button>
                   </div>}
                   {canDecide && <label className="block text-xs text-white/55">Cargo para nomeação<select className={inputClass + ' mt-1'} value={applicationRoleId} onChange={(event) => setApplicationRoleId(event.target.value)}><option value="">Escolha um cargo no departamento</option>{roles.filter((role) => role.status === 'active' && role.department_id === departmentId && canAppoint).map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}</select>

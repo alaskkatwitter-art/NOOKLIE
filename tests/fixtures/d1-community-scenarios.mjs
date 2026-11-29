@@ -79,8 +79,16 @@ export async function verifyD1Community(db,feedFactory,eventFactory) {
   check(await events.enter(tokens.author,'c5_event','c5_draft')===null,'unpublished story cannot enroll');
   await events.enter(tokens.author,'c5_event','c5_story');await events.enter(tokens.author,'c5_event','c5_story2');
   check((await events.entries(null,'c5_event')).length===2,'one author can enroll multiple published works');
+  const firstEntry = (await events.entries(tokens.reader,'c5_event',null,1))[0];
+  const nextEntry = (await events.entries(tokens.reader,'c5_event',[firstEntry.created_at,firstEntry.id],1))[0];
+  check(firstEntry.id==='c5_story' && nextEntry.id==='c5_story2','event catalog continues across the cursor without requiring a follow');
+  const linkedStory = {body:'',origin:'mural',image:null,story:'c5_story',news:null,tags:[]};
+  check((await feed.createPublication(tokens.reader,'c5_share_story',linkedStory))?.story_id==='c5_story','reader can share a public work on their mural');
+  check(await feed.createPublication(tokens.reader,'c5_share_draft',{...linkedStory,story:'c5_draft'})===null,'reader cannot share a draft');
+  await feed.remove(tokens.reader,'c5_share_story');
   check(await events.withdraw(tokens.reader,'c5_event','c5_story')===null,'outsider cannot withdraw entry');
   await run("UPDATE profiles SET is_private=1 WHERE id='c5p_author'");
+  check(await feed.createPublication(tokens.reader,'c5_share_private',linkedStory)===null,'reader cannot share a private work');
   check((await events.entries(null,'c5_event')).length===0,'event entries do not leak private stories');
   await run("UPDATE profiles SET is_private=0 WHERE id='c5p_author'");
   await run("INSERT INTO polls(id,chapter_id,question) VALUES('c5_poll','c5_chapter','Question'),('c5_poll2','c5_chapter2','Other')");

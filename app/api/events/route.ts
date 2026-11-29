@@ -1,3 +1,5 @@
+import { d1Events } from '@/lib/database/d1-events';
+import { getPublicProfileIds } from '@/lib/moderation/content-visibility';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { getMediaBucket, getHistoricalMediaBucket } from '@/lib/media/r2-binding';
@@ -58,6 +60,7 @@ export async function GET(request: Request) {
   try {
     const params = new URL(request.url).searchParams;
     const db = getD1PreviewDatabase('auth');
+    if (params.has('participantes')) return await eventParticipants(db, params);
     if (db) {
       if (params.get('destaque') === '1') {
         const event = await db.prepare(`SELECT id,title FROM story_events WHERE ${publicEvent}
@@ -121,6 +124,42 @@ export async function GET(request: Request) {
   } catch {
     return problem('Não foi possível carregar os eventos.', 503);
   }
+}
+
+async function eventParticipants(db: NooklieD1 | undefined | null, params: URLSearchParams) {
+  const eventId = params.get('participantes') || '';
+  const cursor = params.get('cursor')?.split('|') ?? null;
+  if (!uuid.test(eventId) || (cursor && (cursor.length !== 2 || !/^[-:.0-9TZ+ ]{10,40}$/.test(cursor[0]) ||
+      !Number.isFinite(Date.parse(cursor[0])) || !uuid.test(cursor[1])))) return problem('Evento ou página inválida.');
+  const pageSize = 30;
+  if (db) {
+    const rows = await d1Events(db).entries(await getSessionTokenHash(), eventId.toLowerCase(),
+      cursor ? [cursor[0], cursor[1]] : null, pageSize + 1);
+    const items = rows.slice(0, pageSize);
+    const last = items.at(-1);
+    return json({ stories: items, cursor: rows.length > pageSize && last ? last.created_at + '|' + last.id : null });
+  }
+
+  const event = await discoveryDb.from('story_events').select('id').eq('id', eventId).eq('active', true).maybeSingle();
+  if (event.error) throw event.error;
+  if (!event.data) return problem('Evento indisponível.', 404);
+  const query = discoveryDb.from('story_event_entries').select('story_id,created_at').eq('event_id', eventId)
+    .order('created_at').order('story_id').limit(pageSize + 1);
+  if (cursor) query.or(`created_at.gt."${cursor[0]}",and(created_at.eq."${cursor[0]}",story_id.gt.${cursor[1]})`);
+  const entries = await query;
+  if (entries.error) throw entries.error;
+  const page = entries.data.slice(0, pageSize);
+  if (!page.length) return json({ stories: [], cursor: null });
+  const { data, error } = await discoveryDb.from('released_stories').select('id,title,cover_url,author_id')
+    .in('id', page.map(item => item.story_id)).is('moderation_hidden_at', null);
+  if (error) throw error;
+  const visible = await getPublicProfileIds(discoveryDb, data.map(story => story.author_id));
+  const byId = new Map(data.filter(story => visible.has(story.author_id)).map(story => [story.id, story]));
+  const last = page.at(-1)!;
+  return json({ stories: page.flatMap(({ story_id }) => {
+    const story = byId.get(story_id);
+    return story ? [{ id: story.id, title: story.title, cover_url: story.cover_url }] : [];
+  }), cursor: entries.data.length > pageSize ? last.created_at + '|' + last.story_id : null });
 }
 
 function parseJson(text: string, limit: number) {

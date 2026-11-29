@@ -102,6 +102,7 @@ type Chapter = {
 };
 
 type ChapterResponse = {
+  inline_media_saved?: boolean;
   chapter?: Chapter;
   media?: ChapterMedia[];
   published?: boolean;
@@ -1638,7 +1639,7 @@ export default function EditarHistoriaPage() {
     if (
       !sanitizedBody ||
       sanitizedBody === '<br>' ||
-      plainText === ''
+      (plainText === '' && !/<img\b/i.test(sanitizedBody))
     ) {
       setError(
         'O conteúdo do capítulo não pode estar vazio.'
@@ -1674,168 +1675,22 @@ export default function EditarHistoriaPage() {
       return;
     }
 
-    const pending =
-      chapterMedia.filter(
-        (media) =>
-          !media.existing &&
-          media.file
-      );
-
-    let existing =
-      chapterMedia.filter(
-        (media) =>
-          media.existing
-      );
+    const documentBody = new DOMParser().parseFromString(sanitizedBody, 'text/html').body;
+    const markerIds = [...new Set(Array.from(documentBody.querySelectorAll('[data-pending-media-id]'),
+      element => element.getAttribute('data-pending-media-id')))];
+    const pending = markerIds.flatMap(id => chapterMedia.filter(media => media.id === id && media.file && !media.existing));
+    for (const marker of documentBody.querySelectorAll('[data-pending-media-id]')) {
+      const alt = marker.querySelector('img')?.alt;
+      if (alt) marker.setAttribute('data-media-alt', alt);
+      marker.replaceChildren();
+    }
+    const existing = chapterMedia.filter(media => media.existing);
 
     try {
       setSavingChapter(true);
+      setMediaUploading(pending.length > 0);
       setError('');
       setSuccess('');
-
-      let workingBody =
-        sanitizedBody;
-
-      let finalMediaIds =
-        existing.map(
-          (media) =>
-            media.id
-        );
-
-      if (
-        pending.length > 0
-      ) {
-        setMediaUploading(true);
-
-        const uploadData =
-          new FormData();
-
-        uploadData.set('entry_kind', entryKind);
-        uploadData.append(
-          'title',
-          chapterTitle.trim()
-        );
-
-        uploadData.append(
-          'body',
-          workingBody
-        );
-
-        uploadData.append(
-          'author_notes',
-          authorNotes
-        );
-
-        uploadData.append(
-          'publication_status',
-          'draft'
-        );
-
-        existing.forEach(
-          (media) => {
-            uploadData.append(
-              'existing_media_ids',
-              media.id
-            );
-          }
-        );
-
-        pending.forEach(
-          (media) => {
-            if (media.file) {
-              uploadData.append(
-                'media',
-                media.file
-              );
-            }
-          }
-        );
-
-        const uploadResponse =
-          await fetch(
-            `/api/chapters/${chapter.id}`,
-            {
-              method: 'PUT',
-              body: uploadData,
-            }
-          );
-
-        const uploadResult:
-          ChapterResponse =
-          await uploadResponse.json();
-
-        if (
-          !uploadResponse.ok
-        ) {
-          throw new Error(
-            uploadResult.error ||
-              'Não foi possível enviar as mídias.'
-          );
-        }
-
-        const returnedMedia =
-          uploadResult.media ||
-          [];
-
-        const newMedia =
-          returnedMedia.filter(
-            (media) =>
-              !existing.some(
-                (item) =>
-                  item.id ===
-                  media.id
-              )
-          );
-
-        if (
-          newMedia.length !==
-          pending.length
-        ) {
-          throw new Error(
-            'Algumas mídias não foram salvas corretamente.'
-          );
-        }
-
-        workingBody =
-          replacePendingMediaWithRealUrls(
-            workingBody,
-            pending,
-            newMedia
-          );
-
-        finalMediaIds =
-          returnedMedia.map(
-            (media) =>
-              media.id
-          );
-
-        existing =
-          returnedMedia.map(
-            (media) => ({
-              id: media.id,
-              url: media.media_url,
-              type:
-                media.media_type ===
-                'gif'
-                  ? 'gif'
-                  : 'image',
-              existing: true,
-            })
-          );
-
-        setChapterMedia(
-          existing
-        );
-
-        pending.forEach(
-          (media) => {
-            URL.revokeObjectURL(
-              media.url
-            );
-          }
-        );
-
-        setMediaUploading(false);
-      }
 
       const formData =
         new FormData();
@@ -1849,7 +1704,7 @@ export default function EditarHistoriaPage() {
 
       formData.append(
         'body',
-        workingBody
+        documentBody.innerHTML
       );
 
       formData.append(
@@ -1865,27 +1720,25 @@ export default function EditarHistoriaPage() {
       if(finalStatus==='scheduled')formData.set('scheduled_for',new Date(scheduledFor).toISOString());
 
       formData.set('replace_media', '1');
-      finalMediaIds.forEach(
-        (mediaId) => {
-          formData.append(
-            'existing_media_ids',
-            mediaId
-          );
-        }
-      );
+      existing.forEach(media => formData.append('existing_media_ids', media.id));
+      for (const media of pending) {
+        formData.append('pending_media_ids', media.id);
+        formData.append('media', media.file!);
+      }
 
-      const response =
-        await fetch(
-          `/api/chapters/${chapter.id}`,
-          {
-            method: 'PUT',
-            body: formData,
-          }
-        );
-
-      const data:
-        ChapterResponse =
-        await response.json();
+      const save = () => fetch(`/api/chapters/${chapter.id}`, { method: 'PUT', body: formData });
+      let response = await save();
+      let data: ChapterResponse = await response.json();
+      // Older storage returns the newly uploaded files in upload order.
+      if (response.ok && pending.length && !data.inline_media_saved) {
+        const newMedia = (data.media || []).filter(media => !existing.some(item => item.id === media.id));
+        if (newMedia.length !== pending.length) throw new Error('Algumas mídias não foram salvas corretamente.');
+        formData.set('body', replacePendingMediaWithRealUrls(sanitizedBody, pending, newMedia));
+        for (const name of ['media', 'pending_media_ids', 'existing_media_ids']) formData.delete(name);
+        for (const media of data.media || []) formData.append('existing_media_ids', media.id);
+        response = await save();
+        data = await response.json();
+      }
 
       if (!response.ok) {
         throw new Error(
@@ -1900,6 +1753,9 @@ export default function EditarHistoriaPage() {
         );
       }
 
+      for (const media of chapterMedia) {
+        if (!media.existing) URL.revokeObjectURL(media.url);
+      }
       const savedChapter =
         data.chapter;
 
@@ -1924,7 +1780,7 @@ export default function EditarHistoriaPage() {
 
       setChapterBody(
         normalizedSavedChapter.body ||
-          workingBody
+          String(formData.get('body') || '')
       );
 
       setAuthorNotes(
@@ -1952,7 +1808,7 @@ export default function EditarHistoriaPage() {
       if (editorRef.current) {
         editorRef.current.innerHTML =
           normalizedSavedChapter.body ||
-          workingBody;
+          String(formData.get('body') || '');
       }
 
       savedSelectionRef.current =

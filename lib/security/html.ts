@@ -1,5 +1,8 @@
 import sanitizeHtml from "sanitize-html";
-export function safeChapterHtml(value: string) {
+export function safeChapterHtml(
+  value: string,
+  uploads?: ReadonlyMap<string, { id: string; url: string }>,
+) {
   return sanitizeHtml(value, {
     allowedTags: [
       "p",
@@ -40,6 +43,12 @@ export function safeChapterHtml(value: string) {
       },
     },
     transformTags: {
+      div: (tagName, attribs) => {
+        const upload = uploads?.get(attribs["data-pending-media-id"]);
+        return upload
+          ? { tagName: "img", text: "", attribs: { src: upload.url, alt: attribs["data-media-alt"] || "Imagem do capítulo", "data-media-id": upload.id } }
+          : { tagName, attribs };
+      },
       img: (_tag, attrs) => {
         let src: string | undefined;
         try {

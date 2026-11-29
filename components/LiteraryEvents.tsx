@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { CalendarDays, Pencil, Plus, Share2 } from 'lucide-react';
+import EventParticipants from './EventParticipants';
 import EventEditor from '@/app/eventos/EventEditor';
 import { eventContent, eventImageUrl, type EventImage, type LiteraryEvent } from '@/lib/discovery/events';
 
@@ -160,6 +161,7 @@ export default function EventList() {
                       </button>
                     )}
                   </header>
+                  {event.active && <EventParticipants eventId={event.id} />}
                   {(content.format || content.eligibility || content.entry_limit) && (
                     <dl className="grid gap-3 rounded-xl border border-white/10 p-4 text-sm sm:grid-cols-3">
                       {[

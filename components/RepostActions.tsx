@@ -2,7 +2,7 @@
 import AccountBadge from '@/components/AccountBadge';
 import { useId, useRef, useState } from "react";
 import Link from "next/link";
-import { Repeat2 as CloudUpload, X } from "lucide-react";
+import { ArrowLeft, MessageSquare, Repeat2 as CloudUpload, Users, X } from "lucide-react";
 import { contentMediaUrl } from "@/lib/security/content-media";
 type Person = {
   id: string;
@@ -84,28 +84,24 @@ export default function RepostActions({ postId }: { postId: string }) {
       <dialog
         ref={dialog}
         aria-labelledby={titleId}
-        className="nook-dialog"
+        className="nook-dialog nook-repost-dialog"
         onClick={(e) => {
           if (e.target === e.currentTarget) dialog.current?.close();
         }}
       >
-        <div className="flex items-center justify-between gap-3">
-          <h2 id={titleId} className="text-lg font-bold">
-            {mode === "quote"
-              ? "Nooklar com comentário"
-              : mode === "people"
-                ? "Quem nooklou"
-                : "Leve para seu cantinho"}
+        <header className="flex items-center gap-3 border-b border-[var(--ui-border)] pb-3">
+          {mode === "menu" ? <span className="grid size-10 place-items-center rounded-full bg-pink-400/15 text-[var(--ui-accent)]">
+            <CloudUpload size={20} aria-hidden="true" />
+          </span> : <button type="button" onClick={() => setMode("menu")} aria-label="Voltar às opções" className="nook-composer-tool">
+            <ArrowLeft size={20} aria-hidden="true" />
+          </button>}
+          <h2 id={titleId} className="min-w-0 flex-1 text-base font-bold">
+            {mode === "quote" ? "Nooklar com comentário" : mode === "people" ? "Quem nooklou" : "Nooklar publicação"}
           </h2>
-          <button
-            type="button"
-            onClick={() => dialog.current?.close()}
-            aria-label="Fechar"
-            className="p-3"
-          >
-            <X size={20} />
+          <button type="button" onClick={() => dialog.current?.close()} aria-label="Fechar" className="nook-composer-tool">
+            <X size={20} aria-hidden="true" />
           </button>
-        </div>
+        </header>
         {error && (
           <p role="alert" className="my-3 text-sm text-rose-200">
             {error}
@@ -127,7 +123,7 @@ export default function RepostActions({ postId }: { postId: string }) {
                 onClick={() => setMode("quote")}
                 className="nook-choice"
               >
-                Nooklar com comentário
+                <MessageSquare size={19} aria-hidden="true" /> Nooklar com comentário
               </button>
             )}
             <button
@@ -135,7 +131,7 @@ export default function RepostActions({ postId }: { postId: string }) {
               onClick={() => setMode("people")}
               className="nook-choice"
             >
-              Ver quem nooklou ({people.length})
+              <Users size={19} aria-hidden="true" /> Ver quem nooklou ({people.length})
             </button>
             <p className="px-3 pt-2 text-xs leading-6 text-white/50">
               Seus republicados aparecem na aba Republicados do perfil. Você

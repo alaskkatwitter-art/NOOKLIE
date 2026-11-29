@@ -1,4 +1,6 @@
 import { getD1PreviewDatabase } from '@/lib/database/preview';
+import { d1SubmitApplicationInterview } from '@/lib/database/d1-applications';
+import { sameOrigin, uuid } from '@/lib/chat/server';
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { getAuthenticatedUserContext } from '@/lib/auth/session';
@@ -16,15 +18,18 @@ export async function GET() {
     const db = getD1PreviewDatabase('auth');
     if (db) {
       const result = await db.prepare(`SELECT x.id,x.opportunity_id,x.answers,x.status,x.created_at,x.updated_at,
+        CASE WHEN i.application_id IS NOT NULL THEN json_object('prompt',i.prompt,'due_at',i.due_at,
+          'response',i.response,'submitted_at',i.submitted_at) END AS interview,
         CASE WHEN o.id IS NULL THEN NULL ELSE json_object('id',o.id,'title',o.title,'department_id',o.department_id,
           'department',CASE WHEN d.id IS NOT NULL THEN json_object('id',d.id,'name',d.name) END) END AS opportunity
         FROM applications x JOIN d1_social_actors a ON a.user_id=x.user_id
+        LEFT JOIN application_interviews i ON i.application_id=x.id
         LEFT JOIN opportunities o ON o.id=x.opportunity_id LEFT JOIN departments d ON d.id=o.department_id
         WHERE a.token_hash=? ORDER BY x.created_at DESC,x.id`).bind(user.sessionTokenHash)
-        .all<{answers:string;opportunity:string|null}>();
+        .all<{answers:string;opportunity:string|null;interview:string|null}>();
       if (!result.success) throw Error('Unable to read applications');
       return NextResponse.json({applications:result.results.map(row=>({
-        ...row,answers:JSON.parse(row.answers),opportunity:row.opportunity ? JSON.parse(row.opportunity) : null,
+        ...row,answers:JSON.parse(row.answers),interview:row.interview ? JSON.parse(row.interview) : null,opportunity:row.opportunity ? JSON.parse(row.opportunity) : null,
       }))},{headers:noStore});
     }
     const { data, error } = await supabase.from('applications')
@@ -60,5 +65,27 @@ export async function GET() {
   } catch (error) {
     console.error('GET /api/applications/mine:', error);
     return NextResponse.json({ error: 'Não foi possível carregar suas candidaturas.' }, { status: 500, headers: noStore });
+  }
+}
+
+
+export async function POST(request: Request) {
+  const respond = (body: object, status = 200) => NextResponse.json(body, { status, headers: noStore });
+  if (!sameOrigin(request)) return respond({ error: 'Origem não permitida.' }, 403);
+  try {
+    const user = await getAuthenticatedUserContext();
+    if (!user) return respond({ error: 'Entre na sua conta.' }, 401);
+    const db = getD1PreviewDatabase('auth');
+    if (!db) return respond({ error: 'Segunda fase indisponível.' }, 503);
+    const body = await request.json().catch(() => null);
+    const answer = typeof body?.response === 'string' ? body.response.trim() : '';
+    if (typeof body?.id !== 'string' || !uuid.test(body.id) || answer.length < 20 || answer.length > 8000) {
+      return respond({ error: 'Sua resposta deve ter de 20 a 8.000 caracteres.' }, 400);
+    }
+    const sent = await d1SubmitApplicationInterview(db, user.sessionTokenHash, body.id.toLowerCase(), answer);
+    return sent ? respond({ submitted: true }) : respond({ error: 'A atividade já foi enviada, expirou ou está indisponível.' }, 409);
+  } catch (error) {
+    console.error('POST /api/applications/mine:', error);
+    return respond({ error: 'Não foi possível enviar a atividade.' }, 500);
   }
 }

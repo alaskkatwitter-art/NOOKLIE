@@ -1,3 +1,4 @@
+import { d1ShareableStory } from '@/lib/database/d1-feed';
 import { randomUUID } from 'node:crypto';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
       const tags = [...new Set((text.match(/#[\p{L}\p{N}_-]+/gu) ?? []).map(normalizeHashtag).filter(Boolean))];
       const post = db.prepare(`INSERT INTO nook_posts(id,user_id,body,story_id,news_slug,publication_origin,hashtags)
         SELECT ?2,a.profile_id,?3,?4,?5,?6,?7 FROM d1_social_actors a WHERE a.token_hash=?1 AND
-        (?4 IS NULL OR EXISTS(SELECT 1 FROM released_stories WHERE id=?4 AND author_id=a.profile_id))`)
+        (?4 IS NULL OR EXISTS(${d1ShareableStory.replace('STORY_ID', '?4')}))`)
         .bind(hash,id,text,storyId || null,newsSlug || null,origin,JSON.stringify(tags));
       const media = attachments.media.map(item => db.prepare(`INSERT INTO nook_post_media(id,post_id,media_url,media_type)
         SELECT ?2,id,?3,?4 FROM nook_posts WHERE id=?1`).bind(id,randomUUID(),item.media_url,item.media_type));

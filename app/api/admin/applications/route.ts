@@ -1,7 +1,7 @@
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { getAuthenticatedUserContext } from '@/lib/auth/session';
 import { d1Permissions } from '@/lib/database/d1-permissions';
-import { d1ApplicationCards, d1ReviewApplication } from '@/lib/database/d1-applications';
+import { d1ApplicationCards, d1ReviewApplication, d1InviteApplicationInterview } from '@/lib/database/d1-applications';
 import { uuid } from '@/lib/chat/server';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
@@ -105,13 +105,15 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json();
     if (!body || typeof body !== 'object' || Array.isArray(body) ||
         typeof body.id !== 'string' ||
-        !['in_review', 'approved', 'rejected'].includes(body.status)) {
+        !['in_review', 'approved', 'rejected', 'interview'].includes(body.status)) {
       return NextResponse.json({ error: 'Dados de análise inválidos.' }, { status: 400, headers: noStore });
     }
     if ((body.status === 'approved' || body.status === 'rejected') && body.confirm !== true) {
       return NextResponse.json({ error: 'Confirme a decisão final.' }, { status: 400, headers: noStore });
     }
     if (db && actor) {
+      const origin = request.headers.get('origin');
+      if (origin && origin !== new URL(request.url).origin) return staffPermissionErrorResponse(403);
       const id = body.id.toLowerCase();
       const application = uuid.test(id) ? await db.prepare(`SELECT x.user_id,o.department_id
         FROM applications x JOIN opportunities o ON o.id=x.opportunity_id WHERE x.id=?`).bind(id)
@@ -129,11 +131,22 @@ export async function PATCH(request: NextRequest) {
       if (notes.length>8000 || (approving ? typeof body.role_id!=='string' || !uuid.test(body.role_id) : body.role_id!=null)) {
         return dbError({code:'22023'},'PATCH /api/admin/applications');
       }
+      if (body.status === 'interview') {
+        const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+        const due = typeof body.due_at === 'string' ? Date.parse(body.due_at) : NaN;
+        if (prompt.length < 20 || prompt.length > 4000 || !Number.isFinite(due) || due <= Date.now()) {
+          return NextResponse.json({ error: 'Escreva o enunciado e informe um prazo futuro.' }, { status: 400, headers: noStore });
+        }
+        const sent = await d1InviteApplicationInterview(db, hash, id, prompt, new Date(due).toISOString(), notes);
+        return sent ? NextResponse.json({ updated: true }, { headers: noStore })
+          : NextResponse.json({ error: 'A candidatura já foi convidada ou está indisponível.' }, { status: 409, headers: noStore });
+      }
       const updated = await d1ReviewApplication(db,hash,id,body.status,notes,approving ? body.role_id.toLowerCase() : null);
       return updated ? NextResponse.json({updated:true},{headers:noStore})
-        : dbError({code:'22023'},'PATCH /api/admin/applications');
+        : NextResponse.json({ error: 'Confira o cargo, o limite de vagas e o envio da segunda fase.' }, { status: 400, headers: noStore });
     }
     if (!staff) return staffPermissionErrorResponse(401);
+    if (body.status === 'interview') return NextResponse.json({ error: 'Segunda fase indisponível.' }, { status: 503, headers: noStore });
     const { data: application, error: applicationError } = await supabase.from('applications')
       .select('id, opportunity_id')
       .eq('id', body.id)

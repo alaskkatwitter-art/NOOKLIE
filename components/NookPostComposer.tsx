@@ -4,6 +4,7 @@ import { optimizeJpegUpload } from '@/lib/media/optimize-jpeg-client';
 import { feedImageTypes, feedVideoTypes, maxFeedUploadBytes } from '@/lib/social/attachments';
 import { activeMention } from '@/lib/social/mentions';
 import LinkedNewsCard from './LinkedNewsCard';
+import LinkedStoryCard from './LinkedStoryCard';
 import {isNewsArticle, newsArticles, newsArticleSlugs} from '@/lib/news/articles';
 import {contentMediaUrl} from '@/lib/security/content-media';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -21,6 +22,7 @@ type Props = {
   origin?: 'feed' | 'mural';
   initialNewsSlug?: string;
   initialStoryId?: string;
+  sharedStory?: boolean;
   initialBody?: string;
   author?: { avatar_url?: string | null; username?: string } | null;
   onClose: () => void;
@@ -38,6 +40,7 @@ export default function NookPostComposer({
   origin = 'feed',
   initialNewsSlug,
   initialStoryId = '',
+  sharedStory = false,
   initialBody = '',
   author,
 }: Props) {
@@ -93,10 +96,10 @@ export default function NookPostComposer({
   const [error, setError] = useState('');
 
   const canPublish = useMemo(() => {
-    return body.trim().length > 0 || mediaFiles.length > 0 || !!newsSlug;
-  }, [body, mediaFiles, newsSlug]);
+    return body.trim().length > 0 || mediaFiles.length > 0 || !!newsSlug || !!storyId;
+  }, [body, mediaFiles, newsSlug, storyId]);
 
-  const needsStories = open && (linkPicker === 'story' || Boolean(storyId));
+  const needsStories = open && !sharedStory && (linkPicker === 'story' || Boolean(storyId));
   useEffect(() => {
     if (!needsStories) return;
 
@@ -279,6 +282,10 @@ export default function NookPostComposer({
           body: JSON.stringify(fields),
         });
       const data = await response.json().catch(() => null);
+      if (response.status === 401) {
+        window.location.assign('/login?next=' + encodeURIComponent(window.location.pathname + window.location.search));
+        return;
+      }
       if (!response.ok) throw new Error(data?.error || 'Não foi possível criar a publicação.');
 
       /*
@@ -319,7 +326,7 @@ export default function NookPostComposer({
           <button type="button" onClick={handleClose} disabled={publishing} className="nook-composer-tool" aria-label="Fechar">
             <X size={24} aria-hidden="true" />
           </button>
-          <h2 id={titleId} className="sr-only">{origin === 'mural' ? 'Publicar no mural' : 'Nova publicação'}</h2>
+          <h2 id={titleId} className="text-sm font-bold sm:text-base">{origin === 'mural' ? 'Nooklar no mural' : 'Nooklar no feed'}</h2>
           <button type="button" onClick={handlePublish} disabled={!canPublish || publishing} className="nook-composer-publish">
             {publishing ? 'Publicando…' : 'Publicar'}
           </button>
@@ -407,7 +414,8 @@ export default function NookPostComposer({
                   <LinkedNewsCard slug={newsSlug} />
                 </div>
               )}
-              {(linkPicker === 'story' || storyId) && (
+              {sharedStory && storyId && <LinkedStoryCard storyId={storyId} />}
+              {!sharedStory && (linkPicker === 'story' || storyId) && (
                 <label className="mt-3 block text-sm font-semibold">História vinculada
                   <select value={storyId} disabled={publishing || loadingStories} onChange={event => {
                     setStoryId(event.target.value);
@@ -436,12 +444,12 @@ export default function NookPostComposer({
           <button type="button" className="nook-composer-tool" aria-label="Adicionar imagens, GIFs ou vídeos" title="Adicionar imagens, GIFs ou vídeos" disabled={publishing || mediaFiles.length >= MAX_MEDIA} onClick={() => mediaInput.current?.click()}>
             <ImagePlus size={23} aria-hidden="true" />
           </button>
-          <button type="button" className="nook-composer-tool" aria-label="Vincular história" title="Vincular história" aria-controls={attachmentId} aria-pressed={linkPicker === 'story' || Boolean(storyId)} disabled={publishing} onClick={() => setLinkPicker(linkPicker === 'story' ? null : 'story')}>
+          {!sharedStory && <button type="button" className="nook-composer-tool" aria-label="Vincular história" title="Vincular história" aria-controls={attachmentId} aria-pressed={linkPicker === 'story' || Boolean(storyId)} disabled={publishing} onClick={() => setLinkPicker(linkPicker === 'story' ? null : 'story')}>
             <BookOpen size={23} aria-hidden="true" />
-          </button>
-          <button type="button" className="nook-composer-tool" aria-label="Vincular matéria do jornal" title="Vincular matéria do jornal" aria-controls={attachmentId} aria-pressed={linkPicker === 'news' || Boolean(newsSlug)} disabled={publishing} onClick={() => setLinkPicker(linkPicker === 'news' ? null : 'news')}>
+          </button>}
+          {!sharedStory && <button type="button" className="nook-composer-tool" aria-label="Vincular matéria do jornal" title="Vincular matéria do jornal" aria-controls={attachmentId} aria-pressed={linkPicker === 'news' || Boolean(newsSlug)} disabled={publishing} onClick={() => setLinkPicker(linkPicker === 'news' ? null : 'news')}>
             <Newspaper size={23} aria-hidden="true" />
-          </button>
+          </button>}
           <span className="ml-auto text-xs tabular-nums text-[var(--ui-muted)]">{body.length} / {MAX_TEXT}</span>
         </footer>
       </div>

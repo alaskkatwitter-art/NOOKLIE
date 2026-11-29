@@ -7,16 +7,20 @@ export async function d1ApplicationCards(db: NooklieD1, hash: string, opportunit
   const result = await db.prepare(`SELECT x.*,
     CASE WHEN p.id IS NOT NULL THEN json_object('user_id',p.user_id,'username',p.username,
       'display_name',p.display_name,'avatar_url',p.avatar_url) END AS applicant_json,
-    json_object('id',o.id,'department_id',o.department_id,'title',o.title,'questions',json(o.questions)) AS opportunity_json
-    FROM applications x JOIN opportunities o ON o.id=x.opportunity_id
+    CASE WHEN i.application_id IS NOT NULL THEN json_object('prompt',i.prompt,'due_at',i.due_at,
+      'response',i.response,'submitted_at',i.submitted_at) END AS interview_json,
+    json_object('id',o.id,'department_id',o.department_id,'title',o.title,'questions',json(o.questions),'department_slug',d.slug) AS opportunity_json
+    FROM applications x JOIN opportunities o ON o.id=x.opportunity_id JOIN departments d ON d.id=o.department_id
+    LEFT JOIN application_interviews i ON i.application_id=x.id
     JOIN d1_mod_actor a ON a.token_hash=?1 LEFT JOIN profiles p ON p.user_id=x.user_id
     WHERE (?2 IS NULL OR o.id=?2) AND (${permitted('applications.view')} OR ${permitted('applications.review')})
     ORDER BY julianday(x.created_at) DESC,x.id LIMIT 300`)
-    .bind(hash,opportunityId).all<Record<string,unknown> & {answers:string;applicant_json:string|null;opportunity_json:string}>();
+    .bind(hash,opportunityId).all<Record<string,unknown> & {answers:string;applicant_json:string|null;opportunity_json:string;interview_json:string|null}>();
   if (!result.success) throw Error('Applications unavailable');
-  return result.results.map(({answers,applicant_json,opportunity_json,...row})=>({
+  return result.results.map(({answers,applicant_json,opportunity_json,interview_json,...row})=>({
     ...row,answers:JSON.parse(answers),applicant:applicant_json ? JSON.parse(applicant_json) : null,
     opportunity:JSON.parse(opportunity_json),
+    interview:interview_json ? JSON.parse(interview_json) : null,
   }));
 }
 
@@ -33,7 +37,10 @@ export async function d1ReviewApplication(db: NooklieD1, hash: string, id: strin
         'notes_changed',json(CASE WHEN x.internal_notes IS NOT ?4 THEN 'true' ELSE 'false' END))
     FROM applications x JOIN opportunities o ON o.id=x.opportunity_id JOIN d1_mod_actor a ON a.token_hash=?1
     WHERE x.id=?2 AND x.status IN('submitted','in_review') AND ${permitted('applications.review')}
-      AND (?3<>'approved' OR (a.user_id<>x.user_id AND ${permitted('members.manage')} AND EXISTS(
+      AND (?3<>'approved' OR (a.user_id<>x.user_id
+        AND NOT EXISTS(SELECT 1 FROM application_interviews i WHERE i.application_id=x.id AND i.response IS NULL)
+        AND (SELECT count(*) FROM applications applied WHERE applied.opportunity_id=o.id AND applied.status='approved')<o.openings
+        AND ${permitted('members.manage')} AND EXISTS(
         SELECT 1 FROM team_roles r WHERE r.id=?5 AND r.department_id=o.department_id AND r.status='active')))`)
     .bind(hash,id,status,notes,roleId,event,membership);
   const update = db.prepare(`UPDATE applications SET status=?3,internal_notes=?4,
@@ -58,4 +65,42 @@ export async function d1ReviewApplication(db: NooklieD1, hash: string, id: strin
   const result = await db.batch([audit,update,appointment,notify]);
   if (result.some(row=>!row.success)) throw Error('Application review failed');
   return Boolean(result[1].meta.changes);
+}
+
+export async function d1InviteApplicationInterview(
+  db: NooklieD1, hash: string, id: string, prompt: string, dueAt: string, notes: string,
+) {
+  const auditId = crypto.randomUUID();
+  const audit = db.prepare(`INSERT INTO admin_audit_log(id,actor_user_id,action,subject_type,subject_id,details)
+    SELECT ?3,a.user_id,'application.interview_invited','application',x.id,
+      json_object('opportunity_id',o.id,'due_at',?4)
+    FROM applications x JOIN opportunities o ON o.id=x.opportunity_id JOIN d1_mod_actor a ON a.token_hash=?1
+    WHERE x.id=?2 AND x.user_id<>a.user_id AND x.status IN ('submitted','in_review')
+      AND julianday(?4)>julianday('now') AND ${permitted('applications.review')}
+      AND NOT EXISTS(SELECT 1 FROM application_interviews i WHERE i.application_id=x.id)`)
+    .bind(hash,id,auditId,dueAt);
+  const invite = db.prepare(`INSERT INTO application_interviews(application_id,reviewer_id,prompt,due_at)
+    SELECT subject_id,actor_user_id,?2,?3 FROM admin_audit_log WHERE id=?1`).bind(auditId,prompt,dueAt);
+  const update = db.prepare(`UPDATE applications SET status='in_review',internal_notes=?2,
+    updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE id=(SELECT subject_id FROM admin_audit_log WHERE id=?1)`).bind(auditId,notes);
+  const notification = db.prepare(`INSERT INTO user_notifications(id,user_id,notification_type,title,body,href)
+    SELECT ?2,x.user_id,'application_interview','Você passou para a segunda fase',
+      'A atividade da sua seleção está disponível em Minhas candidaturas. Confira o enunciado e o prazo.',
+      '/oportunidades#minhas-candidaturas' FROM applications x JOIN admin_audit_log b ON b.subject_id=x.id
+    WHERE b.id=?1 AND coalesce((SELECT value FROM d1_runtime_flags WHERE key='suppress_notifications'),'0')='0'`)
+    .bind(auditId,crypto.randomUUID());
+  const result = await db.batch([audit,invite,update,notification]);
+  if (result.some(row => !row.success)) throw Error('Interview invitation failed');
+  return Boolean(result[1].meta.changes);
+}
+
+export async function d1SubmitApplicationInterview(db: NooklieD1, hash: string, id: string, response: string) {
+  const update = await db.prepare(`UPDATE application_interviews
+    SET response=?3,submitted_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE application_id=?2 AND response IS NULL AND julianday(due_at)>julianday('now')
+      AND EXISTS(SELECT 1 FROM applications x JOIN d1_social_actors a ON a.user_id=x.user_id
+        WHERE x.id=?2 AND x.status='in_review' AND a.token_hash=?1)
+    RETURNING application_id`).bind(hash,id,response).first();
+  return Boolean(update);
 }

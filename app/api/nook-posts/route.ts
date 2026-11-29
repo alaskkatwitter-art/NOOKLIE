@@ -1,3 +1,5 @@
+import { canShareLegacyStory } from '@/lib/social/shareable-story';
+import { uuid } from '@/lib/discovery/server';
 import { randomUUID } from 'node:crypto';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
@@ -386,7 +388,8 @@ export async function POST(request: Request) {
      */
     const newsSlug = body.news_slug ?? null;
     if ((newsSlug !== null && !isNewsArticle(newsSlug)) || (newsSlug && storyId)) return NextResponse.json({error:'Selecione uma matéria ou uma história válida.'},{status:400});
-    if (!text && !imageUrl && !newsSlug) {
+    if (storyId && !uuid.test(storyId)) return NextResponse.json({ error: 'História inválida.' }, { status: 400 });
+    if (!text && !imageUrl && !newsSlug && !storyId) {
       return NextResponse.json(
         {
           error:
@@ -419,49 +422,8 @@ export async function POST(request: Request) {
         media: [], reaction_counts: {}, user_reactions: [], comments_count: 0 } }, { status: 201 });
     }
 
-    /*
-     * Se uma história for informada, verificamos
-     * se ela pertence ao usuário.
-     */
-    if (storyId) {
-      const {
-        data: story,
-        error: storyError,
-      } = await supabase
-        .from('released_stories')
-        .select('id')
-        .eq('id', storyId)
-        .eq('author_id', userId)
-        .maybeSingle();
-
-      if (storyError) {
-        console.error(
-          'ERRO AO VALIDAR HISTÓRIA DO POST:',
-          storyError
-        );
-
-        return NextResponse.json(
-          {
-            error:
-              'Não foi possível validar a história.',
-          },
-          {
-            status: 500,
-          }
-        );
-      }
-
-      if (!story) {
-        return NextResponse.json(
-          {
-            error:
-              'A história selecionada não pertence a você.',
-          },
-          {
-            status: 403,
-          }
-        );
-      }
+    if (storyId && !await canShareLegacyStory(supabase, storyId, userId)) {
+      return NextResponse.json({ error: 'A história escolhida está indisponível.' }, { status: 403 });
     }
 
     const {

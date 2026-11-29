@@ -727,6 +727,7 @@ export async function PUT(
         );
     }
 
+    const pendingIds = formData.getAll('pending_media_ids');
     if (d1 && hash) {
       const headers = noCacheHeaders();
       const origin = request.headers.get('origin');
@@ -752,6 +753,19 @@ export async function PUT(
         const url = '/api/content-media?' + new URLSearchParams({ bucket: 'chapter-media', path: key });
         uploads.push({ id: mediaId, key, url, type, mime: file.type, bytes });
       }
+      if (pendingIds.length && (pendingIds.length !== uploads.length ||
+          new Set(pendingIds).size !== pendingIds.length ||
+          pendingIds.some(key => typeof key !== 'string' || !/^[0-9a-f-]{36}$/i.test(key)))) {
+        return NextResponse.json({ error: 'Identificadores de mídia inválidos.' }, { status: 400, headers });
+      }
+      const mapped = new Map(pendingIds.map((key, index) => [String(key), uploads[index]]));
+      const finalBody: string = mapped.size && typeof bodyValue === 'string' ? safeChapterHtml(bodyValue, mapped).trim() : body;
+      if (mapped.size && [...mapped.values()].some(item => !finalBody.includes('data-media-id="' + item.id + '"'))) {
+        return NextResponse.json({ error: 'Adicione todas as mídias ao capítulo antes de salvar.' }, { status: 400, headers });
+      }
+      const mediaOrder = [...new Set(Array.from(finalBody.matchAll(/data-media-id="([^"]+)"/g), match => match[1]))];
+      const positions = new Map([...new Set([...mediaOrder.filter(mediaId => ids.includes(mediaId) || uploads.some(item => item.id === mediaId)),
+        ...ids.map(String), ...uploads.map(item => item.id)])].map((mediaId, position) => [mediaId, position]));
       const schedule = scheduledDate?.toISOString() ?? null;
       const musicJson = music.spotify_link === undefined ? null : JSON.stringify(music.spotify_link);
       const update = d1.prepare(`UPDATE chapters SET title=?3,body=?4,author_notes=?5,
@@ -763,7 +777,7 @@ export async function PUT(
         updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
         WHERE id=?2 AND EXISTS(SELECT 1 FROM stories s JOIN d1_social_actors a ON a.profile_id=s.author_id
           WHERE a.token_hash=?1 AND s.id=chapters.story_id AND s.moderation_hidden_at IS NULL)`)
-        .bind(hash,id,title,body,authorNotes || null,typeof entryKind === 'string' ? entryKind : null,musicJson,publicationStatus);
+        .bind(hash,id,title,finalBody,authorNotes || null,typeof entryKind === 'string' ? entryKind : null,musicJson,publicationStatus);
       const setSchedule = d1.prepare(`INSERT INTO scheduled_chapters(id,chapter_id,scheduled_for)
         SELECT id,id,?2 FROM chapters WHERE id=?1 AND publication_status='scheduled' AND ?2 IS NOT NULL AND changes()=1
         ON CONFLICT(chapter_id) DO UPDATE SET scheduled_for=excluded.scheduled_for,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')`)
@@ -775,10 +789,10 @@ export async function PUT(
       if (replaceMedia) {
         statements.push(d1.prepare(`DELETE FROM chapter_media WHERE chapter_id=?1 AND ${owner}
           AND id NOT IN (SELECT value FROM json_each(?3))`).bind(id,hash,JSON.stringify(ids)));
-        ids.forEach((mediaId,position) => statements.push(d1.prepare(`UPDATE chapter_media SET position=?4
-          WHERE chapter_id=?1 AND id=?3 AND ${owner}`).bind(id,hash,String(mediaId),position)));
-        uploads.forEach((item,index) => statements.push(d1.prepare(`INSERT INTO chapter_media(id,chapter_id,media_url,media_type,position)
-          SELECT ?3,?1,?4,?5,?6 WHERE ${owner}`).bind(id,hash,item.id,item.url,item.type,ids.length+index)));
+        ids.forEach(mediaId => statements.push(d1.prepare(`UPDATE chapter_media SET position=?4
+          WHERE chapter_id=?1 AND id=?3 AND ${owner}`).bind(id,hash,String(mediaId),positions.get(String(mediaId))!)));
+        uploads.forEach(item => statements.push(d1.prepare(`INSERT INTO chapter_media(id,chapter_id,media_url,media_type,position)
+          SELECT ?3,?1,?4,?5,?6 WHERE ${owner}`).bind(id,hash,item.id,item.url,item.type,positions.get(item.id)!)));
       }
       const bucket = uploads.length ? getMediaBucket() : undefined;
       if (uploads.length && !bucket) throw Error('Preview media bucket unavailable');
@@ -800,7 +814,7 @@ export async function PUT(
       }
       const edited = await d1Books(d1,safeChapterHtml).chapterForReader(hash,id);
       return NextResponse.json({
-        success: true, chapter: edited?.chapter, media: edited?.media ?? captured.results,
+        success: true, chapter: edited?.chapter, media: edited?.media ?? captured.results, inline_media_saved: mapped.size > 0,
         scheduled: publicationStatus === 'scheduled', scheduled_for: schedule,
         publication_status: publicationStatus, published: publicationStatus === 'published',
         status_was_provided: statusWasProvided, scheduled_for_was_provided: scheduledForWasProvided,

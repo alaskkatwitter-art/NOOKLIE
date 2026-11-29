@@ -62,3 +62,17 @@ test('the new chat key separates archived bodies and attachment paths', () => {
     else process.env.CHAT_ENCRYPTION_KEY_V2 = newKey;
   }
 });
+
+test('a batch of chapter images follows marker positions even when upload records are in another order', () => {
+  const images = new Map([
+    ['first', { id: 'image-1', url: '/api/content-media?bucket=chapter-media&path=first.png' }],
+    ['second', { id: 'image-2', url: '/api/content-media?bucket=chapter-media&path=second.gif' }],
+  ]);
+  const output = html.safeChapterHtml(
+    '<p>Antes</p><div data-pending-media-id="second"></div><p>Entre</p><div data-pending-media-id="first">Carregando mídia...</div><p>Depois</p>',
+    images,
+  );
+  assert.match(output, /Antes.*data-media-id="image-2".*Entre.*data-media-id="image-1".*Depois/);
+  assert.doesNotMatch(output, /Carregando|data-pending-media-id/);
+  assert.equal(html.safeChapterHtml(output), output);
+});

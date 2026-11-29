@@ -9,6 +9,7 @@ import AccountBadge from '@/components/AccountBadge';
 import Link from 'next/link';
 import { chapterKinds, ChapterKind, SeriesBook, storyFormats, storyKinds } from '@/lib/stories/metadata';
 import {contentMediaUrl} from '@/lib/security/content-media';
+import ShareStory from '@/components/ShareStory';
 import StoryReadingActions from '@/components/StoryReadingActions';
 import StorySynopsis from '@/components/StorySynopsis';
 import { BookOpen } from 'lucide-react';
@@ -341,7 +342,7 @@ export default function HistoriaPage() {
               )}
 
               {readingChapterId && (
-                <div className="mt-5 flex items-start gap-2">
+                <div className="mt-5 flex flex-wrap items-start gap-2">
                   <Link
                     href={`/capitulo/${readingChapterId}`}
                     className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-pink-300 px-5 py-3 text-center text-sm font-bold text-[#291020] transition hover:bg-pink-200 sm:flex-none"
@@ -350,6 +351,7 @@ export default function HistoriaPage() {
                     {savedChapter ? 'Continuar leitura' : 'Começar a ler'}
                   </Link>
                   <StoryReadingActions storyId={story.id} />
+                  <ShareStory storyId={story.id} />
                 </div>
               )}
 
