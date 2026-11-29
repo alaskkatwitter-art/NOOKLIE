@@ -1,11 +1,13 @@
+export const muralEditionSlug = 'mural-perfis-e-grupos';
 export const openingEditionSlug = 'abertura-novidades-e-moderacao';
 
-export const newsArticleSlugs = [openingEditionSlug, 'convites-e-vagas-moderacao', 'boas-vindas', 'originais', 'atualizacao-6-novembro-2026', 'doacoes-e-novidades', 'nooklie-de-volta'] as const;
+export const newsArticleSlugs = [muralEditionSlug, openingEditionSlug, 'convites-e-vagas-moderacao', 'boas-vindas', 'originais', 'atualizacao-6-novembro-2026', 'doacoes-e-novidades', 'nooklie-de-volta'] as const;
 export function isNewsArticle(value: unknown): value is typeof newsArticleSlugs[number] {
   return typeof value === 'string' && (newsArticleSlugs as readonly string[]).includes(value);
 }
 
 export const newsArticles = {
+  [muralEditionSlug]: { title: 'Respostas no mural, grupos maiores e novidades no perfil', description: 'Veja como responder e nooklar pelo mural, adicionar pronomes, trocar seu @ e acompanhar as visitas e os leitores de cada história.' },
   [openingEditionSlug]: { title: 'O Nooklie está aberto: novo endereço, novidades e regras de convivência', description: 'Conheça a vitrine do Nooklie, as novidades de 28 e 29 de novembro e os cinco níveis de repreensão. Saiba também como contestar uma medida.' },
   'convites-e-vagas-moderacao': { title: 'Autores e leitores mais perto: convites e vagas para moderação', description: 'Saiba como convidar leitores, acompanhar os novos cadastros e participar da seleção de 10 moderadores, com inscrições abertas de 20 de novembro a 12 de dezembro.' },
   'boas-vindas': { title: 'Boas-vindas ao Nooklie', description: 'Conheça os recursos e encontre seu próximo cantinho de leitura.' },
