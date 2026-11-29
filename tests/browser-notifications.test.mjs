@@ -69,7 +69,14 @@ test('The cron signs a generic encrypted push and removes the completed job', as
   const receiverPublic = receiver.generateKeys();
   const auth = Buffer.alloc(16, 7);
   subscribe(receiverPublic.toString('base64url'), auth.toString('base64url'));
-  notify('a');
+  sqlite.exec(`INSERT INTO profiles(id,user_id,username) VALUES ('alice-profile','a','alice'),('bob-profile','b','bob');
+    INSERT INTO follow_requests(requester_id,target_id) VALUES ('bob-profile','alice-profile')
+    ON CONFLICT DO NOTHING;`);
+  const alerts = sqlite.prepare('SELECT user_id,notification_type,href FROM user_notifications').all();
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].user_id, 'a');
+  assert.equal(alerts[0].notification_type, 'follows');
+  assert.equal(alerts[0].href, '/perfil/bob');
 
   const delivery = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 201 }));
   await deliverBrowserPush(db, secret);
