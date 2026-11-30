@@ -13,7 +13,7 @@ import {
 } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { LayoutGrid, LibraryBig } from 'lucide-react';
+import { BookOpen, LayoutGrid, LibraryBig } from 'lucide-react';
 
 type CurrentUser = {
   id: string;
@@ -56,7 +56,9 @@ const libraryFilters = {
 } as const;
 
 type LibraryFilter = keyof typeof libraryFilters;
-type LibraryView = 'grid' | 'shelf';
+type LibraryView = 'grid' | 'shelf' | 'spines';
+
+const spineStyles = ['rose', 'plum', 'berry', 'mauve', 'indigo', 'wine'] as const;
 
 function inferredReadingStatus(item: LibraryItem): ReadingStatus {
   if (item.reading_completed) return 'completed';
@@ -284,7 +286,8 @@ export default function BibliotecaPage() {
         ) {
           setCurrentUser(data.user);
           try {
-            setView(localStorage.getItem(`nooklie:library-view:${data.user.id}`) === 'shelf' ? 'shelf' : 'grid');
+            const savedView = localStorage.getItem(`nooklie:library-view:${data.user.id}`);
+            setView(savedView === 'shelf' || savedView === 'spines' ? savedView : 'grid');
           } catch {
             setView('grid');
           }
@@ -580,6 +583,7 @@ export default function BibliotecaPage() {
           <div className="library-view-options" role="group" aria-label="Visualização da biblioteca">
             <button type="button" aria-pressed={view === 'grid'} onClick={() => changeView('grid')}><LayoutGrid size={16} aria-hidden="true" /> Grade</button>
             <button type="button" aria-pressed={view === 'shelf'} onClick={() => changeView('shelf')}><LibraryBig size={16} aria-hidden="true" /> Estante</button>
+            <button type="button" aria-pressed={view === 'spines'} onClick={() => changeView('spines')}><BookOpen size={16} aria-hidden="true" /> Lombadas</button>
           </div>
         </div>
         {!loading && items.length > 0 && (
@@ -670,6 +674,19 @@ export default function BibliotecaPage() {
           <p role="status" className="rounded-2xl border border-white/10 bg-white/5 p-6 text-sm text-white/75">
             {filter === 'favorites' ? 'Nenhuma obra salva tem um capítulo favoritado.' : 'Nenhuma história salva nesta categoria.'}
           </p>
+        ) : view === 'spines' ? (
+          <ul className="library-shelves library-spines" aria-label="Lombadas das histórias salvas">
+            {visibleItems.map(item => {
+              const style = spineStyles[(item.story_id.charCodeAt(item.story_id.length - 1) || 0) % spineStyles.length];
+              return (
+                <li key={item.story_id}>
+                  <Link href={`/historia/${item.story_id}`} prefetch={false} className="library-spine" data-binding={style} title={item.story_title}>
+                    <span className="library-spine-title">{item.story_title}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         ) : (
           <ul className={view === 'shelf' ? 'library-shelves' : 'library-compact-grid'} aria-label="Histórias salvas">
             {visibleItems.map(item => {
