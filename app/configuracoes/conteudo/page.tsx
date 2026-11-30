@@ -3201,7 +3201,7 @@ export default function PerfilPage() {
                                         )}
 
                                         <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-white/5 pt-3">
-                                          <button type="button" aria-label="Curtir publicação" aria-pressed={social.user_reactions.includes('❤️')} onClick={()=>handleReaction(post.id,'❤️')} className="social-action"><NooklieCloud size={20} fill={social.user_reactions.includes('❤️')?'currentColor':'none'}/><span>{social.counts['❤️']||0}</span></button>
+                                          <button type="button" aria-label="Curtir publicação" aria-pressed={social.user_reactions.includes('❤️')} onClick={()=>handleReaction(post.id,'❤️')} className="social-action"><NooklieCloud size={20} outlined={!social.user_reactions.includes('❤️')}/><span>{social.counts['❤️']||0}</span></button>
                                           <button type="button" aria-label="Comentários" onClick={()=>toggleComments(post.id)} className="social-action"><MessageCircle size={19}/><span>{social.comments_count}</span></button>
                                         </div>
 

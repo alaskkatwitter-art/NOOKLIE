@@ -146,6 +146,7 @@ export async function GET(
         )
         .eq("user_id", profile.id)
         .is("moderation_hidden_at", null)
+        .is("quote_post_id", null)
         .order("pinned", {
           ascending: false,
         })

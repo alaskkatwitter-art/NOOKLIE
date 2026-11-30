@@ -9,6 +9,7 @@ import Link from "next/link";
 import { LockKeyhole } from "lucide-react";
 import { contentMediaUrl } from "@/lib/security/content-media";
 import RepostActions from "./RepostActions";
+import QuotedPostCard, { type QuotedPost } from "./QuotedPostCard";
 type Post = {
   id: string;
   body: string | null;
@@ -16,7 +17,8 @@ type Post = {
   image_url: string | null;
   author: { username: string; display_name: string | null; verified?: boolean; is_official?: boolean };
   media: { id: string; media_url: string }[];
-  repost: { id: string; comment: string | null; created_at: string; author:RepostAuthor };
+  quote?: QuotedPost | null;
+  repost?: { id: string; comment: string | null; created_at: string; author:RepostAuthor };
 };
 export default function Republicados({
   profileId,
@@ -117,7 +119,20 @@ export default function Republicados({
           Nenhum republicado disponível.
         </p>
       ) : (
-        posts.map((p) => (
+        posts.map((p) => !p.repost ? (
+          <article key={p.id} className="rounded-3xl border border-white/10 bg-white/[.025] p-5">
+            <Link prefetch={false} href={'/feed?post=' + p.id} className="block">
+              <strong className="text-sm text-ui-accent">
+                {p.author.display_name || p.author.username}<AccountBadge account={p.author} />
+              </strong>
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">{p.body}</p>
+            </Link>
+            <QuotedPostCard quote={p.quote ?? null} />
+            <Link prefetch={false} href={'/feed?post=' + p.id} className="inline-flex min-h-11 items-center text-xs text-ui-accent">
+              Abrir publicação e comentários
+            </Link>
+          </article>
+        ) : (
           <article
             key={p.repost.id}
             className="rounded-3xl border border-white/10 bg-white/[.025] p-5"

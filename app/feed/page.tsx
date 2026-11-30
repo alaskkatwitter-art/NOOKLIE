@@ -12,6 +12,7 @@ import { notificationReturnParam, notificationsPath } from '@/lib/notifications/
 import { feedTokenPattern, linkedVideoId, normalizeHashtag } from '@/lib/social/feed-links';
 import AccountBadge from '@/components/AccountBadge';
 import RepostActions from '@/components/RepostActions';
+import QuotedPostCard, { type QuotedPost } from '@/components/QuotedPostCard';
 
 import {contentMediaUrl} from '@/lib/security/content-media';
 import RepostAttribution from '@/components/RepostAttribution';
@@ -30,7 +31,7 @@ import {
 } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Heart, Share2, Plus, Repeat2, CalendarDays, Sparkles } from 'lucide-react';
+import { Share2, Plus, Repeat2, CalendarDays, Sparkles } from 'lucide-react';
 import { PostMention } from '@/components/PostMention';
 import EditorialShortcut from '@/components/EditorialShortcut';
 
@@ -100,6 +101,7 @@ type Comment = {
 };
 
 type Post = {
+  quote?: QuotedPost | null;
   repost?: {id:string;comment:string|null;created_at:string;author:Profile};
   id: string;
   user_id: string;
@@ -1214,6 +1216,8 @@ function CommentItem({ comment, children, replyCount, onReply, onChange }: {
   onChange: (comment: Comment) => void;
 }) {
   const [pending, setPending] = useState(false);
+  const [animateSave, setAnimateSave] = useState(false);
+  const [animateLike, setAnimateLike] = useState(false);
   const [error, setError] = useState('');
 
   async function toggle(action: 'like' | 'save') {
@@ -1227,6 +1231,8 @@ function CommentItem({ comment, children, replyCount, onReply, onChange }: {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
+      if (action === 'save') setAnimateSave(enabled);
+      else setAnimateLike(enabled);
       onChange(action === 'like' ? { ...comment, liked: enabled, likes: Math.max(0, comment.likes + (enabled ? 1 : -1)) }
         : { ...comment, saved: enabled });
     } catch (failure) {
@@ -1276,11 +1282,11 @@ function CommentItem({ comment, children, replyCount, onReply, onChange }: {
           <a aria-label="Nooklar resposta" href={`/feed?quotePost=${comment.post_id}&quoteReply=${comment.id}`}>
             <Repeat2 size={21} aria-hidden="true" />
           </a>
-          <button type="button" aria-label="Curtir resposta" disabled={pending} aria-pressed={comment.liked} onClick={() => void toggle('like')}>
-            <Heart size={21} fill={comment.liked ? 'currentColor' : 'none'} aria-hidden="true" />
+          <button type="button" aria-label="Curtir resposta" disabled={pending} aria-pressed={comment.liked} data-action-pop={animateLike || undefined} onClick={() => void toggle('like')}>
+            <NooklieCloud size={21} outlined={!comment.liked} />
             {comment.likes > 0 && <span>{comment.likes}</span>}
           </button>
-          <button type="button" aria-label="Salvar resposta" disabled={pending} aria-pressed={comment.saved} onClick={() => void toggle('save')}>
+          <button type="button" aria-label="Salvar resposta" disabled={pending} aria-pressed={comment.saved} data-action-pop={animateSave || undefined} onClick={() => void toggle('save')}>
             <BookmarkIcon filled={comment.saved} />
           </button>
           <button type="button" aria-label="Compartilhar resposta" onClick={() => void shareReply()}>
@@ -1337,6 +1343,9 @@ const FeedPost = memo(function FeedPost({
   ] = useState<Comment | null>(null);
 
   const [shareNotice, setShareNotice] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [animateSave, setAnimateSave] = useState(false);
+  const [animateLike, setAnimateLike] = useState(false);
 
   const [commentImage, setCommentImage] = useState<File | null>(null);
   const [commentError, setCommentError] = useState('');
@@ -1368,49 +1377,35 @@ const FeedPost = memo(function FeedPost({
       LIKE_REACTION
     ] || 0;
 
-  const loadComments =
-    useCallback(async () => {
-      setCommentsLoading(true);
-
-      try {
-        const response =
-          await fetch(
-            `/api/nook-comments?post_id=${encodeURIComponent(
-              post.id
-            )}`,
-            {
-              cache: 'no-store',
-            }
-          );
-
-        const data =
-          await response.json();
-
-        if (!response.ok) {
-          throw new Error(
-            data.error ||
-              'Não foi possível carregar os comentários.'
-          );
-        }
-
-        setComments(
-          data.comments || []
-        );
-      } catch (error) {
-        setCommentError(error instanceof Error ? error.message : 'Não foi possível carregar as respostas.');
-      } finally {
-        setCommentsLoading(false);
-      }
-    }, [post.id]);
-
   useEffect(() => {
-    if (commentsOpen) {
-      loadComments();
+    if (!commentsOpen) return;
+    const request = new AbortController();
+    const params = new URLSearchParams({ post_id: post.id });
+    const endpoint = '/api/nook-comments?' + params;
+    async function loadComments() {
+      setCommentsLoading(true);
+      setCommentError('');
+      try {
+        const options = { cache: 'no-store' as const, signal: request.signal };
+        const response = await fetch(endpoint, options);
+        const data = await response.json();
+        if (!response.ok) throw Error(data.error || 'Não foi possível carregar as respostas.');
+        const rows: Comment[] = data.comments || [];
+        const reply = new URL(window.location.href).searchParams.get('reply');
+        if (expanded && reply && !rows.some(row => row.id === reply)) {
+          const target = await fetch(endpoint + '&reply_id=' + encodeURIComponent(reply), options);
+          if (target.ok) rows.push(...((await target.json()).comments || []));
+        }
+        if (!request.signal.aborted) setComments(rows);
+      } catch (error) {
+        if (!request.signal.aborted) setCommentError(error instanceof Error ? error.message : 'Não foi possível carregar as respostas.');
+      } finally {
+        if (!request.signal.aborted) setCommentsLoading(false);
+      }
     }
-  }, [
-    commentsOpen,
-    loadComments,
-  ]);
+    void loadComments();
+    return () => request.abort();
+  }, [commentsOpen, expanded, post.id]);
 
   async function toggleLike() {
     if (liking) {
@@ -1424,6 +1419,7 @@ const FeedPost = memo(function FeedPost({
 
     const previousCount =
       likeCount;
+    setAnimateLike(!previousLiked);
 
     onPostUpdated(post.id, {
       user_reactions:
@@ -1533,9 +1529,11 @@ const FeedPost = memo(function FeedPost({
     }
 
     setSaving(true);
+    setSaveError('');
 
     const previousSaved =
       post.saved;
+    setAnimateSave(!previousSaved);
 
     onPostUpdated(post.id, {
       saved: !previousSaved,
@@ -1572,8 +1570,8 @@ const FeedPost = memo(function FeedPost({
           Boolean(data.saved),
       });
     } catch (error) {
-      console.error(error);
-
+      setAnimateSave(false);
+      setSaveError(error instanceof Error ? error.message : 'Não foi possível salvar a publicação.');
       onPostUpdated(post.id, {
         saved: previousSaved,
       });
@@ -1769,6 +1767,9 @@ const FeedPost = memo(function FeedPost({
         <LinkedNewsCard slug={post.news_slug} />
 
         <PostMedia post={post} expanded={expanded} />
+        {post.quote !== undefined && <QuotedPostCard quote={post.quote} onOpen={id =>
+          window.dispatchEvent(new CustomEvent('nooklie:open-post', { detail: id }))} />}
+        {saveError && <span role="alert" className="block text-sm text-rose-300">{saveError}</span>}
 
         <div className="feed-post-actions">
           <button
@@ -1776,6 +1777,7 @@ const FeedPost = memo(function FeedPost({
             onClick={toggleLike}
             aria-label="Curtir publicação"
             aria-pressed={liked}
+            data-action-pop={animateLike && liked || undefined}
             disabled={liking}
             className={`group flex h-11 min-w-[64px] items-center justify-center gap-1.5 rounded-xl px-3 transition active:scale-95 ${
               liked
@@ -1783,7 +1785,7 @@ const FeedPost = memo(function FeedPost({
                 : 'text-white/45 hover:bg-white/[0.04] hover:text-ui-accent'
             }`}
           >
-            <Heart size={21} fill={liked ? 'currentColor' : 'none'} aria-hidden="true" />
+            <NooklieCloud size={21} outlined={!liked} />
 
             {likeCount > 0 && (
               <span className="text-[11px] font-semibold">
@@ -1816,6 +1818,7 @@ const FeedPost = memo(function FeedPost({
             onClick={toggleSave}
             aria-label={post.saved?"Remover dos salvos":"Salvar publicação"}
             aria-pressed={post.saved}
+            data-action-pop={animateSave || undefined}
             disabled={saving}
             className={`group flex h-11 min-w-[64px] items-center justify-center rounded-xl px-3 transition ${
               post.saved
@@ -2637,14 +2640,15 @@ export default function FeedPage() {
       setDetailError('');
       setDetailPost(null);
       if (!detailDialog.current?.open) detailDialog.current?.showModal();
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('post') !== id) url.searchParams.delete('reply');
+      url.searchParams.set('post', id);
+      window.history.replaceState(null, '', url);
       try {
         const response = await fetch('/api/nook-posts/detail?id=' + encodeURIComponent(id), { cache: 'no-store', signal: request.signal });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Publicação indisponível.');
-        setDetailPost(data.post);
-        const url = new URL(window.location.href);
-        url.searchParams.set('post', id);
-        window.history.replaceState(null, '', url);
+        if (!request.signal.aborted) setDetailPost(data.post);
       } catch (error) {
         if (!request.signal.aborted) setDetailError(error instanceof Error ? error.message : 'Não foi possível abrir.');
       } finally {
@@ -2652,6 +2656,9 @@ export default function FeedPage() {
       }
     }
     const handler = (event: Event) => void open((event as CustomEvent<string>).detail);
+    const cancel = () => controller?.abort();
+    const dialog = detailDialog.current;
+    dialog?.addEventListener('close', cancel);
     window.addEventListener('nooklie:open-post', handler);
     const url = new URL(window.location.href);
     const tag = normalizeHashtag(url.searchParams.get('tag') || '');
@@ -2670,7 +2677,7 @@ export default function FeedPage() {
       url.searchParams.delete('quoteReply');
       window.history.replaceState(null, '', url);
     }
-    return () => { controller?.abort(); window.removeEventListener('nooklie:open-post', handler); };
+    return () => { cancel(); dialog?.removeEventListener('close', cancel); window.removeEventListener('nooklie:open-post', handler); };
   }, []);
 
   const [posts, setPosts] =
@@ -2995,6 +3002,7 @@ export default function FeedPage() {
      STORIES
   ======================================================= */
 
+  const storiesLastLoaded = useRef(0);
   const loadStories =
     useCallback(async () => {
       try {
@@ -3010,6 +3018,7 @@ export default function FeedPage() {
           return;
         }
 
+        storiesLastLoaded.current = Date.now();
         const data =
           await response.json();
 
@@ -3038,8 +3047,12 @@ export default function FeedPage() {
 
   useEffect(() => {
     loadCurrentUser();
-    loadStories();
-  }, [loadCurrentUser, loadStories]);
+  }, [loadCurrentUser]);
+
+  useEffect(() => {
+    if (loading || storiesLastLoaded.current) return;
+    void loadStories();
+  }, [loading, loadStories]);
 
   useEffect(() => {
     void loadFeed();
@@ -3057,8 +3070,7 @@ export default function FeedPage() {
     const handleVisibility =
       () => {
         if (
-          document.visibilityState ===
-          'visible'
+          document.visibilityState === 'visible' && Date.now() - storiesLastLoaded.current > 60_000
         ) {
           loadStories();
         }

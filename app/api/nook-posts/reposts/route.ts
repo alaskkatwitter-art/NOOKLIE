@@ -16,6 +16,7 @@ import {
   isPublicProfileVisible,
 } from "@/lib/moderation/content-visibility";
 import { visiblePosts, visibleReposts } from "@/lib/social/posts";
+import { extractHashtags } from '@/lib/social/feed-links';
 import { rateLimitKey } from "@/lib/security/rate-key";
 export async function GET(request: Request) {
   try {
@@ -41,7 +42,7 @@ export async function GET(request: Request) {
         post: post?.toLowerCase() ?? null, profile: profile?.toLowerCase() ?? null,
       });
       if (profile) return NextResponse.json({ posts }, { headers: privateHeaders });
-      const entries = posts.map(item => item.repost);
+      const entries = posts.flatMap(item => item.repost ? [item.repost] : []);
       return NextResponse.json({
         reposts: entries.map(({ id, author, comment }) => ({ id, author, comment })),
         nookled: entries.some(item => item.user_id === d1Actor?.id),
@@ -59,16 +60,25 @@ export async function GET(request: Request) {
       return new NextResponse(null, { status: 404 });
     const entries = await visibleReposts(post, profile, actor?.profileId);
     if (profile) {
+      const quotes = await chatDb.from('nook_posts').select('id')
+        .eq('user_id', profile).not('quote_post_id', 'is', null).is('moderation_hidden_at', null)
+        .order('created_at', { ascending: false }).limit(100);
+      if (quotes.error) throw quotes.error;
       const originals = await visiblePosts(
-        entries.map((r) => r.post_id),
+        [...entries.map(r => r.post_id), ...quotes.data.map(row => row.id)],
         actor?.profileId || null,
       );
       const posts = entries.flatMap((r) => {
         const original = originals.find((p) => p.id === r.post_id);
         return original ? [{ ...original, repost: r }] : [];
       });
+      const quoteIds = new Set(quotes.data.map(row => row.id));
+      const timeline = [
+        ...posts.map(post => ({ post, time: Date.parse(post.repost.created_at) })),
+        ...originals.filter(post => quoteIds.has(post.id)).map(post => ({ post, time: Date.parse(post.created_at) })),
+      ];
       return NextResponse.json(
-        { posts },
+        { posts: timeline.sort((a, b) => b.time - a.time).slice(0, 100).map(entry => entry.post) },
         { headers: privateHeaders },
       );
     }
@@ -122,7 +132,13 @@ export async function POST(request: Request) {
       } catch {
         return new NextResponse(null, { status: 429 });
       }
-      await feed.repost(d1Actor.hash, crypto.randomUUID(), target, comment);
+      const publicationId = crypto.randomUUID();
+      if (comment !== null) {
+        const quote = await feed.createQuote(d1Actor.hash, publicationId, target, comment, extractHashtags(comment));
+        if (!quote) return new NextResponse(null, { status: 404 });
+        return NextResponse.json({ saved: true, quote_id: quote.id }, { status: 201, headers: privateHeaders });
+      }
+      await feed.repost(d1Actor.hash, publicationId, target);
       return NextResponse.json({ saved: true }, { headers: privateHeaders });
     }
     if (!actor) return new NextResponse(null, { status: 401 });
@@ -135,6 +151,13 @@ export async function POST(request: Request) {
     });
     if (rate.error || !rate.data)
       return new NextResponse(null, { status: 429 });
+    if (comment !== null) {
+      const result = await chatDb.from('nook_posts')
+        .insert({ user_id: actor.profileId, body: comment, quote_post_id: id })
+        .select('id').single();
+      if (result.error) throw result.error;
+      return NextResponse.json({ saved: true, quote_id: result.data.id }, { status: 201, headers: privateHeaders });
+    }
     const { error } = await chatDb
       .from("nook_reposts")
       .upsert(
@@ -142,6 +165,10 @@ export async function POST(request: Request) {
         { onConflict: "user_id,post_id", ignoreDuplicates: true },
       );
     if (error) throw error;
+    const converted = await chatDb.from('nook_reposts')
+      .update({ id: crypto.randomUUID(), comment: null, created_at: new Date().toISOString() })
+      .eq('user_id', actor.profileId).eq('post_id', id).not('comment', 'is', null);
+    if (converted.error) throw converted.error;
     return NextResponse.json({ saved: true }, { headers: privateHeaders });
   } catch {
     return NextResponse.json(
@@ -169,7 +196,8 @@ export async function DELETE(request: Request) {
       .from("nook_reposts")
       .delete()
       .eq("user_id", actor.profileId)
-      .eq("post_id", body.post_id);
+      .eq("post_id", body.post_id)
+      .is("comment", null);
     if (error) throw error;
     return NextResponse.json({ removed: true }, { headers: privateHeaders });
   } catch {

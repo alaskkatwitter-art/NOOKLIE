@@ -5,6 +5,7 @@ import { d1Feed } from '@/lib/database/d1-feed';
 import { NextResponse } from 'next/server';
 import { currentViewerProfileId } from '@/lib/moderation/content-visibility';
 import { createClient } from '@supabase/supabase-js';
+import { visiblePosts } from '@/lib/social/posts';
 import { isPublicPostVisible } from '@/lib/moderation/content-visibility';
 
 const supabase = createClient(
@@ -41,6 +42,24 @@ export async function GET(request: Request) {
     }
 
     const { searchParams } = new URL(request.url);
+
+    if (searchParams.get('list') === '1') {
+      const offset = Number(searchParams.get('offset') ?? 0);
+      if (!Number.isSafeInteger(offset) || offset < 0) return NextResponse.json({ error: 'Página inválida.' }, { status: 400 });
+      const headers = { 'Cache-Control': 'private, no-store' };
+      if (db && hash) {
+        const rows = await d1Feed(db).saved(hash, offset);
+        return NextResponse.json({ posts: rows.slice(0, 30), hasMore: rows.length > 30 }, { headers });
+      }
+      const rows = await supabase.from('nook_saved_posts').select('post_id').eq('user_id', userId)
+        .order('created_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + 30);
+      if (rows.error) throw rows.error;
+      const posts = await visiblePosts(rows.data.slice(0, 30).map(row => row.post_id), userId);
+      const byId = new Map(posts.map(post => [post.id, { id: post.id, body: post.body?.slice(0, 300), image_url: post.image_url }]));
+      return NextResponse.json({
+        posts: rows.data.slice(0, 30).flatMap(row => byId.get(row.post_id) ?? []), hasMore: rows.data.length > 30,
+      }, { headers });
+    }
 
     const postId =
       searchParams.get('post_id')?.trim() || '';

@@ -888,17 +888,50 @@ test('D1 tags, discovery preferences and reposts preserve account and privacy co
     const post = '33000000-0000-4000-8000-000000000003';
     f.sqlite.prepare("INSERT INTO nook_posts(id,user_id,body) VALUES(?,?,'Original')").run(post,peer.profile);
     const reposts = route('nook-posts/reposts');
-    const change = method => f.request('/api/nook-posts/reposts',method,{post_id:post,comment:'Comentário'});
-    assert.equal((await reposts.POST(change('POST'))).status,200);
-    const list = search => reposts.GET(f.request('/api/nook-posts/reposts?'+search));
-    assert.equal((await (await list('post_id='+post)).json()).nookled,true);
-    assert.equal((await (await list('profile_id='+f.profile)).json()).posts[0].repost.comment,'Comentário');
+    const change = (method, comment) => f.request('/api/nook-posts/reposts', method, { post_id: post, comment });
+    assert.equal((await reposts.POST(change('POST'))).status, 200);
+    const response = await reposts.POST(change('POST', 'Comentário #Leitura'));
+    assert.equal(response.status, 201);
+    const { quote_id: quote } = await response.json();
+    const list = search => reposts.GET(f.request('/api/nook-posts/reposts?' + search));
+    assert.equal((await (await list('post_id=' + post)).json()).nookled, true);
+    const profilePosts = (await (await list('profile_id=' + f.profile)).json()).posts;
+    assert.equal(profilePosts.find(item => item.id === quote).body, 'Comentário #Leitura');
+
+    const load = async (name, search) => (await route(name).GET(f.request('/api/' + name + '?' + search))).json();
+    const tagged = await load('feed', 'tag=leitura');
+    assert.equal(tagged.posts[0].id, quote);
+    assert.equal(tagged.posts[0].quote.id, post);
+
+    const reaction = await route('nook-posts/reactions').POST(f.request('/api/nook-posts/reactions', 'POST', { post_id: quote, emoji: '❤️' }));
+    assert.equal(reaction.status, 201);
+    assert.ok((await load('nook-posts/detail', 'id=' + quote)).post.user_reactions.includes('❤️'));
+    assert.deepEqual((await load('nook-posts/detail', 'id=' + post)).post.user_reactions, []);
+
+    const savePost = id => route('nook-posts/save').POST(f.request('/api/nook-posts/save', 'POST', { post_id: id }));
+    assert.equal((await savePost(quote)).status, 201);
+    f.sqlite.prepare('INSERT INTO nook_saved_posts(id,user_id,post_id) VALUES(?,?,?)').run('previous-save', f.profile, post);
+    const saved = await load('nook-posts/save', 'list=1');
+    assert.deepEqual(new Set(saved.posts.map(item => item.id)), new Set([quote, post]));
+
+    const reply = '33000000-0000-4000-8000-000000000004';
+    f.sqlite.prepare("INSERT INTO nook_comments(id,post_id,author_id,content) VALUES(?,?,?,'Resposta salva')").run(reply, quote, peer.profile);
+    f.sqlite.prepare('INSERT INTO nook_saved_replies(user_id,comment_id) VALUES(?,?)').run(f.profile, reply);
+    const replies = await load('nook-comments', 'saved=1');
+    assert.equal(replies.comments[0].id, reply);
+    assert.equal(replies.comments[0].post_id, quote);
+
+    f.sqlite.prepare('UPDATE profiles SET is_private=1 WHERE id=?').run(peer.profile);
+    assert.equal((await load('nook-posts/detail', 'id=' + quote)).post.quote, null);
+    f.sqlite.prepare('UPDATE profiles SET is_private=0 WHERE id=?').run(peer.profile);
     f.sqlite.prepare('UPDATE profiles SET reposts_private=1 WHERE id=?').run(f.profile);
-    f.setToken(null);
-    assert.deepEqual((await (await list('post_id='+post)).json()).reposts,[]);
+    f.setToken(peer.hash);
+    assert.equal((await route('nook-posts/detail').GET(f.request('/api/nook-posts/detail?id=' + quote))).status, 404);
+    assert.deepEqual((await (await list('post_id=' + post)).json()).reposts, []);
     f.setToken(f.hash);
-    assert.equal((await reposts.DELETE(change('DELETE'))).status,200);
-    assert.equal((await (await list('post_id='+post)).json()).nookled,false);
+    assert.equal((await reposts.DELETE(change('DELETE'))).status, 200);
+    assert.equal((await (await list('post_id=' + post)).json()).nookled, false);
+    assert.equal((await load('nook-posts/detail', 'id=' + quote)).post.id, quote);
   } finally { f.sqlite.close(); }
 });
 

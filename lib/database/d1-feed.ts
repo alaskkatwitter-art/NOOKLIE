@@ -14,6 +14,7 @@ export function d1Feed(db: NooklieD1) {
  const context=`WITH viewer AS(SELECT profile_id FROM d1_social_actors WHERE token_hash=?1), visible AS(
  SELECT p.* FROM nook_posts p JOIN profiles a ON a.id=p.user_id JOIN auth_accounts u ON u.id=a.user_id
  WHERE p.moderation_hidden_at IS NULL AND a.moderation_hidden_at IS NULL AND u.account_status='active'
+ AND (p.quote_post_id IS NULL OR a.reposts_private=0 OR a.id=(SELECT profile_id FROM viewer))
  AND(a.is_private=0 OR a.id=(SELECT profile_id FROM viewer) OR EXISTS(SELECT 1 FROM follows f WHERE f.following_id=a.id AND f.follower_id=(SELECT profile_id FROM viewer)))
  AND NOT EXISTS(SELECT 1 FROM chat_blocks b WHERE(b.blocker_id=a.id AND b.blocked_id=(SELECT profile_id FROM viewer))OR(b.blocked_id=a.id AND b.blocker_id=(SELECT profile_id FROM viewer)))),
  replies AS(SELECT c.* FROM nook_comments c JOIN visible p ON p.id=c.post_id JOIN profiles a ON a.id=c.author_id JOIN auth_accounts u ON u.id=a.user_id
@@ -57,7 +58,7 @@ export function d1Feed(db: NooklieD1) {
     AND(trim(?3)<>'' OR image_url IS NOT NULL OR story_id IS NOT NULL OR news_slug IS NOT NULL OR EXISTS(SELECT 1 FROM nook_post_media m WHERE m.post_id=nook_posts.id)) RETURNING id`)
     .bind(hash,id,body.trim()).first<{id:string}>();},
   async comments(hash:string|null,id:string){session(hash);const r=await db.prepare(context+' SELECT * FROM replies WHERE post_id=?2 ORDER BY created_at,id LIMIT 200').bind(hash,id).all<Record<string,unknown>>();if(!r.success)throw new Error('Comments unavailable');return r.results;},
-  async replyCards(hash: string | null, postId: string | null, replyId: string | null, savedOnly: boolean) {
+  async replyCards(hash: string | null, postId: string | null, replyId: string | null) {
    session(hash);
    const result = await db.prepare(context + ` SELECT c.id,c.post_id,c.author_id,c.content,c.parent_id,c.image_url,c.created_at,c.updated_at,
      a.username,a.display_name,a.avatar_url,a.avatar_animation,a.display_verified AS verified,a.is_official,
@@ -67,22 +68,26 @@ export function d1Feed(db: NooklieD1) {
      EXISTS(SELECT 1 FROM nook_saved_replies WHERE comment_id=c.id AND user_id=(SELECT profile_id FROM viewer)) AS saved
      FROM replies c JOIN d1_profiles_with_badges a ON a.id=c.author_id
      WHERE (?2 IS NULL OR c.post_id=?2) AND (?3 IS NULL OR c.id=?3)
-     AND (a.is_private=0 OR a.id=(SELECT profile_id FROM viewer) OR EXISTS(
-       SELECT 1 FROM follows WHERE follower_id=(SELECT profile_id FROM viewer) AND following_id=a.id))
-     AND (?4=0 OR EXISTS(SELECT 1 FROM nook_saved_replies WHERE comment_id=c.id AND user_id=(SELECT profile_id FROM viewer)))
-     ORDER BY CASE WHEN ?4=1 THEN (SELECT created_at FROM nook_saved_replies
-       WHERE comment_id=c.id AND user_id=(SELECT profile_id FROM viewer)) END DESC, c.created_at,c.id
-     LIMIT CASE WHEN ?4=1 THEN 100 ELSE 300 END`)
-     .bind(hash,postId,replyId,Number(savedOnly)).all<{ id: string; post_id: string; content: string; parent_id: string|null;
-       author_id: string; username: string; display_name: string|null; avatar_url: string|null; avatar_animation: string|null;
+     ORDER BY c.created_at,c.id LIMIT 300`)
+     .bind(hash,postId,replyId).all<{ id: string; post_id: string; content: string; parent_id: string|null;
+       image_url: string | null; author_id: string; username: string; display_name: string|null; avatar_url: string|null; avatar_animation: string|null;
        verified: number; is_official: number; liked: number; saved: number }>();
    if (!result.success) throw Error('Replies unavailable');
    const ids = new Set(result.results.map(row => row.id));
-   return result.results.map(({ username,display_name,avatar_url,avatar_animation,verified,is_official,liked,saved,...row }) => savedOnly
-     ? { id: row.id, post_id: row.post_id, content: row.content }
-     : { ...row, parent_id: row.parent_id && ids.has(row.parent_id) ? row.parent_id : null,
+   return result.results.map(({ username,display_name,avatar_url,avatar_animation,verified,is_official,liked,saved,...row }) =>
+     ({ ...row, parent_id: row.parent_id && ids.has(row.parent_id) ? row.parent_id : null,
          author: { id: row.author_id, username, display_name, avatar_url, avatar_animation: avatar_animation ? JSON.parse(avatar_animation) : null, verified: Boolean(verified), is_official: Boolean(is_official) },
-         liked: Boolean(liked), saved: Boolean(saved) });
+         liked: Boolean(liked), saved: Boolean(saved) }));
+  },
+  async savedReplies(hash: string, offset: number) {
+   session(hash);
+   const result = await db.prepare(context + ` SELECT c.id,c.post_id,substr(c.content,1,300) AS content,c.image_url
+     FROM nook_saved_replies s JOIN replies c ON c.id=s.comment_id
+     WHERE s.user_id=(SELECT profile_id FROM viewer)
+     ORDER BY s.created_at DESC,s.comment_id DESC LIMIT 31 OFFSET ?2`)
+     .bind(hash,offset).all<{ id: string; post_id: string; content: string; image_url: string | null }>();
+   if (!result.success) throw Error('Saved replies unavailable');
+   return result.results;
   },
   async comment(hash:string,id:string,postId:string,body:string,parent:string|null=null,image:string|null=null){session(hash);text(body,Boolean(image));
    return db.prepare(context+` INSERT INTO nook_comments(id,post_id,author_id,content,parent_id,image_url)
@@ -111,9 +116,18 @@ export function d1Feed(db: NooklieD1) {
   async unreact(hash:string,kind:'post'|'comment',target:string,emoji:string){session(hash);if(!['post','comment'].includes(kind))throw new Error('Invalid reaction');
    const table=kind==='post'?'nook_post_reactions':'nook_comment_reactions',column=kind==='post'?'post_id':'comment_id';
    return db.prepare(`DELETE FROM ${table} WHERE ${column}=?2 AND emoji=?3 AND user_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?1) RETURNING id`).bind(hash,target,emoji).first<{id:string}>();},
+  async createQuote(hash: string, id: string, target: string, body: string, tags: string[]) {
+   session(hash);
+   text(body);
+   return db.prepare(context + ` INSERT INTO nook_posts(id,user_id,body,quote_post_id,hashtags)
+     SELECT ?2,v.profile_id,?4,p.id,?5 FROM visible p CROSS JOIN viewer v WHERE p.id=?3 RETURNING id`)
+     .bind(hash,id,target,body.trim(),JSON.stringify(tags)).first<{id:string}>();
+  },
   async repost(hash:string,id:string,target:string,quote:string|null=null){session(hash);if(quote!==null)text(quote);
-   return db.prepare(context+` INSERT INTO nook_reposts(id,user_id,post_id,comment) SELECT ?2,v.profile_id,p.id,?4 FROM visible p JOIN viewer v WHERE p.id=?3 ON CONFLICT DO NOTHING RETURNING id`).bind(hash,id,target,quote?.trim()??null).first<{id:string}>();},
-  async unrepost(hash:string,target:string){session(hash);return db.prepare(`DELETE FROM nook_reposts WHERE post_id=?2 AND user_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?1) RETURNING id`).bind(hash,target).first<{id:string}>();},
+   return db.prepare(context+` INSERT INTO nook_reposts(id,user_id,post_id,comment) SELECT ?2,v.profile_id,p.id,?4 FROM visible p JOIN viewer v WHERE p.id=?3
+     ON CONFLICT(user_id,post_id) DO UPDATE SET id=excluded.id,comment=excluded.comment,created_at=excluded.created_at
+     WHERE nook_reposts.comment IS NOT NULL AND excluded.comment IS NULL RETURNING id`).bind(hash,id,target,quote?.trim()??null).first<{id:string}>();},
+  async unrepost(hash:string,target:string){session(hash);return db.prepare(`DELETE FROM nook_reposts WHERE post_id=?2 AND comment IS NULL AND user_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?1) RETURNING id`).bind(hash,target).first<{id:string}>();},
   async save(hash:string,id:string,target:string){session(hash);return db.prepare(context+` INSERT INTO nook_saved_posts(id,user_id,post_id) SELECT ?2,v.profile_id,p.id FROM visible p JOIN viewer v WHERE p.id=?3 ON CONFLICT DO NOTHING RETURNING id`).bind(hash,id,target).first<{id:string}>();},
   async reactionSummary(hash: string, postId: string) {
    session(hash);
@@ -166,6 +180,14 @@ export function d1Feed(db: NooklieD1) {
    return { saved: true as const, saved_post: row };
   },
   async unsave(hash:string,target:string){session(hash);return db.prepare(`DELETE FROM nook_saved_posts WHERE post_id=?2 AND user_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?1) RETURNING id`).bind(hash,target).first<{id:string}>();},
-  async saved(hash:string){session(hash);const r=await db.prepare(context+` SELECT p.* FROM nook_saved_posts s JOIN visible p ON p.id=s.post_id WHERE s.user_id=(SELECT profile_id FROM viewer) ORDER BY s.created_at DESC,s.id LIMIT 100`).bind(hash).all<Record<string,unknown>>();if(!r.success)throw new Error('Saved posts unavailable');return r.results;},
+  async saved(hash: string, offset = 0) {
+   session(hash);
+   const result = await db.prepare(context + ` SELECT p.id, substr(p.body,1,300) AS body, p.image_url
+     FROM nook_saved_posts s JOIN visible p ON p.id=s.post_id
+     WHERE s.user_id=(SELECT profile_id FROM viewer) ORDER BY s.created_at DESC,s.id DESC LIMIT 31 OFFSET ?2`)
+     .bind(hash,offset).all<{ id: string; body: string; image_url: string | null }>();
+   if (!result.success) throw Error('Saved posts unavailable');
+   return result.results;
+  },
  };
 }
