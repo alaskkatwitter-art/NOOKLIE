@@ -420,3 +420,15 @@ body:has(.profile-editor-page) .site-navigation { display:none; }
 .nook-repost-dialog .nook-choice { background: var(--ui-surface); color: var(--ui-text); border-color: var(--ui-border); }
 .nook-repost-dialog .nook-choice:hover { border-color: var(--ui-accent); }
 .nook-repost-dialog .nook-choice svg { color: var(--ui-accent); }
+
+.story-summary {
+  --story-synopsis-background: #130d18;
+  background: radial-gradient(ellipse at top left, #42203a 0%, #211222 42%, var(--story-synopsis-background) 78%);
+}
+:root[data-ui-theme="light"] .story-summary {
+  --story-synopsis-background: var(--ui-surface);
+  background: radial-gradient(ellipse at top left, var(--ui-surface-raised), var(--story-synopsis-background) 78%);
+}
+:root[data-ui-theme="light"] .story-summary .text-emerald-200 {
+  color: #135b3d;
+}

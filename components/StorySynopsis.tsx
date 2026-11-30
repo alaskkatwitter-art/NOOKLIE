@@ -36,7 +36,7 @@ export default function StorySynopsis({ text }: { text: string }) {
           <FormattedSynopsis text={text} />
         </div>
         {clipped && !expanded && (
-          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#1c111f] to-transparent" />
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[var(--story-synopsis-background,#1c111f)] to-transparent" />
         )}
       </div>
       {(clipped || expanded) && (

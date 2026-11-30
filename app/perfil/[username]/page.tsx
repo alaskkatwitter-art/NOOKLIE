@@ -144,6 +144,7 @@ type FollowResponse = {
   followers_count?: number;
   following_count?: number;
   is_following?: boolean;
+  follows_you?: boolean;
   is_self?: boolean;
   following?: boolean;
   error?: string;
@@ -387,6 +388,8 @@ export default function PublicProfilePage() {
         ? usernameParam[0]
         : undefined;
 
+  const [followsYou, setFollowsYou] = useState(false);
+  const [followError, setFollowError] = useState('');
   const [restricted,setRestricted]=useState(false);
   const [requested,setRequested]=useState(false);
   const [user, setUser] =
@@ -496,8 +499,9 @@ export default function PublicProfilePage() {
 
     const controller = new AbortController();
     setVisiblePostCount(12);
-    setHighlightedMessage(new URLSearchParams(window.location.search).get('mural') || '');
-    setActiveTab('nook');
+    const query = new URLSearchParams(window.location.search);
+    setHighlightedMessage(query.get('mural') || '');
+    setActiveTab(TAB_ORDER.find(tab => tab === query.get('aba')) ?? 'nook');
     setWallDraft('');
     setWallError('');
     setWallBusy(false);
@@ -506,6 +510,8 @@ export default function PublicProfilePage() {
     setFollowersCount(0);
     setFollowingCount(0);
     setIsFollowing(false);
+    setFollowsYou(false);
+    setFollowError('');
     setRequested(false);
     setFollowLoading(true);
 
@@ -615,6 +621,7 @@ export default function PublicProfilePage() {
             );
 
             setRequested(Boolean(followData.requested));
+            setFollowsYou(Boolean(followData.follows_you));
             setIsFollowing(
               !!followData.is_following
             );
@@ -659,13 +666,15 @@ export default function PublicProfilePage() {
 
   async function updateWall(
     action: { type: 'publish' } | { type: 'pin'; id: string; pinned: boolean; visitor: boolean } |
-      { type: 'remove'; id: string },
+      { type: 'remove'; id: string; visitor: boolean },
   ) {
     if (!user || wallBusy) return;
-    if (action.type === 'remove' && !window.confirm('Remover esta mensagem do mural?')) return;
+    if (action.type === 'remove' && !window.confirm(action.visitor
+      ? 'Remover esta mensagem do mural?'
+      : 'Excluir este post do mural e do feed?')) return;
     const controller = new AbortController();
     wallRequest.current = controller;
-    const ownPost = action.type === 'pin' && !action.visitor;
+    const ownPost = action.type !== 'publish' && !action.visitor;
     const url = ownPost ? '/api/nook-posts/' + encodeURIComponent(action.id) : '/api/profile/mural';
     const method = action.type === 'publish' ? 'POST' : action.type === 'pin' ? 'PATCH' : 'DELETE';
     const body = action.type === 'publish' ? { profile_id: user.id, body: wallDraft.trim() }
@@ -675,7 +684,8 @@ export default function PublicProfilePage() {
     try {
       const response = await fetch(url, {
         method, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body), signal: controller.signal,
+        body: ownPost && action.type === 'remove' ? undefined : JSON.stringify(body),
+        signal: controller.signal,
       });
       const data = await response.json();
       if (!response.ok) throw Error(data.error || 'Não foi possível atualizar o mural.');
@@ -684,7 +694,8 @@ export default function PublicProfilePage() {
         setWallMessages(current => [data.message as WallMessage, ...current]);
         setWallDraft('');
       } else if (action.type === 'remove') {
-        setWallMessages(current => current.filter(message => message.id !== action.id));
+        if (action.visitor) setWallMessages(current => current.filter(message => message.id !== action.id));
+        else setPosts(current => current.filter(post => post.id !== action.id));
       } else if (action.visitor) {
         setWallMessages(current => current.map(message =>
           message.id === action.id ? { ...message, pinned: action.pinned } : message));
@@ -709,6 +720,7 @@ export default function PublicProfilePage() {
     }
 
     setFollowLoading(true);
+    setFollowError('');
 
     try {
       const method =
@@ -734,8 +746,11 @@ export default function PublicProfilePage() {
           }
         );
 
-      const data: FollowResponse =
-        await response.json();
+      if (response.status === 401) {
+        router.push('/login');
+        return;
+      }
+      const data: FollowResponse = await response.json().catch(() => ({}));
 
       if (!response.ok) {
         throw new Error(
@@ -750,10 +765,8 @@ export default function PublicProfilePage() {
           !isFollowing
       );
 
-      setFollowersCount(
-        data.followers_count ??
-          followersCount
-      );
+      setFollowersCount(count => data.followers_count ??
+        Math.max(0, count + Number(Boolean(data.following)) - Number(isFollowing)));
 
       setFollowingCount(
         data.following_count ??
@@ -765,7 +778,7 @@ export default function PublicProfilePage() {
         err
       );
 
-      alert(
+      setFollowError(
         err instanceof Error
           ? err.message
           : 'Não foi possível atualizar o follow.'
@@ -775,6 +788,14 @@ export default function PublicProfilePage() {
         false
       );
     }
+  }
+
+  function switchTab(tab: Tab) {
+    setActiveTab(tab);
+    const url = new URL(window.location.href);
+    if (tab === 'nook') url.searchParams.delete('aba');
+    else url.searchParams.set('aba', tab);
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url);
   }
 
   function goToTab(
@@ -789,7 +810,7 @@ export default function PublicProfilePage() {
         )
       );
 
-    setActiveTab(
+    switchTab(
       TAB_ORDER[safeIndex]
     );
   }
@@ -851,7 +872,7 @@ export default function PublicProfilePage() {
 
   if (loading) {
     return (
-      <main data-social-page="profile" className="min-h-screen bg-[#0d0a0d] text-white">
+      <main data-social-page="profile" data-scroll-pending className="min-h-screen bg-[#0d0a0d] text-white">
         <div className="mx-auto w-full max-w-5xl px-4 py-8">
           <div className="overflow-hidden rounded-3xl border border-white/10 bg-[#151015]">
             <div className="h-48 animate-pulse bg-white/5" />
@@ -958,23 +979,21 @@ export default function PublicProfilePage() {
               {!isSelf && (
                 <div className="mb-2 flex flex-wrap items-center gap-2"><MessageProfileButton profileId={user.id}/><button
                   type="button"
+                  aria-pressed={isFollowing}
+                  aria-busy={followLoading}
                   onClick={
                     handleFollow
                   }
                   disabled={
                     followLoading
                   }
-                  className={`rounded-full px-5 py-2.5 text-sm font-black transition disabled:opacity-50 ${
+                  className={`profile-follow-button rounded-full border px-4 font-bold transition disabled:opacity-70 ${
                     isFollowing
-                      ? 'border border-white/15 bg-white/5 text-white hover:bg-white/10'
-                      : 'profile-themed-action bg-gradient-to-r from-[#ffd0e6] to-[#e999c2] text-[#321a2a] hover:brightness-110'
+                      ? 'profile-follow-active'
+                      : 'profile-themed-action profile-follow-primary'
                   }`}
                 >
-                  {followLoading
-                    ? '...'
-                    : isFollowing
-                      ? 'Seguindo'
-                      : requested ? 'Solicitado · cancelar' : 'Seguir'}
+                  {isFollowing ? 'Seguindo' : requested ? 'Solicitado' : followsYou ? 'Seguir de volta' : 'Seguir'}
                 </button></div>
               )}
 
@@ -1016,6 +1035,7 @@ export default function PublicProfilePage() {
                 {user.pronouns && <span className="ml-2 break-words font-normal">{user.pronouns}</span>}
               </p>
               {!restricted && user.bio && <p className="profile-themed-text mt-2 whitespace-pre-wrap break-words text-sm leading-6">{user.bio}</p>}
+              {followError && <p role="alert" className="profile-themed-text mt-2 text-sm">{followError}</p>}
               {user.staff_badges?.map((badge, index) => (
                 <p key={`${badge.title}-${index}`} className="mt-1 text-xs font-medium text-[#ff9aca]">
                   <span className="font-bold">{badge.title}</span>
@@ -1027,7 +1047,7 @@ export default function PublicProfilePage() {
 
             </div>
             {!restricted && <SpotifyCard value={user.spotify_link} label="Música do perfil" />}
-            {!restricted && <ProfileStats profileId={user.id} stories={stories.length} posts={posts.length} onViewPosts={() => setActiveTab('nook')} counts={{followers_count:followersCount,following_count:followingCount}}/>}
+            {!restricted && <ProfileStats profileId={user.id} stories={stories.length} posts={posts.length} onViewPosts={() => switchTab('nook')} counts={{followers_count:followersCount,following_count:followingCount}}/>}
             {!isSelf&&<div className="mt-4 flex items-center justify-end gap-2"><ProfileActions profileId={user.id} username={user.username}/></div>}
           </div>
         </section>
@@ -1056,7 +1076,7 @@ export default function PublicProfilePage() {
                     key={tab}
                     type="button"
                     onClick={() =>
-                      setActiveTab(
+                      switchTab(
                         tab
                       )
                     }
@@ -1291,9 +1311,11 @@ export default function PublicProfilePage() {
                               onClick={() => void updateWall({ type: 'pin', id: post.id, pinned: !post.pinned, visitor: post.visitor })}>
                               {post.pinned ? 'Desafixar do mural' : 'Fixar no mural'}
                             </button>}
-                            {post.can_remove && <button type="button" disabled={wallBusy}
+                            {(post.can_remove || (isSelf && !post.visitor)) && <button type="button" disabled={wallBusy}
                               className="min-h-11 px-3 text-xs font-semibold text-pink-200 underline disabled:opacity-50"
-                              onClick={() => void updateWall({ type: 'remove', id: post.id })}>Remover mensagem</button>}
+                              onClick={() => void updateWall({ type: 'remove', id: post.id, visitor: post.visitor })}>
+                              {post.visitor ? 'Remover mensagem' : 'Excluir post'}
+                            </button>}
                           </div>}
                           <MuralActions postId={post.id} visitor={post.visitor} initiallyOpen={highlightedMessage === post.id} />
                         </div>

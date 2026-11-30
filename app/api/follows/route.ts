@@ -14,7 +14,7 @@ if(db){
   if(!row)return new NextResponse(null,{status:404,headers:privateHeaders});
   return NextResponse.json({
     followers_count:row.allowed?row.followers_count:0,following_count:row.allowed?row.following_count:0,
-    is_self:Boolean(row.own),is_following:Boolean(row.following),requested:Boolean(row.requested),restricted:!row.allowed,
+    is_self:Boolean(row.own),is_following:Boolean(row.following),requested:Boolean(row.requested),restricted:!row.allowed,follows_you:Boolean(row.follows_you),
   },{headers:privateHeaders});
 }
 const viewer=await currentViewerProfileId(chatDb);
@@ -22,7 +22,18 @@ const profile=await chatDb.from('profiles').select('id,is_private').eq('id',targ
 const own=viewer===target;const follow=viewer?await chatDb.from('follows').select('follower_id').eq('follower_id',viewer).eq('following_id',target).maybeSingle():{data:null,error:null};if(follow.error)throw follow.error;
 const requested=viewer?await chatDb.from('follow_requests').select('requester_id').eq('requester_id',viewer).eq('target_id',target).maybeSingle():{data:null,error:null};if(requested.error)throw requested.error;
 const allowed=await isPublicProfileVisible(chatDb,target,viewer);let followers=0,following=0;if(allowed){const[a,b]=await Promise.all([chatDb.from('follows').select('*',{count:'exact',head:true}).eq('following_id',target),chatDb.from('follows').select('*',{count:'exact',head:true}).eq('follower_id',target)]);if(a.error||b.error)throw a.error||b.error;followers=a.count||0;following=b.count||0;}
-return NextResponse.json({followers_count:followers,following_count:following,is_self:own,is_following:Boolean(follow.data),requested:Boolean(requested.data),restricted:!allowed},{headers:privateHeaders});
+let followsYou = false;
+if (viewer && !own) {
+  const [incoming, blocks] = await Promise.all([
+    chatDb.from('follows').select('follower_id').eq('follower_id',target).eq('following_id',viewer).maybeSingle(),
+    chatDb.from('chat_blocks').select('blocker_id')
+      .or(`and(blocker_id.eq.${viewer},blocked_id.eq.${target}),and(blocker_id.eq.${target},blocked_id.eq.${viewer})`).limit(1),
+  ]);
+  if (incoming.error || blocks.error) throw incoming.error || blocks.error;
+  followsYou = Boolean(incoming.data && !blocks.data?.length &&
+    (allowed || (profile.data.is_private && await isPublicProfileVisible(chatDb,target,viewer,true))));
+}
+return NextResponse.json({follows_you:followsYou,followers_count:followers,following_count:following,is_self:own,is_following:Boolean(follow.data),requested:Boolean(requested.data),restricted:!allowed},{headers:privateHeaders});
 }catch{return new NextResponse(null,{status:503,headers:privateHeaders});}}
 async function change(request:Request,action:string){try{if(!sameOrigin(request))return new NextResponse(null,{status:403});const db=getD1PreviewDatabase('auth');
 if(db){
