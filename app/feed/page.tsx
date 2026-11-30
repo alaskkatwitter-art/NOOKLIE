@@ -20,6 +20,7 @@ import LinkedStoryCard from '@/components/LinkedStoryCard';
 import {
   Suspense,
   type ReactNode,
+  lazy,
   memo,
   useCallback,
   useRef,
@@ -31,9 +32,10 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Heart, Share2, Plus, Repeat2, CalendarDays, Sparkles } from 'lucide-react';
 import { PostMention } from '@/components/PostMention';
-import NookPostComposer from '@/components/NookPostComposer';
-import StoryComposer from '@/components/StoryComposer';
 import EditorialShortcut from '@/components/EditorialShortcut';
+
+const NookPostComposer = lazy(() => import('@/components/NookPostComposer'));
+const StoryComposer = lazy(() => import('@/components/StoryComposer'));
 
 /* =========================================================
    TIPOS
@@ -3265,33 +3267,25 @@ export default function FeedPage() {
           NOVA PUBLICAÇÃO
       ===================================================== */}
 
-      <NookPostComposer
-        key={quoteBody || 'feed-composer'}
-        author={currentUser}
-        initialBody={quoteBody}
-        open={composerOpen}
-        onClose={() => { setComposerOpen(false); setQuoteBody(''); }}
-        onPublished={() => {
-          setComposerOpen(false);
-          loadFeed(true);
-          loadStories();
-        }}
-      />
-
-      {/* =====================================================
-          NOVO STORY
-      ===================================================== */}
-
-      <StoryComposer
-        open={storyComposerOpen}
-        onClose={() =>
-          setStoryComposerOpen(false)
-        }
-        onPublished={() => {
-          setStoryComposerOpen(false);
-          loadStories();
-        }}
-      />
+      <Suspense fallback={<p role="status" className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[var(--ui-surface)] px-4 py-2 text-sm shadow-lg">Abrindo editor…</p>}>
+        {composerOpen && (
+          <NookPostComposer
+            key={quoteBody || 'feed-composer'}
+            author={currentUser}
+            initialBody={quoteBody}
+            open
+            onClose={() => { setComposerOpen(false); setQuoteBody(''); }}
+            onPublished={() => void loadFeed(true)}
+          />
+        )}
+        {storyComposerOpen && (
+          <StoryComposer
+            open
+            onClose={() => setStoryComposerOpen(false)}
+            onPublished={() => void loadStories()}
+          />
+        )}
+      </Suspense>
 
       <dialog ref={detailDialog} className="nook-dialog feed-detail" aria-labelledby="feed-detail-title" onClose={() => {
         const url = new URL(window.location.href);
