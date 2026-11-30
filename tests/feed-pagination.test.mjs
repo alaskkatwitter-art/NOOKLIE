@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import ts from 'typescript';
+import { legacyDatabase, unusedModule } from './fixtures/legacy-route-modules.mjs';
 
 const code = ts.transpileModule(
   readFileSync(new URL('../app/api/feed/route.ts', import.meta.url), 'utf8'),
@@ -18,7 +19,7 @@ function fixture(viewer = 'reader') {
     { id: id(25), post_id: id(0), user_id: 'writer', created_at },
     { id: id(26), post_id: id(24), user_id: 'writer', created_at },
   ];
-  let enrichments = [];
+  const enrichments = [];
   const query = {
     select() { return this; },
     is() { return this; },
@@ -27,6 +28,9 @@ function fixture(viewer = 'reader') {
   };
   const exports = {};
   const modules = {
+    '@/lib/database/preview': legacyDatabase,
+    '@/lib/database/d1-feed-read': unusedModule('D1 feed'),
+    '@/lib/auth/session': unusedModule('D1 session'),
     'next/server': { NextResponse: { json: Response.json } },
     '@/lib/chat/server': { chatDb: { from: () => query } },
     '@/lib/social/feed-links': { normalizeHashtag: (tag) => tag },
@@ -44,7 +48,10 @@ function fixture(viewer = 'reader') {
       },
     },
   };
-  new Function('require', 'exports', code)(name => modules[name], exports);
+  new Function('require', 'exports', code)(name => {
+    if (!Object.hasOwn(modules, name)) throw new Error('Unexpected import: ' + name);
+    return modules[name];
+  }, exports);
   return {
     get: (query = '') => exports.GET(new Request('https://nooklie.vercel.app/api/feed' + query)),
     enrichments: () => enrichments,

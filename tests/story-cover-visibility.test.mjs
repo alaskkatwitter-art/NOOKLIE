@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import ts from 'typescript';
+import { legacyDatabase, unusedModule } from './fixtures/legacy-route-modules.mjs';
 
 function route({ visible = true, owner = false, linked = true, missing = false,
   bytes = 'cover', type = 'image/jpeg', supportsRange = false } = {}) {
@@ -43,6 +44,13 @@ function route({ visible = true, owner = false, linked = true, missing = false,
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   new Function('require', 'exports', 'fetch', js)((name) => {
+    if (name === '@/lib/database/preview') return legacyDatabase;
+    if (name === '@/lib/media/r2-binding') {
+      return { getMediaBucket: () => undefined, getHistoricalMediaBucket: () => undefined };
+    }
+    if (name === '@/lib/media/storage') return { r2MediaResponse: async () => null };
+    if (['@/lib/database/d1-social-stories', '@/lib/database/d1-feed',
+      '@/lib/database/d1-books', '@/lib/security/html'].includes(name)) return unusedModule(name);
     if (name === 'sharp') return sharp;
     if (name === '@/lib/discovery/server') return {
       discoveryDb: db, privateHeaders: { 'Cache-Control': 'no-store, private', Vary: 'Cookie' },
