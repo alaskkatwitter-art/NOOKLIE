@@ -1680,7 +1680,7 @@ const FeedPost = memo(function FeedPost({
   }
 
   return (
-    <article className="feed-post" onClick={e=>{if(!expanded && e.target instanceof Element && !e.target.closest('a,button,input,textarea,dialog,video,audio,details,label,.feed-comments'))window.dispatchEvent(new CustomEvent('nooklie:open-post',{detail:post.id}));}}>
+    <article className="feed-post" onClick={e=>{if(!expanded && e.target instanceof Element && !e.target.closest('a,button,input,textarea,dialog,video,audio,details,label,.feed-comments,.feed-quote'))window.dispatchEvent(new CustomEvent('nooklie:open-post',{detail:post.id}));}}>
       {post.repost&&<div className="border-b border-white/10 px-5 py-4"><RepostAttribution author={post.repost.author} comment={post.repost.comment}/></div>}
       <div className="feed-post-content">
         <div className="feed-post-identity flex items-start gap-3">
