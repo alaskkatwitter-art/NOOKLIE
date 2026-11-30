@@ -15,7 +15,6 @@ const supabase = createClient(
 );
 
 const MAX_TITLE_LENGTH = 150;
-const MAX_BODY_LENGTH = 500000;
 
 type PublicationStatus =
   | 'draft'
@@ -208,19 +207,6 @@ export async function POST(request: Request) {
         {
           error:
             'Escreva o conteúdo do capítulo.',
-        },
-        {
-          status: 400,
-          headers: noCacheHeaders(),
-        }
-      );
-    }
-
-    if (chapterBody.length > MAX_BODY_LENGTH) {
-      return NextResponse.json(
-        {
-          error:
-            'O conteúdo do capítulo é muito grande.',
         },
         {
           status: 400,
