@@ -601,6 +601,12 @@ select {
   background: #ffc8e2;
   color: #361b30;
 }
+@media (max-width: 24rem) {
+  .library-view-options button {
+    gap: .25rem;
+    padding-inline: .5rem;
+  }
+}
 .library-view-options button:focus-visible,
 .library-filter:focus-visible,
 .library-shelf-book:focus-visible {
@@ -666,6 +672,7 @@ select {
 }
 .library-shelf-title {
   display: -webkit-box;
+  min-height: 2lh;
   margin-top: .95rem;
   overflow: hidden;
   color: #fff0f6;
@@ -679,14 +686,15 @@ select {
 
 .library-spines {
   --shelf-book-height: clamp(9rem, 30vw, 12rem);
-  --shelf-row: calc(var(--shelf-floor) + .6rem);
+  --shelf-base: 1rem;
+  --shelf-row: calc(var(--shelf-floor) + var(--shelf-base));
   grid-template-columns: repeat(auto-fill, 2.85rem);
   column-gap: .24rem;
 }
 .library-spines > li {
   display: flex;
   align-items: flex-end;
-  padding-bottom: .6rem;
+  padding-bottom: var(--shelf-base);
 }
 .library-spine {
   --binding-color: #90436a;
