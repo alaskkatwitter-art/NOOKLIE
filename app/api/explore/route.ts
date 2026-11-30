@@ -416,11 +416,11 @@ export async function GET(request: Request) {
       }
     }
 
-    const fandomByStory = new Map<string, string>();
+    const detailsByStory = new Map<string, {fandom:string;cover_orientation:string}>();
     if (publicStoryRows.length) {
-      const fandoms = await supabase.from('released_stories').select('id,fandom').in('id', publicStoryRows.map(story => story.id));
+      const fandoms = await supabase.from('released_stories').select('id,fandom,cover_orientation').in('id', publicStoryRows.map(story => story.id));
       if (fandoms.error) throw fandoms.error;
-      for (const story of fandoms.data) fandomByStory.set(story.id, story.fandom);
+      for (const story of fandoms.data) detailsByStory.set(story.id, story);
     }
 
     const publicStories = publicStoryRows.map(
@@ -429,9 +429,10 @@ export async function GET(request: Request) {
         title: story.title,
         story_kind: story.story_kind,
         story_format: story.story_format,
-        fandom: fandomByStory.get(story.id) || (tagsByStory.get(story.id) || []).filter(tag => tag.category_slug === 'fandom').map(tag => tag.name).join(', '),
+        fandom: detailsByStory.get(story.id)?.fandom || (tagsByStory.get(story.id) || []).filter(tag => tag.category_slug === 'fandom').map(tag => tag.name).join(', '),
         description: story.description,
         cover_url: story.cover_url,
+        cover_orientation: detailsByStory.get(story.id)?.cover_orientation,
         status: story.status,
         rating: story.rating,
         tags: tagsByStory.get(story.id) || [],

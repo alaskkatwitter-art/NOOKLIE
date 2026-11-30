@@ -31,6 +31,7 @@ export type ExploreStory = {
   title: string;
   description: string | null;
   cover_url: string | null;
+  cover_orientation?: string;
   status: string | null;
   rating: string | null;
   author: ExploreUser | null;
@@ -706,7 +707,7 @@ export default function ExplorarContent() {
                             <div className="flex items-start gap-3 p-3 sm:gap-4 sm:p-4">
                               <Link
                                 href={`/historia/${story.id}`}
-                                className="relative h-36 w-24 shrink-0 overflow-hidden rounded-2xl bg-[#21151e] sm:h-44 sm:w-28"
+                                data-cover-orientation={story.cover_orientation} className="relative h-36 w-24 shrink-0 overflow-hidden rounded-2xl bg-[#21151e] sm:h-44 sm:w-28"
                               >
                                 {story.cover_url ? (
                                   <img
@@ -716,7 +717,7 @@ export default function ExplorarContent() {
                                     className="h-full w-full object-contain transition duration-500 sm:group-hover:scale-105"
                                   />
                                 ) : (
-                                  <div className="flex h-full min-h-36 items-center justify-center bg-gradient-to-br from-[#4d203c] to-[#1a1016]">
+                                  <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#4d203c] to-[#1a1016]">
                                     <CloudLogo small />
                                   </div>
                                 )}

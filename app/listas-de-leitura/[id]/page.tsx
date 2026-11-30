@@ -8,7 +8,7 @@ import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react';
 import ReadingListImageEditor from '@/components/ReadingListImageEditor';
 import { contentMediaUrl } from '@/lib/security/content-media';
 
-type Story = { id: string; title: string; cover_url: string | null };
+type Story = { id: string; title: string; cover_url: string | null; cover_orientation?: string };
 type ListDetail = {
   list: { name: string; description: string; is_public: boolean; image_url: string | null };
   stories: Story[];
@@ -168,7 +168,7 @@ function ReadingListDetail({ id }: { id: string }) {
             <GripVertical size={18} aria-hidden="true" />
           </span>
           <Link href={'/historia/' + story.id} className="flex min-w-0 flex-1 items-center gap-3 hover:text-ui-accent">
-            {story.cover_url && <div className="relative hidden h-16 w-11 shrink-0 overflow-hidden rounded sm:block">
+            {story.cover_url && <div data-cover-orientation={story.cover_orientation} className="relative hidden h-16 w-11 shrink-0 overflow-hidden rounded sm:block">
               <img src={contentMediaUrl(story.cover_url, 'cover')} alt="" className="h-full w-full object-cover" loading="lazy" />
               <ChristmasStoryBadge storyId={story.id} />
             </div>}

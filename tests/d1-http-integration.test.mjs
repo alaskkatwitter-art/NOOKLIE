@@ -1234,17 +1234,20 @@ test('D1 story creation saves the draft, tags and gated cover together', async (
     const route = f.load(root+'/app/api/stories/create/route.ts');
     const media = f.load(root+'/app/api/content-media/route.ts');
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aB0UAAAAASUVORK5CYII=', 'base64');
-    const create = () => {
+    const create = (orientation = 'landscape') => {
       const form = new FormData();
+      form.set('cover_orientation',orientation);
       for (const [key,value] of Object.entries({title:'Título',genre:'Fantasia',tags:'Aventura,Fantasia',
         story_kind:'original',allows_download:'true',series_name:'Saga',series_volume:'1'})) form.set(key,value);
       form.set('cover',new File([png],'cover.png',{type:'image/png'}));
       return route.POST(new Request('https://preview.invalid/api/stories/create',{method:'POST',body:form}));
     };
+    assert.equal((await create('square')).status,400);
     const created = await create();
     assert.equal(created.status,201);
     const {story} = await created.json();
     assert.equal(story.author_id,f.profile);
+    assert.equal(story.cover_orientation,'landscape');
     assert.equal(f.sqlite.prepare('SELECT allows_download,release_at FROM stories WHERE id=?').get(story.id).release_at,'infinity');
     assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM story_tags WHERE story_id=?').get(story.id).n,2);
     assert.equal((await media.GET(f.request(story.cover_url))).status,200);
@@ -1354,11 +1357,13 @@ test('D1 explore matches normalized queries, tags and private author access', as
   const f = fixture();
   try {
     const peer=addMigrationPeer(f);
-    f.sqlite.prepare("INSERT INTO stories(id,author_id,title,fandom) VALUES('catalog',?,'Coração','Aventura')").run(peer.profile);
+    f.sqlite.prepare("INSERT INTO stories(id,author_id,title,fandom,cover_orientation) VALUES('catalog',?,'Coração','Aventura','landscape')").run(peer.profile);
     f.sqlite.exec("INSERT INTO chapters(id,story_id,chapter_number,title,body,published) VALUES('catalog-chapter','catalog',1,'Capítulo','Texto',1)");
     const route=f.load(root+'/app/api/explore/route.ts');
     const search=async query=>(await route.GET(f.request('/api/explore?'+query))).json();
-    assert.equal((await search('q=coracao&includeTag=aventura')).stories[0].id,'catalog');
+    const [catalogStory] = (await search('q=coracao&includeTag=aventura')).stories;
+    assert.equal(catalogStory.id,'catalog');
+    assert.equal(catalogStory.cover_orientation,'landscape');
     assert.deepEqual((await search('excludeTag=aventura')).stories,[]);
     f.sqlite.prepare('UPDATE profiles SET is_private=1 WHERE id=?').run(peer.profile);
     assert.deepEqual((await search('q=coracao')).stories,[]);
@@ -1428,7 +1433,7 @@ test('D1 story details edit metadata, restrict drafts and require password for d
     const bcrypt=nativeRequire('bcryptjs');
     f.sqlite.prepare('UPDATE auth_accounts SET password_hash=? WHERE id=?').run(await bcrypt.hash(password,4),f.user);
     f.sqlite.prepare("INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES('new-author-session',?,?,'2099-01-01')").run(f.user,f.hash);
-    f.sqlite.prepare("INSERT INTO stories(id,author_id,title,release_at) VALUES(?,?,'Antes','infinity')").run(id,f.profile);
+    f.sqlite.prepare("INSERT INTO stories(id,author_id,title,release_at,cover_url) VALUES(?,?,'Antes','infinity','/api/content-media?bucket=story-covers&path=fixtures/cover.png')").run(id,f.profile);
     f.sqlite.prepare("INSERT INTO chapters(id,story_id,chapter_number,title,body,published) VALUES('draft-chapter',?,1,'Rascunho','Texto',0)").run(id);
     const route=f.load(root+'/app/api/stories/[id]/route.ts');
     const params={params:Promise.resolve({id})};
@@ -1447,11 +1452,21 @@ test('D1 story details edit metadata, restrict drafts and require password for d
     const ownerBody = await owner.json();
     assert.equal(owner.status,200,JSON.stringify(ownerBody));
     assert.equal(ownerBody.chapters[0].title,'Rascunho');
+    assert.equal(ownerBody.story.cover_orientation,'portrait');
     const edited=await route.PUT(form(),params);
     assert.equal(edited.status,200);
     assert.equal((await edited.json()).story.tags[0].name,'Aventura');
+    const orientationOnly=new FormData();
+    orientationOnly.set('cover_orientation','landscape');
+    const changed=await route.PUT(new Request('https://preview.invalid/api/story',{method:'PUT',body:orientationOnly}),params);
+    assert.equal(changed.status,200);
+    const changedStory=(await changed.json()).story;
+    assert.equal(changedStory.cover_orientation,'landscape');
+    assert.equal(changedStory.tags[0].name,'Aventura');
+    assert.equal(changedStory.cover_url,ownerBody.story.cover_url);
     const summary=await (await route.GET(f.request('/story?summary=1'),params)).json();
     assert.equal(summary.story.title,'Depois');
+    assert.equal(summary.story.cover_orientation,'landscape');
     const remove=value=>route.DELETE(f.request('/story','DELETE',{password:value}),params);
     assert.equal((await remove('wrong')).status,403);
     assert.equal((await remove(password)).status,200);

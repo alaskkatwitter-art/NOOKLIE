@@ -344,6 +344,7 @@ export async function GET(
             title,
             description,
             cover_url,
+            cover_orientation,
             status,
             rating,
             created_at,
@@ -475,7 +476,7 @@ export async function GET(
         );
 
       const clubStories = new Map((stories || []).map(story => [story.id, {
-        id: story.id, title: story.title, description: story.description, cover_url: story.cover_url,
+        id: story.id, title: story.title, description: story.description, cover_url: story.cover_url, cover_orientation: story.cover_orientation,
         status: story.status, rating: story.rating, created_at: story.created_at, updated_at: story.updated_at,
       }]));
 

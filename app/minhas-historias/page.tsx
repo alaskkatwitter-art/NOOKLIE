@@ -28,6 +28,7 @@ type CurrentUser = {
 };
 
 type Story = {
+  cover_orientation?: string;
   id: string;
   title: string;
   description?: string | null;
@@ -281,7 +282,7 @@ function StoryCard({
       <div className="flex flex-col sm:flex-row">
         <Link
           href={`/historia/${story.id}`}
-          className="relative block h-[220px] shrink-0 overflow-hidden bg-[#171117] sm:h-[250px] sm:w-[175px]"
+          data-cover-orientation={story.cover_orientation} className="relative block h-[220px] shrink-0 overflow-hidden bg-[#171117] sm:h-[250px] sm:w-[175px]"
         >
           {story.cover_url ? (
             <img
@@ -532,6 +533,7 @@ export default function MinhasHistoriasPage() {
                 description:
                   story.description ||
                   null,
+                cover_orientation: story.cover_orientation,
                 cover_url:
                   story.cover_url ||
                   null,

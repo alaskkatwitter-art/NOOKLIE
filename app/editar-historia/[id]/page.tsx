@@ -1,4 +1,7 @@
 'use client';
+
+import StoryCoverFormatPicker from '@/components/StoryCoverFormatPicker';
+import { storyCoverFormats, storyCoverOrientation, type StoryCoverOrientation } from '@/lib/stories/cover-orientation';
 import ChristmasBadgeEditor from '@/components/ChristmasBadgeEditor';
 import StoryPlanner from '@/components/StoryPlanner';
 import { SpotifyField } from '@/components/SpotifyLink';
@@ -68,6 +71,7 @@ type Story = {
   title: string;
   description: string;
   cover_url: string | null;
+  cover_orientation?: StoryCoverOrientation;
   status: string;
   rating: string;
   genre: string;
@@ -929,16 +933,13 @@ export default function EditarHistoriaPage() {
     );
   }
 
-  async function handleCoverChange(
-    event: ChangeEvent<HTMLInputElement>
-  ) {
-    const file =
-      event.target.files?.[0];
+  const [coverOrientationDraft, setCoverOrientationDraft] = useState<StoryCoverOrientation>();
+  const coverOrientation = coverOrientationDraft ?? storyCoverOrientation(story?.cover_orientation) ?? 'portrait';
 
-    if (!file) return;
+  async function saveCover(file?: File) {
 
     if (
-      !ALLOWED_MEDIA_TYPES.includes(
+      file && !ALLOWED_MEDIA_TYPES.includes(
         file.type
       )
     ) {
@@ -949,7 +950,7 @@ export default function EditarHistoriaPage() {
     }
 
     if (
-      file.size >
+      file && file.size >
       4 * 1024 * 1024
     ) {
       setError(
@@ -966,10 +967,8 @@ export default function EditarHistoriaPage() {
       const formData =
         new FormData();
 
-      formData.append(
-        'cover',
-        file
-      );
+      if (file) formData.set('cover',file);
+      if (coverOrientationDraft) formData.set('cover_orientation',coverOrientationDraft);
 
       const response =
         await fetch(
@@ -995,23 +994,25 @@ export default function EditarHistoriaPage() {
         data.cover_url ||
         null;
 
-      if (newCover) {
-        setCoverPreview(newCover);
+      if (newCover) setCoverPreview(newCover);
+      setCoverOrientationDraft(undefined);
+      const orientation = storyCoverOrientation(data.story?.cover_orientation);
+      if (newCover || orientation) {
 
         setStory(
           (current) =>
             current
               ? {
                   ...current,
-                  cover_url:
-                    newCover,
+                  cover_url: newCover ?? current.cover_url,
+                  cover_orientation: orientation ?? current.cover_orientation,
                 }
               : current
         );
       }
 
       setSuccess(
-        'Capa alterada com sucesso.'
+        file ? 'Capa alterada com sucesso.' : 'Formato da capa salvo.'
       );
     } catch (caughtError) {
       setError(
@@ -2301,12 +2302,12 @@ export default function EditarHistoriaPage() {
           <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[220px_minmax(0,1fr)_300px]">
             <aside className="xl:sticky xl:top-24 xl:self-start">
               <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4">
-                <div className="aspect-[2/3] overflow-hidden rounded-xl border border-white/10 bg-black/20">
+                <div className="mx-auto max-w-xs overflow-hidden rounded-xl border border-white/10 bg-black/20" style={{aspectRatio:storyCoverFormats[coverOrientation].ratio}}>
                   {coverPreview ? (
                     <img
                       src={contentMediaUrl(coverPreview)}
                       alt={`Capa de ${story.title}`}
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-contain"
                     />
                   ) : (
                     <div className="h-full flex items-center justify-center text-sm text-gray-600">
@@ -2315,6 +2316,11 @@ export default function EditarHistoriaPage() {
                   )}
                 </div>
 
+                <div className="mt-4">
+                  <StoryCoverFormatPicker value={coverOrientation} onChange={setCoverOrientationDraft} disabled={savingStory} />
+                  {coverOrientationDraft && coverOrientationDraft !== (story.cover_orientation ?? 'portrait') && <button type="button" disabled={savingStory}
+                    className="nook-primary w-full" onClick={()=>void saveCover()}>Salvar formato</button>}
+                </div>
                 <label className="mt-4 block cursor-pointer rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-center text-sm text-gray-300 hover:bg-white/[0.08] hover:text-white transition">
                   ALTERAR A CAPA
 
@@ -2322,9 +2328,11 @@ export default function EditarHistoriaPage() {
                     ref={coverInputRef}
                     type="file"
                     accept="image/jpeg,image/png,image/webp,image/gif"
-                    onChange={
-                      handleCoverChange
-                    }
+                    disabled={savingStory}
+                    onChange={event=>{
+                      const file=event.target.files?.[0];
+                      if (file) void saveCover(file);
+                    }}
                     className="hidden"
                   />
                 </label>
@@ -2332,7 +2340,7 @@ export default function EditarHistoriaPage() {
                 <p className="mt-2 text-center text-xs text-gray-600">
                   JPG, PNG, WEBP ou GIF
                   <br />
-                  até 10 MB
+                  até 4 MB
                 </p>
                 <DeleteStoryButton storyId={story.id} title={story.title}/>
               </div>

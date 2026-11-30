@@ -19,7 +19,7 @@ export async function GET() {
       const user = await getAuthenticatedUserContext();
       const headers = {'Cache-Control':'no-store, private',Vary:'Cookie'};
       if (!user) return NextResponse.json({error:'Não autenticado.'},{status:401,headers});
-      const result = await db.prepare(`SELECT s.id,s.author_id,s.title,s.description,s.cover_url,s.created_at,
+      const result = await db.prepare(`SELECT s.id,s.author_id,s.title,s.description,s.cover_url,s.cover_orientation,s.created_at,
         s.updated_at,s.rating,s.fandom,s.release_at,s.status AS editorial_status,
         EXISTS(SELECT 1 FROM chapters c WHERE c.story_id=s.id AND c.published=1) AS published,
         (SELECT count(*) FROM chapters c WHERE c.story_id=s.id) AS chapters_count,
@@ -200,6 +200,7 @@ export async function GET() {
             title,
             description,
             cover_url,
+            cover_orientation,
             status, fandom, release_at,
             created_at,
             updated_at,
@@ -354,6 +355,7 @@ export async function GET() {
             story.title,
           description:
             story.description,
+          cover_orientation: story.cover_orientation,
           cover_url:
             story.cover_url,
           status: storyPublication(story.release_at, publishedIds.has(story.id)),

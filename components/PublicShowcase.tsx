@@ -15,6 +15,7 @@ type Story = Author & {
   id: string;
   title: string;
   cover_url: string | null;
+  cover_orientation?: string;
   story_kind: string;
   fandom: string;
   rating: string;
@@ -71,7 +72,7 @@ export default function PublicShowcase() {
             <ul ref={strip} id="public-stories" className="editorial-shelf-strip" aria-label="Escolher obra em destaque">
               {shelf.stories.map((story, index) => (
                 <li key={story.id}>
-                  <button type="button" className="editorial-shelf-cover relative" aria-controls="public-story-detail" aria-pressed={selectedIndex === index} aria-label={story.title} onClick={() => selectStory(index)}>
+                  <button type="button" data-cover-orientation={story.cover_orientation} className="editorial-shelf-cover relative" aria-controls="public-story-detail" aria-pressed={selectedIndex === index} aria-label={story.title} onClick={() => selectStory(index)}>
                     {story.cover_url ? (
                       <img src={contentMediaUrl(story.cover_url, 'cover')} alt="" width={128} height={176} loading="lazy" />
                     ) : <BookOpen size={27} aria-hidden="true" />}

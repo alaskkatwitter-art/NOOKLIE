@@ -85,7 +85,7 @@ function Cover({story}: {story:Story}) {
   return <Link prefetch={false} className={styles.story} href={`/historia/${story.id}`}>
     {story.cover_url
       // eslint-disable-next-line @next/next/no-img-element
-      ? <img src={contentMediaUrl(story.cover_url,'cover')} alt="" loading="lazy" />
+      ? <img data-cover-orientation={story.cover_orientation} src={contentMediaUrl(story.cover_url,'cover')} alt="" loading="lazy" />
       : <BookOpen size={24} aria-hidden />}
     <strong>{story.title}</strong><ArrowUpRight size={16} aria-hidden />
   </Link>;
@@ -352,7 +352,7 @@ function RemainingTime({endsAt,onTick}: {endsAt:string;onTick?:(finished:boolean
 function RoomPreview({room}: {room:Room}) {
   return <><div className={styles.actions}><span className={styles.kicker}>@{room.username}</span><span>{room.members} {room.members===1?'participante':'participantes'}</span></div>
     <h3>{room.title}</h3>{room.body && <p className={styles.text}>{room.body}</p>}
-    {room.story_id && room.story_title && <Cover story={{id:room.story_id,title:room.story_title,cover_url:room.story_cover}} />}
+    {room.story_id && room.story_title && <Cover story={{id:room.story_id,title:room.story_title,cover_url:room.story_cover,cover_orientation:room.story_orientation}} />}
     {room.kind!=='sprint' && <p className={styles.meta}>Até {dateFormatter.format(new Date(room.ends_at))}</p>}</>;
 }
 

@@ -17,11 +17,11 @@ const visible = `WITH ${viewer}, people AS NOT MATERIALIZED (
   WHERE (s.story_kind='original' OR (s.work_has_ai=0 AND s.cover_has_ai=0)
     OR NOT EXISTS (SELECT 1 FROM reader_ai_filters WHERE user_id=v.user_id))
 ), rooms AS NOT MATERIALIZED (
-  SELECT r.*, p.username, s.title AS story_title,s.cover_url AS story_cover
+  SELECT r.*, p.username, s.title AS story_title,s.cover_url AS story_cover,s.cover_orientation AS story_orientation
   FROM entre_nooks_rooms r JOIN people p ON p.id=r.owner_id
   LEFT JOIN books s ON s.id=r.story_id WHERE r.story_id IS NULL OR s.id IS NOT NULL
 )`;
-const roomColumns = `r.id,r.kind,r.title,r.body,r.story_id,r.story_title,r.story_cover,r.ends_at,r.username,
+const roomColumns = `r.id,r.kind,r.title,r.body,r.story_id,r.story_title,r.story_cover,r.story_orientation,r.ends_at,r.username,
   EXISTS(SELECT 1 FROM entre_nooks_members WHERE room_id=r.id AND profile_id=v.profile_id) AS joined,
   (r.owner_id=v.profile_id) AS owner,
   (r.ends_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')) AS active,
@@ -109,7 +109,7 @@ export function entreNooks(db: NooklieD1, hash: string) {
     },
     stories(query: string, own: boolean) {
       return rows<Story>(`${visible}
-        SELECT s.id,s.title,s.cover_url FROM books s CROSS JOIN viewer v
+        SELECT s.id,s.title,s.cover_url,s.cover_orientation FROM books s CROSS JOIN viewer v
         WHERE instr(lower(s.title), lower(?2))>0 AND (?3=0 OR s.author_id=v.profile_id)
         ORDER BY s.updated_at DESC,s.id LIMIT 16`, query, Number(own));
     },

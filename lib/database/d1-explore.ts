@@ -38,7 +38,7 @@ export async function d1Explore(db:NooklieD1,hash:string|null,options:Options) {
   const profile = hash ? await db.prepare('SELECT profile_id FROM d1_social_actors WHERE token_hash=?').bind(hash).first() : null;
   const [profiles, stories] = await Promise.all([
     searchD1ExploreProfiles(db, hash, options.query),
-    db.prepare(viewer + ` SELECT s.id,s.title,s.description,s.fandom,s.cover_url,s.rating,s.status,s.story_kind,s.story_format,
+    db.prepare(viewer + ` SELECT s.id,s.title,s.description,s.fandom,s.cover_url,s.cover_orientation,s.rating,s.status,s.story_kind,s.story_format,
       s.created_at,s.updated_at,(SELECT min(coalesce(c.original_published_at,c.created_at)) FROM chapters c
         WHERE c.story_id=s.id AND c.published=1) AS debut,
       json_object('id',p.id,'username',p.username,'display_name',p.display_name,'avatar_url',p.avatar_url,

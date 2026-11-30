@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { ImagePlus } from "lucide-react";
 import ChapterBanner from "./ChapterBanner";
 import { chapterBannerTypes, maxChapterBannerBytes } from "@/lib/stories/chapter-banner";
@@ -52,7 +53,7 @@ export default function ChapterBannerEditor({
         Banner do capítulo
       </h2>
       <p className="mt-2 text-xs leading-6 text-white/65">
-        Adicione uma imagem, um vídeo MP4 ou WebM de até 4 MB ou um link do YouTube. O banner aparece acima do título.
+        Adicione uma imagem, um vídeo MP4 ou WebM de até 4 MB ou um link do YouTube. O banner aparece acima do título. A medida sugerida é 1280 × 720 px. <Link className="text-ui-accent underline" href="/medidas-de-imagens">Ver medidas de imagens</Link>.
       </p>
       {value && <ChapterBanner value={value} className="mt-3 max-h-40 w-full rounded-xl" />}
       <input

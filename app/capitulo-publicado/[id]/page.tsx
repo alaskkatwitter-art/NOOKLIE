@@ -25,6 +25,7 @@ type Story = {
   id: string;
   title: string;
   cover_url: string | null;
+  cover_orientation?: string;
   publication?: StoryPublication;
 };
 
@@ -170,6 +171,7 @@ export default function CapituloPublicadoPage() {
             title:
               storyData.story.title ||
               'História',
+            cover_orientation: storyData.story.cover_orientation,
             cover_url:
               storyData.story.cover_url ||
               null,
@@ -292,7 +294,7 @@ export default function CapituloPublicadoPage() {
           </p>}
           {story?.cover_url ? (
             <div className="mx-auto mt-9 w-36 overflow-hidden rounded-2xl border border-white/10 bg-black/20 shadow-[0_20px_60px_rgba(0,0,0,0.35)] sm:w-40">
-              <div className="relative aspect-[2/3]">
+              <div data-cover-orientation={story.cover_orientation} className="relative aspect-[2/3]">
                 <img
                   src={contentMediaUrl(story.cover_url)}
                   alt={`Capa de ${story.title}`}

@@ -1,3 +1,4 @@
+import { storyCoverOrientation } from '@/lib/stories/cover-orientation';
 import { readerStoryDatabase } from '@/lib/database/d1-reader-story-filter';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { getSessionTokenHash, getAuthenticatedUserContext } from '@/lib/auth/session';
@@ -148,6 +149,7 @@ export async function GET(
         description,
         spotify_link,
         cover_url,
+        cover_orientation,
         status,
         rating,
         story_kind, story_format, series_name, series_volume, has_content_warnings, fandom, work_has_ai, cover_has_ai, content_warnings, accepts_translation, allows_download,
@@ -201,7 +203,7 @@ export async function GET(
 
     if (new URL(request.url).searchParams.get('summary') === '1') {
       return NextResponse.json({ story: {
-        id: story.id, title: story.title, description: story.description, cover_url: story.cover_url,
+        id: story.id, title: story.title, description: story.description, cover_url: story.cover_url, cover_orientation:story.cover_orientation,
       } }, { headers: privateHeaders });
     }
 
@@ -740,6 +742,11 @@ export async function PUT(
     let storyMetadata;
     try { storyMetadata = parseStoryMetadata(formData); } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : 'Dados inválidos.' }, { status: 400 }); }
 
+    const orientation = storyCoverOrientation(formData.get('cover_orientation'));
+    if (formData.has('cover_orientation') && !orientation) {
+      return NextResponse.json({ error:'Formato da capa inválido.' }, { status:400 });
+    }
+
     const music = await spotifyUpdate(formData.get('spotify_url') ?? undefined, db && existingStory.spotify_link ? JSON.parse(existingStory.spotify_link) : existingStory.spotify_link, true);
     if (music instanceof NextResponse) return music;
 
@@ -1009,6 +1016,7 @@ export async function PUT(
         ...(formData.has('status') && {status:status || null}),
         ...(formData.has('rating') && {rating:rating || null}),
         ...(d1CoverKey && {cover_url:coverUrl}),
+        ...(orientation && {cover_orientation:orientation}),
       };
       const values:Record<string,D1Value> = Object.fromEntries(Object.entries(fields)
         .map(([name,value])=>[name,typeof value==='boolean' ? Number(value) : value]));
@@ -1062,6 +1070,7 @@ export async function PUT(
         ...(formData.has('status') && { status: status || null }),
         ...(formData.has('rating') && { rating: rating || null }),
         ...(uploadedFilePath && { cover_url: coverUrl }),
+        ...(orientation && {cover_orientation:orientation}),
       },
       p_tags: tagIds,
     });

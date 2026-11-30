@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { BookOpen } from 'lucide-react';
 import { contentMediaUrl } from '@/lib/security/content-media';
 
-type Entry = { id: string; title: string; cover_url: string | null };
+type Entry = { id: string; title: string; cover_url: string | null; cover_orientation?: string };
 
 export default function EventParticipants({ eventId }: { eventId: string }) {
   const [open, setOpen] = useState(false);
@@ -50,7 +50,7 @@ export default function EventParticipants({ eventId }: { eventId: string }) {
       {entries.length > 0 && <ul className="grid gap-2 sm:grid-cols-2">
         {entries.map(story => <li key={story.id}>
           <Link href={'/historia/' + story.id} className="flex min-h-14 items-center gap-3 rounded-xl border border-white/10 bg-black/15 p-2 hover:border-ui-accent/40">
-            {story.cover_url && <span className="relative block h-14 w-10 shrink-0">
+            {story.cover_url && <span data-cover-orientation={story.cover_orientation} className="relative block h-14 w-10 shrink-0">
               <img src={contentMediaUrl(story.cover_url, 'cover')} alt="" className="h-full w-full rounded-md object-cover" loading="lazy" />
               <ChristmasStoryBadge storyId={story.id} />
             </span>}

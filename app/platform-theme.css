@@ -459,3 +459,38 @@ body:has(.profile-editor-page) .site-navigation { display:none; }
 :root[data-ui-theme="light"] .story-summary .text-emerald-200 {
   color: #135b3d;
 }
+
+/* An author-selected landscape cover keeps its shape across catalog cards. */
+.nook-reader-home [data-cover-orientation="landscape"],
+body [data-cover-orientation="landscape"] {
+  aspect-ratio: 3 / 2;
+  height: auto;
+  align-self: start;
+}
+body [data-cover-orientation="landscape"] > img,
+body img[data-cover-orientation="landscape"] {
+  object-fit: contain;
+  transform: none;
+}
+[data-cover-orientation="landscape"].tag-story-cover { margin: .75rem 0 .75rem .75rem; }
+.library-shelf-book:has(.library-shelf-cover[data-cover-orientation="landscape"]) {
+  grid-template-rows: var(--shelf-book-height) auto;
+}
+.library-shelf-cover[data-cover-orientation="landscape"] {
+  align-self: end;
+  width: 100%;
+}
+.story-summary[data-story-cover="landscape"] .story-summary-cover { align-self: stretch; }
+@media (max-width: 63.999rem) {
+  .story-summary[data-story-cover="landscape"] > div > .story-summary-cover,
+  .story-summary[data-story-cover="landscape"] .story-summary-author,
+  .story-summary[data-story-cover="landscape"] .story-summary-title,
+  .story-summary[data-story-cover="landscape"] .story-summary-body { grid-column: 1 / -1; }
+  .story-summary[data-story-cover="landscape"] > div > .story-summary-cover { grid-row: 1; max-width: 28rem; justify-self: center; }
+  .story-summary[data-story-cover="landscape"] .story-summary-title { grid-row: 2; }
+  .story-summary[data-story-cover="landscape"] .story-summary-author { grid-row: 3; }
+  .story-summary[data-story-cover="landscape"] .story-summary-body { grid-row: 4; }
+}
+@media (min-width: 64rem) {
+  .story-summary[data-story-cover="landscape"] { grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr); }
+}

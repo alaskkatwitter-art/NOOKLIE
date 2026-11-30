@@ -23,7 +23,7 @@ export function d1Events(db:NooklieD1) {
   async withdraw(hash:string,eventId:string,storyId:string){session(hash);return db.prepare(`DELETE FROM story_event_entries WHERE event_id=?2 AND story_id=?3 AND EXISTS(SELECT 1 FROM stories s JOIN d1_social_actors a ON a.profile_id=s.author_id WHERE s.id=?3 AND a.token_hash=?1) RETURNING story_id`).bind(hash,eventId,storyId).first<{story_id:string}>();},
   async entries(hash: string | null, eventId: string, after: [string, string] | null = null, limit = 200) {
    session(hash);
-   const result = await db.prepare(visible + ` SELECT s.id,s.title,s.cover_url,x.created_at
+   const result = await db.prepare(visible + ` SELECT s.id,s.title,s.cover_url,s.cover_orientation,x.created_at
      FROM story_event_entries x JOIN works s ON s.id=x.story_id JOIN story_events e ON e.id=x.event_id
      WHERE x.event_id=?2 AND e.active=1
      AND (?3 IS NULL OR (x.created_at,s.id)>(?3,?4))

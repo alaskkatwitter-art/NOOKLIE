@@ -16,7 +16,7 @@ export async function GET() {
       const actor = await d1FollowActor(db);
       const headers = {'Cache-Control':'no-store, private',Vary:'Cookie'};
       if (!actor) return NextResponse.json({error:'Não autenticado.'},{status:401,headers});
-      const stories = await db.prepare(`SELECT s.id,s.author_id,s.title,s.description,s.cover_url,s.status,s.rating,s.created_at,s.updated_at
+      const stories = await db.prepare(`SELECT s.id,s.author_id,s.title,s.description,s.cover_url,s.cover_orientation,s.status,s.rating,s.created_at,s.updated_at
         FROM released_stories s JOIN profiles p ON p.id=s.author_id AND p.moderation_hidden_at IS NULL
         JOIN auth_accounts a ON a.id=p.user_id AND a.account_status='active'
         JOIN d1_social_actors v ON v.token_hash=?1
@@ -45,6 +45,7 @@ export async function GET() {
         title,
         description,
         cover_url,
+        cover_orientation,
         status,
         rating,
         created_at,

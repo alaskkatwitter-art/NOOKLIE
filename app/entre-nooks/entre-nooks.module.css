@@ -107,6 +107,7 @@
 .person,.story { display: flex; align-items: center; gap: .65rem; }
 .story { padding: .65rem; border: 1px solid var(--ui-border); border-radius: .8rem; color: var(--ui-accent); }
 .story img { height: 3.65rem; width: 2.55rem; object-fit: cover; border-radius: .3rem; }
+.story img[data-cover-orientation="landscape"] { width: 4.5rem; height: auto; object-fit: contain; }
 .story strong { flex: 1; }
 .question { background: linear-gradient(154deg,color-mix(in srgb,var(--ui-accent) 15%,var(--ui-surface)),var(--ui-surface) 55%); }
 .messages { padding: 0; display: grid; gap: .4rem; }

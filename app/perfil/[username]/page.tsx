@@ -60,6 +60,7 @@ type User = {
 };
 
 type Story = {
+  cover_orientation?: string;
   story_kind?: 'original' | 'fanfic' | '';
   id: string;
   title: string;
@@ -242,7 +243,7 @@ function StoryCard({
       className="profile-story-card profile-themed-surface group w-full overflow-hidden rounded-lg border border-white/10 bg-[#151015] text-left transition hover:border-ui-accent/30 hover:bg-[#181218]"
     >
       <div className="flex gap-4 p-4 sm:p-5">
-        <div className="profile-story-cover relative h-28 w-20 shrink-0 overflow-hidden rounded bg-[#211a21] sm:h-32 sm:w-24">
+        <div data-cover-orientation={story.cover_orientation} className="profile-story-cover relative h-28 w-20 shrink-0 overflow-hidden rounded bg-[#211a21] sm:h-32 sm:w-24">
           {story.cover_url ? (
             <img
               src={
@@ -1321,7 +1322,7 @@ export default function PublicProfilePage() {
                       {isSelf && <Link href={'/listas-de-leitura/' + list.id} className="mb-3 inline-flex min-h-11 items-center text-sm text-ui-accent">Editar lista</Link>}
                       {!list.items.some(item => item.story) && <p className="text-sm text-white/60">Esta lista ainda está vazia.</p>}
                       {list.items.map(item => item.story && <Link key={item.id} href={'/historia/' + item.story.id} className="flex min-w-0 gap-2 border-t border-white/10 py-3">
-                        {item.story.cover_url && <div className="relative h-16 w-11 shrink-0">
+                        {item.story.cover_url && <div data-cover-orientation={item.story.cover_orientation} className="relative h-16 w-11 shrink-0">
                           <img src={contentMediaUrl(item.story.cover_url)} alt="" loading="lazy" className="h-full w-full object-contain" />
                           <ChristmasStoryBadge storyId={item.story.id} />
                         </div>}

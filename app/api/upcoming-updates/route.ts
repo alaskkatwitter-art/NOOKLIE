@@ -70,7 +70,7 @@ export async function GET() {
         .bind(hash).first<{profile_id:string}>();
       if (!actor) return NextResponse.json({error:'Não autenticado.'},{status:401,headers});
       const result = await db.prepare(`SELECT sc.id,sc.chapter_id,s.id AS story_id,c.chapter_number,c.title AS chapter_title,
-        s.title AS story_title,s.cover_url AS story_cover_url,sc.scheduled_for,
+        s.title AS story_title,s.cover_url AS story_cover_url,s.cover_orientation,sc.scheduled_for,
         json_object('id',p.id,'username',p.username,'display_name',p.display_name,'avatar_url',p.avatar_url,
           'verified',json(CASE WHEN p.display_verified THEN 'true' ELSE 'false' END),
           'is_official',json(CASE WHEN p.is_official THEN 'true' ELSE 'false' END)) AS author
@@ -181,7 +181,8 @@ export async function GET() {
         id,
         author_id,
         title,
-        cover_url
+        cover_url,
+        cover_orientation
       `)
       .in(
         'author_id',
@@ -421,6 +422,7 @@ export async function GET() {
           story_title:
             story.title,
 
+          cover_orientation: story.cover_orientation,
           story_cover_url:
             story.cover_url,
 
