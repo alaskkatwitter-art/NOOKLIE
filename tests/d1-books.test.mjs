@@ -74,3 +74,36 @@ test('D1 phase-three migration refuses to reconstruct a populated profile table'
     assert.equal(sqlite.prepare('SELECT count(*) n FROM profiles').get().n,1);
   }finally{sqlite.close();}
 });
+
+test('Offline books require author permission and an active reader, and exclude drafts and remote media', async () => {
+  const { sqlite, db } = fixture();
+  const hash = 'a'.repeat(64);
+  const books = d1Books(db, body => safeChapterHtml(body, undefined, true));
+  try {
+    sqlite.exec(`INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES('a','writer','p','r');
+      INSERT INTO profiles(id,user_id,username) VALUES('p','a','writer');
+      INSERT INTO stories(id,author_id,title,allows_download,rating,content_warnings)
+        VALUES('book','p','Livro',1,'14','Aviso');
+      INSERT INTO chapters(id,story_id,chapter_number,title,body,published,publication_status) VALUES
+        ('later','book',3,'Capítulo 2','<p>Fim</p>',1,'published'),
+        ('draft','book',2,'Rascunho','Segredo',0,'draft'),
+        ('first','book',1,'Capítulo 1','<p><strong>Texto</strong> <a href="https://example.com">link</a><img src="/api/content-media?bucket=chapter-media&amp;path=a"></p>',1,'published');`);
+    sqlite.prepare('INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES(?,?,?,?)')
+      .run('session', 'a', hash, new Date(Date.now() + 3600000).toISOString());
+
+    assert.equal(await books.download(null, 'book', true), null);
+    assert.deepEqual(await books.download(hash, 'book', true), {
+      id: 'book', title: 'Livro', author: 'writer', rating: '14', warnings: 'Aviso',
+      chapters: [
+        { id: 'first', title: 'Capítulo 1', html: '<p><strong>Texto</strong> link</p>' },
+        { id: 'later', title: 'Capítulo 2', html: '<p>Fim</p>' },
+      ],
+    });
+    sqlite.exec("UPDATE profiles SET is_private=1 WHERE id='p'");
+    assert.equal(await books.download(hash, 'book', true), null);
+    sqlite.exec("UPDATE profiles SET is_private=0 WHERE id='p'; UPDATE stories SET allows_download=0 WHERE id='book'");
+    assert.equal(await books.download(hash, 'book', true), null);
+  } finally {
+    sqlite.close();
+  }
+});

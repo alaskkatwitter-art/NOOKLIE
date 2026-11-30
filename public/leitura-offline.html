@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100d13">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Leitura offline · Nooklie</title>
+  <style>
+    :root { color-scheme: dark; background: #100d13; color: #f7eef6; font: 16px system-ui, sans-serif; }
+    body { margin: 0 auto; max-width: 46rem; padding: 1rem clamp(1rem, 4vw, 2rem) 3rem; overflow-wrap: anywhere; }
+    a, button { color: #ffaed9; }
+    a:focus-visible, button:focus-visible, select:focus-visible { outline: 2px solid #ffaed9; outline-offset: 3px; }
+    header, footer, li { display: flex; gap: 1rem; align-items: center; justify-content: space-between; }
+    header { border-bottom: 1px solid #493746; padding-bottom: 1.25rem; }
+    h1 { font-size: clamp(1.7rem, 6vw, 2.5rem); margin-bottom: .4rem; }
+    h2 { margin-top: 2rem; }
+    p { line-height: 1.5; }
+    ul { padding: 0; }
+    li { border-bottom: 1px solid #493746; padding: .75rem 0; }
+    li a { font-weight: 650; }
+    li small { color: #d0becd; display: block; margin-top: .25rem; }
+    button, select { font: inherit; border: 1px solid #685363; border-radius: .6rem; background: #241922; min-height: 44px; padding: .5rem .7rem; }
+    button { cursor: pointer; }
+    select { display: block; margin-top: .4rem; max-width: 100%; }
+    article { font: 1.18rem/1.8 Georgia, serif; }
+    article li { display: list-item; border: 0; padding: 0; }
+    article ul { padding-inline-start: 1.5rem; }
+    footer { margin-top: 2rem; }
+    [hidden] { display: none !important; }
+  </style>
+  <script src="/leitura-offline.js" defer></script>
+</head>
+<body>
+  <header>
+    <strong>Nooklie</strong>
+    <a href="/biblioteca">Biblioteca</a>
+  </header>
+  <main id="main">
+    <h1>Leitura offline</h1>
+    <p id="status" role="status">Carregando histórias salvas…</p>
+    <noscript>Ative o JavaScript para abrir suas histórias salvas.</noscript>
+  </main>
+</body>
+</html>

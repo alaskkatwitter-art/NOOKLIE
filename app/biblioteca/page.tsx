@@ -552,6 +552,10 @@ export default function BibliotecaPage() {
           </div>
         </header>
 
+        <a href="/leitura-offline.html" className="editorial-action mb-5 inline-flex">
+          Leitura offline
+        </a>
+
         {/* ERRO */}
 
         {error && (
