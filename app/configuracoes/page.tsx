@@ -414,7 +414,7 @@ export default function ConfiguracoesPage() {
                     </h3>
 
                     <p className="mt-1 text-xs leading-5 text-white/35">
-                      Receba avisos de publicações no mural de quem você segue, curtidas e comentários.
+                      Receba avisos de curtidas, comentários e outras interações.
                     </p>
                   </div>
 

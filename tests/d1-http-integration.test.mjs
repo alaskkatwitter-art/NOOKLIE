@@ -2262,3 +2262,83 @@ test('D1 restores the Christmas overlay from active entries and lets only the au
     assert.equal((await read()).positions[story], 'top');
   } finally { f.sqlite.close(); }
 });
+
+test('chapter polls enforce author and vote scope and chapter grifos belong to each reader', async () => {
+  const f = fixture();
+  try {
+    const route = f.load(root + '/app/api/chapters/[id]/reader-tools/route.ts');
+    const story = crypto.randomUUID();
+    const id = crypto.randomUUID();
+    const other = crypto.randomUUID();
+    f.sqlite.prepare('INSERT INTO stories (id, author_id, title) VALUES (?, ?, ?)').run(story, f.profile, 'A fanfic');
+    const chapter = f.sqlite.prepare(`INSERT INTO chapters (id,story_id,chapter_number,title,body,published,publication_status)
+      VALUES (?,?,?,?,?,1,'published')`);
+    chapter.run(id, story, 1, 'Primeiro', '<p>Olá mundo</p>');
+    chapter.run(other, story, 2, 'Segundo', '<p>O fim</p>');
+    const context = chapterId => ({ params: Promise.resolve({ id: chapterId }) });
+    const url = (chapterId, edit) => '/api/chapters/' + chapterId + '/reader-tools' + (edit ? '?editor=1' : '');
+    const get = (chapterId, edit) => route.GET(f.request(url(chapterId, edit)), context(chapterId));
+    const post = (chapterId, body, edit) => route.POST(f.request(url(chapterId, edit), 'POST', body), context(chapterId));
+    const pollData = { action: 'create-poll', question: 'Qual final?', options: ['Feliz', 'Aberto'] };
+    assert.equal((await post(id, pollData, true)).status, 201);
+    assert.equal((await post(id, pollData, true)).status, 409);
+    const [poll] = (await (await get(id)).json()).polls;
+    assert.deepEqual(poll.options.map(option => option.text), pollData.options);
+    const vote = { action: 'vote', pollId: poll.id, optionId: poll.options[0].id };
+    assert.equal((await post(other, vote)).status, 409);
+    assert.equal((await post(id, vote)).status, 200);
+    assert.equal((await post(id, vote)).status, 409);
+    assert.equal((await post(id, { action: 'remove-poll', pollId: poll.id }, true)).status, 409);
+    const marked = await post(id, { action: 'highlight', start: 4, quote: 'mundo' });
+    assert.equal(marked.status, 201);
+    const { highlight } = await marked.json();
+    assert.equal((await (await get(id)).json()).highlights[0].id, highlight.id);
+    f.setToken(null);
+    assert.deepEqual((await (await get(id)).json()).highlights, []);
+    assert.equal((await get(id, true)).status, 403);
+    assert.equal((await post(id, { action: 'remove-highlight', id: highlight.id })).status, 401);
+    f.setToken(f.hash);
+    assert.equal((await post(id, { action: 'remove-highlight', id: highlight.id })).status, 200);
+    assert.deepEqual((await (await get(id)).json()).highlights, []);
+  } finally {
+    f.sqlite.close();
+  }
+});
+
+test('coauthorship requires the recipient’s acceptance and gifts reach eligible readers once', async () => {
+  const f = fixture();
+  try {
+    const route = f.load(root + '/app/api/story-connections/route.ts');
+    const dbProfile = f.load(root + '/lib/database/d1-public-profile.ts');
+    const recipient = { user: crypto.randomUUID(), profile: crypto.randomUUID(), hash: 'b'.repeat(64) };
+    f.sqlite.prepare('INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,?,?,?)')
+      .run(recipient.user, 'leitora', 'synthetic', 'recipient-recovery');
+    f.sqlite.prepare('INSERT INTO profiles(id,user_id,username) VALUES(?,?,?)').run(recipient.profile, recipient.user, 'leitora');
+    f.sqlite.prepare('INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES(?,?,?,?)')
+      .run('recipient-session', recipient.user, recipient.hash, '2099-01-01T00:00:00Z');
+    const storyId = crypto.randomUUID();
+    f.sqlite.prepare("INSERT INTO stories(id,author_id,title,story_kind) VALUES(?,?,?,'fanfic')").run(storyId, f.profile, 'Uma história');
+    const post = (action, extra) => route.POST(f.request('/api/story-connections', 'POST', { action, storyId, ...extra }));
+    assert.equal((await post('gift', { username: 'leitora' })).status, 409);
+    f.sqlite.prepare(`INSERT INTO chapters(id,story_id,chapter_number,title,body,published,publication_status)
+      VALUES(?,?,1,'Capítulo','Texto',1,'published')`).run(crypto.randomUUID(), storyId);
+    assert.equal((await post('invite', { username: '@leitora' })).status, 201);
+    assert.equal((await post('accept')).status, 404);
+    assert.deepEqual((await dbProfile.d1PublicProfile(f.db, null, 'leitora')).stories, []);
+    f.setToken(recipient.hash);
+    const inbox = await (await route.GET(f.request('/api/story-connections'))).json();
+    assert.equal(inbox.connections[0].id, storyId);
+    assert.equal((await post('accept')).status, 200);
+    assert.deepEqual((await dbProfile.d1PublicProfile(f.db, null, 'leitora')).stories.map(story => story.id), [storyId]);
+    f.setToken(f.hash);
+    assert.equal((await post('gift', { username: 'leitora', message: 'Boa leitura!' })).status, 201);
+    assert.equal((await post('gift', { username: 'leitora' })).status, 409);
+    const notice = f.sqlite.prepare("SELECT body FROM user_notifications WHERE user_id=? AND notification_type='story_gift'").all(recipient.user);
+    assert.equal(notice.length, 1);
+    assert.match(notice[0].body, /Boa leitura!/);
+    assert.equal((await post('remove-coauthor', { profileId: recipient.profile })).status, 200);
+    assert.deepEqual((await dbProfile.d1PublicProfile(f.db, null, 'leitora')).stories, []);
+  } finally {
+    f.sqlite.close();
+  }
+});

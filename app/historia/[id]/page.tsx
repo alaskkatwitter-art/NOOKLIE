@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { chapterKinds, ChapterKind, SeriesBook, storyFormats, storyKinds } from '@/lib/stories/metadata';
 import {contentMediaUrl} from '@/lib/security/content-media';
 import ShareStory from '@/components/ShareStory';
+import StoryConnections from '@/components/StoryConnections';
 import StoryReadingActions from '@/components/StoryReadingActions';
 import StorySynopsis from '@/components/StorySynopsis';
 import { BookOpen } from 'lucide-react';
@@ -60,6 +61,7 @@ type Story = {
   created_at: string;
   updated_at: string;
   author: Author | null;
+  coauthors?: { id: string; username: string; display_name: string | null }[];
   allows_download?: boolean;
   tags: Tag[];
   chapters: Chapter[];
@@ -288,6 +290,11 @@ export default function HistoriaPage() {
               <h1 className="wrap-anywhere text-2xl leading-tight font-bold tracking-tight text-[var(--ui-text)] sm:text-4xl lg:text-5xl">
                 {story.title}
               </h1>
+              {!!story.coauthors?.length && <p className="mt-2 flex flex-wrap items-baseline gap-x-2 text-sm text-white/75">
+                <span>Em coautoria com</span>
+                {story.coauthors.map(person => <Link key={person.id} href={`/perfil/${encodeURIComponent(person.username)}`}
+                  className="text-ui-accent underline">{person.display_name || '@' + person.username}</Link>)}
+              </p>}
               <ul aria-label="Detalhes da obra" className="mt-3 flex flex-wrap items-center gap-2 text-xs text-white/75 sm:text-sm">
                 {story.status && (
                   <li className="rounded-full bg-emerald-400/10 px-2.5 py-1 text-emerald-200">{story.status}</li>
@@ -355,6 +362,7 @@ export default function HistoriaPage() {
                   </Link>
                   <StoryReadingActions storyId={story.id} />
                   <ShareStory storyId={story.id} />
+                  {currentUserId && story.story_kind !== 'original' && <StoryConnections key={story.id} mode="gift" storyId={story.id} />}
                 </div>
               )}
 

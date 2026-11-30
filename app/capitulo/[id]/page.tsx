@@ -1,6 +1,8 @@
 'use client';
 import { SpotifyCard } from '@/components/SpotifyLink';
 import type { SpotifyLink } from '@/lib/spotify/link';
+import ChapterPolls, { type ChapterPoll } from '@/components/ChapterPolls';
+import ChapterHighlights, { type ChapterHighlight } from '@/components/ChapterHighlights';
 import ChapterBanner from '@/components/ChapterBanner';
 
 import AccountBadge from '@/components/AccountBadge';
@@ -90,6 +92,9 @@ export default function CapituloPage() {
 
   const id = String(params.id);
   const reader = useReaderPreferences();
+  const chapterBodyRef = useRef<HTMLElement | null>(null);
+  const [readerTools, setReaderTools] = useState<{ chapterId: string; polls: ChapterPoll[]; highlights: ChapterHighlight[] } | null>(null);
+  const readerData = readerTools?.chapterId === id ? readerTools : null;
 
   const fileInputRef =
     useRef<HTMLInputElement | null>(null);
@@ -166,6 +171,18 @@ export default function CapituloPage() {
     useState<'general' | 'selection'>(
       'general'
     );
+
+  useEffect(() => {
+    if (!id) return;
+    const controller = new AbortController();
+    void fetch(`/api/chapters/${id}/reader-tools`, { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!controller.signal.aborted) setReaderTools({ ...data, chapterId: id });
+      }).catch(() => undefined);
+    return () => controller.abort();
+  }, [id]);
 
   useEffect(() => {
     if (!id) {
@@ -451,45 +468,10 @@ export default function CapituloPage() {
     setShowCommentBox(true);
   }
 
-  function handleTextSelection() {
+  function openSelectionComment({ start, quote }: { start: number; quote: string }) {
     setReplyingToComment(null);
     setCommentMode('selection');
-
-    const selection =
-      window.getSelection();
-
-    if (
-      !selection ||
-      selection.isCollapsed
-    ) {
-      return;
-    }
-
-    const text =
-      selection.toString().trim();
-
-    if (!text) {
-      return;
-    }
-
-    if (!chapter?.body) {
-      return;
-    }
-
-    const plainBody =
-      chapter.body.replace(
-        /<[^>]*>/g,
-        ''
-      );
-
-    const start =
-      plainBody.indexOf(text);
-
-    if (start === -1) {
-      return;
-    }
-
-    setSelectedText(text);
+    setSelectedText(quote);
     setSelectionOffset(start);
     setCommentText('');
     setSelectedSticker(null);
@@ -844,12 +826,7 @@ export default function CapituloPage() {
             text-gray-200
             font-serif
           "
-          onMouseUp={
-            handleTextSelection
-          }
-          onTouchEnd={
-            handleTextSelection
-          }
+          ref={element => { chapterBodyRef.current = element; }}
           dangerouslySetInnerHTML={{
             __html: body,
           }}
@@ -859,12 +836,7 @@ export default function CapituloPage() {
 
     return (
       <article
-        onMouseUp={
-          handleTextSelection
-        }
-        onTouchEnd={
-          handleTextSelection
-        }
+        ref={element => { chapterBodyRef.current = element; }}
         className="
           chapter-content
           text-[18px]
@@ -881,7 +853,7 @@ export default function CapituloPage() {
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-[#0d0d0d] text-white flex items-center justify-center">
+      <main data-scroll-pending className="min-h-screen bg-[#0d0d0d] text-white flex items-center justify-center">
         <div className="text-center">
           <p className="text-ui-accent">
             Carregando capítulo...
@@ -1121,6 +1093,9 @@ export default function CapituloPage() {
         } as CSSProperties}>
           <InlineCommentMarkers comments={comments} onOpen={setActiveCommentGroup}>{renderChapterBody()}</InlineCommentMarkers>
         </section>
+
+        <ChapterHighlights key={id} chapterId={id} body={chapter.body || ''} bodyRef={chapterBodyRef}
+          initial={readerData?.highlights ?? null} onComment={openSelectionComment} />
 
         {/* MÍDIAS DO CAPÍTULO */}
 
@@ -1958,6 +1933,7 @@ export default function CapituloPage() {
 
         {/* NAVEGAÇÃO */}
 
+        {chapter.published && <ChapterPolls key={chapter.id} chapterId={chapter.id} initial={readerData?.polls ?? null} />}
         <nav
           className="
             mt-14

@@ -1,6 +1,7 @@
 'use client';
 
 
+import StoryConnections from '@/components/StoryConnections';
 import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import { NooklieCloud } from "@/components/NooklieCloud";
 import {contentMediaUrl} from '@/lib/security/content-media';
@@ -768,6 +769,8 @@ export default function MinhasHistoriasPage() {
             </Link>
           </div>
         </header>
+
+        {currentUser && <StoryConnections mode="inbox" />}
 
         <section className="mb-7 overflow-hidden rounded-[30px] border border-ui-accent/10 bg-gradient-to-br from-ui-accent/[0.09] via-[#100c11]/90 to-ui-accent/[0.05] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.24)] sm:p-8">
           <div className="max-w-3xl">

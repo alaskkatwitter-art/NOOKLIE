@@ -19,13 +19,17 @@ export async function GET(request: Request) {
         SELECT CASE WHEN ?1=1 THEN follower_id ELSE following_id END AS id FROM follows
         WHERE CASE WHEN ?1=1 THEN following_id ELSE follower_id END=?2 ORDER BY id LIMIT 50 OFFSET ?3
       ) SELECT page.id,p.username,p.display_name,p.avatar_url,p.display_verified AS verified,p.is_official,
+        p.id=?4 AS self,
+        EXISTS(SELECT 1 FROM follows WHERE follower_id=?4 AND following_id=p.id) AS following,
+        EXISTS(SELECT 1 FROM follows WHERE follower_id=p.id AND following_id=?4) AS follows_you,
+        EXISTS(SELECT 1 FROM follow_requests WHERE requester_id=?4 AND target_id=p.id) AS requested,
         p.moderation_hidden_at IS NULL AND a.account_status='active' AND NOT EXISTS(SELECT 1 FROM chat_blocks b WHERE
           (b.blocker_id=?4 AND b.blocked_id=p.id) OR (b.blocker_id=p.id AND b.blocked_id=?4)) AS visible
         FROM page JOIN d1_profiles_with_badges p ON p.id=page.id JOIN auth_accounts a ON a.id=p.user_id ORDER BY page.id`)
-        .bind(Number(kind==='followers'),target,offset,actor.id).all<{visible:number;verified:number;is_official:number}>();
+        .bind(Number(kind==='followers'),target,offset,actor.id).all<{visible:number;verified:number;is_official:number; self:number; following:number; follows_you:number; requested:number}>();
       if (!result.success) throw Error('Unable to list follows');
-      return NextResponse.json({people:result.results.filter(person=>person.visible).map(({visible,verified,is_official,...person})=>({
-        ...person,verified:Boolean(verified),is_official:Boolean(is_official),
+      return NextResponse.json({people:result.results.filter(person=>person.visible).map(({visible,verified,is_official,self,following,follows_you,requested,...person})=>({
+        ...person,verified:Boolean(verified),is_official:Boolean(is_official),self:Boolean(self),following:Boolean(following),follows_you:Boolean(follows_you),requested:Boolean(requested),
       })),next:result.results.length===50?offset+50:null},{headers:privateHeaders});
     }
     const actor = await chatActor();
@@ -64,7 +68,7 @@ export async function GET(request: Request) {
       .in("id", ids)
       .is("moderation_hidden_at", null);
     if (profiles.error) throw profiles.error;
-    const [accounts, blocks] = await Promise.all([
+    const [accounts, blocks, outgoing, incoming, pending] = await Promise.all([
       chatDb
         .from("auth_accounts")
         .select("id,account_status")
@@ -78,7 +82,11 @@ export async function GET(request: Request) {
         .or(
           `blocker_id.eq.${actor.profileId},blocked_id.eq.${actor.profileId}`,
         ),
+      chatDb.from('follows').select('following_id').eq('follower_id', actor.profileId).in('following_id', ids),
+      chatDb.from('follows').select('follower_id').eq('following_id', actor.profileId).in('follower_id', ids),
+      chatDb.from('follow_requests').select('target_id').eq('requester_id', actor.profileId).in('target_id', ids),
     ]);
+    if (outgoing.error || incoming.error || pending.error) throw Error('Unable to load follow state');
     if (accounts.error || blocks.error) throw accounts.error || blocks.error;
     const suspended = new Set(
       (accounts.data || [])
@@ -92,7 +100,13 @@ export async function GET(request: Request) {
     );
     const people = (profiles.data || [])
       .filter((p) => !suspended.has(p.user_id) && !blocked.has(p.id))
-      .map(({ user_id: _accountId, ...p }) => p);
+      .map(({ user_id: _accountId, ...p }) => ({
+        ...p,
+        self: p.id === actor.profileId,
+        following: outgoing.data?.some(row => row.following_id === p.id),
+        follows_you: incoming.data?.some(row => row.follower_id === p.id),
+        requested: pending.data?.some(row => row.target_id === p.id),
+      }));
     return NextResponse.json(
       { people, next: data?.length === 50 ? offset + 50 : null },
       { headers: privateHeaders },

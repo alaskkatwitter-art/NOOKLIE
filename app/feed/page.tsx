@@ -768,94 +768,57 @@ function StoryViewer({
   onSelect: (story: UserStory) => void;
   onClose: () => void;
 }) {
-  useEffect(() => {
-    if (!story) {
-      return;
+  const groups = useMemo(() => {
+    const byAuthor = new Map<string, UserStory[]>();
+    for (const item of stories) {
+      const group = byAuthor.get(item.user_id) ?? [];
+      group.push(item);
+      byAuthor.set(item.user_id, group);
     }
+    return [...byAuthor.values()].map(group => group.sort((a, b) => a.created_at.localeCompare(b.created_at)));
+  }, [stories]);
+  const groupIndex = groups.findIndex(group => group[0].user_id === story?.user_id);
+  const userStories = groups[groupIndex] ?? [];
+  const currentIndex = Math.max(0, userStories.findIndex(item => item.id === story?.id));
+  const currentStory = userStories[currentIndex] ?? story;
+  const [paused, setPaused] = useState(false);
+  const video = useRef<HTMLVideoElement>(null);
+  const open = Boolean(currentStory);
 
-    const previousOverflow =
-      document.body.style.overflow;
+  const next = userStories[currentIndex + 1] ?? groups[groupIndex + 1]?.[0];
+  const previous = userStories[currentIndex - 1] ?? groups[groupIndex - 1]?.at(-1);
+  const goNext = useCallback(() => next ? onSelect(next) : onClose(), [next, onSelect, onClose]);
+  const goPrevious = useCallback(() => { if (previous) onSelect(previous); }, [previous, onSelect]);
 
+  useEffect(() => {
+    if (!open) return;
+    const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-
-    const handleKeyDown = (
-      event: KeyboardEvent
-    ) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-
-    window.addEventListener(
-      'keydown',
-      handleKeyDown
-    );
-
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose();
+      if (event.key === 'ArrowRight') goNext();
+      if (event.key === 'ArrowLeft') goPrevious();
+    }
+    window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.body.style.overflow =
-        previousOverflow;
-
-      window.removeEventListener(
-        'keydown',
-        handleKeyDown
-      );
+      document.body.style.overflow = overflow;
+      window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [story, onClose]);
+  }, [open, onClose, goNext, goPrevious]);
 
-  if (!story) {
-    return null;
+  useEffect(() => {
+    if (!currentStory || paused || currentStory.media_type === 'video') return;
+    const timer = window.setTimeout(goNext, 6500);
+    return () => window.clearTimeout(timer);
+  }, [currentStory, goNext, paused]);
+
+  function togglePause() {
+    if (paused) void video.current?.play().catch(() => undefined);
+    else video.current?.pause();
+    setPaused(!paused);
   }
 
-  const userStories = stories
-    .filter(
-      (item) =>
-        item.user_id === story.user_id
-    )
-    .sort(
-      (a, b) =>
-        new Date(
-          a.created_at
-        ).getTime() -
-        new Date(
-          b.created_at
-        ).getTime()
-    );
-
-  const currentIndex = Math.max(
-    0,
-    userStories.findIndex(
-      (item) =>
-        item.id === story.id
-    )
-  );
-
-  const currentStory =
-    userStories[currentIndex] ?? story;
-
-  const goPrevious = () => {
-    if (currentIndex > 0) {
-      onSelect(
-        userStories[
-          currentIndex - 1
-        ]
-      );
-    }
-  };
-
-  const goNext = () => {
-    if (
-      currentIndex <
-      userStories.length - 1
-    ) {
-      onSelect(
-        userStories[
-          currentIndex + 1
-        ]
-      );
-    } else {
-      onClose();
-    }
-  };
+  if (!currentStory) return null;
 
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/90 p-4 backdrop-blur-md">
@@ -927,15 +890,16 @@ function StoryViewer({
               src={
                 contentMediaUrl(currentStory.media_url)
               }
-              autoPlay
+              ref={video}
+              autoPlay={!paused}
               muted
-              loop
+              onEnded={goNext}
+              onError={goNext}
               playsInline
               className="h-full w-full object-contain"
             />
           ) : (
             <img
-              loading="lazy"
               key={currentStory.id}
               src={
                 contentMediaUrl(currentStory.media_url)
@@ -959,7 +923,7 @@ function StoryViewer({
             aria-label="Próximo story"
           />
 
-          {currentIndex > 0 && (
+          {previous && (
             <button
               type="button"
               onClick={goPrevious}
@@ -970,9 +934,7 @@ function StoryViewer({
             </button>
           )}
 
-          {currentIndex <
-            userStories.length -
-              1 && (
+          {next && (
             <button
               type="button"
               onClick={goNext}
@@ -984,6 +946,10 @@ function StoryViewer({
           )}
         </div>
 
+        <button type="button" onClick={togglePause}
+          className="absolute right-4 top-8 z-30 rounded-full bg-black/55 px-3 py-2 text-xs text-white">
+          {paused ? 'Continuar' : 'Pausar'}
+        </button>
         {currentStory.thought && (
           <div className="absolute bottom-6 left-5 right-5 z-30">
             <div className="rounded-2xl bg-black/55 px-4 py-3 text-center text-sm text-white backdrop-blur-md">
@@ -2629,6 +2595,8 @@ export default function FeedPage() {
   const [detailError, setDetailError] = useState('');
   const [detailLoading, setDetailLoading] = useState(false);
   const [activeTag, setActiveTag] = useState<string | null>(null);
+  const [feedScope, setFeedScope] = useState<'all' | 'following'>('all');
+  const restorePages = useRef(1);
   const [quoteBody, setQuoteBody] = useState('');
   useEffect(() => {
     let controller: AbortController | undefined;
@@ -2643,7 +2611,7 @@ export default function FeedPage() {
       const url = new URL(window.location.href);
       if (url.searchParams.get('post') !== id) url.searchParams.delete('reply');
       url.searchParams.set('post', id);
-      window.history.replaceState(null, '', url);
+      window.history.replaceState(window.history.state, '', url);
       try {
         const response = await fetch('/api/nook-posts/detail?id=' + encodeURIComponent(id), { cache: 'no-store', signal: request.signal });
         const data = await response.json();
@@ -2662,6 +2630,11 @@ export default function FeedPage() {
     window.addEventListener('nooklie:open-post', handler);
     const url = new URL(window.location.href);
     const tag = normalizeHashtag(url.searchParams.get('tag') || '');
+    const feedHistory = window.history.state?.nookFeed;
+    if (feedHistory?.tag === tag) {
+      restorePages.current = Math.max(1, Number(feedHistory.pages) || 1);
+      if (feedHistory.scope === 'following') setFeedScope('following');
+    }
     setActiveTag(tag);
     const post = url.searchParams.get('post') || url.hash.match(/^#post-(.+)$/)?.[1];
     if (post) void open(post);
@@ -2675,7 +2648,7 @@ export default function FeedPage() {
       setComposerOpen(true);
       url.searchParams.delete('quotePost');
       url.searchParams.delete('quoteReply');
-      window.history.replaceState(null, '', url);
+      window.history.replaceState(window.history.state, '', url);
     }
     return () => { cancel(); dialog?.removeEventListener('close', cancel); window.removeEventListener('nooklie:open-post', handler); };
   }, []);
@@ -2704,6 +2677,7 @@ export default function FeedPage() {
   ] = useState<UserStory | null>(
     null
   );
+  const closeStory = useCallback(() => setActiveStory(null), []);
 
   const [
     loading,
@@ -2951,7 +2925,13 @@ export default function FeedPage() {
      FEED
   ======================================================= */
 
-  const [feedScope, setFeedScope] = useState<'all' | 'following'>('all');
+  function switchFeedScope(scope: 'all' | 'following') {
+    if (scope === feedScope) return;
+    restorePages.current = 1;
+    window.history.replaceState({ ...window.history.state, nookFeed: { tag: activeTag, scope, pages: 1 } }, '');
+    setFeedScope(scope);
+  }
+
   const loadFeed = useCallback(async (showRefresh = false, before?: string) => {
     if (activeTag === null || (before && feedRequest.current)) return;
     feedRequest.current?.abort();
@@ -2967,23 +2947,47 @@ export default function FeedPage() {
       const params = new URLSearchParams();
       if (activeTag) params.set('tag', activeTag);
       if (feedScope === 'following') params.set('scope', 'following');
-      if (before) params.set('before', before);
-      const query = params.toString();
-      const response = await fetch(query ? '/api/feed?' + query : '/api/feed', {
-        cache: 'no-store',
-        signal: controller.signal,
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Não foi possível carregar o Feed.');
-      if (controller.signal.aborted) return;
-      const incoming: Post[] = data.posts || [];
+      let cursor = before;
+      const total = before || showRefresh ? 1 : restorePages.current;
+      const incoming: Post[] = [];
+      let nextCursor: string | null = null;
+      let pages = 0;
+      for (; pages < total; pages++) {
+        if (cursor) params.set('before', cursor);
+        const query = params.toString();
+        const response = await fetch(query ? '/api/feed?' + query : '/api/feed', {
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Não foi possível carregar o Feed.');
+        if (controller.signal.aborted) return;
+        incoming.push(...(data.posts || []));
+        nextCursor = data.next_cursor ?? null;
+        if (!nextCursor || nextCursor === cursor) {
+          pages++;
+          break;
+        }
+        cursor = nextCursor;
+      }
       setPosts(current => {
         const seen = new Set(before ? current.map(post => post.repost?.id || post.id) : []);
-        const fresh = incoming.filter(post =>
-          !seen.has(post.repost?.id || post.id));
+        const fresh = incoming.filter(post => {
+          const key = post.repost?.id || post.id;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
         return before ? [...current, ...fresh] : fresh;
       });
-      setFeedCursor(data.next_cursor ?? null);
+      const state = window.history.state;
+      const prior = state?.nookFeed;
+      const priorPages = prior?.scope === feedScope && prior?.tag === activeTag ? Number(prior.pages) || 1 : 1;
+      restorePages.current = 1;
+      if (window.location.pathname === '/feed') {
+        window.history.replaceState({ ...state, nookFeed: { tag: activeTag, scope: feedScope, pages: before ? priorPages + 1 : pages } }, '');
+      }
+      setFeedCursor(nextCursor);
     } catch (err) {
       if (!controller.signal.aborted) {
         setError(err instanceof Error ? err.message : 'Não foi possível carregar o Feed.');
@@ -3112,14 +3116,12 @@ export default function FeedPage() {
   return (
     <main data-social-page="feed" data-scroll-pending={loading || activeTag === null ? '' : undefined} className="feed-page min-h-screen text-white">
 
-      <StoryViewer
+      {activeStory && <StoryViewer
         story={activeStory}
         stories={stories}
         onSelect={setActiveStory}
-        onClose={() =>
-          setActiveStory(null)
-        }
-      />
+        onClose={closeStory}
+      />}
 
       {/* =================================================
           BUSCA
@@ -3140,7 +3142,7 @@ export default function FeedPage() {
           setSearchOpen(false);
           const url = new URL(window.location.href);
           url.searchParams.delete('buscar');
-          window.history.replaceState(null, '', url);
+          window.history.replaceState(window.history.state, '', url);
           setSearchQuery('');
           setSearchUsers([]);
         }}
@@ -3173,7 +3175,7 @@ export default function FeedPage() {
           onOpen={setActiveStory}
           onCreateStory={() => setStoryComposerOpen(true)}
         />
-        <nav className="feed-timeline-tabs" aria-label="Explorar publicações"><button type="button" aria-pressed={feedScope === 'all'} onClick={() => setFeedScope('all')}>Feed</button><button type="button" aria-pressed={feedScope === 'following'} onClick={() => setFeedScope('following')}>Seguindo</button><Link prefetch={false} href="/explorar">Descobrir</Link></nav>
+        <nav className="feed-timeline-tabs" aria-label="Explorar publicações"><button type="button" aria-pressed={feedScope === 'all'} onClick={() => switchFeedScope('all')}>Feed</button><button type="button" aria-pressed={feedScope === 'following'} onClick={() => switchFeedScope('following')}>Seguindo</button><Link prefetch={false} href="/explorar">Descobrir</Link></nav>
         {activeTag && <Link href="/feed" className="my-3 inline-flex rounded-full border border-ui-accent/30 px-3 py-2 text-sm text-ui-accent">#{activeTag} · Limpar filtro</Link>}
           <div>
 
@@ -3306,7 +3308,7 @@ export default function FeedPage() {
           return;
         }
         url.searchParams.delete('post'); url.searchParams.delete('reply'); url.hash = '';
-        window.history.replaceState(null, '', url);
+        window.history.replaceState(window.history.state, '', url);
       }}>
         <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-white/10 bg-[#1b121c] p-3">
           <button type="button" onClick={() => detailDialog.current?.close()} className="min-h-11 rounded-full border border-white/15 px-4 text-sm">← Voltar</button>
