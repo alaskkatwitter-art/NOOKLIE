@@ -44,7 +44,7 @@ export default function StorySynopsis({ text }: { text: string }) {
           type="button"
           aria-expanded={expanded}
           aria-controls={id}
-          className="mt-1 min-h-10 text-sm font-semibold text-pink-200 underline-offset-4 hover:underline"
+          className="mt-1 min-h-10 text-sm font-semibold text-ui-accent underline-offset-4 hover:underline"
           onClick={() => setExpanded(!expanded)}
         >
           {expanded ? 'Mostrar menos' : 'Ler mais'}

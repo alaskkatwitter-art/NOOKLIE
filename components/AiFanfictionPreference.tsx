@@ -44,7 +44,7 @@ export default function AiFanfictionPreference() {
   return <div className="mt-5 rounded-2xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-4">
     <label className="flex items-start gap-3 font-semibold">
       <input type="checkbox" checked={enabled} disabled={!accountId || saving}
-        onChange={event => void save(event.target.checked)} className="mt-1 size-4 accent-pink-500" />
+        onChange={event => void save(event.target.checked)} className="mt-1 size-4 accent-ui-action" />
       Não mostrar fanfics com IA sinalizada
     </label>
     <p className="mt-2 text-sm text-[var(--ui-muted)]">Oculta fanfics que sinalizam uso de IA na obra ou na capa.</p>

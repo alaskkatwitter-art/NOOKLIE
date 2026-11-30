@@ -41,7 +41,7 @@ export default function ReportProfileButton({ profileId }: { profileId: string }
         <label className="block text-xs font-semibold text-white/60">Detalhes (opcional)
           <textarea value={details} onChange={(event) => setDetails(event.target.value)} maxLength={3000} rows={3} className="mt-2 w-full rounded-xl border border-white/10 bg-[#100b12] p-3 text-sm text-white" />
         </label>
-        <div className="flex gap-2"><button type="button" disabled={busy} onClick={() => void submit()} className="rounded-xl bg-[#ff78b9] px-4 py-2 text-sm font-bold text-[#1b1018] disabled:opacity-50">{busy ? 'Enviando…' : 'Enviar denúncia'}</button><button type="button" onClick={() => setOpen(false)} className="rounded-xl border border-white/10 px-4 py-2 text-sm font-semibold">Cancelar</button></div>
+        <div className="flex gap-2"><button type="button" disabled={busy} onClick={() => void submit()} className="rounded-xl bg-ui-action px-4 py-2 text-sm font-bold text-ui-on-action disabled:opacity-50">{busy ? 'Enviando…' : 'Enviar denúncia'}</button><button type="button" onClick={() => setOpen(false)} className="rounded-xl border border-white/10 px-4 py-2 text-sm font-semibold">Cancelar</button></div>
       </div>}
     </div>
   );

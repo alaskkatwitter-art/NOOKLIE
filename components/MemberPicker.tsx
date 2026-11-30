@@ -94,7 +94,7 @@ export default function MemberPicker({
             onClick={() =>
               onChange(value.filter((item) => item.id !== person.id))
             }
-            className="rounded-full border border-pink-300/25 px-3 py-2 text-xs text-pink-100"
+            className="rounded-full border border-ui-accent/25 px-3 py-2 text-xs text-ui-accent"
             aria-label={'Remover @' + person.username}
           >
             @{person.username} ×
@@ -147,7 +147,7 @@ export default function MemberPicker({
             id={listId}
             role="listbox"
             aria-label="Pessoas encontradas"
-            className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-pink-300/20 bg-[#211623] p-2 shadow-xl"
+            className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-ui-accent/20 bg-[#211623] p-2 shadow-xl"
           >
             {loading ? (
               <p role="status" className="p-3 text-sm text-white/60">
@@ -165,7 +165,7 @@ export default function MemberPicker({
                   onClick={() => choose(person)}
                   className={
                     'flex w-full items-center gap-3 rounded-lg p-3 text-left ' +
-                    (index === i ? 'bg-pink-300/10' : 'hover:bg-white/5')
+                    (index === i ? 'bg-ui-accent/10' : 'hover:bg-white/5')
                   }
                 >
                   {person.avatar_url ? (
@@ -175,7 +175,7 @@ export default function MemberPicker({
                       className="h-9 w-9 rounded-full object-cover"
                     />
                   ) : (
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-pink-300/15">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-ui-accent/15">
                       {person.username[0].toUpperCase()}
                     </span>
                   )}

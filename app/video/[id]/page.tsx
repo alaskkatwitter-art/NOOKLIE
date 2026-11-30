@@ -24,7 +24,7 @@ export default async function FeedVideoPage({ params }: { params: Promise<{ id: 
     postId = data.post_id;
   }
   return <main className="mx-auto min-h-screen max-w-3xl space-y-4 p-5 text-white">
-    <Link href={'/feed?post=' + postId} className="text-pink-200">← Ver publicação original</Link>
+    <Link href={'/feed?post=' + postId} className="text-ui-accent">← Ver publicação original</Link>
     <h1 className="text-2xl font-bold">Vídeo do Nooklie</h1>
     <FeedVideo id={id} standalone />
   </main>;

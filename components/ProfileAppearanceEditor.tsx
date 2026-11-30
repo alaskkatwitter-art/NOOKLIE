@@ -60,7 +60,7 @@ export default function ProfileAppearanceEditor({
       >
         <ProfileBanner cover={cover} />
         <div className="profile-preview-identity px-4 pb-4">
-          <div className="profile-preview-avatar grid size-12 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-[#151015] bg-pink-300 font-bold text-[#221321]">
+          <div className="profile-preview-avatar grid size-12 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-[#151015] bg-ui-action font-bold text-ui-on-action">
             {avatar ? <img src={contentMediaUrl(avatar)} alt="" className="h-full w-full object-cover" /> : name.charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0">

@@ -181,7 +181,7 @@ export default function ClubesPage() {
             href="/feed"
             className="flex items-center gap-3 transition hover:opacity-80"
           >
-            <span className="text-[#ff78b9]">
+            <span className="text-ui-accent">
               <CloudIcon />
             </span>
 
@@ -195,15 +195,15 @@ export default function ClubesPage() {
       </header>
 
       <div className="relative mx-auto max-w-7xl px-5 py-10 md:py-14">
-        <div className="pointer-events-none absolute -left-40 top-0 h-[32rem] w-[32rem] rounded-full bg-[#ff4fa3]/10 blur-3xl" />
+        <div className="pointer-events-none absolute -left-40 top-0 h-[32rem] w-[32rem] rounded-full bg-ui-accent/10 blur-3xl" />
 
-        <div className="pointer-events-none absolute -right-40 top-32 h-[30rem] w-[30rem] rounded-full bg-[#ff78b9]/8 blur-3xl" />
+        <div className="pointer-events-none absolute -right-40 top-32 h-[30rem] w-[30rem] rounded-full bg-ui-accent/8 blur-3xl" />
 
         <section className="relative">
           <div className="mb-10 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <div className="mb-4 flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#ff78b9]/10 text-[#ff78b9]">
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-ui-accent/10 text-ui-accent">
                   <UsersIcon />
                 </div>
 
@@ -222,7 +222,7 @@ export default function ClubesPage() {
             <button
               type="button"
               onClick={() => setModalOpen(true)}
-              className="flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#ff68ae] to-[#ff91c4] px-5 py-3 text-sm font-bold text-[#180b12] transition hover:scale-[1.02]"
+              className="flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-ui-action to-ui-action-end px-5 py-3 text-sm font-bold text-ui-on-action transition hover:scale-[1.02]"
             >
               <PlusIcon />
               Criar clube
@@ -240,7 +240,7 @@ export default function ClubesPage() {
             </div>
           ) : clubs.length === 0 ? (
             <div className="flex min-h-[430px] flex-col items-center justify-center rounded-[2rem] border border-white/8 bg-white/[0.025] px-6 text-center">
-              <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-[2rem] bg-[#ff78b9]/8 text-[#ff78b9]">
+              <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-[2rem] bg-ui-accent/8 text-ui-accent">
                 <UsersGroupIcon />
               </div>
 
@@ -256,7 +256,7 @@ export default function ClubesPage() {
               <button
                 type="button"
                 onClick={() => setModalOpen(true)}
-                className="mt-7 flex items-center gap-2 rounded-full border border-[#ff78b9]/30 bg-[#ff78b9]/10 px-6 py-3 text-sm font-bold text-[#ff91c4] transition hover:bg-[#ff78b9]/15"
+                className="mt-7 flex items-center gap-2 rounded-full border border-ui-accent/30 bg-ui-accent/10 px-6 py-3 text-sm font-bold text-ui-accent transition hover:bg-ui-accent/15"
               >
                 <PlusIcon />
                 Criar primeiro clube
@@ -267,10 +267,10 @@ export default function ClubesPage() {
               {clubs.map((club) => (
                 <div
                   key={club.id}
-                  className="group rounded-3xl border border-white/8 bg-white/[0.035] p-6 transition hover:-translate-y-1 hover:border-[#ff78b9]/30 hover:bg-white/[0.05]"
+                  className="group rounded-3xl border border-white/8 bg-white/[0.035] p-6 transition hover:-translate-y-1 hover:border-ui-accent/30 hover:bg-white/[0.05]"
                 >
                   <div className="mb-5 flex items-start justify-between gap-4">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ff78b9]/10 text-[#ff78b9]">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-ui-accent/10 text-ui-accent">
                       <UsersIcon />
                     </div>
 
@@ -296,7 +296,7 @@ export default function ClubesPage() {
 
                     <button
                       type="button"
-                      className="text-xs font-bold text-[#ff91c4] transition group-hover:translate-x-1"
+                      className="text-xs font-bold text-ui-accent transition group-hover:translate-x-1"
                     >
                       Entrar →
                     </button>
@@ -337,7 +337,7 @@ export default function ClubesPage() {
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                   placeholder="Ex.: Clube dos fãs de HOTD"
-                  className="h-12 w-full rounded-2xl border border-white/8 bg-white/[0.035] px-4 text-sm text-white outline-none placeholder:text-white/20 focus:border-[#ff78b9]/40"
+                  className="h-12 w-full rounded-2xl border border-white/8 bg-white/[0.035] px-4 text-sm text-white outline-none placeholder:text-white/20 focus:border-ui-accent/40"
                 />
               </div>
 
@@ -350,7 +350,7 @@ export default function ClubesPage() {
                   value={category}
                   onChange={(event) => setCategory(event.target.value)}
                   placeholder="Ex.: Fandom, Romance, Fantasia..."
-                  className="h-12 w-full rounded-2xl border border-white/8 bg-white/[0.035] px-4 text-sm text-white outline-none placeholder:text-white/20 focus:border-[#ff78b9]/40"
+                  className="h-12 w-full rounded-2xl border border-white/8 bg-white/[0.035] px-4 text-sm text-white outline-none placeholder:text-white/20 focus:border-ui-accent/40"
                 />
               </div>
 
@@ -366,7 +366,7 @@ export default function ClubesPage() {
                   }
                   placeholder="Sobre o que é esse clube?"
                   rows={4}
-                  className="w-full resize-none rounded-2xl border border-white/8 bg-white/[0.035] px-4 py-3 text-sm leading-6 text-white outline-none placeholder:text-white/20 focus:border-[#ff78b9]/40"
+                  className="w-full resize-none rounded-2xl border border-white/8 bg-white/[0.035] px-4 py-3 text-sm leading-6 text-white outline-none placeholder:text-white/20 focus:border-ui-accent/40"
                 />
               </div>
             </div>
@@ -384,7 +384,7 @@ export default function ClubesPage() {
                 type="button"
                 onClick={createClub}
                 disabled={!name.trim()}
-                className="rounded-full bg-gradient-to-r from-[#ff68ae] to-[#ff91c4] px-6 py-3 text-sm font-bold text-[#180b12] transition hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-30"
+                className="rounded-full bg-gradient-to-r from-ui-action to-ui-action-end px-6 py-3 text-sm font-bold text-ui-on-action transition hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-30"
               >
                 Criar clube
               </button>

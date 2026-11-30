@@ -249,7 +249,7 @@ function SpotifyPreview({
         href={url}
         target="_blank"
         rel="noreferrer"
-        className="mt-3 block rounded-2xl border border-white/10 bg-[#191219] px-4 py-3 text-xs font-semibold text-[#ff78b9] transition hover:border-[#ff78b9]/30"
+        className="mt-3 block rounded-2xl border border-white/10 bg-[#191219] px-4 py-3 text-xs font-semibold text-ui-accent transition hover:border-ui-accent/30"
       >
         <Music2 className="inline" size={16}/> Ouvir no Spotify
       </a>
@@ -2041,7 +2041,7 @@ export default function PerfilPage() {
         }
       >
         <div className="flex gap-3">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#ff78b9] text-xs font-black text-[#180d15]">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ui-action text-xs font-black text-ui-on-action">
             {author?.avatar_url ? (
               <img
                 src={
@@ -2074,7 +2074,7 @@ export default function PerfilPage() {
                             comment
                           )
                         }
-                        className="text-[10px] font-semibold text-white/30 transition hover:text-[#ff78b9]"
+                        className="text-[10px] font-semibold text-white/30 transition hover:text-ui-accent"
                       >
                         Editar
                       </button>
@@ -2117,7 +2117,7 @@ export default function PerfilPage() {
                     }
                     maxLength={2000}
                     rows={3}
-                    className="w-full resize-none rounded-xl border border-white/10 bg-[#100b12] px-3 py-2 text-xs leading-6 text-white outline-none focus:border-[#ff78b9]/50"
+                    className="w-full resize-none rounded-xl border border-white/10 bg-[#100b12] px-3 py-2 text-xs leading-6 text-white outline-none focus:border-ui-accent/50"
                   />
 
                   <div className="mt-2 flex gap-2">
@@ -2139,7 +2139,7 @@ export default function PerfilPage() {
                       disabled={
                         savingComment
                       }
-                      className="rounded-full bg-[#ff78b9] px-3 py-1.5 text-[10px] font-bold text-[#180d15] disabled:opacity-40"
+                      className="rounded-full bg-ui-action px-3 py-1.5 text-[10px] font-bold text-ui-on-action disabled:opacity-40"
                     >
                       {savingComment
                         ? 'Salvando...'
@@ -2172,7 +2172,7 @@ export default function PerfilPage() {
                         : comment.id
                     )
                   }
-                  className="text-[10px] font-semibold text-white/30 transition hover:text-[#ff78b9]"
+                  className="text-[10px] font-semibold text-white/30 transition hover:text-ui-accent"
                 >
                   Responder
                 </button>
@@ -2201,7 +2201,7 @@ export default function PerfilPage() {
                   }
                   maxLength={2000}
                   placeholder={`Responder ${authorName}...`}
-                  className="min-w-0 flex-1 rounded-full border border-white/10 bg-[#191219] px-4 py-2 text-xs text-white outline-none placeholder:text-white/20 focus:border-[#ff78b9]/50"
+                  className="min-w-0 flex-1 rounded-full border border-white/10 bg-[#191219] px-4 py-2 text-xs text-white outline-none placeholder:text-white/20 focus:border-ui-accent/50"
                   onKeyDown={(event) => {
                     if (
                       event.key ===
@@ -2231,7 +2231,7 @@ export default function PerfilPage() {
                       ] || ''
                     ).trim()
                   }
-                  className="rounded-full bg-[#ff78b9] px-4 py-2 text-[10px] font-bold text-[#180d15] disabled:opacity-30"
+                  className="rounded-full bg-ui-action px-4 py-2 text-[10px] font-bold text-ui-on-action disabled:opacity-30"
                 >
                   Enviar
                 </button>
@@ -2369,7 +2369,7 @@ export default function PerfilPage() {
                     disabled={
                       uploadingAvatar
                     }
-                    className="group relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-4 border-[#191219] bg-[#ff78b9] text-3xl font-black text-[#180d15] sm:h-28 sm:w-28 sm:text-4xl"
+                    className="group relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-4 border-[#191219] bg-ui-action text-3xl font-black text-ui-on-action sm:h-28 sm:w-28 sm:text-4xl"
                   >
                     {user.avatar_url ? (
                       <img
@@ -2421,7 +2421,7 @@ export default function PerfilPage() {
                   {displayName}<AccountBadge account={user} size="normal" />
                 </h1>
                 {!!user.staff_badges?.length && (
-                  <span title="Integrante oficial da equipe" aria-label="Integrante oficial da equipe" className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#ff78b9] text-xs font-black text-[#190d16]">✦</span>
+                  <span title="Integrante oficial da equipe" aria-label="Integrante oficial da equipe" className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-ui-action text-xs font-black text-ui-on-action">✦</span>
                 )}
 
                 <p
@@ -2431,7 +2431,7 @@ export default function PerfilPage() {
                   @{user.username}
                 </p>
                 {user.staff_badges?.map((badge, index) => (
-                  <p key={`${badge.title}-${index}`} className="mt-1 text-xs font-medium text-[#ff9aca]">
+                  <p key={`${badge.title}-${index}`} className="mt-1 text-xs font-medium text-ui-accent">
                     <span className="font-bold">{badge.title}</span>
                     <span className="text-white/45"> · {badge.description}</span>
                   </p>
@@ -2501,7 +2501,7 @@ export default function PerfilPage() {
                   }
                   className={`profile-themed-text relative min-w-0 py-4 text-[9px] font-black uppercase tracking-[0.04em] transition sm:text-xs sm:tracking-[0.06em] ${
                     activeTab === tab
-                      ? 'text-[#ff78b9]'
+                      ? 'text-ui-accent'
                       : 'text-white/35 hover:text-white/70'
                   }`}
                 >
@@ -2720,9 +2720,9 @@ export default function PerfilPage() {
                         </p>
                       </div>
 
-                      <div className="rounded-3xl border border-[#ff78b9]/25 bg-gradient-to-br from-[#291522] to-[#100b12] p-4 sm:p-5">
-                        <div className="mb-4"><p className="text-xs font-bold uppercase tracking-widest text-[#ff9bca]">Converse com seus leitores</p><h3 className="mt-2 text-xl font-bold">Escreva um novo aviso</h3><p className="mt-2 text-sm leading-6 text-white/60">Uma atualização, uma pausa ou uma ideia: esse espaço é seu.</p></div>
-                        <div className="mb-4 flex flex-wrap gap-2">{[['Novo capítulo', 'Novo capítulo disponível!\n\n'], ['Aviso de pausa', 'Uma pausa na escrita\n\n']].map(([label, text]) => <button key={label} type="button" onClick={() => setNewPost(current => (current + (current ? '\n\n' : '') + text).slice(0, 5000))} className="min-h-11 rounded-full border border-[#ff78b9]/25 px-4 text-sm text-[#ffb9da] hover:bg-[#ff78b9]/10">{label}</button>)}</div>
+                      <div className="rounded-3xl border border-ui-accent/25 bg-gradient-to-br from-[#291522] to-[#100b12] p-4 sm:p-5">
+                        <div className="mb-4"><p className="text-xs font-bold uppercase tracking-widest text-ui-accent">Converse com seus leitores</p><h3 className="mt-2 text-xl font-bold">Escreva um novo aviso</h3><p className="mt-2 text-sm leading-6 text-white/60">Uma atualização, uma pausa ou uma ideia: esse espaço é seu.</p></div>
+                        <div className="mb-4 flex flex-wrap gap-2">{[['Novo capítulo', 'Novo capítulo disponível!\n\n'], ['Aviso de pausa', 'Uma pausa na escrita\n\n']].map(([label, text]) => <button key={label} type="button" onClick={() => setNewPost(current => (current + (current ? '\n\n' : '') + text).slice(0, 5000))} className="min-h-11 rounded-full border border-ui-accent/25 px-4 text-sm text-ui-accent hover:bg-ui-accent/10">{label}</button>)}</div>
                         <textarea
                           value={newPost}
                           onChange={(event) =>

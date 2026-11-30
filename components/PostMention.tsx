@@ -4,7 +4,7 @@ import { mentionPattern } from '@/lib/social/mentions';
 const mentionTokens = new RegExp(`(https?://[^\\s<>]+|${mentionPattern.source})`, 'gu');
 
 export function PostMention({ token }: { token: string }) {
-  return <Link href={'/perfil/' + token.slice(1).toLowerCase()} prefetch={false} className="font-semibold text-pink-200 hover:underline">{token}</Link>;
+  return <Link href={'/perfil/' + token.slice(1).toLowerCase()} prefetch={false} className="font-semibold text-ui-accent hover:underline">{token}</Link>;
 }
 
 export function PostMentions({ text }: { text: string }) {

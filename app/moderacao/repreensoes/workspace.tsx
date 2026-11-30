@@ -61,7 +61,7 @@ function CaseCard({ item, maxLevel, canReview, busy, onDecision }: {
   return <details className="nook-card">
     <summary className="cursor-pointer">
       <span className="font-bold">@{item.username} · {item.level ? reprimandLevels[item.level] : reprimandRules[item.rule]}</span>
-      <span className="mt-1 block text-xs text-pink-200/70">{displayStatus} · {moderationDate(item.created_at)}</span>
+      <span className="mt-1 block text-xs text-ui-accent/70">{displayStatus} · {moderationDate(item.created_at)}</span>
     </summary>
     <div className="mt-4 space-y-3 text-sm">
       {item.level && <p>{reprimandRules[item.rule]}</p>}
@@ -75,10 +75,10 @@ function CaseCard({ item, maxLevel, canReview, busy, onDecision }: {
           <a className="discovery-secondary" href={endpoint+'/evidence/'+item.id+'/'+file} target="_blank" rel="noopener noreferrer">Imagem {index+1}</a>
         </li>)}
       </ul>}
-      {item.appeal_status && <section className="rounded-xl border border-pink-200/20 p-3">
+      {item.appeal_status && <section className="rounded-xl border border-ui-accent/20 p-3">
         <h3 className="font-semibold">Recurso {item.appeal_status === 'pending' ? 'em análise' : 'analisado'}</h3>
         <p className="mt-2 whitespace-pre-wrap break-words">{item.appeal_reason}</p>
-        {item.decision_reason && <p className="mt-2 whitespace-pre-wrap break-words text-pink-200">{item.decision_reason}</p>}
+        {item.decision_reason && <p className="mt-2 whitespace-pre-wrap break-words text-ui-accent">{item.decision_reason}</p>}
       </section>}
       {unresolved && <form className="space-y-3 border-t border-white/10 pt-4" onSubmit={event => {
         event.preventDefault();
@@ -196,9 +196,9 @@ export default function ReprimandWorkspace({ maxLevel }: { maxLevel: number }) {
   return <>
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Filtrar ocorrências">
       {(Object.entries(views) as [keyof typeof views, string][]).map(([value, label]) => <button type="button" key={value}
-        className={`nook-card text-left ${filter === value ? 'ring-1 ring-pink-200/70' : 'hover:border-pink-200/40'}`}
+        className={`nook-card text-left ${filter === value ? 'ring-1 ring-ui-accent/70' : 'hover:border-ui-accent/40'}`}
         aria-pressed={filter === value} onClick={() => { setLoading(true); setError(''); setFilter(filter === value ? 'all' : value); setPage(1); }}>
-        <strong className="block text-xl text-pink-200">{data?.state[value] ?? '—'}</strong>
+        <strong className="block text-xl text-ui-accent">{data?.state[value] ?? '—'}</strong>
         <span className="text-sm text-white/75">{label}</span>
       </button>)}
     </div>
@@ -218,7 +218,7 @@ export default function ReprimandWorkspace({ maxLevel }: { maxLevel: number }) {
               {Object.entries(reprimandRules).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
-          <Link href="/politicas" target="_blank" className="inline-block text-sm text-pink-200 underline">Consultar políticas</Link>
+          <Link href="/politicas" target="_blank" className="inline-block text-sm text-ui-accent underline">Consultar políticas</Link>
           <label className="nook-field">Justificativa
             <textarea name="reason" className="nook-input" rows={4} minLength={10} maxLength={2000} required />
             <span className="nook-muted text-xs">A pessoa recebe esta justificativa se uma medida for aplicada.</span>

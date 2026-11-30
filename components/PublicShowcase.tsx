@@ -102,13 +102,13 @@ export default function PublicShowcase() {
       </section>
       {shelf && shelf.authors.length > 0 && (
         <section aria-labelledby="public-authors-title" className="editorial-discovery-section pb-10">
-          <h2 id="public-authors-title" className="flex items-center gap-2 text-2xl font-bold"><Feather size={22} className="text-[#ffacd3]" aria-hidden="true" /> Autores do mês</h2>
+          <h2 id="public-authors-title" className="flex items-center gap-2 text-2xl font-bold"><Feather size={22} className="text-ui-accent" aria-hidden="true" /> Autores do mês</h2>
           <p className="mb-4 mt-1 text-sm text-white/65">Quem mais publicou capítulos de histórias públicas neste mês.</p>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {shelf.authors.map(author => (
               <li key={author.username}>
-                <Link href={`/perfil/${encodeURIComponent(author.username)}`} className="flex min-w-0 items-center gap-3 rounded-2xl border border-white/10 bg-[#1e151f] px-4 py-3 transition-colors hover:border-pink-300/45 focus-visible:outline-2 focus-visible:outline-pink-300">
-                  <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-[#42283c] text-pink-200">
+                <Link href={`/perfil/${encodeURIComponent(author.username)}`} className="flex min-w-0 items-center gap-3 rounded-2xl border border-white/10 bg-[#1e151f] px-4 py-3 transition-colors hover:border-ui-accent/45 focus-visible:outline-2 focus-visible:outline-ui-accent">
+                  <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-[#42283c] text-ui-accent">
                     {author.avatar_url ? <img src={contentMediaUrl(author.avatar_url)} loading="lazy" width={44} height={44} alt="" className="size-full object-cover" /> : <UserRound size={20} aria-hidden="true" />}
                   </span>
                   <span className="min-w-0">

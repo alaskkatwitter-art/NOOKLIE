@@ -34,11 +34,11 @@ export default function UsernameChange({ username, onChange }: { username: strin
 
   return (
     <>
-      <button type="button" className="mt-3 min-h-10 font-semibold text-pink-200 hover:underline"
+      <button type="button" className="mt-3 min-h-10 font-semibold text-ui-accent hover:underline"
         onClick={() => { setName(username); setNotice(''); dialog.current?.showModal(); }}>
         Alterar username
       </button>
-      {notice && <p role="status" className="text-sm text-pink-200">{notice}</p>}
+      {notice && <p role="status" className="text-sm text-ui-accent">{notice}</p>}
       <dialog ref={dialog} className="nook-dialog" aria-labelledby="username-change-title"
         onCancel={event => { if (busy) event.preventDefault(); }}
         onClose={() => { setPassword(''); setError(''); }}>

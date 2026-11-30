@@ -136,7 +136,7 @@ export default function LerDepoisPage() {
             href="/feed"
             className="flex items-center gap-3 text-white transition hover:opacity-80"
           >
-            <span className="text-[#ff78b9]">
+            <span className="text-ui-accent">
               <CloudIcon />
             </span>
 
@@ -150,14 +150,14 @@ export default function LerDepoisPage() {
       </header>
 
       <div className="relative mx-auto max-w-7xl px-5 py-10 md:py-14">
-        <div className="pointer-events-none absolute -left-40 top-0 h-[32rem] w-[32rem] rounded-full bg-[#ff4fa3]/10 blur-3xl" />
+        <div className="pointer-events-none absolute -left-40 top-0 h-[32rem] w-[32rem] rounded-full bg-ui-accent/10 blur-3xl" />
 
-        <div className="pointer-events-none absolute -right-40 top-32 h-[30rem] w-[30rem] rounded-full bg-[#ff78b9]/8 blur-3xl" />
+        <div className="pointer-events-none absolute -right-40 top-32 h-[30rem] w-[30rem] rounded-full bg-ui-accent/8 blur-3xl" />
 
         <section className="relative">
           <div className="mb-10">
             <div className="mb-4 flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#ff78b9]/10 text-[#ff78b9]">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-ui-accent/10 text-ui-accent">
                 <BookmarkIcon filled />
               </div>
 
@@ -184,7 +184,7 @@ export default function LerDepoisPage() {
             </div>
           ) : items.length === 0 ? (
             <div className="flex min-h-[430px] flex-col items-center justify-center rounded-[2rem] border border-white/8 bg-white/[0.025] px-6 text-center">
-              <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-[2rem] bg-[#ff78b9]/8 text-[#ff78b9]">
+              <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-[2rem] bg-ui-accent/8 text-ui-accent">
                 <BookIcon />
               </div>
 
@@ -199,7 +199,7 @@ export default function LerDepoisPage() {
 
               <Link
                 href="/explorar"
-                className="mt-7 rounded-full bg-gradient-to-r from-[#ff68ae] to-[#ff91c4] px-6 py-3 text-sm font-bold text-[#160b11] transition hover:scale-[1.02]"
+                className="mt-7 rounded-full bg-gradient-to-r from-ui-action to-ui-action-end px-6 py-3 text-sm font-bold text-ui-on-action transition hover:scale-[1.02]"
               >
                 Explorar histórias
               </Link>
@@ -217,7 +217,7 @@ export default function LerDepoisPage() {
                   <Link
                     key={item.id}
                     href={destination}
-                    className="group overflow-hidden rounded-3xl border border-white/8 bg-white/[0.035] transition hover:-translate-y-1 hover:border-[#ff78b9]/30 hover:bg-white/[0.05]"
+                    className="group overflow-hidden rounded-3xl border border-white/8 bg-white/[0.035] transition hover:-translate-y-1 hover:border-ui-accent/30 hover:bg-white/[0.05]"
                   >
                     <div className="relative h-48 overflow-hidden bg-[#171018]">
                       {item.cover ? (
@@ -227,13 +227,13 @@ export default function LerDepoisPage() {
                           className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                         />
                       ) : (
-                        <div className="flex h-full items-center justify-center text-[#ff78b9]/40">
+                        <div className="flex h-full items-center justify-center text-ui-accent/40">
                           <BookIcon />
                         </div>
                       )}
 
                       {item.cover && <ChristmasStoryBadge storyId={item.storyId} />}
-                      <div className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-[#ff91c4] backdrop-blur-sm">
+                      <div className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-ui-accent backdrop-blur-sm">
                         <BookmarkIcon filled />
                       </div>
                     </div>
@@ -243,7 +243,7 @@ export default function LerDepoisPage() {
                         {item.title}
                       </h2>
 
-                      <p className="mt-1 text-sm text-[#ff91c4]">
+                      <p className="mt-1 text-sm text-ui-accent">
                         por {item.author}
                       </p>
 
@@ -258,7 +258,7 @@ export default function LerDepoisPage() {
                           Salvo para depois
                         </span>
 
-                        <span className="text-xs font-bold text-[#ff91c4] transition group-hover:translate-x-1">
+                        <span className="text-xs font-bold text-ui-accent transition group-hover:translate-x-1">
                           Abrir →
                         </span>
                       </div>

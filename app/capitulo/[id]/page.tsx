@@ -883,7 +883,7 @@ export default function CapituloPage() {
     return (
       <main className="min-h-screen bg-[#0d0d0d] text-white flex items-center justify-center">
         <div className="text-center">
-          <p className="text-[#ff4f9a]">
+          <p className="text-ui-accent">
             Carregando capítulo...
           </p>
 
@@ -1076,12 +1076,12 @@ export default function CapituloPage() {
               px-4
               py-2
               rounded-xl
-              bg-gradient-to-r from-[#ff78b9] to-[#e7a2ed]
-              text-[#25121e]
+              bg-gradient-to-r from-ui-action to-ui-action-end
+              text-ui-on-action
               shadow-[0_6px_24px_#ff78b930]
               text-sm
               font-semibold
-              hover:border-[#ff4f9a]/50
+              hover:border-ui-accent/50
               transition
             "
           >
@@ -1092,8 +1092,8 @@ export default function CapituloPage() {
         {/* CABEÇALHO */}
 
         {chapter.banner_url&&<ChapterBanner value={chapter.banner_url} className="mb-8 max-h-96 w-full rounded-3xl"/>}
-        <header className="chapter-heading mb-10 border-b border-[#ff9bca]/15 pb-8 text-center">
-          <p className="text-sm text-[#ff4f9a] mb-2">
+        <header className="chapter-heading mb-10 border-b border-ui-accent/15 pb-8 text-center">
+          <p className="text-sm text-ui-accent mb-2">
             {chapter.entry_kind && chapter.entry_kind !== 'chapter' ? chapterKinds[chapter.entry_kind] : `Capítulo ${chapter.chapter_number}`}
           </p>
 
@@ -1201,7 +1201,7 @@ export default function CapituloPage() {
                   <p
                     className="
                       text-xs
-                      text-[#ff4f9a]
+                      text-ui-accent
                       uppercase
                       tracking-wider
                       mb-2
@@ -1268,7 +1268,7 @@ export default function CapituloPage() {
                   text-white
                   placeholder:text-gray-600
                   outline-none
-                  focus:border-[#ff4f9a]/60
+                  focus:border-ui-accent/60
                 "
               />
 
@@ -1292,7 +1292,7 @@ export default function CapituloPage() {
                     border-white/10
                     text-sm
                     text-gray-300
-                    hover:border-[#ff4f9a]/50
+                    hover:border-ui-accent/50
                     transition
                   "
                 >
@@ -1354,8 +1354,8 @@ export default function CapituloPage() {
                           px-3
                           py-2
                           rounded-xl
-                          bg-[#ff4f9a]
-                          text-black
+                          bg-ui-action
+                          text-ui-on-action
                           text-xs
                           font-semibold
                           disabled:opacity-50
@@ -1417,8 +1417,8 @@ export default function CapituloPage() {
                                 ${
                                   selectedSticker?.id ===
                                   sticker.id
-                                    ? 'border-[#ff4f9a] ring-2 ring-[#ff4f9a]/30'
-                                    : 'border-white/10 hover:border-[#ff4f9a]/50'
+                                    ? 'border-ui-accent ring-2 ring-ui-accent/30'
+                                    : 'border-white/10 hover:border-ui-accent/50'
                                 }
                               `}
                             >
@@ -1548,8 +1548,8 @@ export default function CapituloPage() {
                     px-5
                     py-2
                     rounded-xl
-                    bg-[#ff4f9a]
-                    text-black
+                    bg-ui-action
+                    text-ui-on-action
                     text-sm
                     font-semibold
                     disabled:opacity-50
@@ -1693,11 +1693,11 @@ export default function CapituloPage() {
                               w-8
                               h-8
                               rounded-full
-                              bg-[#ff4f9a]/20
+                              bg-ui-accent/20
                               flex
                               items-center
                               justify-center
-                              text-[#ff4f9a]
+                              text-ui-accent
                               text-xs
                               font-bold
                             "
@@ -1737,8 +1737,8 @@ export default function CapituloPage() {
                         </div>
                       </div>
 
-                      {comment.parent_comment_id && <p className="mb-2 text-xs text-pink-200">Em resposta a @{comments.find(parent => parent.id === comment.parent_comment_id)?.profiles?.username || 'um comentário'}</p>}
-                    <button type="button" className="mb-3 text-sm font-semibold text-pink-300" onClick={() => { openGeneralComment(); setReplyingToComment(comment); setShowCommentBox(true); window.setTimeout(() => document.querySelector<HTMLTextAreaElement>('[data-comment-composer]')?.focus(), 0); }}>Responder</button>
+                      {comment.parent_comment_id && <p className="mb-2 text-xs text-ui-accent">Em resposta a @{comments.find(parent => parent.id === comment.parent_comment_id)?.profiles?.username || 'um comentário'}</p>}
+                    <button type="button" className="mb-3 text-sm font-semibold text-ui-accent" onClick={() => { openGeneralComment(); setReplyingToComment(comment); setShowCommentBox(true); window.setTimeout(() => document.querySelector<HTMLTextAreaElement>('[data-comment-composer]')?.focus(), 0); }}>Responder</button>
                     {comment.body.trim() && (
                         <p className="text-gray-300 leading-7">
                           {comment.body}
@@ -1830,7 +1830,7 @@ export default function CapituloPage() {
                       <div
                         className="
                           border-l-2
-                          border-[#ff4f9a]
+                          border-ui-accent
                           pl-4
                           mb-4
                         "
@@ -1878,11 +1878,11 @@ export default function CapituloPage() {
                             w-8
                             h-8
                             rounded-full
-                            bg-[#ff4f9a]/20
+                            bg-ui-accent/20
                             flex
                             items-center
                             justify-center
-                            text-[#ff4f9a]
+                            text-ui-accent
                             text-xs
                             font-bold
                           "
@@ -1921,8 +1921,8 @@ export default function CapituloPage() {
                       </div>
                     </div>
 
-                    {comment.parent_comment_id && <p className="mb-2 text-xs text-pink-200">Em resposta a @{comments.find(parent => parent.id === comment.parent_comment_id)?.profiles?.username || 'um comentário'}</p>}
-                    <button type="button" className="mb-3 text-sm font-semibold text-pink-300" onClick={() => { openGeneralComment(); setReplyingToComment(comment); setShowCommentBox(true); window.setTimeout(() => document.querySelector<HTMLTextAreaElement>('[data-comment-composer]')?.focus(), 0); }}>Responder</button>
+                    {comment.parent_comment_id && <p className="mb-2 text-xs text-ui-accent">Em resposta a @{comments.find(parent => parent.id === comment.parent_comment_id)?.profiles?.username || 'um comentário'}</p>}
+                    <button type="button" className="mb-3 text-sm font-semibold text-ui-accent" onClick={() => { openGeneralComment(); setReplyingToComment(comment); setShowCommentBox(true); window.setTimeout(() => document.querySelector<HTMLTextAreaElement>('[data-comment-composer]')?.focus(), 0); }}>Responder</button>
                     {comment.body.trim() && (
                       <p className="text-gray-300 leading-7">
                         {comment.body}
@@ -1988,7 +1988,7 @@ export default function CapituloPage() {
                 bg-white/5
                 border
                 border-white/10
-                hover:border-[#ff4f9a]/50
+                hover:border-ui-accent/50
                 transition
               "
             >
@@ -2025,7 +2025,7 @@ export default function CapituloPage() {
                 bg-white/5
                 border
                 border-white/10
-                hover:border-[#ff4f9a]/50
+                hover:border-ui-accent/50
                 transition
               "
             >
@@ -2095,7 +2095,7 @@ export default function CapituloPage() {
               "
             >
               <div>
-                <p className="text-xs text-[#ff4f9a] uppercase tracking-wider">
+                <p className="text-xs text-ui-accent uppercase tracking-wider">
                   História
                 </p>
 
@@ -2161,8 +2161,8 @@ export default function CapituloPage() {
                             transition
                             ${
                               isCurrent
-                                ? 'bg-[#ff4f9a]/10 border-[#ff4f9a]/50'
-                                : 'bg-white/5 border-white/10 hover:border-[#ff4f9a]/40'
+                                ? 'bg-ui-accent/10 border-ui-accent/50'
+                                : 'bg-white/5 border-white/10 hover:border-ui-accent/40'
                             }
                           `}
                         >
@@ -2179,7 +2179,7 @@ export default function CapituloPage() {
                                 font-semibold
                                 ${
                                   isCurrent
-                                    ? 'text-[#ff4f9a]'
+                                    ? 'text-ui-accent'
                                     : 'text-gray-500'
                                 }
                               `}
@@ -2196,7 +2196,7 @@ export default function CapituloPage() {
                                   truncate
                                   ${
                                     isCurrent
-                                      ? 'text-[#ff4f9a]'
+                                      ? 'text-ui-accent'
                                       : 'text-white'
                                   }
                                 `}

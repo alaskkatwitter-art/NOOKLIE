@@ -78,12 +78,12 @@ const sections = [
 export default function WelcomeNewsPage() {
   return (
     <main className="mx-auto max-w-4xl px-5 pb-16 pt-8 text-white sm:pt-12">
-      <Link href="/noticias" className="text-sm font-semibold text-[#ff9bca] hover:underline">
+      <Link href="/noticias" className="text-sm font-semibold text-ui-accent hover:underline">
         ← Voltar ao Jornal Nooklie
       </Link>
       <article className="mt-6">
-        <header className="rounded-3xl border border-[#ff78b9]/25 bg-[#291522] p-6 sm:p-10">
-          <p className="text-xs font-bold uppercase tracking-widest text-[#ff9bca]">Jornal Nooklie · Edição 01</p>
+        <header className="rounded-3xl border border-ui-accent/25 bg-[#291522] p-6 sm:p-10">
+          <p className="text-xs font-bold uppercase tracking-widest text-ui-accent">Jornal Nooklie · Edição 01</p>
           <h1 className="mt-4 text-4xl font-black sm:text-5xl">{title}</h1>
           <p className="mt-4 max-w-2xl text-lg leading-7 text-white/80">{description}</p>
         </header>
@@ -97,7 +97,7 @@ export default function WelcomeNewsPage() {
           <h2 className="mb-3 font-bold">Nesta edição</h2>
           <ul className="grid gap-2 text-sm sm:grid-cols-2">
             {sections.map(({ id, title }) => (
-              <li key={id}><a className="text-[#ff9bca] hover:underline" href={`#${id}`}>{title}</a></li>
+              <li key={id}><a className="text-ui-accent hover:underline" href={`#${id}`}>{title}</a></li>
             ))}
           </ul>
         </nav>
@@ -120,13 +120,13 @@ export default function WelcomeNewsPage() {
               </a>
               <figcaption className="mt-2 text-sm text-white/65">{caption} Toque na imagem para ampliar.</figcaption>
             </figure>
-            <Link href={href} className="font-semibold text-[#ff9bca] hover:underline">{label} →</Link>
+            <Link href={href} className="font-semibold text-ui-accent hover:underline">{label} →</Link>
           </section>
         ))}
 
-        <footer className="mt-12 rounded-2xl border border-[#ff78b9]/25 bg-[#291522] p-6 leading-7">
+        <footer className="mt-12 rounded-2xl border border-ui-accent/25 bg-[#291522] p-6 leading-7">
           <p>Se você chegou para ler, esperamos que encontre uma história que dê vontade de virar a página. Se chegou para escrever, que bom ter sua voz aqui. Boas leituras e boa escrita!</p>
-          <p className="mt-3 font-bold text-[#ff9bca]">Equipe Nooklie</p>
+          <p className="mt-3 font-bold text-ui-accent">Equipe Nooklie</p>
         </footer>
         <ShareNews slug="boas-vindas"/><NewsComments article="boas-vindas" />
       </article>

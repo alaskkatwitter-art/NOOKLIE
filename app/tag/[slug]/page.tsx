@@ -104,7 +104,7 @@ export default function TagPage() {
             <button
               type="button"
               onClick={() => router.push('/')}
-              className="text-xl font-semibold hover:text-pink-300 transition"
+              className="text-xl font-semibold hover:text-ui-accent transition"
             >
               Nooklie
             </button>
@@ -135,7 +135,7 @@ export default function TagPage() {
           <button
             type="button"
             onClick={() => router.push('/')}
-            className="text-xl font-semibold tracking-tight hover:text-pink-300 transition"
+            className="text-xl font-semibold tracking-tight hover:text-ui-accent transition"
           >
             Nooklie
           </button>
@@ -179,7 +179,7 @@ export default function TagPage() {
                 onClick={() =>
                   router.push(`/historia/${story.id}`)
                 }
-                className="group text-left overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02] hover:bg-white/[0.04] hover:border-pink-400/20 transition"
+                className="group text-left overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02] hover:bg-white/[0.04] hover:border-ui-accent/20 transition"
               >
                 <div className="flex min-h-[190px]">
                   {/* CAPA */}
@@ -208,7 +208,7 @@ export default function TagPage() {
                       )}
 
                       {story.rating && (
-                        <span className="rounded-full border border-pink-400/20 bg-pink-500/10 px-2.5 py-1 text-[11px] text-pink-300">
+                        <span className="rounded-full border border-ui-accent/20 bg-ui-accent/10 px-2.5 py-1 text-[11px] text-ui-accent">
                           {story.rating === 'Livre'
                             ? 'Livre'
                             : `+${story.rating}`}
@@ -216,7 +216,7 @@ export default function TagPage() {
                       )}
                     </div>
 
-                    <h2 className="line-clamp-2 text-lg font-semibold text-gray-100 group-hover:text-pink-200 transition">
+                    <h2 className="line-clamp-2 text-lg font-semibold text-gray-100 group-hover:text-ui-accent transition">
                       {story.title}
                     </h2>
 
@@ -236,7 +236,7 @@ export default function TagPage() {
                       </p>
                     )}
 
-                    <div className="mt-4 text-xs text-pink-300 opacity-0 group-hover:opacity-100 transition">
+                    <div className="mt-4 text-xs text-ui-accent opacity-0 group-hover:opacity-100 transition">
                       Ver história →
                     </div>
                   </div>

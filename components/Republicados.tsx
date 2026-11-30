@@ -90,7 +90,7 @@ export default function Republicados({
     <section className="mx-auto max-w-2xl space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-xl font-bold">
-          <NooklieCloud className="text-[#ff9bca]" />
+          <NooklieCloud className="text-ui-accent" />
           Republicados
         </h2>
         {own && (
@@ -122,7 +122,7 @@ export default function Republicados({
             key={p.repost.id}
             className="rounded-3xl border border-white/10 bg-white/[.025] p-5"
           >
-            <p className="mb-4 flex items-center gap-2 text-xs text-[#ffb9da]">
+            <p className="mb-4 flex items-center gap-2 text-xs text-ui-accent">
               <NooklieCloud size={16} />
               Nooklado em{" "}
               {new Date(p.repost.created_at).toLocaleDateString("pt-BR")}
@@ -130,9 +130,9 @@ export default function Republicados({
             <RepostAttribution author={p.repost.author} comment={p.repost.comment}/>
             <Link
               href={"/feed?post=" + p.id}
-              className="block rounded-2xl border border-white/10 p-4 hover:border-[#ff9bca]/40"
+              className="block rounded-2xl border border-white/10 p-4 hover:border-ui-accent/40"
             >
-              <strong className="text-sm text-[#ffb9da]">
+              <strong className="text-sm text-ui-accent">
                 {p.author.display_name || p.author.username}<AccountBadge account={p.author} />{" "}
                 <span className="font-normal text-white/40">
                   @{p.author.username}
@@ -140,7 +140,7 @@ export default function Republicados({
               </strong>
               <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-white/80">
                 {p.body}
-                {isNewsArticle(p.news_slug)&&<span className="mt-3 block rounded-xl border border-pink-300/20 p-3"><span className="block text-xs text-pink-200">Jornal Nooklie</span>{newsArticles[p.news_slug].title}</span>}
+                {isNewsArticle(p.news_slug)&&<span className="mt-3 block rounded-xl border border-ui-accent/20 p-3"><span className="block text-xs text-ui-accent">Jornal Nooklie</span>{newsArticles[p.news_slug].title}</span>}
               </p>
               {(p.media?.length
                 ? p.media

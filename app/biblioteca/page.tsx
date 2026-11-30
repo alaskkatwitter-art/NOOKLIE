@@ -495,11 +495,11 @@ export default function BibliotecaPage() {
       {/* BACKGROUND */}
 
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -left-40 top-[-180px] h-[500px] w-[500px] rounded-full bg-[#ff4d9d]/[0.08] blur-[130px]" />
+        <div className="absolute -left-40 top-[-180px] h-[500px] w-[500px] rounded-full bg-ui-accent/[0.08] blur-[130px]" />
 
-        <div className="absolute right-[-180px] top-[25%] h-[500px] w-[500px] rounded-full bg-[#c63dff]/[0.045] blur-[140px]" />
+        <div className="absolute right-[-180px] top-[25%] h-[500px] w-[500px] rounded-full bg-ui-accent/[0.045] blur-[140px]" />
 
-        <div className="absolute bottom-[-200px] left-[35%] h-[450px] w-[450px] rounded-full bg-[#ff78b9]/[0.035] blur-[130px]" />
+        <div className="absolute bottom-[-200px] left-[35%] h-[450px] w-[450px] rounded-full bg-ui-accent/[0.035] blur-[130px]" />
       </div>
 
       <div className="relative mx-auto min-h-screen w-full max-w-[1180px] px-4 pb-20 pt-5 sm:px-6 lg:px-8 lg:pt-8">
@@ -511,7 +511,7 @@ export default function BibliotecaPage() {
 
 
 
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#ff78b9]/15 bg-[#ff78b9]/[0.06] text-[#ff78b9]">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-ui-accent/15 bg-ui-accent/[0.06] text-ui-accent">
               <CloudIcon />
             </div>
 
@@ -536,7 +536,7 @@ export default function BibliotecaPage() {
               loading ||
               refreshing
             }
-            className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.035] text-white/45 transition hover:border-[#ff78b9]/30 hover:bg-[#ff78b9]/[0.06] hover:text-[#ff78b9] disabled:opacity-40"
+            className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.035] text-white/45 transition hover:border-ui-accent/30 hover:bg-ui-accent/[0.06] hover:text-ui-accent disabled:opacity-40"
             aria-label="Atualizar biblioteca"
           >
             <span
@@ -644,7 +644,7 @@ export default function BibliotecaPage() {
 
             <div className="max-w-md px-6 text-center">
 
-              <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-[#ff78b9]/15 bg-[#ff78b9]/[0.05] text-[#ff78b9]/50">
+              <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-ui-accent/15 bg-ui-accent/[0.05] text-ui-accent/50">
                 <BookIcon />
               </div>
 
@@ -660,7 +660,7 @@ export default function BibliotecaPage() {
 
               <Link
                 href="/explorar"
-                className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#ff78b9] px-5 py-3 text-xs font-black text-[#190d16] transition hover:brightness-110"
+                className="mt-6 inline-flex items-center gap-2 rounded-full bg-ui-action px-5 py-3 text-xs font-black text-ui-on-action transition hover:brightness-110"
               >
                 Explorar histórias
                 <ChevronRightIcon />
@@ -699,7 +699,7 @@ export default function BibliotecaPage() {
                     <div className={onShelf ? 'library-shelf-cover relative' : 'library-grid-cover relative'}>
                       {item.story_cover_url
                         ? <img src={contentMediaUrl(item.story_cover_url, 'cover')} alt="" loading="lazy" decoding="async" />
-                        : <span className="grid h-full place-items-center text-pink-300" aria-hidden="true"><BookIcon /></span>}
+                        : <span className="grid h-full place-items-center text-ui-accent" aria-hidden="true"><BookIcon /></span>}
                       {item.story_cover_url && <ChristmasStoryBadge storyId={item.story_id} />}
                     </div>
                     <span className={onShelf ? 'library-shelf-title' : 'library-grid-title'}>{item.story_title}</span>

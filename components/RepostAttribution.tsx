@@ -23,7 +23,7 @@ export default function RepostAttribution({
     <div className="flex gap-3 py-3">
       <Link prefetch={false}
         href={'/perfil/' + encodeURIComponent(author.username)}
-        className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-pink-300/15 text-pink-200"
+        className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ui-accent/15 text-ui-accent"
       >
         {author.avatar_animation ? (
           <AnimatedProfileImage poster={author.avatar_url} animation={author.avatar_animation}
@@ -52,7 +52,7 @@ export default function RepostAttribution({
           </span>
         </Link>
         {author.pronouns && <p className="break-words text-xs text-white/65">{author.pronouns}</p>}
-        <p className="text-xs text-pink-200">
+        <p className="text-xs text-ui-accent">
           Nooklou {comment ? 'com comentário' : 'esta publicação'}
         </p>
         {comment && (

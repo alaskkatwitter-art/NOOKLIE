@@ -77,8 +77,8 @@ export default function FeedVideo({ id, standalone = false }: { id: string; stan
           </details>
         )}
       </div>
-      {standalone && <button type="button" onClick={copyLink} className="mt-2 inline-flex min-h-11 items-center gap-2 px-2 text-sm text-pink-200"><Link2 size={16} aria-hidden="true" /> Copiar link</button>}
-      <span role="status" className={notice ? 'block text-xs text-pink-200' : 'sr-only'}>{notice}</span>
+      {standalone && <button type="button" onClick={copyLink} className="mt-2 inline-flex min-h-11 items-center gap-2 px-2 text-sm text-ui-accent"><Link2 size={16} aria-hidden="true" /> Copiar link</button>}
+      <span role="status" className={notice ? 'block text-xs text-ui-accent' : 'sr-only'}>{notice}</span>
     </div>
   );
 }

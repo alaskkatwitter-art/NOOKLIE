@@ -52,7 +52,7 @@ export default async function Home() {
         <section aria-labelledby="public-fandoms-title" className="editorial-discovery-section pb-12">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h2 id="public-fandoms-title" className="text-2xl font-bold">Fandoms</h2>
-            <Link href="/fandoms" className="text-sm font-semibold text-[#ffacd3] hover:underline">Ver universos</Link>
+            <Link href="/fandoms" className="text-sm font-semibold text-ui-accent hover:underline">Ver universos</Link>
           </div>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {fandoms.map((title, index) => <DiscoveryCategory key={title} title={title} index={index} href={`/explorar?fandom=${encodeURIComponent(title)}`} />)}

@@ -171,7 +171,7 @@ export default function FandomsContent() {
           >
             <CloudLogo />
 
-            <span className="text-xl font-black tracking-[0.18em] text-[#ff78b9] transition group-hover:text-[#ff9bca]">
+            <span className="text-xl font-black tracking-[0.18em] text-ui-accent transition group-hover:text-ui-accent">
               NOOKLIE
             </span>
           </Link>
@@ -211,7 +211,7 @@ export default function FandomsContent() {
               href={`/perfil/${encodeURIComponent(
                 currentUser.username
               )}`}
-              className="ml-auto flex shrink-0 items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-2 transition hover:border-[#ff78b9]/30 hover:bg-[#ff78b9]/10"
+              className="ml-auto flex shrink-0 items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-2 transition hover:border-ui-accent/30 hover:bg-ui-accent/10"
             >
               <Avatar
                 src={
@@ -234,7 +234,7 @@ export default function FandomsContent() {
           ) : (
             <Link
               href="/login"
-              className="ml-auto shrink-0 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-white/70 transition hover:border-[#ff78b9]/30 hover:bg-[#ff78b9]/10 hover:text-[#ff9bca]"
+              className="ml-auto shrink-0 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-white/70 transition hover:border-ui-accent/30 hover:bg-ui-accent/10 hover:text-ui-accent"
             >
               Entrar
             </Link>
@@ -273,18 +273,18 @@ export default function FandomsContent() {
       </header>
 
       <div className="relative mx-auto max-w-7xl px-5">
-        <div className="pointer-events-none absolute -left-40 top-0 h-[34rem] w-[34rem] rounded-full bg-[#ff4fa3]/10 blur-3xl" />
+        <div className="pointer-events-none absolute -left-40 top-0 h-[34rem] w-[34rem] rounded-full bg-ui-accent/10 blur-3xl" />
 
-        <div className="pointer-events-none absolute -right-40 top-20 h-[32rem] w-[32rem] rounded-full bg-[#ff78b9]/10 blur-3xl" />
+        <div className="pointer-events-none absolute -right-40 top-20 h-[32rem] w-[32rem] rounded-full bg-ui-accent/10 blur-3xl" />
 
         <section className="relative py-16 md:py-20">
-          <p className="text-sm font-semibold uppercase tracking-[0.25em] text-[#ff78b9]">
+          <p className="text-sm font-semibold uppercase tracking-[0.25em] text-ui-accent">
             Comunidades
           </p>
 
           <h1 className="mt-4 max-w-4xl text-4xl font-black leading-[1.05] md:text-6xl">
             Explore os{' '}
-            <span className="bg-gradient-to-r from-[#ff68ae] to-[#ff9acb] bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-ui-action to-ui-action-end bg-clip-text text-transparent">
               fandoms
             </span>
           </h1>
@@ -294,7 +294,7 @@ export default function FandomsContent() {
             universos que você.
           </p>
 
-          <div className="mt-9 flex items-center rounded-2xl border border-white/10 bg-[#191219] px-5 py-4 transition focus-within:border-[#ff78b9]/30 focus-within:bg-[#1d141c]">
+          <div className="mt-9 flex items-center rounded-2xl border border-white/10 bg-[#191219] px-5 py-4 transition focus-within:border-ui-accent/30 focus-within:bg-[#1d141c]">
             <SearchIcon />
 
             <input
@@ -335,7 +335,7 @@ export default function FandomsContent() {
 
               <Link
                 href="/fandoms"
-                className="mt-6 inline-flex rounded-full bg-gradient-to-r from-[#ff68ae] to-[#ff91c4] px-6 py-3 text-sm font-bold text-[#180d15] transition hover:-translate-y-0.5 hover:brightness-110"
+                className="mt-6 inline-flex rounded-full bg-gradient-to-r from-ui-action to-ui-action-end px-6 py-3 text-sm font-bold text-ui-on-action transition hover:-translate-y-0.5 hover:brightness-110"
               >
                 Ver todos os fandoms
               </Link>
@@ -343,11 +343,11 @@ export default function FandomsContent() {
           )}
         </section>
 
-        <section className="relative mb-20 overflow-hidden rounded-[2rem] border border-[#ff78b9]/15 bg-gradient-to-r from-[#291522] via-[#21131e] to-[#171018]">
-          <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-[#ff78b9]/10 blur-3xl" />
+        <section className="relative mb-20 overflow-hidden rounded-[2rem] border border-ui-accent/15 bg-gradient-to-r from-[#291522] via-[#21131e] to-[#171018]">
+          <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-ui-accent/10 blur-3xl" />
 
           <div className="relative p-8 md:p-12">
-            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#ff78b9]">
+            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-ui-accent">
               Nooklie
             </p>
 
@@ -362,7 +362,7 @@ export default function FandomsContent() {
 
             <Link
               href="/explorar"
-              className="mt-7 inline-flex rounded-full bg-gradient-to-r from-[#ff68ae] to-[#ff91c4] px-7 py-3.5 font-bold text-[#180d15] transition duration-300 hover:-translate-y-0.5 hover:brightness-110"
+              className="mt-7 inline-flex rounded-full bg-gradient-to-r from-ui-action to-ui-action-end px-7 py-3.5 font-bold text-ui-on-action transition duration-300 hover:-translate-y-0.5 hover:brightness-110"
             >
               Ir para Explorar
             </Link>
@@ -375,21 +375,21 @@ export default function FandomsContent() {
           <div className="flex items-center gap-6">
             <Link
               href="/"
-              className="transition hover:text-[#ff9bca]"
+              className="transition hover:text-ui-accent"
             >
               Sobre
             </Link>
 
             <Link
               href="/"
-              className="transition hover:text-[#ff9bca]"
+              className="transition hover:text-ui-accent"
             >
               Termos
             </Link>
 
             <Link
               href="/"
-              className="transition hover:text-[#ff9bca]"
+              className="transition hover:text-ui-accent"
             >
               Privacidade
             </Link>
@@ -434,7 +434,7 @@ function Avatar({
 
   return (
     <div
-      className={`${classes} flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ff68ae] to-[#ff91c4] font-black text-[#180d15]`}
+      className={`${classes} flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-ui-action to-ui-action-end font-black text-ui-on-action`}
     >
       {name.charAt(0).toUpperCase()}
     </div>
@@ -456,8 +456,8 @@ function NavLink({
       href={href}
       className={`relative rounded-full px-5 py-2.5 text-sm font-medium transition-all duration-300 ${
         active
-          ? 'bg-gradient-to-r from-[#ff5fab] to-[#ff8fc5] text-[#180d15] shadow-[0_0_20px_rgba(255,120,185,0.15)]'
-          : 'text-white/60 hover:bg-gradient-to-r hover:from-[#ff5fab]/15 hover:to-[#ff9bca]/15 hover:text-[#ff9bca]'
+          ? 'bg-gradient-to-r from-ui-action to-ui-action-end text-ui-on-action shadow-[0_0_20px_rgba(255,120,185,0.15)]'
+          : 'text-white/60 hover:bg-gradient-to-r hover:from-ui-accent/15 hover:to-ui-accent/15 hover:text-ui-accent'
       }`}
     >
       {label}
@@ -479,8 +479,8 @@ function MobileNavLink({
       href={href}
       className={`rounded-full px-4 py-2 text-sm font-medium transition-all duration-300 ${
         active
-          ? 'bg-gradient-to-r from-[#ff5fab] to-[#ff8fc5] text-[#180d15]'
-          : 'text-white/60 hover:bg-[#ff78b9]/10 hover:text-[#ff9bca]'
+          ? 'bg-gradient-to-r from-ui-action to-ui-action-end text-ui-on-action'
+          : 'text-white/60 hover:bg-ui-accent/10 hover:text-ui-accent'
       }`}
     >
       {label}
@@ -490,7 +490,7 @@ function MobileNavLink({
 
 function CloudLogo() {
   return (
-    <NooklieCloud width="48" height="32" aria-label="Logo Nooklie" style={{ color: "#ff78b9" }} />
+    <NooklieCloud width="48" height="32" aria-label="Logo Nooklie" className="nooklie-brand-mark" />
   );
 }
 

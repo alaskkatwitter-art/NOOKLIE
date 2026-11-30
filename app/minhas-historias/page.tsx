@@ -258,7 +258,7 @@ function getStoryStatus(status?: string | null) {
   return {
     label: 'Rascunho',
     className:
-      'border-[#ff78b9]/15 bg-[#ff78b9]/[0.06] text-[#ff78b9]',
+      'border-ui-accent/15 bg-ui-accent/[0.06] text-ui-accent',
   };
 }
 
@@ -277,7 +277,7 @@ function StoryCard({
     story.chapters_count ?? 0;
 
   return (
-    <article className="group overflow-hidden rounded-[26px] border border-white/[0.07] bg-[#100c11]/90 shadow-[0_18px_60px_rgba(0,0,0,0.22)] transition duration-300 hover:border-[#ff78b9]/20 hover:shadow-[0_20px_70px_rgba(255,120,185,0.06)]">
+    <article className="group overflow-hidden rounded-[26px] border border-white/[0.07] bg-[#100c11]/90 shadow-[0_18px_60px_rgba(0,0,0,0.22)] transition duration-300 hover:border-ui-accent/20 hover:shadow-[0_20px_70px_rgba(255,120,185,0.06)]">
       <div className="flex flex-col sm:flex-row">
         <Link
           href={`/historia/${story.id}`}
@@ -290,7 +290,7 @@ function StoryCard({
               className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.025]"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#ff78b9]/[0.12] via-[#171117] to-[#c63dff]/[0.08] text-[#ff78b9]/40">
+            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-ui-accent/[0.12] via-[#171117] to-ui-accent/[0.08] text-ui-accent/40">
               <CloudIcon />
             </div>
           )}
@@ -320,13 +320,13 @@ function StoryCard({
                 href={`/historia/${story.id}`}
                 className="block"
               >
-                <h2 className="truncate text-xl font-black tracking-tight text-white transition group-hover:text-[#ff78b9]">
+                <h2 className="truncate text-xl font-black tracking-tight text-white transition group-hover:text-ui-accent">
                   {story.title || 'Sem título'}
                 </h2>
               </Link>
 
               {story.genre && (
-                <p className="mt-1 text-xs font-semibold text-[#ff78b9]/55">
+                <p className="mt-1 text-xs font-semibold text-ui-accent/55">
                   {story.genre}
                 </p>
               )}
@@ -334,7 +334,7 @@ function StoryCard({
 
             <Link
               href={`/editar-historia/${story.id}`}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.025] text-white/35 transition hover:border-[#ff78b9]/25 hover:bg-[#ff78b9]/[0.06] hover:text-[#ff78b9]"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.025] text-white/35 transition hover:border-ui-accent/25 hover:bg-ui-accent/[0.06] hover:text-ui-accent"
               aria-label={`Editar ${story.title}`}
               title="Editar história"
             >
@@ -382,7 +382,7 @@ function StoryCard({
             <div className="mt-4 flex flex-wrap gap-2">
               <Link
                 href={`/historia/${story.id}`}
-                className="inline-flex items-center gap-2 rounded-full bg-[#ff78b9] px-4 py-2.5 text-xs font-black text-[#190d16] transition hover:brightness-110"
+                className="inline-flex items-center gap-2 rounded-full bg-ui-action px-4 py-2.5 text-xs font-black text-ui-on-action transition hover:brightness-110"
               >
                 Ver história
                 <ChevronRightIcon />
@@ -390,7 +390,7 @@ function StoryCard({
 
               <Link
                 href={`/editar-historia/${story.id}`}
-                className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.025] px-4 py-2.5 text-xs font-bold text-white/55 transition hover:border-[#ff78b9]/25 hover:text-[#ff78b9]"
+                className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.025] px-4 py-2.5 text-xs font-bold text-white/55 transition hover:border-ui-accent/25 hover:text-ui-accent"
               >
                 <EditIcon />
                 Editar e planejar
@@ -692,11 +692,11 @@ export default function MinhasHistoriasPage() {
   return (
     <main className="min-h-screen overflow-x-hidden bg-[#080609] text-white">
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -left-40 top-[-180px] h-[500px] w-[500px] rounded-full bg-[#ff4d9d]/[0.08] blur-[130px]" />
+        <div className="absolute -left-40 top-[-180px] h-[500px] w-[500px] rounded-full bg-ui-accent/[0.08] blur-[130px]" />
 
-        <div className="absolute right-[-180px] top-[25%] h-[500px] w-[500px] rounded-full bg-[#c63dff]/[0.045] blur-[140px]" />
+        <div className="absolute right-[-180px] top-[25%] h-[500px] w-[500px] rounded-full bg-ui-accent/[0.045] blur-[140px]" />
 
-        <div className="absolute bottom-[-200px] left-[35%] h-[450px] w-[450px] rounded-full bg-[#ff78b9]/[0.035] blur-[130px]" />
+        <div className="absolute bottom-[-200px] left-[35%] h-[450px] w-[450px] rounded-full bg-ui-accent/[0.035] blur-[130px]" />
       </div>
 
       <div className="relative mx-auto min-h-screen w-full max-w-[1180px] px-4 pb-20 pt-5 sm:px-6 lg:px-8 lg:pt-8">
@@ -704,12 +704,12 @@ export default function MinhasHistoriasPage() {
           <div className="flex min-w-0 items-center gap-3">
 
 
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#ff78b9]/15 bg-[#ff78b9]/[0.06] text-[#ff78b9]">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-ui-accent/15 bg-ui-accent/[0.06] text-ui-accent">
               <CloudIcon />
             </div>
 
             <div className="min-w-0">
-              <p className="text-[10px] font-black uppercase tracking-[0.28em] text-[#ff78b9]/70">
+              <p className="text-[10px] font-black uppercase tracking-[0.28em] text-ui-accent/70">
                 Nooklie
               </p>
 
@@ -735,7 +735,7 @@ export default function MinhasHistoriasPage() {
                 refreshing ||
                 !currentUser
               }
-              className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.035] text-white/45 transition hover:border-[#ff78b9]/30 hover:bg-[#ff78b9]/[0.06] hover:text-[#ff78b9] disabled:opacity-40"
+              className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.035] text-white/45 transition hover:border-ui-accent/30 hover:bg-ui-accent/[0.06] hover:text-ui-accent disabled:opacity-40"
               aria-label="Atualizar histórias"
             >
               <span
@@ -751,7 +751,7 @@ export default function MinhasHistoriasPage() {
 
             <Link
               href="/criar"
-              className="hidden items-center gap-2 rounded-full bg-[#ff78b9] px-5 py-3 text-xs font-black text-[#190d16] transition hover:brightness-110 sm:inline-flex"
+              className="hidden items-center gap-2 rounded-full bg-ui-action px-5 py-3 text-xs font-black text-ui-on-action transition hover:brightness-110 sm:inline-flex"
             >
               <PlusIcon />
               Nova história
@@ -759,7 +759,7 @@ export default function MinhasHistoriasPage() {
 
             <Link
               href="/criar"
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-[#ff78b9] text-[#190d16] transition hover:brightness-110 sm:hidden"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-ui-action text-ui-on-action transition hover:brightness-110 sm:hidden"
               aria-label="Nova história"
             >
               <PlusIcon />
@@ -767,9 +767,9 @@ export default function MinhasHistoriasPage() {
           </div>
         </header>
 
-        <section className="mb-7 overflow-hidden rounded-[30px] border border-[#ff78b9]/10 bg-gradient-to-br from-[#ff78b9]/[0.09] via-[#100c11]/90 to-[#c63dff]/[0.05] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.24)] sm:p-8">
+        <section className="mb-7 overflow-hidden rounded-[30px] border border-ui-accent/10 bg-gradient-to-br from-ui-accent/[0.09] via-[#100c11]/90 to-ui-accent/[0.05] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.24)] sm:p-8">
           <div className="max-w-3xl">
-            <p className="text-[10px] font-black uppercase tracking-[0.25em] text-[#ff78b9]">
+            <p className="text-[10px] font-black uppercase tracking-[0.25em] text-ui-accent">
               Seu espaço de escrita
             </p>
 
@@ -803,7 +803,7 @@ export default function MinhasHistoriasPage() {
               Publicadas
             </p>
 
-            <p className="mt-2 text-2xl font-black text-[#ff78b9]">
+            <p className="mt-2 text-2xl font-black text-ui-accent">
               {stats.published}
             </p>
           </div>
@@ -843,7 +843,7 @@ export default function MinhasHistoriasPage() {
 
         <div className="mb-5 flex items-end justify-between gap-4">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#ff78b9]">
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-ui-accent">
               Biblioteca de escrita
             </p>
 
@@ -854,7 +854,7 @@ export default function MinhasHistoriasPage() {
 
           <Link
             href="/criar"
-            className="hidden text-xs font-bold text-white/30 transition hover:text-[#ff78b9] sm:block"
+            className="hidden text-xs font-bold text-white/30 transition hover:text-ui-accent sm:block"
           >
             Criar nova →
           </Link>
@@ -888,7 +888,7 @@ export default function MinhasHistoriasPage() {
         ) : stories.length === 0 ? (
           <div className="flex min-h-[430px] items-center justify-center rounded-[28px] border border-white/[0.06] bg-white/[0.015]">
             <div className="max-w-md px-6 text-center">
-              <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-[#ff78b9]/15 bg-[#ff78b9]/[0.05] text-[#ff78b9]/50">
+              <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-ui-accent/15 bg-ui-accent/[0.05] text-ui-accent/50">
                 <BookIcon />
               </div>
 
@@ -906,7 +906,7 @@ export default function MinhasHistoriasPage() {
 
               <Link
                 href="/criar"
-                className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#ff78b9] px-5 py-3 text-xs font-black text-[#190d16] transition hover:brightness-110"
+                className="mt-6 inline-flex items-center gap-2 rounded-full bg-ui-action px-5 py-3 text-xs font-black text-ui-on-action transition hover:brightness-110"
               >
                 <PlusIcon />
                 Criar minha primeira história

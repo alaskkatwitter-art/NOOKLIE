@@ -42,6 +42,10 @@ select {
 
 @theme inline {
   --font-sans: var(--font-nooklie-body), ui-sans-serif, system-ui, sans-serif;
+  --color-ui-accent: var(--interface-accent);
+  --color-ui-action: var(--interface-action);
+  --color-ui-action-end: var(--interface-action-end);
+  --color-ui-on-action: var(--interface-on-action);
 }
 
 :where(h1, h2, h3, h4, h5, h6, .font-heading) {

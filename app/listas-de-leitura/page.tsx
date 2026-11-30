@@ -36,22 +36,22 @@ export default function ListasDeLeituraPage() {
   }, [revision]);
 
   return <main className="mx-auto min-h-screen max-w-5xl space-y-6 p-5 text-white sm:p-8">
-    <Link href="/biblioteca" className="text-sm text-pink-200">← Biblioteca</Link>
+    <Link href="/biblioteca" className="text-sm text-ui-accent">← Biblioteca</Link>
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-black">Minhas listas de leitura</h1>
-      <button type="button" disabled={login} onClick={() => dialog.current?.showModal()} className="rounded-full bg-pink-300 px-4 py-2 text-sm font-bold text-[#190d16] disabled:opacity-50">+ Nova lista</button>
+      <button type="button" disabled={login} onClick={() => dialog.current?.showModal()} className="rounded-full bg-ui-action px-4 py-2 text-sm font-bold text-ui-on-action disabled:opacity-50">+ Nova lista</button>
     </header>
     <p className="text-white/70">Organize as histórias que você quer começar, continuar ou reler.</p>
-    {error && <p role="alert">{error} {login && <Link className="text-pink-200 underline" href="/login">Entrar</Link>}</p>}
+    {error && <p role="alert">{error} {login && <Link className="text-ui-accent underline" href="/login">Entrar</Link>}</p>}
     {!lists && !error && <p role="status">Carregando suas listas…</p>}
     {lists?.length === 0 && <p>Você ainda não criou nenhuma lista.</p>}
     <div className="grid gap-4 sm:grid-cols-2">
-      {lists?.map(list => <Link key={list.id} href={'/listas-de-leitura/' + list.id} className="flex items-start gap-4 rounded-lg border border-pink-300/20 bg-pink-300/5 p-4 hover:border-pink-300/60">
+      {lists?.map(list => <Link key={list.id} href={'/listas-de-leitura/' + list.id} className="flex items-start gap-4 rounded-lg border border-ui-accent/20 bg-ui-accent/5 p-4 hover:border-ui-accent/60">
         <ReadingListImage src={list.image_url} className="w-24" />
         <div className="min-w-0">
         <h2 className="break-words text-lg font-bold">{list.name}</h2>
         {list.description && <p className="mt-1 break-words text-white/70">{list.description}</p>}
-        <p className="mt-3 text-sm text-pink-200">{list.count} {list.count === 1 ? 'história' : 'histórias'}</p>
+        <p className="mt-3 text-sm text-ui-accent">{list.count} {list.count === 1 ? 'história' : 'histórias'}</p>
         </div>
       </Link>)}
     </div>

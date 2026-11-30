@@ -84,7 +84,7 @@ export default function FeaturedStories({ stories }: { stories: ExploreStory[] }
     <section
       aria-labelledby="explore-featured-title"
       aria-roledescription="carrossel"
-      className="mb-10 overflow-hidden rounded-[2rem] border border-pink-200/15 bg-[radial-gradient(ellipse_at_top,#45253c,#1a121d_70%)] [container-type:inline-size]"
+      className="mb-10 overflow-hidden rounded-[2rem] border border-ui-accent/15 bg-[radial-gradient(ellipse_at_top,#45253c,#1a121d_70%)] [container-type:inline-size]"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}
@@ -97,7 +97,7 @@ export default function FeaturedStories({ stories }: { stories: ExploreStory[] }
         {count > 1 && (
           <div className="flex items-center gap-1">
             {!reducedMotion && (
-              <button type="button" onClick={() => setPaused(value => !value)} className="min-h-11 rounded-full px-3 text-sm font-semibold text-pink-100 hover:bg-white/10 focus-visible:outline-2">
+              <button type="button" onClick={() => setPaused(value => !value)} className="min-h-11 rounded-full px-3 text-sm font-semibold text-ui-accent hover:bg-white/10 focus-visible:outline-2">
                 {paused ? 'Retomar' : 'Pausar'}
               </button>
             )}
@@ -124,19 +124,19 @@ export default function FeaturedStories({ stories }: { stories: ExploreStory[] }
             aria-label={item.title}
             aria-current={index === active ? 'true' : undefined}
             onClick={() => navigate(index)}
-            className="relative aspect-[2/3] w-[min(46cqw,11rem)] shrink-0 snap-center overflow-hidden rounded-2xl border border-white/20 bg-[#301c30] opacity-75 shadow-xl transition motion-safe:scale-90 aria-[current=true]:opacity-100 motion-safe:aria-[current=true]:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-200 sm:w-[min(46cqw,15rem)]"
+            className="relative aspect-[2/3] w-[min(46cqw,11rem)] shrink-0 snap-center overflow-hidden rounded-2xl border border-white/20 bg-[#301c30] opacity-75 shadow-xl transition motion-safe:scale-90 aria-[current=true]:opacity-100 motion-safe:aria-[current=true]:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-accent sm:w-[min(46cqw,15rem)]"
           >
             {item.cover_url ? (
               <img src={contentMediaUrl(item.cover_url, 'cover')} alt="" loading={index < 2 ? 'eager' : 'lazy'} decoding="async" className="h-full w-full object-cover" />
             ) : (
-              <span className="grid h-full place-items-center p-4 text-pink-200"><BookOpen aria-hidden="true" /></span>
+              <span className="grid h-full place-items-center p-4 text-ui-accent"><BookOpen aria-hidden="true" /></span>
             )}
             {item.cover_url && <ChristmasStoryBadge storyId={item.id} />}
           </button>
         ))}
       </div>
       <div aria-live={paused || focused || reducedMotion ? 'polite' : 'off'} className="mx-auto max-w-xl px-5 pb-6 text-center">
-        <p className="text-xs font-semibold text-pink-200">
+        <p className="text-xs font-semibold text-ui-accent">
           {genre && <span>{genre} · </span>}
           {story.rating === 'Livre' ? 'Livre' : story.rating ? `${story.rating} anos` : 'Classificação não informada'}
         </p>
@@ -147,7 +147,7 @@ export default function FeaturedStories({ stories }: { stories: ExploreStory[] }
           </p>
         )}
         {story.description && <p className="mt-3 line-clamp-3 text-sm leading-6 text-white/75">{story.description}</p>}
-        <Link href={`/historia/${story.id}`} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-pink-200 px-5 text-sm font-bold text-[#271723] hover:bg-pink-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pink-200">
+        <Link href={`/historia/${story.id}`} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-ui-action px-5 text-sm font-bold text-ui-on-action hover:bg-ui-action-end focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ui-accent">
           Ver história
         </Link>
       </div>

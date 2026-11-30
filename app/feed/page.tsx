@@ -679,7 +679,7 @@ function Avatar({
 
   return (
     <div
-      className={`${sizeClass} flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#ff78b9] font-black text-[#190d16]`}
+      className={`${sizeClass} flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-ui-action font-black text-ui-on-action`}
     >
       {profile?.avatar_animation ? (
         <AnimatedProfileImage poster={profile.avatar_url} animation={profile.avatar_animation}
@@ -877,7 +877,7 @@ function StoryViewer({
                 <div
                   className={`h-full rounded-full ${
                     index <= currentIndex
-                      ? 'w-full bg-[#ff78b9]'
+                      ? 'w-full bg-ui-action'
                       : 'w-0'
                   }`}
                 />
@@ -1055,7 +1055,7 @@ function SpotifyPreview({
         href={url}
         target="_blank"
         rel="noreferrer"
-        className="mt-3 block rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-sm text-[#ff9aca] transition hover:bg-white/[0.07]"
+        className="mt-3 block rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-sm text-ui-accent transition hover:bg-white/[0.07]"
       >
         Abrir no Spotify
       </a>
@@ -1067,7 +1067,7 @@ function SpotifyPreview({
       href={url}
       target="_blank"
       rel="noreferrer"
-      className="mt-3 flex overflow-hidden rounded-2xl border border-white/10 bg-[#101010] transition hover:border-[#ff78b9]/40"
+      className="mt-3 flex overflow-hidden rounded-2xl border border-white/10 bg-[#101010] transition hover:border-ui-accent/40"
     >
       {data.thumbnail_url ? (
         <img
@@ -1145,7 +1145,7 @@ function PostBody({
       {body.split(feedTokenPattern).map((piece, index) => {
         if (index % 2 === 0) return piece;
         if (piece.startsWith('@')) return <PostMention key={index} token={piece} />;
-        if (piece.startsWith('#')) return <a key={index} href={'/feed?tag=' + encodeURIComponent(normalizeHashtag(piece))} className="font-semibold text-pink-200 hover:underline">{piece}</a>;
+        if (piece.startsWith('#')) return <a key={index} href={'/feed?tag=' + encodeURIComponent(normalizeHashtag(piece))} className="font-semibold text-ui-accent hover:underline">{piece}</a>;
         const url = URL.parse(piece);
         if (!url || !['http:', 'https:'].includes(url.protocol)) return piece;
         const origin = typeof window === 'undefined' ? 'https://nooklie.vercel.app' : window.location.origin;
@@ -1153,7 +1153,7 @@ function PostBody({
         if (videoId) return <FeedVideo key={index} id={videoId} />;
         if (url.hostname === 'open.spotify.com' && piece.match(SPOTIFY_URL_REGEX)) {
           return <FeedPreview key={index} placeholder={
-            <a href={piece} target="_blank" rel="noreferrer" className="text-pink-200 underline">Abrir no Spotify</a>
+            <a href={piece} target="_blank" rel="noreferrer" className="text-ui-accent underline">Abrir no Spotify</a>
           }><SpotifyPreview url={piece} /></FeedPreview>;
         }
         const internal = url.origin === origin || url.origin === 'https://nooklie.vercel.app';
@@ -1161,12 +1161,12 @@ function PostBody({
         const replyPostId = replyId ? url.searchParams.get('post') : null;
         if (replyId && replyPostId && [replyId, replyPostId].every(id => /^[0-9a-f-]{36}$/i.test(id))) {
           return <FeedPreview key={index} placeholder={
-            <a href={url.pathname + url.search} className="text-pink-200 underline">Ver resposta nooklada</a>
+            <a href={url.pathname + url.search} className="text-ui-accent underline">Ver resposta nooklada</a>
           }><QuotedReply postId={replyPostId} replyId={replyId} /></FeedPreview>;
         }
         const chapter = internal && url.pathname.startsWith('/capitulo/');
         return <a key={index} href={internal ? url.pathname + url.search + url.hash : url.href}
-          target={internal ? undefined : '_blank'} rel={internal ? undefined : 'noreferrer'} className="text-pink-200 underline">
+          target={internal ? undefined : '_blank'} rel={internal ? undefined : 'noreferrer'} className="text-ui-accent underline">
           {chapter ? 'Ler capítulo no Nooklie' : piece}
         </a>;
       })}
@@ -1261,7 +1261,7 @@ function CommentItem({ comment, children, replyCount, onReply, onChange }: {
       <Avatar profile={comment.author} size="small" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-2">
-          {comment.author ? <Link prefetch={false} href={'/perfil/' + encodeURIComponent(comment.author.username)} className="font-bold hover:text-pink-200">
+          {comment.author ? <Link prefetch={false} href={'/perfil/' + encodeURIComponent(comment.author.username)} className="font-bold hover:text-ui-accent">
             {comment.author.display_name || comment.author.username}<AccountBadge account={comment.author} />
             <span className="ml-2 text-xs font-normal text-white/60">@{comment.author.username}</span>
           </Link> : <span>Usuário</span>}
@@ -1711,7 +1711,7 @@ const FeedPost = memo(function FeedPost({
                         )}`
                       : '#'
                   }
-                  className="flex items-center gap-1.5 truncate text-sm font-bold text-white transition hover:text-[#ff78b9]"
+                  className="flex items-center gap-1.5 truncate text-sm font-bold text-white transition hover:text-ui-accent"
                 >
                   <span className="truncate">
                     {post.author
@@ -1732,7 +1732,7 @@ const FeedPost = memo(function FeedPost({
                         )}`
                       : '#'
                   }
-                  className="block truncate text-xs text-[#ff78b9]/80 transition hover:text-[#ff78b9]"
+                  className="block truncate text-xs text-ui-accent/80 transition hover:text-ui-accent"
                 >
                   @{post.author?.username || 'usuario'}
                 </Link>
@@ -1753,7 +1753,7 @@ const FeedPost = memo(function FeedPost({
                       event.preventDefault();
                       window.dispatchEvent(new CustomEvent('nooklie:open-post', { detail: post.id }));
                     }}
-                    className="text-[10px] text-white/65 hover:text-pink-200 sm:text-xs"
+                    className="text-[10px] text-white/65 hover:text-ui-accent sm:text-xs"
                   >
                     <time dateTime={post.created_at} title={formatPostDateTime(post.created_at)}>{compactPostTime(post.created_at)}</time>
                   </a>
@@ -1763,7 +1763,7 @@ const FeedPost = memo(function FeedPost({
           </div>
         </div>
 
-        {shareNotice && <p role="status" className="text-sm text-pink-200">{shareNotice}</p>}
+        {shareNotice && <p role="status" className="text-sm text-ui-accent">{shareNotice}</p>}
         <PostBody body={post.body} />
         {post.story_id && <FeedPreview><LinkedStoryCard storyId={post.story_id} /></FeedPreview>}
         <LinkedNewsCard slug={post.news_slug} />
@@ -1779,8 +1779,8 @@ const FeedPost = memo(function FeedPost({
             disabled={liking}
             className={`group flex h-11 min-w-[64px] items-center justify-center gap-1.5 rounded-xl px-3 transition active:scale-95 ${
               liked
-                ? 'text-[#ff78b9]'
-                : 'text-white/45 hover:bg-white/[0.04] hover:text-[#ff78b9]'
+                ? 'text-ui-accent'
+                : 'text-white/45 hover:bg-white/[0.04] hover:text-ui-accent'
             }`}
           >
             <Heart size={21} fill={liked ? 'currentColor' : 'none'} aria-hidden="true" />
@@ -1798,7 +1798,7 @@ const FeedPost = memo(function FeedPost({
             aria-expanded={commentsOpen}
             onClick={() => expanded ? replyInput.current?.focus() :
               window.dispatchEvent(new CustomEvent('nooklie:open-post', { detail: post.id }))}
-            className="group flex h-11 min-w-[64px] items-center justify-center gap-1.5 rounded-xl px-3 text-white/45 transition hover:bg-white/[0.04] hover:text-[#ff78b9]"
+            className="group flex h-11 min-w-[64px] items-center justify-center gap-1.5 rounded-xl px-3 text-white/45 transition hover:bg-white/[0.04] hover:text-ui-accent"
           >
             <CommentIcon />
 
@@ -1819,8 +1819,8 @@ const FeedPost = memo(function FeedPost({
             disabled={saving}
             className={`group flex h-11 min-w-[64px] items-center justify-center rounded-xl px-3 transition ${
               post.saved
-                ? 'text-[#ff78b9]'
-                : 'text-white/45 hover:bg-white/[0.04] hover:text-[#ff78b9]'
+                ? 'text-ui-accent'
+                : 'text-white/45 hover:bg-white/[0.04] hover:text-ui-accent'
             }`}
           >
             <BookmarkIcon
@@ -1835,10 +1835,10 @@ const FeedPost = memo(function FeedPost({
         <section className="feed-comments" ref={commentSection}>
           <h2 className="mb-3 text-base font-bold">Comentários</h2>
           {replyingTo && (
-            <div className="mb-3 flex items-center justify-between rounded-xl border border-[#ff78b9]/15 bg-[#ff78b9]/[0.05] px-3 py-2">
+            <div className="mb-3 flex items-center justify-between rounded-xl border border-ui-accent/15 bg-ui-accent/[0.05] px-3 py-2">
               <span className="text-xs text-white/50">
                 Respondendo a{' '}
-                <strong className="text-[#ff78b9]">
+                <strong className="text-ui-accent">
                   @{
                     replyingTo.author?.username ||
                     'usuario'
@@ -1900,7 +1900,7 @@ const FeedPost = memo(function FeedPost({
                   (!commentText.trim() && !commentImage) ||
                   sendingComment
                 }
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ff78b9] text-[#190d16] transition hover:brightness-110 disabled:opacity-30"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ui-action text-ui-on-action transition hover:brightness-110 disabled:opacity-30"
               >
                 <SendIcon />
               </button>
@@ -1917,7 +1917,7 @@ const FeedPost = memo(function FeedPost({
                 event.target.value = '';
               }} />
             </label>
-            {commentImage && <button type="button" disabled={sendingComment} onClick={() => setCommentImage(null)} className="break-all text-sm text-pink-200">{commentImage.name} · Remover</button>}
+            {commentImage && <button type="button" disabled={sendingComment} onClick={() => setCommentImage(null)} className="break-all text-sm text-ui-accent">{commentImage.name} · Remover</button>}
           </div>
           </div>
           {commentsLoading ? (
@@ -1975,7 +1975,7 @@ function SideMenu({
             href="/feed"
             className="flex items-center gap-3"
           >
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#ff78b9]/15 bg-[#ff78b9]/[0.06] text-[#ff78b9]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-ui-accent/15 bg-ui-accent/[0.06] text-ui-accent">
               <span className="relative inline-flex">
                 <CloudIcon />
                 <SantaHat />
@@ -1983,7 +1983,7 @@ function SideMenu({
             </div>
 
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.28em] text-[#ff78b9]/70 font-nooklie-logo">
+              <p className="text-[10px] font-black uppercase tracking-[0.28em] text-ui-accent/70 font-nooklie-logo">
                 Nooklie
               </p>
 
@@ -2005,7 +2005,7 @@ function SideMenu({
 
         <Link
           href="/perfil"
-          className="mx-4 mt-5 flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.025] p-3 transition hover:border-[#ff78b9]/20 hover:bg-white/[0.04]"
+          className="mx-4 mt-5 flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.025] p-3 transition hover:border-ui-accent/20 hover:bg-white/[0.04]"
         >
           <Avatar
             profile={currentUser}
@@ -2018,7 +2018,7 @@ function SideMenu({
                 'Usuário'}<AccountBadge account={currentUser} />
             </p>
 
-            <p className="mt-0.5 truncate text-xs text-[#ff78b9]/70">
+            <p className="mt-0.5 truncate text-xs text-ui-accent/70">
               @{currentUser?.username ||
                 'usuario'}
             </p>
@@ -2033,7 +2033,7 @@ function SideMenu({
           <div className="space-y-1">
             <Link
               href="/feed"
-              className="flex items-center gap-3 rounded-2xl bg-[#ff78b9]/[0.08] px-4 py-3.5 text-sm font-bold text-[#ff78b9]"
+              className="flex items-center gap-3 rounded-2xl bg-ui-accent/[0.08] px-4 py-3.5 text-sm font-bold text-ui-accent"
             >
               <HomeIcon />
               Início
@@ -2041,7 +2041,7 @@ function SideMenu({
 
             <Link
               href="/minhas-historias"
-              className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-[#ff78b9]/[0.07] hover:text-[#ff78b9]"
+              className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-ui-accent/[0.07] hover:text-ui-accent"
             >
               <BookIcon />
               Minhas histórias
@@ -2049,7 +2049,7 @@ function SideMenu({
 
             <Link
               href="/biblioteca"
-              className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-[#ff78b9]/[0.07] hover:text-[#ff78b9]"
+              className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-ui-accent/[0.07] hover:text-ui-accent"
             >
               <LibraryIcon />
               Minha biblioteca
@@ -2057,7 +2057,7 @@ function SideMenu({
 
             <Link
               href="/listas-de-leitura"
-              className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-[#ff78b9]/[0.07] hover:text-[#ff78b9]"
+              className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-ui-accent/[0.07] hover:text-ui-accent"
             >
               <BookmarkMenuIcon />
               Minhas listas de leitura
@@ -2066,7 +2066,7 @@ function SideMenu({
             <button
               type="button"
               onClick={onOpenCalendar}
-              className="flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-sm font-semibold text-white/60 transition hover:bg-[#ff78b9]/[0.07] hover:text-[#ff78b9]"
+              className="flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-sm font-semibold text-white/60 transition hover:bg-ui-accent/[0.07] hover:text-ui-accent"
             >
               <CalendarIcon />
               Próximas atualizações
@@ -2074,7 +2074,7 @@ function SideMenu({
 
             <Link
               href="/fandoms"
-              className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-[#ff78b9]/[0.07] hover:text-[#ff78b9]"
+              className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-ui-accent/[0.07] hover:text-ui-accent"
             >
               <UsersIcon />
               Meus fandoms
@@ -2082,7 +2082,7 @@ function SideMenu({
 
             <Link
               href="/ler-depois"
-              className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-[#ff78b9]/[0.07] hover:text-[#ff78b9]"
+              className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-ui-accent/[0.07] hover:text-ui-accent"
             >
               <BookmarkMenuIcon />
               Ler depois
@@ -2090,7 +2090,7 @@ function SideMenu({
 
             <Link
               href="/chat"
-              className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-[#ff78b9]/[0.07] hover:text-[#ff78b9]"
+              className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-ui-accent/[0.07] hover:text-ui-accent"
             >
               <MessageIcon />
               Chat
@@ -2098,7 +2098,7 @@ function SideMenu({
 
             <Link
               href="/clubes"
-              className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-[#ff78b9]/[0.07] hover:text-[#ff78b9]"
+              className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-ui-accent/[0.07] hover:text-ui-accent"
             >
               <UsersIcon />
               Clubes de fic
@@ -2106,7 +2106,7 @@ function SideMenu({
 
             <Link
               href="/configuracoes"
-              className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-[#ff78b9]/[0.07] hover:text-[#ff78b9]"
+              className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-ui-accent/[0.07] hover:text-ui-accent"
             >
               <SettingsIcon />
               Configurações
@@ -2164,12 +2164,12 @@ function MobileDrawer({
               onClick={onClose}
               className="flex items-center gap-3"
             >
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#ff78b9]/15 bg-[#ff78b9]/[0.06] text-[#ff78b9]">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-ui-accent/15 bg-ui-accent/[0.06] text-ui-accent">
                 <CloudIcon />
               </div>
 
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[#ff78b9]/70 font-nooklie-logo">
+                <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-ui-accent/70 font-nooklie-logo">
                   Nooklie
                 </p>
 
@@ -2204,7 +2204,7 @@ function MobileDrawer({
                   'Usuário'}<AccountBadge account={currentUser} />
               </p>
 
-              <p className="mt-0.5 truncate text-xs text-[#ff78b9]/70">
+              <p className="mt-0.5 truncate text-xs text-ui-accent/70">
                 @{currentUser?.username ||
                   'usuario'}
               </p>
@@ -2217,7 +2217,7 @@ function MobileDrawer({
             <Link
               href="/feed"
               onClick={onClose}
-              className="flex items-center gap-3 rounded-2xl bg-[#ff78b9]/[0.08] px-4 py-3.5 text-sm font-bold text-[#ff78b9]"
+              className="flex items-center gap-3 rounded-2xl bg-ui-accent/[0.08] px-4 py-3.5 text-sm font-bold text-ui-accent"
             >
               <HomeIcon />
               Início
@@ -2403,7 +2403,7 @@ function FeedSearchModal({
         <div className="border-b border-white/[0.06] p-4 sm:p-5">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#ff78b9]">
+              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-ui-accent">
                 Encontrar pessoas
               </p>
 
@@ -2422,7 +2422,7 @@ function FeedSearchModal({
             </button>
           </div>
 
-          <div className="mt-4 flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.035] px-4 py-3 focus-within:border-[#ff78b9]/35">
+          <div className="mt-4 flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.035] px-4 py-3 focus-within:border-ui-accent/35">
             <SearchIcon />
 
             <input
@@ -2466,7 +2466,7 @@ function FeedSearchModal({
           {!query.trim() ? (
             <div className="flex min-h-[220px] items-center justify-center px-6 text-center">
               <div>
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-[#ff78b9]/15 bg-[#ff78b9]/[0.05] text-[#ff78b9]/60">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-ui-accent/15 bg-ui-accent/[0.05] text-ui-accent/60">
                   <SearchIcon />
                 </div>
 
@@ -2561,7 +2561,7 @@ function FeedSearchModal({
                       className="min-w-0 flex-1"
                     >
                       <div className="flex min-w-0 items-center gap-1.5">
-                        <p className="truncate text-sm font-bold text-white transition hover:text-[#ff78b9]">
+                        <p className="truncate text-sm font-bold text-white transition hover:text-ui-accent">
                           {user.display_name ||
                             user.username}
                         </p>
@@ -2569,7 +2569,7 @@ function FeedSearchModal({
                         <AccountBadge account={user} />
                       </div>
 
-                      <p className="mt-0.5 truncate text-xs text-[#ff78b9]/65">
+                      <p className="mt-0.5 truncate text-xs text-ui-accent/65">
                         @{user.username}
                       </p>
                     </Link>
@@ -2588,7 +2588,7 @@ function FeedSearchModal({
                         className={`shrink-0 rounded-full px-4 py-2 text-[10px] font-black transition ${
                           isFollowing
                             ? 'border border-white/[0.1] bg-white/[0.045] text-white/55 hover:border-red-400/20 hover:bg-red-400/[0.05] hover:text-red-300'
-                            : 'bg-[#ff78b9] text-[#190d16] hover:brightness-110'
+                            : 'bg-ui-action text-ui-on-action hover:brightness-110'
                         } disabled:cursor-wait disabled:opacity-50`}
                       >
                         {isLoading
@@ -3162,7 +3162,7 @@ export default function FeedPage() {
           onCreateStory={() => setStoryComposerOpen(true)}
         />
         <nav className="feed-timeline-tabs" aria-label="Explorar publicações"><button type="button" aria-pressed={feedScope === 'all'} onClick={() => setFeedScope('all')}>Feed</button><button type="button" aria-pressed={feedScope === 'following'} onClick={() => setFeedScope('following')}>Seguindo</button><Link prefetch={false} href="/explorar">Descobrir</Link></nav>
-        {activeTag && <Link href="/feed" className="my-3 inline-flex rounded-full border border-pink-300/30 px-3 py-2 text-sm text-pink-200">#{activeTag} · Limpar filtro</Link>}
+        {activeTag && <Link href="/feed" className="my-3 inline-flex rounded-full border border-ui-accent/30 px-3 py-2 text-sm text-ui-accent">#{activeTag} · Limpar filtro</Link>}
           <div>
 
           {/* ERROR */}
@@ -3218,7 +3218,7 @@ export default function FeedPage() {
           ) : posts.length === 0 ? (
             <div className="flex min-h-[45vh] items-center justify-center rounded-[26px] border border-white/[0.06] bg-white/[0.015]">
               <div className="max-w-md px-6 text-center">
-                <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-[#ff78b9]/15 bg-[#ff78b9]/[0.05] text-[#ff78b9]/50">
+                <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-ui-accent/15 bg-ui-accent/[0.05] text-ui-accent/50">
                   <CloudIcon />
                 </div>
 
@@ -3254,7 +3254,7 @@ export default function FeedPage() {
               type="button"
               disabled={loadingOlder || refreshing}
               onClick={() => void loadFeed(false, feedCursor)}
-              className="mt-5 min-h-11 w-full rounded-full border border-pink-200/20 px-4 font-semibold text-pink-100 disabled:opacity-50"
+              className="mt-5 min-h-11 w-full rounded-full border border-ui-accent/20 px-4 font-semibold text-ui-accent disabled:opacity-50"
             >
               {loadingOlder ? 'Carregando publicações…' : 'Carregar mais publicações'}
             </button>

@@ -76,7 +76,7 @@ export default function RepostActions({ postId }: { postId: string }) {
         aria-label="Nooklar publicação"
         aria-pressed={done}
         onClick={open}
-        className={`flex min-h-11 min-w-14 items-center justify-center gap-1 rounded-xl px-2 hover:bg-white/5 ${done ? "text-[#ff9bca]" : "text-white/50"}`}
+        className={`flex min-h-11 min-w-14 items-center justify-center gap-1 rounded-xl px-2 hover:bg-white/5 ${done ? "text-ui-accent" : "text-white/50"}`}
       >
         <CloudUpload size={21} />
         <span className="text-xs">{people.length || ""}</span>
@@ -90,7 +90,7 @@ export default function RepostActions({ postId }: { postId: string }) {
         }}
       >
         <header className="flex items-center gap-3 border-b border-[var(--ui-border)] pb-3">
-          {mode === "menu" ? <span className="grid size-10 place-items-center rounded-full bg-pink-400/15 text-[var(--ui-accent)]">
+          {mode === "menu" ? <span className="grid size-10 place-items-center rounded-full bg-ui-accent/15 text-[var(--ui-accent)]">
             <CloudUpload size={20} aria-hidden="true" />
           </span> : <button type="button" onClick={() => setMode("menu")} aria-label="Voltar às opções" className="nook-composer-tool">
             <ArrowLeft size={20} aria-hidden="true" />
@@ -182,7 +182,7 @@ export default function RepostActions({ postId }: { postId: string }) {
                       className="h-10 w-10 rounded-full object-cover"
                     />
                   ) : (
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#ff9bca]/20">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ui-accent/20">
                       {p.author.username[0]}
                     </span>
                   )}

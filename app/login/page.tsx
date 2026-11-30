@@ -192,8 +192,8 @@ export default function LoginPage() {
               </p>
             </div>
 
-            <div className="rounded-2xl border border-[#ff78b9]/20 bg-[#100b12] p-5">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#ff78b9]">
+            <div className="rounded-2xl border border-ui-accent/20 bg-[#100b12] p-5">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ui-accent">
                 Chave de recuperação
               </p>
 
@@ -218,7 +218,7 @@ export default function LoginPage() {
                   else router.push("/");
                 }
               }}
-              className="mt-7 w-full rounded-full bg-[#ff78b9] px-6 py-3.5 font-bold text-[#180d15] transition hover:brightness-110"
+              className="mt-7 w-full rounded-full bg-ui-action px-6 py-3.5 font-bold text-ui-on-action transition hover:brightness-110"
             >
               {recoveryKeyWasRotated || invitedBy ? "Ir para o login" : "Continuar para o Nooklie"}
             </button>
@@ -239,7 +239,7 @@ export default function LoginPage() {
             >
               <CloudLogo />
 
-              <span className="mt-1 text-2xl font-black tracking-[0.18em] text-[#ff78b9] font-nooklie-logo">
+              <span className="mt-1 text-2xl font-black tracking-[0.18em] text-ui-accent font-nooklie-logo">
                 NOOKLIE
               </span>
             </button>
@@ -272,7 +272,7 @@ export default function LoginPage() {
               }}
               className={`rounded-full py-2.5 text-xs font-semibold transition ${
                 mode === "signup"
-                  ? "bg-[#ff78b9] text-[#180d15]"
+                  ? "bg-ui-action text-ui-on-action"
                   : "text-white/45"
               }`}
             >
@@ -287,7 +287,7 @@ export default function LoginPage() {
               }}
               className={`rounded-full py-2.5 text-xs font-semibold transition ${
                 mode === "login"
-                  ? "bg-[#ff78b9] text-[#180d15]"
+                  ? "bg-ui-action text-ui-on-action"
                   : "text-white/45"
               }`}
             >
@@ -302,7 +302,7 @@ export default function LoginPage() {
               }}
               className={`rounded-full py-2.5 text-xs font-semibold transition ${
                 mode === "recover"
-                  ? "bg-[#ff78b9] text-[#180d15]"
+                  ? "bg-ui-action text-ui-on-action"
                   : "text-white/45"
               }`}
             >
@@ -335,7 +335,7 @@ export default function LoginPage() {
                 autoComplete="username"
                 maxLength={30}
                 required
-                className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3.5 text-sm outline-none transition placeholder:text-white/25 focus:border-[#ff78b9]/50"
+                className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3.5 text-sm outline-none transition placeholder:text-white/25 focus:border-ui-accent/50"
               />
 
               {mode === "signup" && (
@@ -357,7 +357,7 @@ export default function LoginPage() {
                     onChange={(event) => setOfficialSignupCode(event.target.value)}
                     autoComplete="off"
                     required
-                    className="w-full rounded-2xl border border-[#ff78b9]/30 bg-[#100b12] px-4 py-3.5 text-sm outline-none transition placeholder:text-white/25 focus:border-[#ff78b9]/60"
+                    className="w-full rounded-2xl border border-ui-accent/30 bg-[#100b12] px-4 py-3.5 text-sm outline-none transition placeholder:text-white/25 focus:border-ui-accent/60"
                   />
                   <p className="mt-2 text-xs leading-5 text-white/40">
                     Esse código de uso único confirma que você está criando a conta oficial do Nooklie.
@@ -386,7 +386,7 @@ export default function LoginPage() {
                   }
                   minLength={8}
                   required
-                  className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3.5 text-sm outline-none transition placeholder:text-white/25 focus:border-[#ff78b9]/50"
+                  className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3.5 text-sm outline-none transition placeholder:text-white/25 focus:border-ui-accent/50"
                 />
 
                 {mode === "signup" && (
@@ -412,7 +412,7 @@ export default function LoginPage() {
                   placeholder="Digite a senha novamente"
                   autoComplete="new-password"
                   required
-                  className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3.5 text-sm outline-none transition placeholder:text-white/25 focus:border-[#ff78b9]/50"
+                  className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3.5 text-sm outline-none transition placeholder:text-white/25 focus:border-ui-accent/50"
                 />
               </div>
             )}
@@ -429,7 +429,7 @@ export default function LoginPage() {
                     type="text"
                     placeholder="Cole sua chave de recuperação"
                     required
-                    className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3.5 text-sm outline-none transition placeholder:text-white/25 focus:border-[#ff78b9]/50"
+                    className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3.5 text-sm outline-none transition placeholder:text-white/25 focus:border-ui-accent/50"
                   />
 
                   <p className="mt-2 text-xs leading-5 text-white/30">
@@ -448,7 +448,7 @@ export default function LoginPage() {
                     placeholder="Sua nova senha"
                     minLength={8}
                     required
-                    className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3.5 text-sm outline-none transition placeholder:text-white/25 focus:border-[#ff78b9]/50"
+                    className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3.5 text-sm outline-none transition placeholder:text-white/25 focus:border-ui-accent/50"
                   />
                 </div>
 
@@ -463,7 +463,7 @@ export default function LoginPage() {
                     placeholder="Digite a nova senha novamente"
                     minLength={8}
                     required
-                    className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3.5 text-sm outline-none transition placeholder:text-white/25 focus:border-[#ff78b9]/50"
+                    className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3.5 text-sm outline-none transition placeholder:text-white/25 focus:border-ui-accent/50"
                   />
                 </div>
               </>
@@ -478,7 +478,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-full bg-[#ff78b9] px-6 py-3.5 font-bold text-[#180d15] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+              className="w-full rounded-full bg-ui-action px-6 py-3.5 font-bold text-ui-on-action transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading
                 ? "Aguarde..."
@@ -497,7 +497,7 @@ export default function LoginPage() {
             <p className="text-xs leading-5 text-white/25">
               Seu cadastro utiliza username e senha. Não pedimos e-mail, nome real ou telefone.
             </p>
-            <Link href="/politicas" className="mt-2 inline-block min-h-11 rounded-lg px-3 py-3 text-sm text-[#ff9aca] hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff78b9]">Políticas do Nooklie</Link>
+            <Link href="/politicas" className="mt-2 inline-block min-h-11 rounded-lg px-3 py-3 text-sm text-ui-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ui-accent">Políticas do Nooklie</Link>
           </div>
         </section>
       </div>
@@ -507,6 +507,6 @@ export default function LoginPage() {
 
 function CloudLogo() {
   return (
-    <NooklieCloud width="72" height="42" aria-label="Logo Nooklie" style={{ color: "#ff78b9" }} />
+    <NooklieCloud width="72" height="42" aria-label="Logo Nooklie" className="nooklie-brand-mark" />
   );
 }

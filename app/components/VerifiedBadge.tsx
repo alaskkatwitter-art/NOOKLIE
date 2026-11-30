@@ -23,7 +23,7 @@ export default function VerifiedBadge({
   return (
     <span
       role="img"
-      className={`inline-flex ${current.wrapper} shrink-0 items-center justify-center rounded-full bg-[#ff78b9] shadow-[0_0_12px_rgba(255,120,185,0.25)]`}
+      className={`inline-flex ${current.wrapper} shrink-0 items-center justify-center rounded-full account-badge--verified`}
       title="Conta verificada"
       aria-label="Conta verificada"
     >
@@ -36,7 +36,7 @@ export default function VerifiedBadge({
       >
         <path
           d="M5 12.5L9.2 16.5L19 7"
-          stroke="#180d15"
+          stroke="currentColor"
           strokeWidth="3"
           strokeLinecap="round"
           strokeLinejoin="round"

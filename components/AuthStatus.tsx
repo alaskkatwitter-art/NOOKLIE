@@ -81,7 +81,7 @@ export default function AuthStatus() {
     return (
       <button
         onClick={() => router.push('/login')}
-        className="rounded-full bg-[#ff78b9] px-5 py-2.5 text-sm font-bold text-[#180d15] transition hover:brightness-110"
+        className="rounded-full bg-ui-action px-5 py-2.5 text-sm font-bold text-ui-on-action transition hover:brightness-110"
       >
         Entrar
       </button>
@@ -92,9 +92,9 @@ export default function AuthStatus() {
     <div className="flex items-center gap-2">
       <button
         onClick={() => router.push('/perfil')}
-        className="flex items-center gap-3 rounded-full border border-white/10 bg-[#191219] px-4 py-2 transition hover:border-[#ff78b9]/40"
+        className="flex items-center gap-3 rounded-full border border-white/10 bg-[#191219] px-4 py-2 transition hover:border-ui-accent/40"
       >
-        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#ff78b9] text-xs font-black text-[#180d15]">
+        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-ui-action text-xs font-black text-ui-on-action">
           {user.username.charAt(0).toUpperCase()}
         </div>
 
@@ -106,13 +106,13 @@ export default function AuthStatus() {
 
       {isAdmin && <button
         onClick={() => router.push('/admin')}
-        className="rounded-full border border-[#ff78b9]/30 px-4 py-2 text-sm font-semibold text-[#ff9aca] transition hover:bg-[#ff78b9]/10"
+        className="rounded-full border border-ui-accent/30 px-4 py-2 text-sm font-semibold text-ui-accent transition hover:bg-ui-accent/10"
       >Painel</button>}
 
       <button
         onClick={handleLogout}
         disabled={loggingOut}
-        className="rounded-full border border-white/10 px-4 py-2 text-sm font-semibold text-white/50 transition hover:border-[#ff78b9]/40 hover:text-[#ff78b9] disabled:opacity-50"
+        className="rounded-full border border-white/10 px-4 py-2 text-sm font-semibold text-white/50 transition hover:border-ui-accent/40 hover:text-ui-accent disabled:opacity-50"
       >
         {loggingOut ? 'Saindo...' : 'Sair'}
       </button>

@@ -102,7 +102,7 @@ export default function BrowserNotifications() {
       <div>
         <h3 className="text-sm font-semibold">Alertas neste dispositivo</h3>
         <p className="mt-1 text-xs leading-5 text-white/60">Receba um aviso no celular ou computador mesmo com o Nooklie fechado.</p>
-        <p role="status" className="mt-1 text-xs leading-5 text-[#ffc4df]">
+        <p role="status" className="mt-1 text-xs leading-5 text-ui-accent">
           {message || (supported === false
             ? 'No iPhone ou iPad, adicione o Nooklie à Tela de Início e abra por lá. Em outros aparelhos, use um navegador compatível.'
             : permission === 'denied' ? blocked
@@ -115,7 +115,7 @@ export default function BrowserNotifications() {
           type="button"
           onClick={() => void toggle()}
           disabled={busy || (permission === 'denied' && !preferences.active)}
-          className="min-h-11 shrink-0 self-start rounded-full border border-[#ff9bca]/35 bg-[#ff78b9]/10 px-4 text-sm font-semibold text-[#ffc4df] transition hover:bg-[#ff78b9]/20 disabled:opacity-50 sm:self-auto"
+          className="min-h-11 shrink-0 self-start rounded-full border border-ui-accent/35 bg-ui-accent/10 px-4 text-sm font-semibold text-ui-accent transition hover:bg-ui-accent/20 disabled:opacity-50 sm:self-auto"
         >
           {busy ? 'Aguarde…' : preferences.active ? 'Desativar alertas' : 'Ativar notificações'}
         </button>

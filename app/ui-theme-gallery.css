@@ -131,6 +131,8 @@
   --ui-accent-text: #000000;
   --theme-pattern: url('/temas/crepusculo-textura.svg');
   --theme-rain: url('/temas/crepusculo-chuva.svg');
+  --interface-action: #b23a43;
+  --interface-on-action: #ffffff;
   --theme-pattern-size: 512px;
 }
 
@@ -161,6 +163,17 @@
   --ui-muted: color-mix(in srgb, var(--ui-text) 78%, var(--ui-surface));
   --ui-border: color-mix(in srgb, var(--theme-secondary) 45%, var(--ui-surface));
   --ui-glow: color-mix(in srgb, var(--theme-accent) 16%, transparent);
+  --ui-brand-color: color-mix(in srgb, var(--theme-secondary) 68%, var(--ui-text));
+  --ui-verified-color: var(--ui-brand-color);
+  --ui-official-color: var(--ui-accent);
+  --ui-official-shade: color-mix(in srgb, var(--ui-accent) 76%, var(--ui-brand-color));
+  --ui-verification-ink: var(--ui-bg);
+  --ui-accent-wash: color-mix(in srgb, var(--ui-accent) 16%, var(--ui-surface));
+  --ui-accent-glow: color-mix(in srgb, var(--ui-accent) 23%, transparent);
+}
+
+:root[data-ui-theme="light"][data-ui-preset] {
+  --ui-brand-color: color-mix(in srgb, var(--theme-secondary) 38%, var(--ui-text));
 }
 
 :root[data-ui-preset] :is(.editorial-feed-header, .editorial-library-header, .editorial-reader-panel, .site-drawer .drawer-cover) {
@@ -181,13 +194,87 @@
   content: '';
 }
 
-:root[data-ui-preset="biblioteca-e-cha"] .chat-message-row.mine .chat-bubble,
-:root[data-ui-preset="jardim-romantico"] .chat-message-row.mine .chat-bubble,
-:root[data-ui-preset="quadrinhos"] .chat-message-row.mine .chat-bubble,
-:root[data-ui-preset="tirinhas-de-domingo"] .chat-message-row.mine .chat-bubble,
-:root[data-ui-preset="rosa-boneca"] .chat-message-row.mine .chat-bubble {
-  background: color-mix(in srgb, var(--theme-accent) 14%, var(--ui-surface));
+:root[data-ui-preset] .chat-message-row.mine .chat-bubble {
+  background: var(--ui-accent-wash);
 }
+:root[data-ui-preset] :is(.site-shell-brand, .drawer-wordmark, .editorial-book-logo) {
+  color: var(--ui-brand-color);
+}
+:root[data-ui-preset] .holiday-logo-hat {
+  fill: var(--interface-action);
+  stroke: var(--ui-brand-color);
+}
+:root[data-ui-preset] .holiday-logo-trim {
+  fill: var(--ui-text);
+}
+:root[data-ui-preset] .site-navigation [aria-current="page"],
+:root[data-ui-preset] :is(.nook-primary, .editor-save, .feed-compose, .home-search button, .chat-send, .chat-tabs [aria-pressed="true"]):not([data-profile-theme] *) {
+  background: var(--interface-action);
+  color: var(--interface-on-action);
+}
+:root[data-ui-preset] .feed-compose .feed-compose-plus { color: var(--interface-on-action); }
+:root[data-ui-preset] .feed-timeline-tabs [aria-pressed="true"]::after { background: var(--ui-accent); }
+:root[data-ui-preset] :is(.feed-post-actions .social-action, .chat-page .shell-icon, .chat-compose .shell-icon, .chat-group-info .shell-icon, .chat-group-info summary svg) {
+  color: var(--ui-accent);
+}
+:root[data-ui-preset] :is(.feed-page, .chat-group-info) :is(button, a, input, summary):focus-visible { outline-color: var(--ui-accent); }
+:root[data-ui-preset] .feed-page .feed-story-create { background: var(--ui-accent-wash); color: var(--ui-accent); }
+:root[data-ui-preset] .feed-page .feed-story-ring { border-color: var(--ui-accent); }
+:root[data-ui-preset] :is(.chat-group-info, .chat-bubble, .chat-empty, .chat-group-sections, .chat-group-people, .chat-group-manage > details) {
+  background: var(--ui-surface);
+  border-color: var(--ui-border);
+  color: var(--ui-text);
+}
+:root[data-ui-preset] :is(.chat-group-search, .chat-group-info .chat-group-manage > details > summary, .chat-group-links a) {
+  color: var(--ui-accent);
+  border-color: var(--ui-border);
+}
+:root[data-ui-preset] .chat-group-search:focus-within { outline-color: var(--ui-accent); }
+:root[data-ui-preset] .chat-group-hero .chat-avatar {
+  background: var(--ui-accent-wash);
+  border-color: var(--ui-border);
+  color: var(--ui-accent);
+  box-shadow: 0 0 20px var(--ui-accent-glow);
+}
+:root[data-ui-preset] :is(.shell-avatar, .drawer-photo) {
+  background: var(--ui-accent-wash);
+  border-color: var(--ui-border);
+  color: var(--ui-accent);
+}
+:root[data-ui-preset] .site-drawer .drawer-links > a > span { color: var(--ui-accent); }
+:root[data-ui-preset] .editorial-hero {
+  background: radial-gradient(ellipse at 94% 48%, var(--ui-accent-glow), transparent 53%), var(--ui-surface);
+  border-color: var(--ui-border);
+  color: var(--ui-text);
+}
+:root[data-ui-preset] .editorial-hero::after { background: linear-gradient(90deg, var(--ui-accent), var(--ui-brand-color)); }
+:root[data-ui-preset] .editorial-hero h1 em { color: var(--ui-accent); }
+:root[data-ui-preset] .editorial-hero p { color: var(--ui-muted); }
+:root[data-ui-preset] :is(.editorial-art-orbit, .editorial-book) { border-color: var(--ui-border); }
+:root[data-ui-preset] .editorial-art-orbit { box-shadow: 0 0 0 13px var(--ui-glow); }
+:root[data-ui-preset] .editorial-art-spark { color: var(--ui-brand-color); }
+:root[data-ui-preset] .editorial-book-back {
+  background: repeating-linear-gradient(150deg, var(--ui-surface) 0 9px, var(--ui-surface-raised) 10px 12px);
+  box-shadow: 5px 5px var(--ui-border), 8px 7px var(--ui-glow);
+}
+:root[data-ui-preset] .editorial-book-front {
+  background: linear-gradient(90deg, var(--ui-border) 0 6%, transparent 6%), var(--ui-accent-wash);
+  color: var(--ui-text);
+  box-shadow: 5px 4px var(--ui-surface-raised), 8px 7px var(--ui-border), 12px 12px 24px #0008;
+}
+:root[data-ui-preset] .editorial-hero .editorial-action {
+  background: var(--ui-surface-raised);
+  border-color: var(--ui-border);
+  color: var(--ui-text);
+}
+:root[data-ui-preset] .editorial-action[data-primary],
+:root[data-ui-preset] .editorial-hero .editorial-action[data-primary] {
+  background: var(--interface-action);
+  border-color: var(--interface-action);
+  color: var(--interface-on-action);
+}
+:root[data-ui-preset] .editorial-action:hover { box-shadow: 0 3px 0 var(--ui-accent-glow); }
+:root[data-ui-preset] .editorial-hero .editorial-action:focus-visible { outline-color: var(--ui-accent); }
 
 .ui-theme-gallery {
   margin-top: .5rem;

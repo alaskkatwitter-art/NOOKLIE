@@ -30,8 +30,8 @@ export default function BetaReadingInvite({ chapterId }: { chapterId: string }) 
   }
 
   return (
-    <details className="mb-5 rounded-2xl border border-pink-300/20 bg-gradient-to-br from-[#321729] to-[#171018] p-4">
-      <summary className="cursor-pointer text-sm font-bold text-pink-200">Convidar para leitura beta</summary>
+    <details className="mb-5 rounded-2xl border border-ui-accent/20 bg-gradient-to-br from-[#321729] to-[#171018] p-4">
+      <summary className="cursor-pointer text-sm font-bold text-ui-accent">Convidar para leitura beta</summary>
       <p className="my-3 text-sm text-white/70">A pessoa convidada poderá comentar este rascunho em privado após aceitar.</p>
       <form onSubmit={invite} className="flex flex-wrap items-end gap-3">
         <label className="min-w-40 flex-1 text-sm">Nome de usuário
@@ -39,8 +39,8 @@ export default function BetaReadingInvite({ chapterId }: { chapterId: string }) 
         </label>
         <button type="submit" disabled={busy} className="nook-primary">{busy ? 'Criando…' : 'Criar convite'}</button>
       </form>
-      {status && <p role="status" className="mt-3 text-sm text-pink-100">{status}</p>}
-      <Link href="/leitura-beta" className="mt-3 inline-flex min-h-11 items-center text-sm text-pink-200 hover:underline">Gerenciar convites e comentários</Link>
+      {status && <p role="status" className="mt-3 text-sm text-ui-accent">{status}</p>}
+      <Link href="/leitura-beta" className="mt-3 inline-flex min-h-11 items-center text-sm text-ui-accent hover:underline">Gerenciar convites e comentários</Link>
     </details>
   );
 }

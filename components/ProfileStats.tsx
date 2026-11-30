@@ -128,7 +128,7 @@ export default function ProfileStats({
                 className="h-11 w-11 rounded-full object-cover"
               />
             ) : (
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#ff9bca]/15">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-ui-accent/15">
                 {p.username[0]}
               </span>
             )}

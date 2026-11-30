@@ -24,9 +24,9 @@ export default function BookDownloads({ id }: { id: string }) {
   return <div className="mt-5">
     <div className="flex flex-wrap gap-2">
       {(['epub', 'pdf'] as const).map(format => <button key={format} type="button" disabled={busy}
-        className="inline-flex min-h-11 items-center gap-2 rounded-md border border-pink-300/25 px-3 text-sm font-semibold text-pink-100 disabled:opacity-50"
+        className="inline-flex min-h-11 items-center gap-2 rounded-md border border-ui-accent/25 px-3 text-sm font-semibold text-ui-accent disabled:opacity-50"
         onClick={() => void download(format)}><Download size={16} aria-hidden="true" /> Baixar {format.toUpperCase()}</button>)}
     </div>
-    {message && <p role="status" className="mt-2 text-sm text-pink-100">{message}</p>}
+    {message && <p role="status" className="mt-2 text-sm text-ui-accent">{message}</p>}
   </div>;
 }

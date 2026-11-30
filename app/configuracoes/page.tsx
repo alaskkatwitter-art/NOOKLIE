@@ -178,7 +178,7 @@ function Toggle({
       aria-pressed={enabled}
       aria-label={label}
       className={`relative h-7 w-12 rounded-full transition ${
-        enabled ? 'bg-[#ff68ae]' : 'bg-white/10'
+        enabled ? 'bg-ui-action' : 'bg-white/10'
       }`}
     >
       <span
@@ -281,7 +281,7 @@ export default function ConfiguracoesPage() {
             href="/feed"
             className="flex items-center gap-3 transition hover:opacity-80"
           >
-            <span className="text-[#ff78b9]">
+            <span className="text-ui-accent">
               <CloudIcon />
             </span>
 
@@ -295,9 +295,9 @@ export default function ConfiguracoesPage() {
       </header>
 
       <div className="relative mx-auto max-w-5xl px-5 py-10 md:py-14">
-        <div className="pointer-events-none absolute -left-40 top-0 h-[32rem] w-[32rem] rounded-full bg-[#ff4fa3]/10 blur-3xl" />
+        <div className="pointer-events-none absolute -left-40 top-0 h-[32rem] w-[32rem] rounded-full bg-ui-accent/10 blur-3xl" />
 
-        <div className="pointer-events-none absolute -right-40 top-32 h-[30rem] w-[30rem] rounded-full bg-[#ff78b9]/8 blur-3xl" />
+        <div className="pointer-events-none absolute -right-40 top-32 h-[30rem] w-[30rem] rounded-full bg-ui-accent/8 blur-3xl" />
 
         <section className="relative">
           <div className="mb-10">
@@ -314,7 +314,7 @@ export default function ConfiguracoesPage() {
             {preferencesError&&<p role="alert"className="mb-4 text-sm text-rose-200">{preferencesError}</p>}
             <section className="overflow-hidden rounded-[2rem] border border-white/8 bg-white/[0.025]">
               <div className="flex items-center gap-3 border-b border-white/8 px-6 py-5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ff78b9]/10 text-[#ff78b9]">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-ui-accent/10 text-ui-accent">
                   <UserIcon />
                 </div>
 
@@ -335,7 +335,7 @@ export default function ConfiguracoesPage() {
                       className="h-20 w-20 rounded-full object-cover"
                     />
                   ) : (
-                    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ff68ae] to-[#ff91c4] text-2xl font-black text-[#180b12]">
+                    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-ui-action to-ui-action-end text-2xl font-black text-ui-on-action">
                       {displayName.charAt(0).toUpperCase()}
                     </div>
                   )}
@@ -373,7 +373,7 @@ export default function ConfiguracoesPage() {
 
             <section className="overflow-hidden rounded-[2rem] border border-white/8 bg-white/[0.025]">
               <div className="flex items-center gap-3 border-b border-white/8 px-6 py-5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ff78b9]/10 text-[#ff78b9]">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-ui-accent/10 text-ui-accent">
                   <BellIcon />
                 </div>
 
@@ -430,7 +430,7 @@ export default function ConfiguracoesPage() {
 
             <section className="overflow-hidden rounded-[2rem] border border-white/8 bg-white/[0.025]">
               <div className="flex items-center gap-3 border-b border-white/8 px-6 py-5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ff78b9]/10 text-[#ff78b9]">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-ui-accent/10 text-ui-accent">
                   <PaletteIcon />
                 </div>
 
@@ -448,7 +448,7 @@ export default function ConfiguracoesPage() {
 
             <section className="overflow-hidden rounded-[2rem] border border-white/8 bg-white/[0.025]">
               <div className="flex items-center gap-3 border-b border-white/8 px-6 py-5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ff78b9]/10 text-[#ff78b9]">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-ui-accent/10 text-ui-accent">
                   <LockIcon />
                 </div>
 
@@ -496,7 +496,7 @@ export default function ConfiguracoesPage() {
                   type="button"
                   onClick={handleSave}
                   disabled={saving||!preferencesReady}
-                  className="w-full rounded-2xl bg-gradient-to-r from-[#ff68ae] to-[#ff91c4] px-6 py-3.5 text-sm font-black text-[#180b12] transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="w-full rounded-2xl bg-gradient-to-r from-ui-action to-ui-action-end px-6 py-3.5 text-sm font-black text-ui-on-action transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {saving
                     ? 'Salvando...'

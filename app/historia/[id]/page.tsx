@@ -182,7 +182,7 @@ export default function HistoriaPage() {
       <main data-scroll-pending className="min-h-screen bg-[#0b0710] text-white">
         <div className="mx-auto flex min-h-screen max-w-5xl items-center justify-center px-6">
           <div className="text-center">
-            <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-2 border-pink-400/20 border-t-pink-400" />
+            <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-2 border-ui-accent/20 border-t-pink-400" />
 
             <p className="text-sm text-white/50">
               Carregando história...
@@ -244,7 +244,7 @@ export default function HistoriaPage() {
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <div className="flex flex-col items-center gap-2 p-2 text-center text-xs text-pink-100/75">
+                <div className="flex flex-col items-center gap-2 p-2 text-center text-xs text-ui-accent/75">
                   <BookOpen size={24} aria-hidden="true" />
                   <span>Sem capa</span>
                 </div>
@@ -255,7 +255,7 @@ export default function HistoriaPage() {
             {story.author && (
               <Link
                 href={`/perfil/${encodeURIComponent(story.author.username)}`}
-                className="col-start-2 row-start-2 flex min-w-0 items-center gap-2 rounded-xl text-pink-50 hover:text-pink-200 lg:gap-3 lg:border lg:border-white/10 lg:bg-black/20 lg:p-3"
+                className="col-start-2 row-start-2 flex min-w-0 items-center gap-2 rounded-xl text-ui-accent hover:text-ui-accent lg:gap-3 lg:border lg:border-white/10 lg:bg-black/20 lg:p-3"
               >
                 {story.author.avatar_url ? (
                   <img
@@ -264,7 +264,7 @@ export default function HistoriaPage() {
                     className="size-8 shrink-0 rounded-full object-cover lg:size-10"
                   />
                 ) : (
-                  <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-pink-500/20 text-sm font-semibold text-pink-200 lg:size-10">
+                  <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-ui-accent/20 text-sm font-semibold text-ui-accent lg:size-10">
                     {story.author.username?.charAt(0).toUpperCase() || '?'}
                   </span>
                 )}
@@ -281,7 +281,7 @@ export default function HistoriaPage() {
           <div className="contents lg:block lg:min-w-0">
             <div className="col-start-2 row-start-1 min-w-0">
               {workLabels && (
-                <p className="mb-2 wrap-anywhere text-xs font-semibold text-pink-200 sm:text-sm">{workLabels}</p>
+                <p className="mb-2 wrap-anywhere text-xs font-semibold text-ui-accent sm:text-sm">{workLabels}</p>
               )}
               <h1 className="wrap-anywhere text-2xl leading-tight font-bold tracking-tight text-[var(--ui-text)] sm:text-4xl lg:text-5xl">
                 {story.title}
@@ -299,7 +299,7 @@ export default function HistoriaPage() {
               </ul>
               {story.views_count != null && story.readers_count != null && (
                 <section aria-label="Estatísticas da história" className="mt-4">
-                  <dl className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-pink-100/80 sm:text-sm">
+                  <dl className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-ui-accent/80 sm:text-sm">
                     <div><dt>Visitas registradas</dt><dd className="font-bold text-white">{formatCount.format(story.views_count)}</dd></div>
                     <div><dt>Leitores únicos</dt><dd className="font-bold text-white">{formatCount.format(story.readers_count)}</dd></div>
                     <div><dt>Curtidas</dt><dd className="font-bold text-white">{formatCount.format(story.likes)}</dd></div>
@@ -321,13 +321,13 @@ export default function HistoriaPage() {
 
               <SpotifyCard value={story.spotify_link} label="Trilha da história" />
 
-              <Link href={`/nookview?story=${encodeURIComponent(story.id)}`} className="mt-4 inline-flex min-h-11 items-center border border-pink-300/30 px-4 text-sm font-bold text-pink-200">Avaliar e resenhar no Nookview</Link>
+              <Link href={`/nookview?story=${encodeURIComponent(story.id)}`} className="mt-4 inline-flex min-h-11 items-center border border-ui-accent/30 px-4 text-sm font-bold text-ui-accent">Avaliar e resenhar no Nookview</Link>
               {story.allows_download && story.chapters?.some(chapter => chapter.published) && <BookDownloads id={story.id} />}
 
               {!!story.tags?.length && (
                 <ul aria-label="Tags da obra" className="mt-4 flex flex-wrap gap-2">
                   {story.tags.map((tag) => (
-                    <li key={tag.id} className="max-w-full rounded-full border border-pink-300/15 bg-pink-300/5 px-3 py-1 wrap-anywhere text-xs text-pink-100/85">
+                    <li key={tag.id} className="max-w-full rounded-full border border-ui-accent/15 bg-ui-accent/5 px-3 py-1 wrap-anywhere text-xs text-ui-accent/85">
                       #{tag.name}
                     </li>
                   ))}
@@ -345,7 +345,7 @@ export default function HistoriaPage() {
                 <div className="mt-5 flex flex-wrap items-start gap-2">
                   <Link
                     href={`/capitulo/${readingChapterId}`}
-                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-pink-300 px-5 py-3 text-center text-sm font-bold text-[#291020] transition hover:bg-pink-200 sm:flex-none"
+                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-ui-action px-5 py-3 text-center text-sm font-bold text-ui-on-action transition hover:bg-ui-action-end sm:flex-none"
                   >
                     <BookOpen size={18} aria-hidden="true" />
                     {savedChapter ? 'Continuar leitura' : 'Começar a ler'}
@@ -357,7 +357,7 @@ export default function HistoriaPage() {
 
               {isOwner && (
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <Link href={`/editar-historia/${story.id}`} className="rounded-xl border border-pink-300/25 bg-pink-300/10 px-4 py-2.5 text-sm font-medium text-pink-100 hover:bg-pink-300/20">
+                  <Link href={`/editar-historia/${story.id}`} className="rounded-xl border border-ui-accent/25 bg-ui-accent/10 px-4 py-2.5 text-sm font-medium text-ui-accent hover:bg-ui-accent/20">
                     Editar obra
                   </Link>
                   <Link href={`/historia/${story.id}/novo-capitulo`} className="rounded-xl border border-white/15 px-4 py-2.5 text-sm font-medium text-white/80 hover:bg-white/10">
@@ -372,7 +372,7 @@ export default function HistoriaPage() {
         <section aria-labelledby="sumario-obra" className="mt-9 sm:mt-12">
           <div className="mb-6 flex items-end justify-between gap-4">
             <div>
-              <p className="mb-1 text-xs font-medium uppercase tracking-[0.2em] text-pink-300/60">
+              <p className="mb-1 text-xs font-medium uppercase tracking-[0.2em] text-ui-accent/60">
                 Sumário
               </p>
 
@@ -408,7 +408,7 @@ export default function HistoriaPage() {
                       `/historia/${story.id}/novo-capitulo`
                     )
                   }
-                  className="mt-5 rounded-xl bg-pink-500 px-5 py-3 text-sm font-medium text-white transition hover:bg-pink-400"
+                  className="mt-5 rounded-xl bg-ui-action px-5 py-3 text-sm font-medium text-ui-on-action transition hover:bg-ui-action-end"
                 >
                   Criar primeiro capítulo
                 </button>
@@ -425,10 +425,10 @@ export default function HistoriaPage() {
                       `/capitulo/${chapter.id}`
                     )
                   }
-                  className="group flex w-full items-center justify-between gap-5 rounded-2xl border border-white/5 bg-white/[0.025] px-5 py-5 text-left transition hover:border-pink-400/20 hover:bg-pink-500/[0.04]"
+                  className="group flex w-full items-center justify-between gap-5 rounded-2xl border border-white/5 bg-white/[0.025] px-5 py-5 text-left transition hover:border-ui-accent/20 hover:bg-ui-accent/[0.04]"
                 >
                   <div className="flex min-w-0 items-center gap-4">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-pink-500/10 text-sm font-semibold text-pink-300">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-ui-accent/10 text-sm font-semibold text-ui-accent">
                       {chapter.chapter_number}
                     </div>
 
@@ -437,13 +437,13 @@ export default function HistoriaPage() {
                         {chapter.entry_kind && chapter.entry_kind !== 'chapter' ? chapterKinds[chapter.entry_kind] : `Capítulo ${chapter.chapter_number}`}
                       </p>
 
-                      <h3 className="truncate font-medium text-white/80 transition group-hover:text-pink-300">
+                      <h3 className="truncate font-medium text-white/80 transition group-hover:text-ui-accent">
                         {chapter.title}
                       </h3>
                     </div>
                   </div>
 
-                  <span className="shrink-0 text-xl text-white/20 transition group-hover:translate-x-1 group-hover:text-pink-300">
+                  <span className="shrink-0 text-xl text-white/20 transition group-hover:translate-x-1 group-hover:text-ui-accent">
                     →
                   </span>
                 </button>
@@ -452,14 +452,14 @@ export default function HistoriaPage() {
           )}
         </section>
         {!!story.series_books?.length && (
-          <section aria-label="Ordem de leitura da série" className="mt-8 rounded-2xl border border-pink-300/20 bg-gradient-to-br from-[#321729] to-[#171018] p-5">
-            <p className="text-xs font-bold uppercase tracking-widest text-pink-300">Ordem de leitura</p>
+          <section aria-label="Ordem de leitura da série" className="mt-8 rounded-2xl border border-ui-accent/20 bg-gradient-to-br from-[#321729] to-[#171018] p-5">
+            <p className="text-xs font-bold uppercase tracking-widest text-ui-accent">Ordem de leitura</p>
             <h2 className="mt-2 text-xl font-bold">{story.series_name}</h2>
             <ol className="mt-4 space-y-2">
               {story.series_books.map(book => <li key={book.id}>{book.id === story.id ? (
-                <span aria-current="page" className="block rounded-xl bg-pink-300/10 p-3 text-pink-100">Volume {book.series_volume} · {book.title}</span>
+                <span aria-current="page" className="block rounded-xl bg-ui-accent/10 p-3 text-ui-accent">Volume {book.series_volume} · {book.title}</span>
               ) : (
-                <Link href={`/historia/${book.id}`} className="block rounded-xl border border-white/10 p-3 hover:border-pink-300/50">Volume {book.series_volume} · {book.title}</Link>
+                <Link href={`/historia/${book.id}`} className="block rounded-xl border border-white/10 p-3 hover:border-ui-accent/50">Volume {book.series_volume} · {book.title}</Link>
               )}</li>)}
             </ol>
           </section>
@@ -467,8 +467,8 @@ export default function HistoriaPage() {
         <section aria-label="Informações da obra" className="mt-8 space-y-2 rounded-2xl border border-white/10 bg-white/[0.025] p-4 text-sm leading-6 text-white/75">
           {story.story_kind && <p><strong>Tipo de obra</strong> · {storyKinds[story.story_kind]}{story.story_format && ` · ${storyFormats[story.story_format]}`}</p>}
           {story.fandom && <p><strong>Fandom</strong> · {story.fandom}</p>}
-          {story.work_has_ai && <p className="text-pink-200">Esta obra tem IA</p>}
-          {story.cover_has_ai && <p className="text-pink-200">Esta capa tem IA</p>}
+          {story.work_has_ai && <p className="text-ui-accent">Esta obra tem IA</p>}
+          {story.cover_has_ai && <p className="text-ui-accent">Esta capa tem IA</p>}
           <p>{story.accepts_translation ? 'O autor aceita propostas de tradução. Solicite autorização antes de publicar.' : 'Traduções não autorizadas. Consulte o autor antes de traduzir.'}</p>
         </section>
       </section>

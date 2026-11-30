@@ -4,9 +4,9 @@ export function HolidayLogo({ className }: { className?: string }) {
   return (
     <svg className={className} aria-hidden="true" viewBox="0 0 70 58">
       <NooklieCloud x={1} y={17} width={67} height={41} />
-      <path d="M25 23C26 14 29 5 37 4c8-2 14 4 18 11l-8 4-5-7c1 4 1 8 1 11Z" fill="#c53958" stroke="#951e3e" strokeWidth="1.5" strokeLinejoin="round" />
-      <path d="M25 23c5-4 11-5 17-4 3 0 5 3 4 5s-2 3-4 3c-7-1-11 0-15 3-2 1-4 0-5-2s0-4 3-5Z" fill="#fff5ee" />
-      <circle cx="55" cy="16" r="4" fill="#fff5ee" />
+      <path className="holiday-logo-hat" d="M25 23C26 14 29 5 37 4c8-2 14 4 18 11l-8 4-5-7c1 4 1 8 1 11Z" fill="#c53958" stroke="#951e3e" strokeWidth="1.5" strokeLinejoin="round" />
+      <path className="holiday-logo-trim" d="M25 23c5-4 11-5 17-4 3 0 5 3 4 5s-2 3-4 3c-7-1-11 0-15 3-2 1-4 0-5-2s0-4 3-5Z" fill="#fff5ee" />
+      <circle className="holiday-logo-trim" cx="55" cy="16" r="4" fill="#fff5ee" />
     </svg>
   );
 }
