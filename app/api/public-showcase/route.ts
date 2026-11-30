@@ -1,3 +1,5 @@
+import { readerStoryDatabase } from '@/lib/database/d1-reader-story-filter';
+import { getSessionTokenHash } from '@/lib/auth/session';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 
 const publicWorks = `
@@ -15,7 +17,8 @@ const publicChapters = `
 
 export async function GET() {
   try {
-    const db = getD1PreviewDatabase('auth');
+    const source = getD1PreviewDatabase('auth');
+    const db = source ? await readerStoryDatabase(source, await getSessionTokenHash()) : undefined;
     if (!db) return Response.json({ error: 'A vitrine está indisponível.' }, { status: 503 });
 
     const [stories, authors] = await Promise.all([
@@ -44,7 +47,7 @@ export async function GET() {
 
     if (!stories.success || !authors.success) throw new Error('Não foi possível carregar a vitrine.');
     return Response.json({ stories: stories.results, authors: authors.results }, {
-      headers: { 'Cache-Control': 'public, max-age=300, s-maxage=900, stale-while-revalidate=120' },
+      headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' },
     });
   } catch {
     return Response.json({ error: 'A vitrine está indisponível.' }, { status: 503 });

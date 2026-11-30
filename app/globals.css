@@ -74,12 +74,10 @@ select {
   --reader-foreground: #352a20;
   --reader-link: #812047;
 }
-@media (prefers-color-scheme: light) {
-  .reader-surface[data-reader-theme="system"] {
-    --reader-background: #fff;
-    --reader-foreground: #202124;
-    --reader-link: #98194f;
-  }
+:root[data-ui-theme="light"] .reader-surface[data-reader-theme="system"] {
+  --reader-background: #fff7fb;
+  --reader-foreground: #342332;
+  --reader-link: #98194f;
 }
 .reader-surface .chapter-content {
   font-family: var(--reader-font) !important;

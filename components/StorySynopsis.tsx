@@ -30,7 +30,7 @@ export default function StorySynopsis({ text }: { text: string }) {
       <div
         id={id}
         ref={preview}
-        className={`relative max-w-prose text-sm leading-7 text-white/80 sm:text-base ${expanded ? '' : 'max-h-42 overflow-hidden sm:max-h-49'}`}
+        className={`relative max-w-prose text-sm leading-7 text-[var(--ui-muted)] sm:text-base ${expanded ? '' : 'max-h-42 overflow-hidden sm:max-h-49'}`}
       >
         <div ref={content}>
           <FormattedSynopsis text={text} />

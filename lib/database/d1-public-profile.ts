@@ -17,6 +17,7 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
   const row = await db.prepare(`WITH v AS (SELECT (SELECT profile_id FROM d1_social_actors WHERE token_hash=?1) AS id)
     SELECT ${profileColumns},p.user_id,p.spotify_link,p.avatar_animation,p.cover_animation,p.pinned_story_id,
       p.moderation_hidden_at,v.id AS viewer,
+      EXISTS(SELECT 1 FROM donation_supporters d WHERE d.user_id=p.user_id) AS donation_supporter,
       (coalesce(p.is_private,0)=0 OR p.id=v.id OR EXISTS(SELECT 1 FROM follows WHERE follower_id=v.id AND following_id=p.id))
         AND NOT EXISTS(SELECT 1 FROM chat_blocks b WHERE (b.blocker_id=v.id AND b.blocked_id=p.id)
           OR (b.blocker_id=p.id AND b.blocked_id=v.id)) AS allowed
@@ -24,13 +25,13 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
     WHERE (p.username=?2 OR p.id=(SELECT profile_id FROM profile_username_aliases WHERE username=?2))
       AND p.moderation_hidden_at IS NULL AND a.account_status='active'`)
     .bind(hash,username).first<Record<string,unknown> & {
-      id:string;user_id:string;viewer:string|null;allowed:number|null;verified:number;is_official:number;is_private:number;
+      donation_supporter:number;id:string;user_id:string;viewer:string|null;allowed:number|null;verified:number;is_official:number;is_private:number;
       spotify_link:string|null;avatar_animation:string|null;cover_animation:string|null;pinned_story_id:string|null;moderation_hidden_at:null;
     }>();
   if (!row) return null;
   const {user_id,viewer,allowed,verified,is_official,is_private,spotify_link,avatar_animation,cover_animation,pinned_story_id,
-    moderation_hidden_at,...publicCard} = row;
-  const user = {...publicCard,verified:Boolean(verified),is_official:Boolean(is_official),is_private:Boolean(is_private)};
+    moderation_hidden_at,donation_supporter,...publicCard} = row;
+  const user = {...publicCard,verified:Boolean(verified),is_official:Boolean(is_official),is_private:Boolean(is_private),donation_supporter:Boolean(donation_supporter)};
   const is_self = row.id===viewer;
   if (!allowed) return {user,is_self,restricted:true,stories:[],posts:[],reading_lists:[],fic_clubs:[]};
   const [stories,posts,lists,clubs,badges,theme,wall_messages] = await Promise.all([

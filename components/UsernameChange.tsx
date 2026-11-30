@@ -48,7 +48,7 @@ export default function UsernameChange({ username, onChange }: { username: strin
           <label className="block text-sm font-semibold">Novo username
             <input className="nook-input mt-1 w-full" autoComplete="off" autoCapitalize="none"
               minLength={3} maxLength={30} pattern="[A-Za-z0-9_]{3,30}" value={name}
-              onChange={event => setName(event.target.value)} required disabled={busy} />
+              onChange={event => setName(event.target.value.trimStart().replace(/^@/, ''))} required disabled={busy} />
           </label>
           <label className="block text-sm font-semibold">Senha atual
             <input className="nook-input mt-1 w-full" type="password" autoComplete="current-password"

@@ -1,3 +1,4 @@
+import { readerStoryDatabase } from '@/lib/database/d1-reader-story-filter';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { NextResponse } from 'next/server';
@@ -60,10 +61,11 @@ async function getCurrentUserId() {
 
 export async function GET() {
   try {
-    const db = getD1PreviewDatabase('auth');
+    const source = getD1PreviewDatabase('auth');
+    const hash = source ? await getSessionTokenHash() : null;
+    const db = source ? await readerStoryDatabase(source, hash) : undefined;
     if (db) {
       const headers = {'Cache-Control':'no-store, private',Vary:'Cookie'};
-      const hash = await getSessionTokenHash();
       const actor = hash && await db.prepare('SELECT profile_id FROM d1_social_actors WHERE token_hash=?')
         .bind(hash).first<{profile_id:string}>();
       if (!actor) return NextResponse.json({error:'Não autenticado.'},{status:401,headers});

@@ -1,3 +1,4 @@
+import { readerStoryDatabase } from '@/lib/database/d1-reader-story-filter';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { d1Discovery } from '@/lib/database/d1-discovery';
@@ -9,9 +10,10 @@ const shelves = ['for_you', 'weekly', 'most_viewed', 'most_read', 'new_fandom', 
 
 export async function GET() {
   try {
-    const db = getD1PreviewDatabase('auth');
+    const source = getD1PreviewDatabase('auth');
+    const hash = source ? await getSessionTokenHash() : null;
+    const db = source ? await readerStoryDatabase(source, hash) : undefined;
     if (db) {
-      const hash = await getSessionTokenHash();
       const home = hash ? await d1Discovery(db,hash) : null;
       return home ? NextResponse.json(home,{headers:privateHeaders})
         : NextResponse.json({error:'Entre para acessar seu início.'},{status:401,headers:privateHeaders});

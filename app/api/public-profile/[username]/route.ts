@@ -1,3 +1,4 @@
+import { readerStoryDatabase } from '@/lib/database/d1-reader-story-filter';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { d1PublicProfile } from '@/lib/database/d1-public-profile';
@@ -35,9 +36,11 @@ export async function GET(
       );
     }
 
-    const db = getD1PreviewDatabase('auth');
+    const source = getD1PreviewDatabase('auth');
+    const hash = source ? await getSessionTokenHash() : null;
+    const db = source ? await readerStoryDatabase(source, hash) : undefined;
     if (db) {
-      const profile = await d1PublicProfile(db,await getSessionTokenHash(),decodedUsername);
+      const profile = await d1PublicProfile(db,hash,decodedUsername);
       const headers = {'Cache-Control':'no-store, private',Vary:'Cookie'};
       return profile ? NextResponse.json(profile,{headers})
         : NextResponse.json({error:'Perfil não encontrado.'},{status:404,headers});

@@ -1059,7 +1059,7 @@ export default function CapituloPage() {
         `}
       </style>
 
-      <div className="chapter-reading-shell max-w-3xl mx-auto px-5 py-8 sm:py-12">
+      <div className="chapter-reading-shell max-w-[54rem] mx-auto px-3 sm:px-5 py-8 sm:py-12">
 
         {chapter.story_id && chapter.published && <ReadingProgressTracker chapterId={id} storyId={chapter.story_id} />}
         {/* TOPO */}

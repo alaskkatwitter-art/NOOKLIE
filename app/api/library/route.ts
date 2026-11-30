@@ -1,3 +1,4 @@
+import { readerStoryDatabase } from '@/lib/database/d1-reader-story-filter';
 import { randomUUID } from 'node:crypto';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { getSessionTokenHash } from '@/lib/auth/session';
@@ -81,7 +82,7 @@ async function d1Library(request?:Request) {
   if (!hash || !await db.prepare('SELECT 1 FROM d1_social_actors WHERE token_hash=?').bind(hash).first()) {
     return respond({error:'Você precisa estar logado.'},401);
   }
-  const books = d1Books(db,safeChapterHtml);
+  const books = d1Books(request ? db : await readerStoryDatabase(db, hash),safeChapterHtml);
   if (!request) return respond({items:await books.libraryCards(hash),reading_details_available:true});
   if (!sameOrigin(request)) return respond({error:'Acesso restrito.'},403);
   const body = await request.json().catch(()=>null);

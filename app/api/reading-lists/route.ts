@@ -1,3 +1,5 @@
+import { readerStoryDatabase } from '@/lib/database/d1-reader-story-filter';
+import { getSessionTokenHash } from '@/lib/auth/session';
 import { randomUUID } from 'node:crypto';
 import { getAuthenticatedUserContext } from '@/lib/auth/session';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
@@ -13,7 +15,8 @@ function respond(data: object, status = 200) {
 
 export async function GET(request: Request) {
   try {
-    const db = getD1PreviewDatabase('auth');
+    const source = getD1PreviewDatabase('auth');
+    const db = source ? await readerStoryDatabase(source, await getSessionTokenHash()) : undefined;
     const auth = db ? await getAuthenticatedUserContext() : null;
     const profile = db && auth ? await db.prepare('SELECT profile_id FROM d1_social_actors WHERE token_hash=?')
       .bind(auth.sessionTokenHash).first<{profile_id:string}>() : null;

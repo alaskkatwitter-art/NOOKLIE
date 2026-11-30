@@ -1,3 +1,5 @@
+import { readerStoryDatabase } from '@/lib/database/d1-reader-story-filter';
+import { getSessionTokenHash } from '@/lib/auth/session';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { d1FollowActor } from '@/lib/database/d1-follow-http';
 import { NextResponse } from 'next/server';
@@ -24,7 +26,8 @@ export async function GET(
       );
     }
 
-    const db = getD1PreviewDatabase('auth');
+    const source = getD1PreviewDatabase('auth');
+    const db = source ? await readerStoryDatabase(source, await getSessionTokenHash()) : undefined;
     if (db) {
       const actor = await d1FollowActor(db);
       const headers = {'Cache-Control':'no-store, private',Vary:'Cookie'};

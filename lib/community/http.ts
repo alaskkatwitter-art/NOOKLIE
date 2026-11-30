@@ -1,3 +1,4 @@
+import { readerStoryDatabase } from '@/lib/database/d1-reader-story-filter';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { d1Community } from '@/lib/database/d1-community';
@@ -9,7 +10,7 @@ export class CommunityError extends Error {constructor(message:string,public sta
 export async function communityContext(request:Request,write=false){
  if(write){const origin=request.headers.get('origin');if(origin&&origin!==new URL(request.url).origin)throw new CommunityError('Acesso restrito.',403);}
  const db=getD1PreviewDatabase('auth');if(!db)throw new CommunityError('Recurso temporariamente indisponível.',503);
- const hash=await getSessionTokenHash();const repo=d1Community(db);const actor=await repo.actor(hash);
+ const hash=await getSessionTokenHash();const repo=d1Community(write ? db : await readerStoryDatabase(db, hash));const actor=await repo.actor(hash);
  if(write){if(!hash||!actor)throw new CommunityError('Entre na sua conta para continuar.',401);
  if(!await d1Auth(db).consumeRateLimit(rateLimitKey('community',actor.profile_id),60,3600))throw new CommunityError('Muitas ações. Aguarde um pouco.',429);}
  return {db,repo,hash,actor};

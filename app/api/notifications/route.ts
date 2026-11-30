@@ -7,6 +7,8 @@ const supabase = createClient(
   process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SECRET_KEY!
 );
+const showsNotification = 'NOT EXISTS (SELECT 1 FROM reader_hidden_notifications hidden WHERE hidden.id=n.id)';
+
 const noStore = { 'Cache-Control': 'no-store' };
 
 export async function GET(request: NextRequest) {
@@ -19,7 +21,7 @@ export async function GET(request: NextRequest) {
       if (summary) {
         const count = await db.prepare(`SELECT count(*) AS unread_count FROM (
           SELECT n.read_at FROM user_notifications n JOIN d1_social_actors a ON a.user_id=n.user_id
-          WHERE a.token_hash=? ORDER BY n.created_at DESC,n.id DESC LIMIT 50
+          WHERE a.token_hash=? AND ${showsNotification} ORDER BY n.created_at DESC,n.id DESC LIMIT 50
         ) WHERE read_at IS NULL`).bind(user.sessionTokenHash).first<{ unread_count: number }>();
         return NextResponse.json({ unread_count: count?.unread_count ?? 0 }, { headers: noStore });
       }
@@ -29,7 +31,7 @@ export async function GET(request: NextRequest) {
           'is_official',json(CASE WHEN p.is_official THEN 'true' ELSE 'false' END)) END AS actor
         FROM user_notifications n JOIN d1_social_actors a ON a.user_id=n.user_id
         LEFT JOIN d1_profiles_with_badges p ON p.id=n.actor_id AND p.moderation_hidden_at IS NULL
-        WHERE a.token_hash=? ORDER BY n.created_at DESC,n.id DESC LIMIT 50`).bind(user.sessionTokenHash)
+        WHERE a.token_hash=? AND ${showsNotification} ORDER BY n.created_at DESC,n.id DESC LIMIT 50`).bind(user.sessionTokenHash)
         .all<{read_at:string|null;actor:string|null}>();
       if (!result.success) throw Error('Unable to read notifications');
       const unread_count = result.results.filter(item => !item.read_at).length;
