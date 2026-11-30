@@ -16,7 +16,7 @@ import { parseProfileThemeCollection, type ProfileThemeCollection } from '@/lib/
 import type { ProfileAvatarPosition, ProfileHeaderLayout } from '@/lib/profile/appearance';
 import { contentMediaUrl } from '@/lib/security/content-media';
 
-type User = { spotify_link?: SpotifyLink | null; username: string; display_name: string | null; bio: string | null; avatar_url: string | null; cover_url: string | null; avatar_animation?: ProfileAnimation | null; cover_animation?: ProfileAnimation | null; header_layout?: ProfileHeaderLayout; avatar_position?: ProfileAvatarPosition };
+type User = { spotify_link?: SpotifyLink | null; pronouns?: string | null; username: string; display_name: string | null; bio: string | null; avatar_url: string | null; cover_url: string | null; avatar_animation?: ProfileAnimation | null; cover_animation?: ProfileAnimation | null; header_layout?: ProfileHeaderLayout; avatar_position?: ProfileAvatarPosition };
 type Kind = 'avatar' | 'cover';
 
 export default function EditProfilePage() {
@@ -24,6 +24,7 @@ export default function EditProfilePage() {
   const [user, setUser] = useState<User | null>(null);
   const [themes, setThemes] = useState<ProfileThemeCollection | null>();
   const [tab, setTab] = useState<'photos' | 'themes' | 'details'>('photos');
+  const [musicEdited, setMusicEdited] = useState(false);
   const [spotifyUrl, setSpotifyUrl] = useState('');
   const [spotifyTitle, setSpotifyTitle] = useState('');
   const [spotifyArtists, setSpotifyArtists] = useState('');
@@ -82,9 +83,27 @@ export default function EditProfilePage() {
   async function save() {
     setSaving(true); setError(''); setNotice('');
     try {
-      const response = await fetch('/api/profile/update', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ display_name: name, bio, pronouns, spotify_url: spotifyUrl, spotify_title: spotifyTitle, spotify_artists: spotifyArtists, header_layout: layout, avatar_position: position }) });
-      const data = await response.json(); if (!response.ok) throw Error(data.error || 'Não foi possível salvar.');
-      setUser(current => current ? { ...current, ...data.user } : current); setNotice('Perfil atualizado.');
+      const saveMusic = tab === 'details' && musicEdited;
+      const changes = tab === 'themes' ? { header_layout: layout, avatar_position: position } : {
+        display_name: name, bio, pronouns,
+        ...(saveMusic && { spotify_url: spotifyUrl, spotify_title: spotifyTitle, spotify_artists: spotifyArtists }),
+      };
+      const response = await fetch('/api/profile/update', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(changes),
+      });
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error || 'Não foi possível salvar.');
+      if (saveMusic) {
+        const music = data.user.spotify_link;
+        setSpotifyUrl(music?.url || '');
+        setSpotifyTitle(music?.title === 'Vídeo' ? '' : music?.title || '');
+        setSpotifyArtists(music?.artists || '');
+        setMusicEdited(false);
+      }
+      setUser(current => current ? { ...current, ...data.user } : current);
+      setNotice('Perfil atualizado.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Tente novamente.'); }
     finally { setSaving(false); }
   }
@@ -103,8 +122,8 @@ export default function EditProfilePage() {
       {tab === 'themes' && <section className="profile-editor-themes"><UiThemeControl/><div className="editor-layout-options"><label>Cabeçalho<select value={layout} onChange={event => setLayout(event.target.value as ProfileHeaderLayout)}><option value="classic">Clássico</option><option value="immersive">Imersivo</option></select></label><label>Avatar<select value={position} onChange={event => setPosition(event.target.value as ProfileAvatarPosition)}><option value="left">Esquerda</option><option value="right">Direita</option></select></label></div>
         {themes ? <ProfileThemeEditor collection={themes} onChange={setThemes} cover={user.cover_url} username={user.username} expanded/> : <p role="status">{themes === undefined ? 'Carregando temas do perfil…' : 'Temas indisponíveis no momento.'}</p>}
       </section>}
-      {tab === 'details' && <section className="profile-editor-details"><label>Nome de exibição<input maxLength={50} value={name} onChange={event => setName(event.target.value)}/></label><label>Biografia<textarea rows={4} maxLength={500} value={bio} onChange={event => setBio(event.target.value)}/></label>
-        <label>Pronomes (opcional)<input maxLength={40} value={pronouns} placeholder="Ex. ela/dela" onChange={event => setPronouns(event.target.value)} /></label><SpotifyField label="Música do perfil" value={spotifyUrl} onChange={url => { setSpotifyUrl(url); setSpotifyTitle(''); setSpotifyArtists(''); }} saved={user.spotify_link} />{spotifyUrl.trim() && <><label>Nome da música<input className="nook-input w-full" maxLength={300} placeholder="Título do vídeo, se disponível" value={spotifyTitle} onChange={event => setSpotifyTitle(event.target.value)} /></label><label>Artistas<input className="nook-input w-full" maxLength={300} placeholder="Opcional" value={spotifyArtists} onChange={event => setSpotifyArtists(event.target.value)} /></label></>}<Link href="/configuracoes">Configurações da conta</Link></section>}
+      {tab === 'details' && <fieldset disabled={saving} className="profile-editor-details"><label>Nome de exibição<input maxLength={50} value={name} onChange={event => setName(event.target.value)}/></label><label>Biografia<textarea rows={4} maxLength={500} value={bio} onChange={event => setBio(event.target.value)}/></label>
+        <label>Pronomes (opcional)<input maxLength={40} value={pronouns} placeholder="Ex. ela/dela" onChange={event => setPronouns(event.target.value)} /></label><SpotifyField label="Música do perfil" value={spotifyUrl} onChange={url => { setMusicEdited(true); setSpotifyUrl(url); setSpotifyTitle(''); setSpotifyArtists(''); }} saved={user.spotify_link} />{spotifyUrl.trim() && <><label>Nome da música<input className="nook-input w-full" maxLength={300} placeholder="Título do vídeo, se disponível" value={spotifyTitle} onChange={event => { setMusicEdited(true); setSpotifyTitle(event.target.value); }} /></label><label>Artistas<input className="nook-input w-full" maxLength={300} placeholder="Opcional" value={spotifyArtists} onChange={event => { setMusicEdited(true); setSpotifyArtists(event.target.value); }} /></label></>}<Link href="/configuracoes">Configurações da conta</Link></fieldset>}
       {tab !== 'photos' && <button type="button" className="editor-save" disabled={saving} onClick={() => void save()}>{saving ? 'Salvando…' : tab === 'themes' ? 'Salvar cabeçalho' : 'Salvar dados'}</button>}
       <input ref={avatarInput} type="file" accept={profilePhotoAccept} hidden onChange={event => choose(event, 'avatar')}/><input ref={coverInput} type="file" accept={profilePhotoAccept} hidden onChange={event => choose(event, 'cover')}/>
       {crop && <ImageCropDialog source={crop.source} kind={crop.kind} allowGif framing={crop.framing} onCancel={() => setCrop(null)} onSave={saveImage}/>}

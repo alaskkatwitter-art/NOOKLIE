@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';import test from 'node:test';import {readFileSync,readdirSync} from 'node:fs';import {DatabaseSync} from 'node:sqlite';import {createRequire} from 'node:module';import path from 'node:path';import ts from 'typescript';
 const nativeRequire=createRequire(import.meta.url),root=path.resolve(import.meta.dirname,'..');
-function fixture(){const sqlite=new DatabaseSync(':memory:');for(const name of readdirSync(root+'/d1/migrations').filter(n=>n.endsWith('.sql')).sort())sqlite.exec(readFileSync(root+'/d1/migrations/'+name,'utf8'));sqlite.exec('PRAGMA foreign_keys=ON');const hash='a'.repeat(64),user='11000000-0000-4000-8000-000000000001',profile='11000000-0000-4000-8000-000000000002';sqlite.prepare('INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,?,?,?)').run(user,'http_reader','synthetic','synthetic');sqlite.prepare('INSERT INTO profiles(id,user_id,username) VALUES(?,?,?)').run(profile,user,'http_reader');sqlite.prepare('INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES(?,?,?,?)').run('session',user,hash,'2099-01-01T00:00:00Z');let token=hash;
+function fixture(){const sqlite=new DatabaseSync(':memory:');for(const name of readdirSync(root+'/d1/migrations').filter(n=>n.endsWith('.sql')).sort())sqlite.exec(readFileSync(root+'/d1/migrations/'+name,'utf8'));sqlite.exec('PRAGMA foreign_keys=ON');const hash='a'.repeat(64),user='11000000-0000-4000-8000-000000000001',profile='11000000-0000-4000-8000-000000000002';sqlite.prepare('INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,?,?,?)').run(user,'http_reader','synthetic','synthetic');sqlite.prepare('INSERT INTO profiles(id,user_id,username) VALUES(?,?,?)').run(profile,user,'http_reader');sqlite.prepare('INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES(?,?,?,?)').run('session',user,hash,'2099-01-01T00:00:00Z');let token=hash, sessionCookie=null;
 const db={async batch(statements){
   sqlite.exec('BEGIN');
   try {
@@ -31,8 +31,8 @@ const mediaBucket = {
   },
   async delete(keys) { for (const key of keys) objects.delete(key); },
 };
-const cache=new Map();function load(file){if(cache.has(file))return cache.get(file);const exports={};cache.set(file,exports);const code=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true,target:ts.ScriptTarget.ES2022}}).outputText;new Function('require','exports',code)(name=>{if(name==='@/lib/auth/session')return{getSessionTokenHash:async()=>token,getAuthenticatedUserContext:async()=>token&&sqlite.prepare('SELECT user_id AS userId,token_hash AS sessionTokenHash FROM d1_social_actors WHERE token_hash=?').get(token)||null};if(name==='@/lib/chat/server')return{sameOrigin:request=>request.headers.get('origin')===new URL(request.url).origin,uuid:/^[a-f0-9-]{36}$/i,privateHeaders:{'Cache-Control':'no-store'},chatActor:()=>{throw Error('Supabase used in D1 path');}};if(name==='@/lib/media/r2-binding')return{getMediaBucket:()=>mediaBucket,getHistoricalMediaBucket:()=>mediaBucket};if(name==='@/lib/media/optimize-upload')return{optimizeUploadedImage:async bytes=>bytes};if(name==='@/lib/media/storage')return{mediaStorage:()=>{throw Error('Live media used in D1 path');},r2MediaResponse:async(bucket,path)=>{const data=objects.get(bucket+'/'+path);return data?new Response(data):null;}};if(name==='@/lib/database/preview')return{getD1PreviewDatabase:()=>db};if(name==='@/lib/database/d1')return{getD1Database:()=>db};if(name==='next/server')return{NextResponse:class extends Response{static json(body,options){const response=Response.json(body,options);response.cookies={set(cookie,value){const entry=typeof cookie==='string'?{name:cookie,value}:cookie;response.headers.set('Set-Cookie',entry.name+'='+entry.value);}};return response;}}};if(name==='@supabase/supabase-js')return{createClient:()=>({from(){throw Error('Supabase used in D1 path');}})};if(name.startsWith('@/'))return load(root+'/'+name.slice(2)+'.ts');if(name.startsWith('.'))return load(path.resolve(path.dirname(file),name)+'.ts');return nativeRequire(name);},exports);return exports;}
-const request=(url,method='GET',body,origin='https://preview.invalid')=>new Request('https://preview.invalid'+url,{method,headers:origin?{origin}:{},...(body===undefined?{}:{body:JSON.stringify(body)})});return{sqlite,db,load,request,hash,user,profile,objects,setToken:t=>token=t};}
+const cache=new Map();function load(file){if(cache.has(file))return cache.get(file);const exports={};cache.set(file,exports);const code=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true,target:ts.ScriptTarget.ES2022}}).outputText;new Function('require','exports',code)(name=>{if(name==='@/lib/auth/session')return{getSessionTokenHash:async()=>token,getAuthenticatedUserContext:async()=>token&&sqlite.prepare('SELECT user_id AS userId,token_hash AS sessionTokenHash FROM d1_social_actors WHERE token_hash=?').get(token)||null};if(name==='@/lib/chat/server')return{sameOrigin:request=>request.headers.get('origin')===new URL(request.url).origin,uuid:/^[a-f0-9-]{36}$/i,privateHeaders:{'Cache-Control':'no-store'},chatActor:()=>{throw Error('Supabase used in D1 path');}};if(name==='@/lib/media/r2-binding')return{getMediaBucket:()=>mediaBucket,getHistoricalMediaBucket:()=>mediaBucket};if(name==='@/lib/media/optimize-upload')return{optimizeUploadedImage:async bytes=>bytes};if(name==='@/lib/media/storage')return{mediaStorage:()=>{throw Error('Live media used in D1 path');},r2MediaResponse:async(bucket,path)=>{const data=objects.get(bucket+'/'+path);return data?new Response(data):null;}};if(name==='@/lib/database/preview')return{getD1PreviewDatabase:()=>db};if(name==='@/lib/database/d1')return{getD1Database:()=>db};if(name==='next/headers')return{cookies:async()=>({get:name=>name==='toriland_session'&&sessionCookie?{value:sessionCookie}:undefined})};if(name==='next/server')return{NextResponse:class extends Response{static json(body,options){const response=Response.json(body,options);response.cookies={set(cookie,value){const entry=typeof cookie==='string'?{name:cookie,value}:cookie;response.headers.set('Set-Cookie',entry.name+'='+entry.value);}};return response;}}};if(name==='@supabase/supabase-js')return{createClient:()=>({from(){throw Error('Supabase used in D1 path');}})};if(name.startsWith('@/'))return load(root+'/'+name.slice(2)+'.ts');if(name.startsWith('.'))return load(path.resolve(path.dirname(file),name)+'.ts');return nativeRequire(name);},exports);return exports;}
+const request=(url,method='GET',body,origin='https://preview.invalid')=>new Request('https://preview.invalid'+url,{method,headers:origin?{origin}:{},...(body===undefined?{}:{body:JSON.stringify(body)})});return{sqlite,db,load,request,hash,user,profile,objects,setToken:t=>token=t,setSessionCookie:value=>sessionCookie=value};}
 test('D1 news HTTP preserves the UI contract, privacy and CSRF protection',async()=>{const f=fixture();try{const{d1NewsHttp}=f.load(root+'/lib/database/d1-news-http.ts');const post=await d1NewsHttp(f.request('/api/news/comments','POST',{article:'boas-vindas',body:'HTTP integration comment'}),'POST',f.db);assert.equal(post.status,201);const saved=(await post.json()).comment;assert.equal(saved.author.id,f.profile);assert.equal(saved.can_delete,true);assert.equal(typeof saved.author.verified,'boolean');const list=await d1NewsHttp(f.request('/api/news/comments?article=boas-vindas'),'GET',f.db);assert.equal((await list.json()).comments.length,1);assert.equal((await d1NewsHttp(f.request('/api/news/comments','DELETE',{article:'boas-vindas',id:saved.id},'https://foreign.invalid'),'DELETE',f.db)).status,403);assert.equal((await d1NewsHttp(f.request('/api/news/comments','DELETE',{article:'boas-vindas',id:saved.id}),'DELETE',f.db)).status,200);const after=await(await d1NewsHttp(f.request('/api/news/comments?article=boas-vindas'),'GET',f.db)).json();assert.equal(after.comments[0].body,null);assert.equal(after.comments[0].author,null);f.setToken(null);assert.equal((await d1NewsHttp(f.request('/api/news/comments','POST',{article:'boas-vindas',body:'anonymous'}),'POST',f.db)).status,401);}finally{f.sqlite.close();}});
 test('D1 wiki HTTP keeps unapproved biography private and blocks cross-origin writes',async()=>{const f=fixture();try{const{d1WikiHttp}=f.load(root+'/lib/database/d1-wiki-http.ts');const body={action:'submit',name:'HTTP Character',universe:'HTTP Universe',biography:'A complete unapproved biography.',source:'https://example.com/source'};assert.equal((await d1WikiHttp(f.request('/api/characters','POST',body,'https://foreign.invalid'),'POST',f.db)).status,403);const posted=await d1WikiHttp(f.request('/api/characters','POST',body),'POST',f.db);assert.equal(posted.status,201);const data=await(await d1WikiHttp(f.request('/api/characters'),'GET',f.db)).json();assert.equal(data.characters.length,0);assert.equal(data.favorites.length,1);assert.equal(data.favorites[0].biography,undefined);assert.equal((await d1WikiHttp(f.request('/api/characters?pending=1'),'GET',f.db)).status,403);}finally{f.sqlite.close();}});
 test('D1 theme route uses existing validator and compare-and-swap revisions',async()=>{const f=fixture();try{const route=f.load(root+'/app/api/profile/themes/route.ts');const empty=await(await route.GET()).json();assert.equal(empty.revision,0);const body={drafts:[],active:null,revision:0};assert.equal((await route.PUT(f.request('/api/profile/themes','PUT',body))).status,200);assert.equal((await route.PUT(f.request('/api/profile/themes','PUT',body))).status,409);assert.equal((await(await route.GET()).json()).revision,1);f.setToken(null);assert.equal((await route.GET()).status,401);}finally{f.sqlite.close();}});
@@ -705,11 +705,13 @@ test('D1 follow HTTP flow enforces private profile requests and removes follows 
     const control = f.load(root+'/app/api/profile/control/route.ts');
     const inbox = f.load(root+'/app/api/notifications/route.ts');
     const followRequest = () => follow.POST(f.request('/api/follows','POST',{following_id:peer}));
+    const readState = async target => (await (await follow.GET(f.request('/api/follows?user_id='+target))).json());
     const readInbox = async () => (await (await inbox.GET(f.request('/api/notifications'))).json()).notifications;
     assert.deepEqual(await (await followRequest()).json(),{following:false,requested:true});
     assert.equal((await followRequest()).status,200);
     assert.equal((await readInbox()).length,0);
     f.setToken(peerHash);
+    assert.equal((await readState(f.profile)).follows_you,false);
     const pending = await readInbox();
     assert.equal(pending.length,1);
     assert.equal(pending[0].href,'/solicitacoes');
@@ -717,6 +719,13 @@ test('D1 follow HTTP flow enforces private profile requests and removes follows 
     assert.equal((await (await requests.GET()).json()).requests[0].requester_id,f.profile);
     assert.equal((await requests.PATCH(f.request('/api/follows/requests','PATCH',{requester_id:f.profile,action:'accept'}))).status,200);
     assert.equal((await readInbox()).filter(item => item.notification_type === 'follows').length,1);
+    const followBack = await readState(f.profile);
+    assert.equal(followBack.follows_you,true);
+    assert.equal(followBack.is_following,false);
+    assert.deepEqual(
+      await (await follow.POST(f.request('/api/follows','POST',{following_id:f.profile}))).json(),
+      {following:true,requested:false},
+    );
     f.setToken(f.hash);
     const users=await list.GET(f.request('/api/follows/list?user_id='+peer+'&kind=followers'));
     assert.equal((await users.json()).people[0].id,f.profile);
@@ -726,6 +735,7 @@ test('D1 follow HTTP flow enforces private profile requests and removes follows 
     const state=await (await follow.GET(f.request('/api/follows?user_id='+peer))).json();
     assert.equal(state.is_following,false);
     assert.equal(state.restricted,true);
+    assert.equal(state.follows_you,false);
   } finally {
     f.sqlite.close();
   }
@@ -1019,6 +1029,31 @@ test('D1 profile update changes only the authenticated profile', async () => {
     assert.equal(f.sqlite.prepare('SELECT display_name FROM profiles WHERE id=?').get(peer.profile).display_name,null);
     f.setToken(null);
     assert.equal((await patch({display_name:'Sem sessão'})).status,401);
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 profile editor reads saved music and preserves it when other fields change', async () => {
+  const f = fixture();
+  try {
+    const sessionCookie = 'profile-music-session';
+    const { createHash } = nativeRequire('node:crypto');
+    const tokenHash = createHash('sha256').update(sessionCookie).digest('hex');
+    f.sqlite.prepare('UPDATE auth_sessions SET token_hash=? WHERE user_id=?').run(tokenHash, f.user);
+    f.setToken(tokenHash);
+    f.setSessionCookie(sessionCookie);
+    const music = { url: 'https://www.youtube.com/watch?v=abcdefghijk', title: 'Uma canção', image: null };
+    f.sqlite.prepare('UPDATE profiles SET spotify_link=? WHERE id=?').run(JSON.stringify(music), f.profile);
+    const auth = f.load(root+'/app/api/auth/me/route.ts');
+    const profile = f.load(root+'/app/api/profile/update/route.ts');
+    const read = async query => (await (await auth.GET(f.request('/api/auth/me'+query))).json()).user;
+    const patch = async body => (await (await profile.PATCH(f.request('/api/profile/update','PATCH',body))).json()).user;
+
+    assert.deepEqual((await read('')).spotify_link, music);
+    assert.equal((await read('?summary=1')).spotify_link, undefined);
+    assert.deepEqual((await patch({bio:'Bio atualizada'})).spotify_link, music);
+    assert.deepEqual((await patch({avatar_position:'right'})).spotify_link, music);
+    assert.equal((await patch({spotify_url:''})).spotify_link, null);
+    assert.equal((await read('')).spotify_link, null);
   } finally { f.sqlite.close(); }
 });
 

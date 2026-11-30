@@ -3218,7 +3218,7 @@ export default function FeedPage() {
   }
 
   return (
-    <main data-social-page="feed" className="feed-page min-h-screen text-white">
+    <main data-social-page="feed" data-scroll-pending={loading || activeTag === null ? '' : undefined} className="feed-page min-h-screen text-white">
 
       <StoryViewer
         story={activeStory}

@@ -396,7 +396,7 @@ export default function ExplorarContent() {
   }
 
   return (
-    <main className="min-h-screen overflow-x-hidden bg-[#100b12] text-white">
+    <main data-scroll-pending={loadingResults ? '' : undefined} className="min-h-screen overflow-x-hidden bg-[#100b12] text-white">
       <header className="sticky top-0 z-50 border-b border-white/10 bg-[#100b12]/95 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center gap-6 px-5 py-4">
           <Link

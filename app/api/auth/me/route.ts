@@ -49,7 +49,7 @@ export async function GET(request: Request) {
       for (const field of ['verified', 'is_official', 'video_autoplay', 'is_private']) {
         if (field in profile) profile[field] = Boolean(profile[field]);
       }
-      for (const field of ['avatar_animation', 'cover_animation']) {
+      for (const field of ['avatar_animation', 'cover_animation', 'spotify_link']) {
         const value = profile[field];
         if (typeof value === 'string') profile[field] = JSON.parse(value);
       }
