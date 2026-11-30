@@ -5,6 +5,7 @@ import GroupPhoto from '@/components/GroupPhoto';
 import GroupInvites from "@/components/GroupInvites";
 import AccountBadge from '@/components/AccountBadge';
 import { useCallback, useEffect, useRef, useState } from "react";
+import CommunityChatCard from '@/components/CommunityChatCard';
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -849,7 +850,7 @@ export default function ChatClient() {
                               ))}
                             {m.revoked_at && <p className="chat-message-text opacity-70 italic">Mensagem apagada</p>}
                             {m.body && (
-                              <p className="chat-message-text">{m.body}</p>
+                              <CommunityChatCard key={m.body} text={m.body} incoming={!mine && !groupChat} />
                             )}
                             <footer className="chat-message-meta">
                               <time dateTime={m.created_at}>
