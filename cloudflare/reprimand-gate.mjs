@@ -1,6 +1,7 @@
 const posts = new Set([
   '/api/chat',
   '/api/comments',
+  '/api/entre-nooks',
   '/api/news/comments',
   '/api/nook-comments',
   '/api/nook-posts',
