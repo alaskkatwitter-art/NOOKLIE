@@ -745,6 +745,11 @@ select {
   border-radius: 24px;
   background: linear-gradient(145deg, #211625, #18111c 65%);
 }
+/* Leave the first items ready to paint and skip layout for distant posts. */
+.feed-post-list > .feed-post:nth-child(n + 3) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 220px;
+}
 .feed-post-content {
   min-width: 0;
   padding: clamp(14px, 3vw, 24px);

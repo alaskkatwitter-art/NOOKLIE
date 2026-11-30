@@ -19,6 +19,8 @@ import LinkedNewsCard from '@/components/LinkedNewsCard';
 import LinkedStoryCard from '@/components/LinkedStoryCard';
 import {
   Suspense,
+  type ReactNode,
+  memo,
   useCallback,
   useRef,
   useEffect,
@@ -69,6 +71,7 @@ type FeedSearchUser = {
   avatar_animation?: ProfileAnimation | null;
   verified?: boolean;
   is_official?: boolean;
+  is_following?: boolean;
 };
 
 type Media = {
@@ -1101,6 +1104,30 @@ function SpotifyPreview({
    POST BODY
 ========================================================= */
 
+function FeedPreview({ children, placeholder }: { children: ReactNode; placeholder?: ReactNode }) {
+  const element = useRef<HTMLDivElement>(null);
+  const [nearViewport, setNearViewport] = useState(false);
+
+  useEffect(() => {
+    if (!element.current) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setNearViewport(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setNearViewport(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: '400px 0px' });
+    observer.observe(element.current);
+    return () => observer.disconnect();
+  }, []);
+
+  return <div ref={element}>{nearViewport ? children : placeholder}</div>;
+}
+
 function PostBody({
   body, compact = false,
 }: {
@@ -1122,12 +1149,18 @@ function PostBody({
         const origin = typeof window === 'undefined' ? 'https://nooklie.vercel.app' : window.location.origin;
         const videoId = linkedVideoId(piece, origin);
         if (videoId) return <FeedVideo key={index} id={videoId} />;
-        if (url.hostname === 'open.spotify.com' && piece.match(SPOTIFY_URL_REGEX)) return <SpotifyPreview key={index} url={piece} />;
+        if (url.hostname === 'open.spotify.com' && piece.match(SPOTIFY_URL_REGEX)) {
+          return <FeedPreview key={index} placeholder={
+            <a href={piece} target="_blank" rel="noreferrer" className="text-pink-200 underline">Abrir no Spotify</a>
+          }><SpotifyPreview url={piece} /></FeedPreview>;
+        }
         const internal = url.origin === origin || url.origin === 'https://nooklie.vercel.app';
         const replyId = internal && url.pathname === '/feed' ? url.searchParams.get('reply') : null;
         const replyPostId = replyId ? url.searchParams.get('post') : null;
         if (replyId && replyPostId && [replyId, replyPostId].every(id => /^[0-9a-f-]{36}$/i.test(id))) {
-          return <QuotedReply key={index} postId={replyPostId} replyId={replyId} />;
+          return <FeedPreview key={index} placeholder={
+            <a href={url.pathname + url.search} className="text-pink-200 underline">Ver resposta nooklada</a>
+          }><QuotedReply postId={replyPostId} replyId={replyId} /></FeedPreview>;
         }
         const chapter = internal && url.pathname.startsWith('/capitulo/');
         return <a key={index} href={internal ? url.pathname + url.search + url.hash : url.href}
@@ -1226,7 +1259,7 @@ function CommentItem({ comment, children, replyCount, onReply, onChange }: {
       <Avatar profile={comment.author} size="small" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-2">
-          {comment.author ? <Link href={'/perfil/' + encodeURIComponent(comment.author.username)} className="font-bold hover:text-pink-200">
+          {comment.author ? <Link prefetch={false} href={'/perfil/' + encodeURIComponent(comment.author.username)} className="font-bold hover:text-pink-200">
             {comment.author.display_name || comment.author.username}<AccountBadge account={comment.author} />
             <span className="ml-2 text-xs font-normal text-white/60">@{comment.author.username}</span>
           </Link> : <span>Usuário</span>}
@@ -1264,7 +1297,7 @@ function CommentItem({ comment, children, replyCount, onReply, onChange }: {
    POST CARD
 ========================================================= */
 
-function FeedPost({
+const FeedPost = memo(function FeedPost({
   post,
   onPostUpdated,
   expanded=false,
@@ -1651,7 +1684,7 @@ function FeedPost({
       {post.repost&&<div className="border-b border-white/10 px-5 py-4"><RepostAttribution author={post.repost.author} comment={post.repost.comment}/></div>}
       <div className="feed-post-content">
         <div className="feed-post-identity flex items-start gap-3">
-          <Link
+          <Link prefetch={false}
             href={
               post.author
                 ? `/perfil/${encodeURIComponent(
@@ -1668,7 +1701,7 @@ function FeedPost({
           <div className="min-w-0 flex-1">
             <div className="feed-author-line flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <Link
+                <Link prefetch={false}
                   href={
                     post.author
                       ? `/perfil/${encodeURIComponent(
@@ -1689,7 +1722,7 @@ function FeedPost({
                   <AccountBadge account={post.author} />
                 </Link>
 
-                <Link
+                <Link prefetch={false}
                   href={
                     post.author
                       ? `/perfil/${encodeURIComponent(
@@ -1729,7 +1762,9 @@ function FeedPost({
         </div>
 
         {shareNotice && <p role="status" className="text-sm text-pink-200">{shareNotice}</p>}
-        <PostBody body={post.body} />{post.story_id && <LinkedStoryCard storyId={post.story_id}/>}<LinkedNewsCard slug={post.news_slug}/>
+        <PostBody body={post.body} />
+        {post.story_id && <FeedPreview><LinkedStoryCard storyId={post.story_id} /></FeedPreview>}
+        <LinkedNewsCard slug={post.news_slug} />
 
         <PostMedia post={post} expanded={expanded} />
 
@@ -1907,7 +1942,7 @@ function FeedPost({
       )}
     </article>
   );
-}
+});
 
 /* =========================================================
    MENU LATERAL DESKTOP
@@ -2765,157 +2800,45 @@ export default function FeedPage() {
      BUSCAR USUÁRIOS
   ======================================================= */
 
-  const searchFeedUsers =
-    useCallback(
-      async (value: string) => {
-        const query =
-          value.trim();
-
-        if (!query) {
-          setSearchUsers([]);
-          setSearchLoading(false);
-          return;
-        }
-
-        setSearchLoading(true);
-
-        try {
-          const response =
-            await fetch(
-              `/api/explore?q=${encodeURIComponent(
-                query
-              )}`,
-              {
-                cache: 'no-store',
-              }
-            );
-
-          const data =
-            await response.json();
-
-          if (!response.ok) {
-            throw new Error(
-              data.error ||
-                'Não foi possível pesquisar usuários.'
-            );
-          }
-
-          const users =
-            Array.isArray(
-              data.users
-            )
-              ? data.users
-              : [];
-
-          setSearchUsers(
-            users
-          );
-
-          const followingEntries =
-            await Promise.all(
-              users.map(
-                async (
-                  user: FeedSearchUser
-                ) => {
-                  if (
-                    currentUser?.id ===
-                    user.id
-                  ) {
-                    return [
-                      user.id,
-                      false,
-                    ] as const;
-                  }
-
-                  try {
-                    const followResponse =
-                      await fetch(
-                        `/api/follows?user_id=${encodeURIComponent(
-                          user.id
-                        )}`,
-                        {
-                          cache:
-                            'no-store',
-                        }
-                      );
-
-                    if (
-                      !followResponse.ok
-                    ) {
-                      return [
-                        user.id,
-                        false,
-                      ] as const;
-                    }
-
-                    const followData =
-                      await followResponse.json();
-
-                    const following =
-                      Boolean(
-                        followData.following ??
-                          followData.is_following ??
-                          followData.followed
-                      );
-
-                    return [
-                      user.id,
-                      following,
-                    ] as const;
-                  } catch {
-                    return [
-                      user.id,
-                      false,
-                    ] as const;
-                  }
-                }
-              )
-            );
-
-          setFollowingUsers(
-            (current) => ({
-              ...current,
-              ...Object.fromEntries(
-                followingEntries
-              ),
-            })
-          );
-        } catch (error) {
-          console.error(
-            'Erro ao pesquisar usuários:',
-            error
-          );
-
-          setSearchUsers([]);
-        } finally {
-          setSearchLoading(false);
-        }
-      },
-      [currentUser?.id]
-    );
-
   useEffect(() => {
-    if (!searchOpen) {
+    if (!searchOpen) return;
+    const query = searchQuery.trim();
+    if (!query) {
+      setSearchUsers([]);
+      setSearchLoading(false);
       return;
     }
 
-    const timeout =
-      window.setTimeout(() => {
-        searchFeedUsers(
-          searchQuery
-        );
-      }, 300);
+    const controller = new AbortController();
+    setSearchLoading(true);
+    const timeout = window.setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({ q: query, profiles: '1' });
+        const response = await fetch('/api/explore?' + params, {
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error('Não foi possível pesquisar usuários.');
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+
+        const users: FeedSearchUser[] = Array.isArray(data.users) ? data.users : [];
+        setSearchUsers(users);
+        setFollowingUsers(Object.fromEntries(users.map(user => [user.id, Boolean(user.is_following)])));
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        console.error('Erro ao pesquisar usuários:', error);
+        setSearchUsers([]);
+      } finally {
+        if (!controller.signal.aborted) setSearchLoading(false);
+      }
+    }, 300);
 
     return () => {
-      window.clearTimeout(
-        timeout
-      );
+      window.clearTimeout(timeout);
+      controller.abort();
     };
-  }, [
-    searchOpen,
-    searchQuery,
-    searchFeedUsers,
-  ]);
+  }, [searchOpen, searchQuery]);
 
   async function handleFollow(
     user: FeedSearchUser
@@ -3155,7 +3078,7 @@ export default function FeedPage() {
   ]);
 
   useEffect(()=>{const refresh=()=>void loadFeed(true);window.addEventListener('nooklie:reposts-changed',refresh);return()=>window.removeEventListener('nooklie:reposts-changed',refresh);},[loadFeed]);
-  function updatePost(
+  const updatePost = useCallback(function updatePost(
     postId: string,
     changes: Partial<Post>
   ) {
@@ -3170,7 +3093,7 @@ export default function FeedPage() {
             : post
         )
     );
-  }
+  }, []);
 
   return (
     <main data-social-page="feed" data-scroll-pending={loading || activeTag === null ? '' : undefined} className="feed-page min-h-screen text-white">
@@ -3236,7 +3159,7 @@ export default function FeedPage() {
           onOpen={setActiveStory}
           onCreateStory={() => setStoryComposerOpen(true)}
         />
-        <nav className="feed-timeline-tabs" aria-label="Explorar publicações"><button type="button" aria-pressed={feedScope === 'all'} onClick={() => setFeedScope('all')}>Feed</button><button type="button" aria-pressed={feedScope === 'following'} onClick={() => setFeedScope('following')}>Seguindo</button><Link href="/explorar">Descobrir</Link></nav>
+        <nav className="feed-timeline-tabs" aria-label="Explorar publicações"><button type="button" aria-pressed={feedScope === 'all'} onClick={() => setFeedScope('all')}>Feed</button><button type="button" aria-pressed={feedScope === 'following'} onClick={() => setFeedScope('following')}>Seguindo</button><Link prefetch={false} href="/explorar">Descobrir</Link></nav>
         {activeTag && <Link href="/feed" className="my-3 inline-flex rounded-full border border-pink-300/30 px-3 py-2 text-sm text-pink-200">#{activeTag} · Limpar filtro</Link>}
           <div>
 

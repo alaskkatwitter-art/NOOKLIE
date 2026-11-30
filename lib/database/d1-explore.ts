@@ -17,10 +17,8 @@ type Story = {
 
 const viewer = `WITH viewer AS (SELECT (SELECT profile_id FROM d1_social_actors WHERE token_hash=?1) AS id)`;
 
-export async function d1Explore(db:NooklieD1,hash:string|null,options:Options) {
-  const profile = hash ? await db.prepare('SELECT profile_id FROM d1_social_actors WHERE token_hash=?').bind(hash).first() : null;
-  const [profiles, stories] = await Promise.all([
-    db.prepare(viewer + ` SELECT p.id,p.username,p.display_name,p.avatar_url,p.display_verified AS verified,p.is_official,
+export async function searchD1ExploreProfiles(db: NooklieD1, hash: string | null, query: string) {
+  const profiles = await db.prepare(viewer + ` SELECT p.id,p.username,p.display_name,p.avatar_url,p.display_verified AS verified,p.is_official,
       coalesce(p.id=v.id,0) AS own,EXISTS(SELECT 1 FROM follows WHERE follower_id=v.id AND following_id=p.id) AS following
       FROM d1_profiles_with_badges p JOIN auth_accounts a ON a.id=p.user_id CROSS JOIN viewer v
       WHERE ?2<>'' AND (instr(lower(p.username),lower(?2))>0 OR instr(lower(p.display_name),lower(?2))>0)
@@ -28,8 +26,18 @@ export async function d1Explore(db:NooklieD1,hash:string|null,options:Options) {
         AND NOT EXISTS(SELECT 1 FROM chat_blocks b WHERE
           (b.blocker_id=p.id AND b.blocked_id=v.id) OR (b.blocker_id=v.id AND b.blocked_id=p.id))
       ORDER BY p.username LIMIT 20`)
-      .bind(hash,options.query.replace(/[^\p{L}\p{N}_ -]/gu,'').trim())
-      .all<Author & {own:number;following:number}>(),
+      .bind(hash,query.replace(/[^\p{L}\p{N}_ -]/gu,'').trim())
+      .all<Author & {own:number;following:number}>();
+  if (!profiles.success) throw Error('Profile search unavailable');
+  return profiles.results.map(({own,following,verified,is_official,...p})=>({
+      ...p,verified:Boolean(verified),is_official:Boolean(is_official),is_self:Boolean(own),is_following:Boolean(following),
+    }));
+}
+
+export async function d1Explore(db:NooklieD1,hash:string|null,options:Options) {
+  const profile = hash ? await db.prepare('SELECT profile_id FROM d1_social_actors WHERE token_hash=?').bind(hash).first() : null;
+  const [profiles, stories] = await Promise.all([
+    searchD1ExploreProfiles(db, hash, options.query),
     db.prepare(viewer + ` SELECT s.id,s.title,s.description,s.fandom,s.cover_url,s.rating,s.status,s.story_kind,s.story_format,
       s.created_at,s.updated_at,(SELECT min(coalesce(c.original_published_at,c.created_at)) FROM chapters c
         WHERE c.story_id=s.id AND c.published=1) AS debut,
@@ -51,7 +59,7 @@ export async function d1Explore(db:NooklieD1,hash:string|null,options:Options) {
           (b.blocker_id=p.id AND b.blocked_id=v.id) OR (b.blocker_id=v.id AND b.blocked_id=p.id))`)
       .bind(hash,options.rating,options.status,options.kind,options.format).all<Story>(),
   ]);
-  if (!profiles.success || !stories.success) throw Error('Catalog unavailable');
+  if (!stories.success) throw Error('Catalog unavailable');
   const query = tagSlug(options.query);
   const terms = query.split('-').filter(Boolean);
   const rows = stories.results.flatMap(({author_json,tags_json,saved,own,created_at,updated_at,debut,...story}) => {
@@ -82,9 +90,7 @@ export async function d1Explore(db:NooklieD1,hash:string|null,options:Options) {
   });
   const page = rows.slice((options.page-1)*24,options.page*24);
   return {
-    users:profiles.results.map(({own,following,verified,is_official,...p})=>({
-      ...p,verified:Boolean(verified),is_official:Boolean(is_official),is_self:Boolean(own),is_following:Boolean(following),
-    })),
+    users: profiles,
     stories:page.map(row=>row.story),page:options.page,has_more:page.length===24,authenticated:Boolean(profile),
   };
 }

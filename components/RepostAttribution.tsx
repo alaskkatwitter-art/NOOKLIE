@@ -21,7 +21,7 @@ export default function RepostAttribution({
 }) {
   return (
     <div className="flex gap-3 py-3">
-      <Link
+      <Link prefetch={false}
         href={'/perfil/' + encodeURIComponent(author.username)}
         className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-pink-300/15 text-pink-200"
       >
@@ -31,6 +31,8 @@ export default function RepostAttribution({
         ) : author.avatar_url ? (
           <img
             src={contentMediaUrl(author.avatar_url)}
+            loading="lazy"
+            decoding="async"
             alt={'Foto de @' + author.username}
             className="h-full w-full object-cover"
           />
@@ -39,7 +41,7 @@ export default function RepostAttribution({
         )}
       </Link>
       <div className="min-w-0 flex-1">
-        <Link
+        <Link prefetch={false}
           href={'/perfil/' + encodeURIComponent(author.username)}
           className="font-bold text-white"
         >
