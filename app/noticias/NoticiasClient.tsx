@@ -3,7 +3,7 @@
 
 import { NooklieCloud } from "@/components/NooklieCloud";
 import Link from "next/link";
-import { entreNooksEditionSlug, muralEditionSlug, newsArticles, openingEditionSlug, readingEditionSlug } from "@/lib/news/articles";
+import { entreNooksEditionSlug, muralEditionSlug, newsArticles, openingEditionSlug, readingAndConnectionsEditionSlug, readingEditionSlug } from "@/lib/news/articles";
 import AuthStatus from "../../components/AuthStatus";
 
 const menu = [
@@ -84,6 +84,12 @@ export default function NoticiasClient({showEntreNooks}: {showEntreNooks:boolean
         </section>
 
         <section className="mt-12" aria-label="Edições do Jornal Nooklie">
+          <article className="mb-5 rounded-3xl border border-ui-accent/40 bg-gradient-to-br from-[#4e203e] via-[#291522] to-[#171018] p-7 sm:p-10">
+            <p className="text-sm font-bold text-ui-accent">Novidades da plataforma · <time dateTime="2026-11-30">30 de novembro de 2026</time></p>
+            <h2 className="mt-4 text-3xl font-black">{newsArticles[readingAndConnectionsEditionSlug].title}</h2>
+            <p className="mt-4 max-w-xl leading-7 text-white/75">{newsArticles[readingAndConnectionsEditionSlug].description}</p>
+            <Link href={`/noticias/${readingAndConnectionsEditionSlug}`} className="mt-6 inline-flex min-h-11 items-center font-bold text-ui-accent hover:underline">Ler a edição</Link>
+          </article>
           {showEntreNooks && <article className="mb-5 rounded-3xl border border-ui-accent/40 bg-gradient-to-br from-[#4e203e] via-[#291522] to-[#171018] p-7 sm:p-10">
             <p className="text-sm font-bold uppercase tracking-widest text-ui-accent">Novidades da plataforma</p>
             <h2 className="mt-4 text-3xl font-black">{newsArticles[entreNooksEditionSlug].title}</h2>
