@@ -1,7 +1,7 @@
 import { readerStoryDatabase } from '@/lib/database/d1-reader-story-filter';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { getSessionTokenHash } from '@/lib/auth/session';
-import { d1Explore } from '@/lib/database/d1-explore';
+import { d1Explore, searchD1ExploreProfiles } from '@/lib/database/d1-explore';
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
@@ -84,6 +84,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'A busca é muito longa.' }, { status: 400 });
     }
 
+    const profilesOnly = searchParams.get('profiles') === '1';
     const includedTagSlugs = Array.from(new Set([
       ...searchParams.getAll('includeTag').map(slugify),
       ...[searchParams.get('fandom'), searchParams.get('genre')].filter((value): value is string => Boolean(value)).map(slugify),
@@ -114,6 +115,10 @@ export async function GET(request: Request) {
 
     const source = getD1PreviewDatabase('auth');
     const hash = source ? await getSessionTokenHash() : null;
+    if (source && profilesOnly) {
+      const users = await searchD1ExploreProfiles(source, hash, query);
+      return NextResponse.json({ users }, { headers: { 'Cache-Control': 'private, no-store' } });
+    }
     const db = source ? await readerStoryDatabase(source, hash) : undefined;
     if (db) {
       return NextResponse.json(await d1Explore(db,hash,{
@@ -200,6 +205,10 @@ export async function GET(request: Request) {
       is_following: followingIds.has(user.id),
       is_self: currentProfileId === user.id,
     }));
+
+    if (profilesOnly) {
+      return NextResponse.json({ users: publicUsers }, { headers: { 'Cache-Control': 'private, no-store' } });
+    }
 
     /*
      * =========================================================
