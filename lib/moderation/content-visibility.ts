@@ -144,10 +144,16 @@ export async function isPublicPostVisible(
 ): Promise<boolean> {
   const { data: post, error } = await supabase
     .from('nook_posts')
-    .select('id, user_id, moderation_hidden_at')
+    .select('id, user_id, moderation_hidden_at, quote_post_id')
     .eq('id', postId)
     .maybeSingle();
   if (error) throw error;
   if (!post || post.moderation_hidden_at) return false;
-  return isPublicProfileVisible(supabase, post.user_id);
+  if (!post.quote_post_id) return isPublicProfileVisible(supabase, post.user_id);
+  const viewer = await currentViewerProfileId(supabase);
+  if (!(await isPublicProfileVisible(supabase, post.user_id, viewer))) return false;
+  if (viewer === post.user_id) return true;
+  const author = await supabase.from('profiles').select('reposts_private').eq('id', post.user_id).maybeSingle();
+  if (author.error) throw author.error;
+  return author.data?.reposts_private === false;
 }

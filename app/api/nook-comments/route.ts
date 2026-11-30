@@ -15,29 +15,38 @@ export async function GET(request: Request) {
     const params = new URL(request.url).searchParams;
     const postId = params.get('post_id') ?? '';
     const replyId = params.get('reply_id');
+    const saved = params.get('saved') === '1';
+    const offset = Number(params.get('offset') ?? 0);
+    if (saved && (!Number.isSafeInteger(offset) || offset < 0)) return respond({ error: 'Página inválida.' }, 400);
     if (replyId && !uuid.test(replyId)) return respond({ error: 'Resposta indisponível.' }, 404);
     const db = getD1PreviewDatabase('auth');
     if (db) {
       const hash = await getSessionTokenHash();
       const feed = d1Feed(db);
-      if (params.get('saved') === '1') {
+      if (saved) {
         const actor = hash && await db.prepare('SELECT 1 FROM d1_social_actors WHERE token_hash=?').bind(hash).first();
         if (!actor) return respond({ error: 'Entre para ver suas respostas salvas.' }, 401);
-        return respond({ comments: await feed.replyCards(hash,null,null,true) });
+        const rows = await feed.savedReplies(hash!, offset);
+        return respond({ comments: rows.slice(0, 30), hasMore: rows.length > 30 });
       }
       if (!uuid.test(postId) || !await feed.post(hash,postId)) return respond({ error: 'Publicação indisponível.' }, 404);
-      return respond({ comments: await feed.replyCards(hash,postId,replyId,false) });
+      return respond({ comments: await feed.replyCards(hash,postId,replyId) });
     }
     const actor = await chatActor();
-    if (params.get('saved') === '1') {
+    if (saved) {
       if (!actor) return respond({ error: 'Entre para ver suas respostas salvas.' }, 401);
-      const result = await chatDb.from('nook_saved_replies').select('nook_comments(id,post_id,author_id,content)').eq('user_id', actor.profileId).order('created_at', { ascending: false }).limit(100);
+      const result = await chatDb.from('nook_saved_replies').select('nook_comments(id,post_id,author_id,content,image_url)').eq('user_id', actor.profileId)
+        .order('created_at', { ascending: false }).order('comment_id', { ascending: false }).range(offset, offset + 30);
       if (result.error) throw result.error;
-      const rows = result.data.flatMap(row => row.nook_comments);
+      const rows = result.data.slice(0, 30).flatMap(row => row.nook_comments);
       const authors = await getPublicProfileIds(chatDb, rows.map(row => row.author_id), actor.profileId);
       const posts = new Map(await Promise.all([...new Set(rows.map(row => row.post_id))].map(async id =>
         [id, await isPublicPostVisible(chatDb, id)] as const)));
-      return respond({ comments: rows.filter(row => authors.has(row.author_id) && posts.get(row.post_id)).map(({ id, post_id, content }) => ({ id, post_id, content })) });
+      return respond({
+        comments: rows.filter(row => authors.has(row.author_id) && posts.get(row.post_id))
+          .map(({ id, post_id, content, image_url }) => ({ id, post_id, content: content.slice(0, 300), image_url })),
+        hasMore: result.data.length > 30,
+      });
     }
     if (!uuid.test(postId) || !(await isPublicPostVisible(chatDb, postId))) return respond({ error: 'Publicação indisponível.' }, 404);
     let query = chatDb.from('nook_comments').select(fields).eq('post_id', postId).order('created_at').limit(300);
@@ -56,7 +65,7 @@ export async function GET(request: Request) {
     ]);
     if (profiles.error || reactions.error || saves.error) throw profiles.error || reactions.error || saves.error;
     const authors = new Map(profiles.data.map(profile => [profile.id, profile]));
-    const saved = new Set(saves.data.map(save => save.comment_id));
+    const savedIds = new Set(saves.data.map(save => save.comment_id));
     const likes = new Map<string, number>();
     const liked = new Set<string>();
     for (const row of reactions.data) {
@@ -71,7 +80,7 @@ export async function GET(request: Request) {
       author: authors.get(row.author_id) ?? null,
       likes: likes.get(row.id) ?? 0,
       liked: liked.has(row.id),
-      saved: saved.has(row.id),
+      saved: savedIds.has(row.id),
     })) });
   } catch (error) {
     console.error('feed replies GET', error);
@@ -105,7 +114,7 @@ export async function POST(request: Request) {
       if (origin && origin !== new URL(request.url).origin) return respond({ error: 'Origem não permitida.' }, 403);
       const feed = d1Feed(db);
       if (!await feed.post(hash,postId)) return respond({ error: 'Publicação indisponível.' }, 404);
-      if (parentId && !(await feed.replyCards(hash,postId,parentId,false)).length) {
+      if (parentId && !(await feed.replyCards(hash,postId,parentId)).length) {
         return respond({ error: 'Resposta indisponível.' }, 404);
       }
       let imageUrl: string | null = null;
@@ -120,7 +129,7 @@ export async function POST(request: Request) {
         return respond({ error: 'Resposta indisponível.' }, 404);
       }
       uploaded = [];
-      const [created] = await feed.replyCards(hash,postId,comment.id,false);
+      const [created] = await feed.replyCards(hash,postId,comment.id);
       return respond({ comment: { ...created, parent_id: parentId } }, 201);
     }
     if (!(await isPublicPostVisible(chatDb, postId))) return respond({ error: 'Publicação indisponível.' }, 404);

@@ -13,6 +13,9 @@ type Person = {
 export default function RepostActions({ postId }: { postId: string }) {
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
+  const [opened, setOpened] = useState(false);
+  const [animate, setAnimate] = useState(false);
+  const [count, setCount] = useState(0);
   const [mode, setMode] = useState<"menu" | "quote" | "people">("menu"),
     [text, setText] = useState(""),
     [busy, setBusy] = useState(false),
@@ -28,9 +31,10 @@ export default function RepostActions({ postId }: { postId: string }) {
         "/api/nook-posts/reposts?post_id=" + encodeURIComponent(postId),
         { cache: "no-store" },
       );
-      const data = await r.json();
+      const data = await r.json().catch(() => ({}));
       if (!r.ok) throw Error(data.error || "Não foi possível carregar.");
       setPeople(data.reposts);
+      setCount(data.reposts.length);
       setDone(data.nookled);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Tente novamente.");
@@ -40,6 +44,7 @@ export default function RepostActions({ postId }: { postId: string }) {
   }
   function open() {
     setMode("menu");
+    setOpened(true);
     setError("");
     dialog.current?.showModal();
     void load();
@@ -56,12 +61,15 @@ export default function RepostActions({ postId }: { postId: string }) {
           ...(mode === "quote" ? { comment: text } : {}),
         }),
       });
-      const data = await r.json();
+      const data = await r.json().catch(() => ({}));
       if (!r.ok) throw Error(data.error || "Não foi possível nooklar.");
-      setDone(!remove);
+      if (mode !== "quote") {
+        setDone(!remove);
+        setCount(current => Math.max(0, current + (remove ? -1 : 1)));
+      }
+      setAnimate(!remove);
       setText("");
-      await load();
-      setMode("menu");
+      dialog.current?.close();
       window.dispatchEvent(new Event("nooklie:reposts-changed"));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Tente novamente.");
@@ -75,20 +83,24 @@ export default function RepostActions({ postId }: { postId: string }) {
         type="button"
         aria-label="Nooklar publicação"
         aria-pressed={done}
+        data-action-pop={animate || undefined}
+        onAnimationEnd={() => setAnimate(false)}
         onClick={open}
         className={`flex min-h-11 min-w-14 items-center justify-center gap-1 rounded-xl px-2 hover:bg-white/5 ${done ? "text-ui-accent" : "text-white/50"}`}
       >
         <CloudUpload size={21} />
-        <span className="text-xs">{people.length || ""}</span>
+        <span className="text-xs">{count || ""}</span>
       </button>
       <dialog
         ref={dialog}
         aria-labelledby={titleId}
         className="nook-dialog nook-repost-dialog"
+        onClose={() => setOpened(false)}
         onClick={(e) => {
           if (e.target === e.currentTarget) dialog.current?.close();
         }}
       >
+        {opened && <>
         <header className="flex items-center gap-3 border-b border-[var(--ui-border)] pb-3">
           {mode === "menu" ? <span className="grid size-10 place-items-center rounded-full bg-ui-accent/15 text-[var(--ui-accent)]">
             <CloudUpload size={20} aria-hidden="true" />
@@ -117,7 +129,6 @@ export default function RepostActions({ postId }: { postId: string }) {
               <CloudUpload size={20} />
               {done ? "Desfazer nooklada" : "Nooklar"}
             </button>
-            {!done && (
               <button
                 disabled={busy}
                 onClick={() => setMode("quote")}
@@ -125,7 +136,6 @@ export default function RepostActions({ postId }: { postId: string }) {
               >
                 <MessageSquare size={19} aria-hidden="true" /> Nooklar com comentário
               </button>
-            )}
             <button
               disabled={busy}
               onClick={() => setMode("people")}
@@ -204,6 +214,7 @@ export default function RepostActions({ postId }: { postId: string }) {
             ))}
           </div>
         )}
+        </>}
       </dialog>
     </>
   );

@@ -108,7 +108,7 @@ export async function GET(request: Request) {
 
           for (const row of rows.results) {
             if (await feed.post(hash,row.post_id) &&
-              (!row.reply_id || (await feed.replyCards(hash,row.post_id,row.reply_id,false)).length)) {
+              (!row.reply_id || (await feed.replyCards(hash,row.post_id,row.reply_id)).length)) {
               allowed = true;
               break;
             }

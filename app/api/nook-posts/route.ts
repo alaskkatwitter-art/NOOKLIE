@@ -5,7 +5,7 @@ import { getSessionTokenHash } from '@/lib/auth/session';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { d1Feed } from '@/lib/database/d1-feed';
 import { readD1Feed } from '@/lib/database/d1-feed-read';
-import { normalizeHashtag } from '@/lib/social/feed-links';
+import { extractHashtags } from '@/lib/social/feed-links';
 import { isNewsArticle } from '@/lib/news/articles';
 import { sameOrigin } from '@/lib/chat/server';
 import { NextResponse } from 'next/server';
@@ -415,7 +415,7 @@ export async function POST(request: Request) {
 
     if (db && hash) {
       const feed = d1Feed(db);
-      const tags = [...new Set((String(text).match(/#[\p{L}\p{N}_-]+/gu) ?? []).map(normalizeHashtag).filter(Boolean))];
+      const tags = extractHashtags(String(text));
       const post = await feed.createPublication(hash, randomUUID(), { body: text, origin, image: imageUrl, story: storyId, news: newsSlug, tags });
       if (!post) return NextResponse.json({ error: 'Publicação indisponível ou história sem permissão.' }, { status: 403 });
       return NextResponse.json({ post: { ...post, pinned: Boolean(post.pinned), author: await feed.author(userId),

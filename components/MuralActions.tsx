@@ -112,7 +112,7 @@ export default function MuralActions({ postId, visitor = false, initiallyOpen = 
             }
           }}
         >
-          <NooklieCloud size={20} fill={liked ? "currentColor" : "none"} />
+          <NooklieCloud size={20} outlined={!liked} />
           {likes}
         </button>}
         <button
