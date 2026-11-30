@@ -17,11 +17,10 @@ function blocked(left: string, right: string) {
        OR (b.blocker_id=${right} AND b.blocked_id=${left}))`;
 }
 
-function toMessage(row: WallRow, wall: string, viewer: string | null): WallMessage {
+function toMessage(row: WallRow): WallMessage {
   const { id, body, pinned, created_at, author_id, username, display_name, avatar_url, verified, is_official } = row;
   return {
     id, body, pinned: Boolean(pinned), created_at,
-    can_remove: viewer === wall || viewer === author_id,
     author: { id: author_id, username, display_name, avatar_url,
       verified: Boolean(verified), is_official: Boolean(is_official) },
   };
@@ -40,7 +39,7 @@ export async function readWallMessages(db: NooklieD1, wall: string, viewer: stri
     ORDER BY m.pinned DESC,m.created_at DESC,m.id`)
     .bind(wall, viewer).all<WallRow>();
   if (!result.success) throw Error('Unable to load wall messages');
-  return result.results.map(row => toMessage(row, wall, viewer));
+  return result.results.map(toMessage);
 }
 
 export async function createWallMessage(db: NooklieD1, hash: string, id: string, wall: string, body: string) {
@@ -60,19 +59,13 @@ export async function createWallMessage(db: NooklieD1, hash: string, id: string,
       (SELECT display_verified FROM d1_profiles_with_badges WHERE id=author_id) AS verified,
       (SELECT is_official FROM profiles WHERE id=author_id) AS is_official`)
     .bind(hash, id, wall, body).first<WallRow>();
-  return row ? toMessage(row, wall, row.author_id) : null;
+  return row ? toMessage(row) : null;
 }
 
 export async function pinWallMessage(db: NooklieD1, hash: string, id: string, pinned: boolean) {
   return db.prepare(`UPDATE profile_wall_messages SET pinned=?3 WHERE id=?2
     AND profile_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?1)
     RETURNING id`).bind(hash, id, Number(pinned)).first<{ id: string }>();
-}
-
-export async function removeWallMessage(db: NooklieD1, hash: string, id: string) {
-  return db.prepare(`DELETE FROM profile_wall_messages WHERE id=?2
-    AND (SELECT profile_id FROM d1_social_actors WHERE token_hash=?1) IN (profile_id,author_id)
-    RETURNING id`).bind(hash, id).first<{ id: string }>();
 }
 
 const threadContext = `WITH viewer AS (

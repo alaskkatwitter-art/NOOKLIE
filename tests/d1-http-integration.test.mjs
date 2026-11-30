@@ -487,9 +487,10 @@ test('D1 preview creates feed publications and reads nested replies', async () =
     const postParams = { params: Promise.resolve({ id: post.id }) };
     const edited = await postRoute.PATCH(f.request('/api/nook-posts/' + post.id, 'PATCH', { body: 'Texto editado' }), postParams);
     assert.equal((await edited.json()).post.body, 'Texto editado');
-    const removed = await postRoute.DELETE(f.request('/api/nook-posts/' + post.id, 'DELETE'), postParams);
-    assert.equal((await removed.json()).success, true);
-    assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM nook_comments WHERE post_id=?').get(post.id).n, 0);
+    const refused = await postRoute.DELETE(f.request('/api/nook-posts/' + post.id, 'DELETE'), postParams);
+    assert.equal(refused.status, 405);
+    assert.equal(f.sqlite.prepare('SELECT body FROM nook_posts WHERE id=?').get(post.id).body, 'Texto editado');
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM nook_comments WHERE post_id=?').get(post.id).n, 2);
 
   } finally {
     f.sqlite.close();
@@ -1817,7 +1818,7 @@ test('Reprimand HTTP flow validates permissions, stores private evidence, expire
   } finally { f.sqlite.close(); }
 });
 
-test('D1 mural enforces visitor privacy and gives the wall owner pin and removal controls', async () => {
+test('D1 mural enforces visitor privacy, allows pinning, and blocks post deletion', async () => {
   const f = fixture();
   try {
     const peer = addMigrationPeer(f);
@@ -1848,7 +1849,7 @@ test('D1 mural enforces visitor privacy and gives the wall owner pin and removal
     const { message } = await created.json();
     assert.equal(message.body, 'Olá, vizinha!');
     assert.equal(message.author.username, 'http_reader');
-    assert.equal(message.can_remove, true);
+    assert.equal(Object.hasOwn(message, 'can_remove'), false);
     assert.equal((await read('http_reader')).wall_messages.length, 0);
     assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM nook_posts').get().n, 0);
     assert.equal((await pin(message.id, true)).status, 404);
@@ -1864,15 +1865,11 @@ test('D1 mural enforces visitor privacy and gives the wall owner pin and removal
     f.setToken(peer.hash);
     assert.deepEqual((await read('http_peer')).wall_messages, []);
     f.sqlite.prepare('DELETE FROM chat_blocks WHERE blocker_id=? AND blocked_id=?').run(peer.profile, f.profile);
-    assert.equal((await remove(message.id)).status, 200);
-    assert.deepEqual((await read('http_peer')).wall_messages, []);
-
-    f.sqlite.prepare('INSERT OR IGNORE INTO follows(follower_id,following_id) VALUES(?,?)').run(f.profile, peer.profile);
+    assert.equal((await remove(message.id)).status, 405, 'wall owner cannot delete posts');
     f.setToken(f.hash);
-    const republished = await publish();
-    assert.equal(republished.status, 201, await republished.clone().text());
-    const { message: second } = await republished.json();
-    assert.equal((await remove(second.id)).status, 200);
+    assert.equal((await remove(message.id)).status, 405, 'post author cannot delete wall posts');
+    f.setToken(peer.hash);
+    assert.deepEqual((await read('http_peer')).wall_messages.map(post => post.id), [message.id]);
   } finally { f.sqlite.close(); }
 });
 
@@ -1926,8 +1923,8 @@ test('D1 mural threads link replies, reject another thread’s parent, and respe
     assert.equal(comments.find(comment => comment.author.username === 'http_reader').parent_id, id);
     f.sqlite.prepare('INSERT INTO chat_blocks(blocker_id,blocked_id) VALUES(?,?)').run(peer.profile, f.profile);
     assert.equal((await read(first)).status, 404);
-    assert.equal((await wall.DELETE(f.request('/api/profile/mural', 'DELETE', { id: first }))).status, 200);
-    assert.equal(f.sqlite.prepare('SELECT count(*) AS count FROM profile_wall_replies').get().count, 0);
+    assert.equal((await wall.DELETE(f.request('/api/profile/mural', 'DELETE', { id: first }))).status, 405);
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS count FROM profile_wall_replies WHERE message_id=?').get(first).count, 2);
   } finally { f.sqlite.close(); }
 });
 

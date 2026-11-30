@@ -437,7 +437,7 @@ test('news-only posts retain their article on edit and invalid article links can
     400,
   );
 });
-test('deleting a feed post requires its authenticated owner and a same-origin request', async () => {
+test('feed post deletion is disabled on the Supabase route for owners and guests', async () => {
   const posts = [{ id: id(10), user_id: id(1) }, { id: id(20), user_id: id(2) }];
   const options = { rows: { nook_posts: posts } };
   const owner = fixture(options);
@@ -446,16 +446,11 @@ test('deleting a feed post requires its authenticated owner and a same-origin re
   const guestRoute = load('app/api/nook-posts/[id]/route.ts', anonymous.modules);
   const request = owner.request('DELETE');
 
-  assert.equal((await guestRoute.DELETE(request, anonymous.context)).status, 401);
-  assert.equal((await route.DELETE(owner.request('DELETE', undefined, 'https://other.example'), owner.context)).status, 403);
-  assert.equal((await route.DELETE(request, { params: Promise.resolve({ id: id(20) }) })).status, 404);
+  assert.equal((await guestRoute.DELETE(request, anonymous.context)).status, 405);
+  assert.equal((await route.DELETE(request, { params: Promise.resolve({ id: id(20) }) })).status, 405);
+  assert.equal((await route.DELETE(request, owner.context)).status, 405);
   assert.deepEqual(posts.map(post => post.id), [id(10), id(20)]);
-
-  const result = await route.DELETE(request, owner.context);
-  assert.equal(result.status, 200);
-  assert.equal((await result.json()).postId, id(10));
-  assert.deepEqual(posts.map(post => post.id), [id(20)]);
-  assert.equal((await route.DELETE(request, owner.context)).status, 404);
+  assert.deepEqual(owner.writes, []);
 });
 test('database constrains article links and group photos while keeping the bucket private', async () => {
   const db = new PGlite();

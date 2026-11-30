@@ -56,7 +56,6 @@ export function d1Feed(db: NooklieD1) {
     AND user_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?1) AND moderation_hidden_at IS NULL
     AND(trim(?3)<>'' OR image_url IS NOT NULL OR story_id IS NOT NULL OR news_slug IS NOT NULL OR EXISTS(SELECT 1 FROM nook_post_media m WHERE m.post_id=nook_posts.id)) RETURNING id`)
     .bind(hash,id,body.trim()).first<{id:string}>();},
-  async remove(hash:string,id:string){session(hash);return db.prepare(`DELETE FROM nook_posts WHERE id=?2 AND user_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?1) AND moderation_hidden_at IS NULL RETURNING id`).bind(hash,id).first<{id:string}>();},
   async comments(hash:string|null,id:string){session(hash);const r=await db.prepare(context+' SELECT * FROM replies WHERE post_id=?2 ORDER BY created_at,id LIMIT 200').bind(hash,id).all<Record<string,unknown>>();if(!r.success)throw new Error('Comments unavailable');return r.results;},
   async replyCards(hash: string | null, postId: string | null, replyId: string | null, savedOnly: boolean) {
    session(hash);

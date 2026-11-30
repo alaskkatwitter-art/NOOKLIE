@@ -444,9 +444,6 @@ export default function PerfilPage() {
   const [savingNookPost, setSavingNookPost] =
     useState(false);
 
-  const [deletingNookPostId, setDeletingNookPostId] =
-    useState<string | null>(null);
-
   const [menuOpenPostId, setMenuOpenPostId] =
     useState<string | null>(null);
 
@@ -1520,81 +1517,6 @@ export default function PerfilPage() {
       setError(
         'Não foi possível alterar o post. Tente novamente.'
       );
-    }
-  }
-
-  async function handleDeleteNookPost(
-    postId: string
-  ) {
-    setMenuOpenPostId(null);
-    setDeletingNookPostId(postId);
-    setError('');
-    setSuccess('');
-
-    try {
-      const response = await fetch(
-        `/api/nook-posts/${postId}`,
-        {
-          method: 'DELETE',
-        }
-      );
-
-      const data =
-        await response.json();
-
-      if (!response.ok) {
-        setError(
-          data.error ||
-            'Não foi possível excluir o post.'
-        );
-        return;
-      }
-
-      setNookPosts(
-        (currentPosts) =>
-          currentPosts.filter(
-            (post) =>
-              post.id !== postId
-          )
-      );
-
-      setReactionData(
-        (current) => {
-          const copy = {
-            ...current,
-          };
-
-          delete copy[postId];
-
-          return copy;
-        }
-      );
-
-      setCommentsByPost(
-        (current) => {
-          const copy = {
-            ...current,
-          };
-
-          delete copy[postId];
-
-          return copy;
-        }
-      );
-
-      setSuccess(
-        'Post excluído com sucesso.'
-      );
-
-      setTimeout(() => {
-        setSuccess('');
-      }, 2000);
-    } catch {
-      setError(
-        'Não foi possível excluir o post. Tente novamente.'
-      );
-    } finally {
-      setDeletingNookPostId(null);
     }
   }
 
@@ -2996,10 +2918,6 @@ export default function PerfilPage() {
                                   editingNookPostId ===
                                   post.id;
 
-                                const isDeleting =
-                                  deletingNookPostId ===
-                                  post.id;
-
                                 const social =
                                   reactionData[
                                     post.id
@@ -3136,23 +3054,6 @@ export default function PerfilPage() {
                                               className="block w-full rounded-xl px-4 py-2.5 text-left text-xs font-semibold text-white/65 transition hover:bg-white/5 hover:text-white"
                                             >
                                               Editar
-                                            </button>
-
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                handleDeleteNookPost(
-                                                  post.id
-                                                )
-                                              }
-                                              disabled={
-                                                isDeleting
-                                              }
-                                              className="block w-full rounded-xl px-4 py-2.5 text-left text-xs font-semibold text-red-300 transition hover:bg-red-400/5 disabled:opacity-40"
-                                            >
-                                              {isDeleting
-                                                ? 'Excluindo...'
-                                                : 'Excluir'}
                                             </button>
                                           </div>
                                         )}

@@ -417,7 +417,7 @@ export default function PublicProfilePage() {
   const [wallError, setWallError] = useState('');
   const wallRequest = useRef<AbortController | null>(null);
   const wallEntries = [
-    ...posts.map(post => ({ ...post, visitor: false as const, author: null, can_remove: false })),
+    ...posts.map(post => ({ ...post, visitor: false as const, author: null })),
     ...wallMessages.map(message => ({
       ...message, visitor: true as const, story_id: null, news_slug: null, image_url: null, media: [],
     })),
@@ -665,26 +665,22 @@ export default function PublicProfilePage() {
   }, [username]);
 
   async function updateWall(
-    action: { type: 'publish' } | { type: 'pin'; id: string; pinned: boolean; visitor: boolean } |
-      { type: 'remove'; id: string; visitor: boolean },
+    action: { type: 'publish' } | { type: 'pin'; id: string; pinned: boolean; visitor: boolean },
   ) {
     if (!user || wallBusy) return;
-    if (action.type === 'remove' && !window.confirm(action.visitor
-      ? 'Remover esta mensagem do mural?'
-      : 'Excluir este post do mural e do feed?')) return;
     const controller = new AbortController();
     wallRequest.current = controller;
     const ownPost = action.type !== 'publish' && !action.visitor;
     const url = ownPost ? '/api/nook-posts/' + encodeURIComponent(action.id) : '/api/profile/mural';
-    const method = action.type === 'publish' ? 'POST' : action.type === 'pin' ? 'PATCH' : 'DELETE';
+    const method = action.type === 'publish' ? 'POST' : 'PATCH';
     const body = action.type === 'publish' ? { profile_id: user.id, body: wallDraft.trim() }
-      : action.type === 'pin' ? { id: action.id, pinned: action.pinned } : { id: action.id };
+      : { id: action.id, pinned: action.pinned };
     setWallBusy(true);
     setWallError('');
     try {
       const response = await fetch(url, {
         method, headers: { 'Content-Type': 'application/json' },
-        body: ownPost && action.type === 'remove' ? undefined : JSON.stringify(body),
+        body: JSON.stringify(body),
         signal: controller.signal,
       });
       const data = await response.json();
@@ -693,9 +689,6 @@ export default function PublicProfilePage() {
       if (action.type === 'publish') {
         setWallMessages(current => [data.message as WallMessage, ...current]);
         setWallDraft('');
-      } else if (action.type === 'remove') {
-        if (action.visitor) setWallMessages(current => current.filter(message => message.id !== action.id));
-        else setPosts(current => current.filter(post => post.id !== action.id));
       } else if (action.visitor) {
         setWallMessages(current => current.map(message =>
           message.id === action.id ? { ...message, pinned: action.pinned } : message));
@@ -1305,17 +1298,12 @@ export default function PublicProfilePage() {
                                   )}
                               </div>
                             )}
-                          {(isSelf || post.can_remove) && <div className="mt-4 flex flex-wrap items-center gap-2">
-                            {isSelf && <button type="button" disabled={wallBusy}
+                          {isSelf && <div className="mt-4 flex flex-wrap items-center gap-2">
+                            <button type="button" disabled={wallBusy}
                               className="min-h-11 rounded-full border border-pink-300/25 px-3 text-xs font-semibold text-pink-200 disabled:opacity-50"
                               onClick={() => void updateWall({ type: 'pin', id: post.id, pinned: !post.pinned, visitor: post.visitor })}>
                               {post.pinned ? 'Desafixar do mural' : 'Fixar no mural'}
-                            </button>}
-                            {(post.can_remove || (isSelf && !post.visitor)) && <button type="button" disabled={wallBusy}
-                              className="min-h-11 px-3 text-xs font-semibold text-pink-200 underline disabled:opacity-50"
-                              onClick={() => void updateWall({ type: 'remove', id: post.id, visitor: post.visitor })}>
-                              {post.visitor ? 'Remover mensagem' : 'Excluir post'}
-                            </button>}
+                            </button>
                           </div>}
                           <MuralActions postId={post.id} visitor={post.visitor} initiallyOpen={highlightedMessage === post.id} />
                         </div>
