@@ -17,6 +17,7 @@ export const decorativeUiThemes = [
   { id: 'quadrinhos', name: 'Quadrinhos', scheme: 'light' },
   { id: 'cosmos', name: 'Cosmos', scheme: 'dark' },
   { id: 'minha-lua', name: 'Minha Lua', scheme: 'dark' },
+  { id: 'crepusculo', name: 'Crepúsculo', scheme: 'dark' },
   { id: 'tirinhas-de-domingo', name: 'Tirinhas de Domingo', scheme: 'light' },
   { id: 'rosa-boneca', name: 'Rosa Boneca', scheme: 'light' },
 ] as const;
