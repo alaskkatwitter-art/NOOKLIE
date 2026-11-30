@@ -120,6 +120,20 @@
   --theme-pattern-size: 512px;
 }
 
+/* Crepúsculo — floresta nublada, musgo e chuva */
+:root[data-ui-preset="crepusculo"] {
+  --ui-bg: #151c19;
+  --ui-surface: #202a26;
+  --ui-text: #e6eae4;
+  --theme-accent: #b23a43;
+  --theme-secondary: #8fa88f;
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 55%, var(--ui-text));
+  --ui-accent-text: #000000;
+  --theme-pattern: url('/temas/crepusculo-textura.svg');
+  --theme-rain: url('/temas/crepusculo-chuva.svg');
+  --theme-pattern-size: 512px;
+}
+
 :root[data-ui-preset="tirinhas-de-domingo"] {
   --ui-bg: #fff8e1;
   --ui-surface: #ffffff;
@@ -159,7 +173,8 @@
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  background: var(--theme-pattern) 0 0 / var(--theme-pattern-size, 48px) repeat;
+  background-image: var(--theme-rain, none), var(--theme-pattern);
+  background-size: var(--theme-pattern-size, 48px);
   mask-image: linear-gradient(to left, black, transparent 80%);
   opacity: .24;
   pointer-events: none;
