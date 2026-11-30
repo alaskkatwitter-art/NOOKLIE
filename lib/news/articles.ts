@@ -1,14 +1,19 @@
+export const readingAndConnectionsEditionSlug = 'grifos-coautoria-e-novidades';
 export const entreNooksEditionSlug = 'entre-nooks';
 export const readingEditionSlug = 'leitura-natal-e-apoio';
 export const muralEditionSlug = 'mural-perfis-e-grupos';
 export const openingEditionSlug = 'abertura-novidades-e-moderacao';
 
-export const newsArticleSlugs = [entreNooksEditionSlug, readingEditionSlug, muralEditionSlug, openingEditionSlug, 'convites-e-vagas-moderacao', 'boas-vindas', 'originais', 'atualizacao-6-novembro-2026', 'doacoes-e-novidades', 'nooklie-de-volta'] as const;
+export const newsArticleSlugs = [readingAndConnectionsEditionSlug, entreNooksEditionSlug, readingEditionSlug, muralEditionSlug, openingEditionSlug, 'convites-e-vagas-moderacao', 'boas-vindas', 'originais', 'atualizacao-6-novembro-2026', 'doacoes-e-novidades', 'nooklie-de-volta'] as const;
 export function isNewsArticle(value: unknown): value is typeof newsArticleSlugs[number] {
   return typeof value === 'string' && (newsArticleSlugs as readonly string[]).includes(value);
 }
 
 export const newsArticles = {
+  [readingAndConnectionsEditionSlug]: {
+    title: 'Grifos, coautoria e fanfics de presente',
+    description: 'Marque seus trechos favoritos, vote no fim do capítulo e descubra o que mudou nas capas, nos stories e no feed.',
+  },
   [entreNooksEditionSlug]: { title: 'Chegou o Entre Nooks', description: 'Descubra quem lê com você, troque bilhetes, entre em um clubinho e compartilhe o que marcou seu mês no Nooklie.' },
   [readingEditionSlug]: { title: 'Mais conforto para ler, selo de Natal e doação por Pix', description: 'Veja o que mudou na leitura e na edição de histórias, como ocultar fanfics sinalizadas com IA e onde apoiar o Nooklie.' },
   [muralEditionSlug]: { title: 'Respostas no mural, grupos maiores e novidades no perfil', description: 'Veja como responder e nooklar pelo mural, adicionar pronomes, trocar seu @ e acompanhar as visitas e os leitores de cada história.' },
