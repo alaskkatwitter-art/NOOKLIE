@@ -203,7 +203,7 @@ export async function GET() {
       await supabase
         .from('released_stories')
         .select(
-          'id, author_id, title, description, cover_url, status, rating, created_at, updated_at'
+          'id, author_id, title, description, cover_url, cover_orientation, status, rating, created_at, updated_at'
         )
         .in('id', storyIds)
         .is('moderation_hidden_at', null);
@@ -363,6 +363,7 @@ export async function GET() {
         description: story.description,
         cover_url: story.cover_url,
         story_cover_url: story.cover_url,
+        cover_orientation: story.cover_orientation,
         status: story.status,
         rating: story.rating,
         author:

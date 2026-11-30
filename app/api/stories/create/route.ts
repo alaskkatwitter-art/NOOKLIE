@@ -1,3 +1,4 @@
+import { storyCoverOrientation } from '@/lib/stories/cover-orientation';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { d1FollowActor } from '@/lib/database/d1-follow-http';
 import { getMediaBucket } from '@/lib/media/r2-binding';
@@ -105,6 +106,8 @@ export async function POST(request: Request) {
     const ratingValue = formData.get('rating');
     const tagsValues = formData.getAll('tags');
     const coverValue = formData.get('cover');
+    const orientation = storyCoverOrientation(formData.get('cover_orientation') ?? 'portrait');
+    if (!orientation) return NextResponse.json({ error:'Formato da capa inválido.' }, { status:400 });
 
     const title =
       typeof titleValue === 'string'
@@ -319,7 +322,7 @@ export async function POST(request: Request) {
     if (db && actor) {
       const data = {
         ...emptyStoryMetadata,...storyMetadata,title,description:description || null,status,rating:rating || null,
-        cover_url:coverUrl,spotify_link:music.spotify_link ? JSON.stringify(music.spotify_link) : null,
+        cover_url:coverUrl,cover_orientation:orientation,spotify_link:music.spotify_link ? JSON.stringify(music.spotify_link) : null,
       };
       const columns = Object.keys(data);
       const values = Object.values(data).map(value=>typeof value==='boolean'?Number(value):value);
@@ -349,7 +352,7 @@ export async function POST(request: Request) {
         }
         if (!row) throw error;
       }
-      const story = await db.prepare(`SELECT id,author_id,title,description,cover_url,status,rating,created_at,updated_at
+      const story = await db.prepare(`SELECT id,author_id,title,description,cover_url,cover_orientation,status,rating,created_at,updated_at
         FROM stories WHERE id=?`).bind(storyId).first();
       if (!story) throw Error('Story unavailable');
       return NextResponse.json({message:'História criada com sucesso.',story},{status:201});
@@ -365,11 +368,12 @@ export async function POST(request: Request) {
           title,
           description: description || null,
           cover_url: coverUrl,
+          cover_orientation: orientation,
           status,
           rating: rating || null,
         })
         .select(
-          'id, author_id, title, description, cover_url, status, rating, created_at, updated_at'
+          'id, author_id, title, description, cover_url, cover_orientation, status, rating, created_at, updated_at'
         )
         .single();
 

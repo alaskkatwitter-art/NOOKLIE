@@ -80,6 +80,7 @@ const feedLinks = [
 ] as const;
 
 const helpLinks = [
+  ["/medidas-de-imagens", "Medidas de imagens", BookOpen],
   ["/ouvidoria", "Ouvidoria e ajuda", HeartHandshake],
   ["/politicas", "Políticas da comunidade", ShieldCheck],
   ["/doacoes", "Doação voluntária", Heart],

@@ -27,6 +27,7 @@ type Story = {
   title: string;
   description: string | null;
   cover_url: string | null;
+  cover_orientation?: string;
   status: string | null;
   rating: string | null;
   created_at: string;
@@ -183,7 +184,7 @@ export default function TagPage() {
               >
                 <div className="flex min-h-[190px]">
                   {/* CAPA */}
-                  <div className="relative w-[125px] shrink-0 bg-white/[0.03]">
+                  <div data-cover-orientation={story.cover_orientation} className="tag-story-cover relative w-[125px] shrink-0 bg-white/[0.03]">
                     {story.cover_url ? (
                       <img
                         src={contentMediaUrl(story.cover_url)}

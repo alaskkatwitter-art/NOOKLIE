@@ -16,7 +16,7 @@ export function d1Community(db:NooklieD1) {
  return {
   async actor(hash:string|null){return db.prepare('SELECT profile_id FROM d1_social_actors WHERE token_hash=?').bind(hash).first<{profile_id:string}>();},
   async entries(hash:string|null,scope:string,story:string|null,page:number){
-   return all(viewer+` SELECT e.*,s.title,s.cover_url,s.story_kind,p.username,p.display_name,p.avatar_url,
+   return all(viewer+` SELECT e.*,s.title,s.cover_url,s.cover_orientation,s.story_kind,p.username,p.display_name,p.avatar_url,
     p.display_verified AS verified,p.is_official,
     (SELECT count(*) FROM nookview_likes WHERE entry_id=e.id) AS likes,
     EXISTS(SELECT 1 FROM nookview_likes WHERE entry_id=e.id AND profile_id=v.id) AS liked,

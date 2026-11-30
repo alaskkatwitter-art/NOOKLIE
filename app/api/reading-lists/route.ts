@@ -48,7 +48,7 @@ export async function GET(request: Request) {
       if (!order.success) throw Error('Unable to load list order');
       const stories = await d1Books(db,safeChapterHtml).listItems(hash,listId);
       return respond({ list:lists[0],order:order.results.map(row=>row.story_id),
-        stories:stories.map(({id,title,cover_url})=>({id,title,cover_url})) });
+        stories:stories.map(({id,title,cover_url,cover_orientation})=>({id,title,cover_url,cover_orientation})) });
     }
     let query = chatDb.from('reading_lists').select('id,name,description,is_public,image_path,reading_list_items(story_id,position,added_at)').eq('user_id', actor.profileId).neq('name', 'Biblioteca').order('created_at');
     if (listId) query = query.eq('id', listId);
@@ -66,13 +66,13 @@ export async function GET(request: Request) {
       Date.parse(b.added_at) - Date.parse(a.added_at) || a.story_id.localeCompare(b.story_id));
     const ids = ordered.map(item => item.story_id);
     if (!ids.length) return respond({ list: lists[0], stories: [], order: [] });
-    const stories = await chatDb.from('released_stories').select('id,title,author_id,cover_url').in('id', ids);
+    const stories = await chatDb.from('released_stories').select('id,title,author_id,cover_url,cover_orientation').in('id', ids);
     if (stories.error) throw stories.error;
     const authors = await getPublicProfileIds(chatDb, stories.data.map(story => story.author_id), actor.profileId);
     const visible = new Map(stories.data.filter(story => authors.has(story.author_id)).map(story => [story.id, story]));
     return respond({ list: lists[0], order: ids, stories: ids.flatMap(id => {
       const story = visible.get(id);
-      return story ? [{ id, title: story.title, cover_url: story.cover_url }] : [];
+      return story ? [{ id, title: story.title, cover_url: story.cover_url, cover_orientation: story.cover_orientation }] : [];
     }) });
   } catch (error) {
     console.error('reading lists GET', error);

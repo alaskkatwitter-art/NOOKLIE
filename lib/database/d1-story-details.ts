@@ -17,8 +17,8 @@ export async function d1StoryDetails(db:NooklieD1, hash:string|null, id:string, 
   const books = d1Books(db,safeChapterHtml);
   const row = await books.story(hash,id);
   if (!row) return null;
-  const {title,description,cover_url}=row;
-  if (summary) return {story:{id,title,description,cover_url}};
+  const {title,description,cover_url,cover_orientation}=row;
+  if (summary) return {story:{id,title,description,cover_url,cover_orientation}};
   const [author, chapterRows, tags, likes, series, stats] = await Promise.all([
     db.prepare('SELECT id,username,display_name,avatar_url,display_verified AS verified,is_official FROM d1_profiles_with_badges WHERE id=?')
       .bind(String(row.author_id)).first<{verified:number;is_official:number}>(),

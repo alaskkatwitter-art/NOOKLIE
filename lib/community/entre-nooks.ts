@@ -13,10 +13,10 @@ export type Person = {
   avatar_url: string | null;
 };
 
-export type Story = { id: string; title: string; cover_url: string | null };
+export type Story = { id: string; title: string; cover_url: string | null; cover_orientation?: string };
 export type Room = {
   id: string; kind: RoomKind; title: string; body: string;
-  story_id: string | null; story_title: string | null; story_cover: string | null;
+  story_id: string | null; story_title: string | null; story_cover: string | null; story_orientation?: string;
   ends_at: string; joined: number; owner: number; active: number; members: number; username: string;
 };
 export type Message = {

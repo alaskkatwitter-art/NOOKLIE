@@ -14,6 +14,7 @@ export type UpcomingUpdate = {
   chapter_title: string;
   story_title: string;
   story_cover_url: string | null;
+  cover_orientation?: string;
   scheduled_for: string;
   author: {
     id: string;
@@ -146,7 +147,7 @@ export default function UpcomingUpdatesCalendar({ updates, status, onRetry, onCl
             {visible.map(({ update, date }) => (
               <li key={update.id}>
                 <Link href={`/historia/${update.story_id}`} onClick={onClose} className="feed-calendar-story group flex items-start gap-2.5 rounded-xl border p-2.5">
-                  {update.story_cover_url && <div className="relative aspect-[2/3] w-9 shrink-0 overflow-hidden rounded sm:w-10">
+                  {update.story_cover_url && <div data-cover-orientation={update.cover_orientation} className="relative aspect-[2/3] w-9 shrink-0 overflow-hidden rounded sm:w-10">
                     <img src={contentMediaUrl(update.story_cover_url, 'cover')} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                     <ChristmasStoryBadge storyId={update.story_id} />
                   </div>}

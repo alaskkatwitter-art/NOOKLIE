@@ -54,6 +54,7 @@ type Story = {
   title: string;
   description: string | null;
   cover_url: string | null;
+  cover_orientation?: string;
   status: string | null;
   rating: string | null;
   created_at: string;
@@ -235,9 +236,9 @@ export default function HistoriaPage() {
   return (
     <main className="min-h-screen bg-[#0b0710] text-white">
       <section className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
-        <div className="story-summary grid grid-cols-[5rem_minmax(0,1fr)] items-start gap-x-4 gap-y-4 rounded-3xl border border-white/10 p-4 min-[380px]:grid-cols-[6rem_minmax(0,1fr)] sm:p-7 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-9 lg:p-9">
+        <div data-story-cover={story.cover_orientation} className="story-summary grid grid-cols-[5rem_minmax(0,1fr)] items-start gap-x-4 gap-y-4 rounded-3xl border border-white/10 p-4 min-[380px]:grid-cols-[6rem_minmax(0,1fr)] sm:p-7 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-9 lg:p-9">
           <div className="contents lg:flex lg:flex-col lg:gap-4">
-            <div className="relative col-start-1 row-span-2 row-start-1 flex aspect-[2/3] w-full items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-[#29172b] shadow-xl lg:rounded-2xl">
+            <div data-cover-orientation={story.cover_orientation} className="story-summary-cover relative col-start-1 row-span-2 row-start-1 flex aspect-[2/3] w-full items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-[#29172b] shadow-xl lg:rounded-2xl">
               {story.cover_url ? (
                 <img
                   src={contentMediaUrl(story.cover_url)}
@@ -256,7 +257,7 @@ export default function HistoriaPage() {
             {story.author && (
               <Link
                 href={`/perfil/${encodeURIComponent(story.author.username)}`}
-                className="col-start-2 row-start-2 flex min-w-0 items-center gap-2 rounded-xl text-ui-accent hover:text-ui-accent lg:gap-3 lg:border lg:border-white/10 lg:bg-black/20 lg:p-3"
+                className="story-summary-author col-start-2 row-start-2 flex min-w-0 items-center gap-2 rounded-xl text-ui-accent hover:text-ui-accent lg:gap-3 lg:border lg:border-white/10 lg:bg-black/20 lg:p-3"
               >
                 {story.author.avatar_url ? (
                   <img
@@ -280,7 +281,7 @@ export default function HistoriaPage() {
           </div>
 
           <div className="contents lg:block lg:min-w-0">
-            <div className="col-start-2 row-start-1 min-w-0">
+            <div className="story-summary-title col-start-2 row-start-1 min-w-0">
               {workLabels && (
                 <p className="mb-2 wrap-anywhere text-xs font-semibold text-ui-accent sm:text-sm">{workLabels}</p>
               )}
@@ -310,7 +311,7 @@ export default function HistoriaPage() {
               )}
             </div>
 
-            <div className="col-span-2 row-start-3 min-w-0 border-t border-white/10 pt-4 lg:mt-6 lg:pt-5">
+            <div className="story-summary-body col-span-2 row-start-3 min-w-0 border-t border-white/10 pt-4 lg:mt-6 lg:pt-5">
               <section aria-labelledby="sinopse-obra">
                 <h2 id="sinopse-obra" className="mb-2 text-lg font-semibold text-[var(--ui-text)]">Sinopse</h2>
                 {story.description?.trim() ? (

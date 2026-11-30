@@ -27,6 +27,7 @@ type LibraryItem = {
   story_title: string;
   story_description?: string | null;
   story_cover_url?: string | null;
+  cover_orientation?: string;
   story_status?: string | null;
   story_rating?: string | null;
 
@@ -367,6 +368,7 @@ export default function BibliotecaPage() {
                   item.story_description ||
                   null,
 
+                cover_orientation: item.cover_orientation,
                 story_cover_url:
                   item.story_cover_url ||
                   null,
@@ -700,7 +702,7 @@ export default function BibliotecaPage() {
               return (
                 <li key={item.story_id} className="min-w-0">
                   <Link href={href} className={onShelf ? 'library-shelf-book' : 'library-grid-book'}>
-                    <div className={onShelf ? 'library-shelf-cover relative' : 'library-grid-cover relative'}>
+                    <div data-cover-orientation={item.cover_orientation} className={onShelf ? 'library-shelf-cover relative' : 'library-grid-cover relative'}>
                       {item.story_cover_url
                         ? <img src={contentMediaUrl(item.story_cover_url, 'cover')} alt="" loading="lazy" decoding="async" />
                         : <span className="grid h-full place-items-center text-ui-accent" aria-hidden="true"><BookIcon /></span>}

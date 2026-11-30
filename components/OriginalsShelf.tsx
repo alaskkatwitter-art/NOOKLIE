@@ -12,6 +12,7 @@ type Original = {
   id: string;
   title: string;
   cover_url: string | null;
+  cover_orientation?: string;
   story_format?: keyof typeof storyFormats;
   author: { username: string; display_name: string | null; verified?: boolean; is_official?: boolean } | null;
 };
@@ -50,7 +51,7 @@ export default function OriginalsShelf() {
         <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
           {stories.map(story => (
             <Link key={story.id} href={`/historia/${story.id}`} className="group min-w-0 rounded-2xl focus-visible:outline-ui-accent">
-              <div className="originals-cover relative grid aspect-[3/4] place-items-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#5a2a46] to-[#1a101d] text-ui-accent">
+              <div data-cover-orientation={story.cover_orientation} className="originals-cover relative grid aspect-[3/4] place-items-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#5a2a46] to-[#1a101d] text-ui-accent">
                 {story.cover_url ? <img src={contentMediaUrl(story.cover_url, 'cover')} alt="" loading="lazy" className="h-full w-full object-cover group-hover:opacity-85" /> : <BookOpen size={32} />}
                 {story.cover_url && <ChristmasStoryBadge storyId={story.id} />}
               </div>

@@ -33,7 +33,7 @@ export async function d1Discovery(db: NooklieD1, hash: string): Promise<Discover
       sum(CASE WHEN e.activity_day>=date('now','-3 hours','-6 days') THEN e.viewed ELSE 0 END) AS week_views,
       sum(CASE WHEN e.activity_day>=date('now','-3 hours','-6 days') THEN e.read ELSE 0 END) AS week_reads
     FROM story_daily_engagement e JOIN visible s ON s.id=e.story_id GROUP BY e.story_id
-  ) SELECT s.id,s.author_id,s.title,substr(s.description,1,240) AS description,s.cover_url,s.fandom,
+  ) SELECT s.id,s.author_id,s.title,substr(s.description,1,240) AS description,s.cover_url,s.cover_orientation,s.fandom,
     s.rating,s.work_has_ai,s.cover_has_ai,s.has_content_warnings,s.content_warnings,s.created_at,s.updated_at,
     p.username,p.display_name,p.display_verified AS verified,p.is_official,
     (SELECT min(coalesce(c.original_published_at,c.created_at)) FROM chapters c WHERE c.story_id=s.id AND c.published=1)
@@ -47,7 +47,7 @@ export async function d1Discovery(db: NooklieD1, hash: string): Promise<Discover
     FROM visible s JOIN d1_profiles_with_badges p ON p.id=s.author_id LEFT JOIN metrics m ON m.story_id=s.id`;
   const [stories, progress, affinity, events] = await Promise.all([
     db.prepare(query).bind(hash).all<StoryRow>(),
-    db.prepare(visibility + ` SELECT s.id,s.title,s.cover_url,c.id AS chapter_id,c.title AS chapter_title,
+    db.prepare(visibility + ` SELECT s.id,s.title,s.cover_url,s.cover_orientation,c.id AS chapter_id,c.title AS chapter_title,
       c.chapter_number,rp.progress_percent,rp.position,rp.updated_at FROM reading_progress rp
       JOIN viewer v ON v.profile_id=rp.user_id JOIN visible s ON s.id=rp.story_id
       JOIN chapters c ON c.id=rp.chapter_id AND c.story_id=s.id AND c.published=1

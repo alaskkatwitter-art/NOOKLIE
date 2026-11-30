@@ -1,5 +1,8 @@
 'use client';
 
+import StoryCoverFormatPicker from '@/components/StoryCoverFormatPicker';
+import { storyCoverFormats, type StoryCoverOrientation } from '@/lib/stories/cover-orientation';
+
 import { NooklieCloud } from "@/components/NooklieCloud";
 import { SpotifyField } from '@/components/SpotifyLink';
 import {contentMediaUrl} from '@/lib/security/content-media';
@@ -24,6 +27,7 @@ export default function CriarPage() {
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState('Em andamento');
 
+  const [coverOrientation, setCoverOrientation] = useState<StoryCoverOrientation>('portrait');
   const [cover, setCover] = useState<File | null>(null);
   const [coverPreview, setCoverPreview] = useState('');
 
@@ -201,6 +205,7 @@ export default function CriarPage() {
         finalTags.join(', ')
       );
 
+      formData.set('cover_orientation',coverOrientation);
       if (cover) {
         formData.append('cover', cover);
       }
@@ -362,19 +367,21 @@ export default function CriarPage() {
               </p>
             </div>
 
+            <StoryCoverFormatPicker value={coverOrientation} onChange={setCoverOrientation} disabled={saving} />
             <button
               type="button"
+              style={{aspectRatio:storyCoverFormats[coverOrientation].ratio}}
               onClick={() =>
                 coverInputRef.current?.click()
               }
-              className="group relative h-72 w-full overflow-hidden rounded-3xl border border-dashed border-white/15 bg-[#100b12] transition hover:border-ui-accent/50"
+              className="group relative mx-auto mt-3 block w-full max-w-56 overflow-hidden rounded-3xl border border-dashed border-white/15 bg-[#100b12] transition hover:border-ui-accent/50"
             >
               {coverPreview ? (
                 <>
                   <img
                     src={contentMediaUrl(coverPreview)}
                     alt="Prévia da capa"
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-contain"
                   />
 
                   <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition group-hover:opacity-100">
@@ -384,7 +391,7 @@ export default function CriarPage() {
                   </div>
                 </>
               ) : (
-                <div className="flex h-full flex-col items-center justify-center px-5 text-center">
+                <div className="absolute inset-0 flex flex-col items-center justify-center px-3 text-center">
                   <div className="flex h-16 w-16 items-center justify-center rounded-full bg-ui-accent/10 text-3xl text-ui-accent">
                     +
                   </div>

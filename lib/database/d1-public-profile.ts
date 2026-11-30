@@ -5,7 +5,7 @@ import { readingListImageUrl } from '@/lib/reading-lists/image';
 
 const profileColumns = `p.id,p.username,p.display_name,p.bio,p.pronouns,p.avatar_url,p.cover_url,p.header_layout,
   p.avatar_position,p.is_private,p.display_verified AS verified,p.is_official`;
-const storyJson = `json_object('id',s.id,'title',s.title,'description',s.description,'cover_url',s.cover_url,
+const storyJson = `json_object('id',s.id,'title',s.title,'description',s.description,'cover_url',s.cover_url,'cover_orientation',s.cover_orientation,
   'status',s.status,'rating',s.rating,'created_at',s.created_at,'updated_at',s.updated_at)`;
 const storyVisibility = `p.moderation_hidden_at IS NULL AND a.account_status='active'
   AND (coalesce(p.is_private,0)=0 OR p.id=?2 OR EXISTS(

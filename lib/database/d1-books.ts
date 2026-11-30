@@ -287,7 +287,7 @@ export function d1Books(db: NooklieD1, sanitizeChapter: (html: string) => string
     async libraryCards(hash: string) {
       session(hash);
       const result = await db.prepare(access + ` SELECT i.id,i.list_id,'Biblioteca' AS list_name,s.id AS story_id,
-        s.title,s.description,s.status,s.rating,s.cover_url,s.created_at,s.updated_at,i.added_at,i.reading_status,
+        s.title,s.description,s.status,s.rating,s.cover_url,s.cover_orientation,s.created_at,s.updated_at,i.added_at,i.reading_status,
         c.id AS chapter_id,c.title AS chapter_title,
         CASE WHEN c.id IS NULL THEN 0 ELSE coalesce(r.progress_percent,0) END AS progress_percent,
         CASE WHEN c.id IS NULL THEN 0 ELSE coalesce(r.position,0) END AS position,
@@ -350,8 +350,8 @@ export function d1Books(db: NooklieD1, sanitizeChapter: (html: string) => string
       session(hash);
       // Authorize the list and every story in the same query. Publishing a list
       // never makes a private/draft/blocked author's story visible.
-      return rows<{id:string;title:string;cover_url:string|null;position:number;reading_status:string|null}>(access+`
-        SELECT s.id,s.title,s.cover_url,i.position,i.reading_status FROM reading_list_items i
+      return rows<{id:string;title:string;cover_url:string|null;cover_orientation:string;position:number;reading_status:string|null}>(access+`
+        SELECT s.id,s.title,s.cover_url,s.cover_orientation,i.position,i.reading_status FROM reading_list_items i
         JOIN reading_lists l ON l.id=i.list_id JOIN profiles p ON p.id=l.user_id JOIN auth_accounts a ON a.id=p.user_id
         JOIN accessible s ON s.id=i.story_id JOIN released_stories rs ON rs.id=s.id
         WHERE l.id=?2 AND p.moderation_hidden_at IS NULL AND a.account_status='active'

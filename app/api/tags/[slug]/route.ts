@@ -40,7 +40,7 @@ export async function GET(
         .bind(slug).first<{id:string}>();
       if (!tag) return NextResponse.json({error:'Tag não encontrada.'},{status:404,headers});
       const result = await db.prepare(`WITH viewer AS (SELECT profile_id FROM d1_social_actors WHERE token_hash=?1)
-        SELECT s.id,s.author_id,s.title,s.description,s.cover_url,s.status,s.rating,s.created_at,s.updated_at,
+        SELECT s.id,s.author_id,s.title,s.description,s.cover_url,s.cover_orientation,s.status,s.rating,s.created_at,s.updated_at,
         json_object('id',p.id,'username',p.username,'display_name',p.display_name,'avatar_url',p.avatar_url,
           'verified',json(CASE WHEN p.display_verified THEN 'true' ELSE 'false' END),
           'is_official',json(CASE WHEN p.is_official THEN 'true' ELSE 'false' END)) AS author
@@ -112,6 +112,7 @@ export async function GET(
             title,
             description,
             cover_url,
+            cover_orientation,
             status,
             rating,
             created_at,

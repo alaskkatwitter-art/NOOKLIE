@@ -23,7 +23,7 @@ export async function GET() {
 
     const [stories, authors] = await Promise.all([
       db.prepare(`
-        SELECT s.id, s.title, s.cover_url, s.story_kind, s.fandom, s.rating,
+        SELECT s.id, s.title, s.cover_url,s.cover_orientation, s.story_kind, s.fandom, s.rating,
                p.username, p.display_name
         ${publicWorks}
         ORDER BY s.updated_at DESC, s.id
