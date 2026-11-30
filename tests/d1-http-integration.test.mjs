@@ -340,8 +340,8 @@ test('D1 preview creates scheduled and published chapters and toggles reader fav
     const reader = f.load(root + '/app/api/chapters/[id]/favorite/route.ts');
     const story = '11000000-0000-4000-8000-000000000071';
     f.sqlite.prepare("INSERT INTO stories(id,author_id,title) VALUES (?,?,'Story')").run(story, f.profile);
-    const create = (title, publication_status, scheduled_for) => editor.POST(f.request('/api/chapters/create', 'POST', {
-      story_id: story, title, body: '<p>Text</p><script>bad()</script>', publication_status, scheduled_for,
+    const create = (title, publication_status, scheduled_for, body = '<p>Text</p><script>bad()</script>') => editor.POST(f.request('/api/chapters/create', 'POST', {
+      story_id: story, title, body, publication_status, scheduled_for,
     }));
     const scheduled = await create('Scheduled', 'scheduled', '2098-01-01T07:00:00Z');
     assert.equal(scheduled.status, 201);
@@ -350,11 +350,13 @@ test('D1 preview creates scheduled and published chapters and toggles reader fav
     assert.equal(scheduledChapter.published, false);
     assert.equal(f.sqlite.prepare('SELECT scheduled_for FROM scheduled_chapters WHERE chapter_id = ?')
       .get(scheduledChapter.id).scheduled_for, '2098-01-01T07:00:00.000Z');
-    const published = await create('Published', 'published');
+    const longBody = '<p>' + 'Um capítulo sem limite de palavras. '.repeat(15_000) + '</p>';
+    const published = await create('Published', 'published', undefined, longBody);
     assert.equal(published.status, 201);
     const chapter = (await published.json()).chapter;
     assert.equal(chapter.published, true);
     assert.equal(chapter.chapter_number, 2);
+    assert.equal(chapter.body, longBody);
     const request = method => f.request('/api/chapters/' + chapter.id + '/favorite', method);
     const params = { params: Promise.resolve({ id: chapter.id }) };
     assert.deepEqual(await (await reader.GET(request('GET'), params)).json(), { favorited: false });
