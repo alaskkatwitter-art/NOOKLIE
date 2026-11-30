@@ -1,9 +1,8 @@
 import { normalizeHashtag } from '@/lib/social/feed-links';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
-import { d1Feed } from '@/lib/database/d1-feed';
 import { isNewsArticle } from '@/lib/news/articles';
-import { sameOrigin, uuid } from '@/lib/chat/server';
+import { sameOrigin } from '@/lib/chat/server';
 import { NextResponse } from 'next/server';
 import { currentViewerProfileId } from '@/lib/moderation/content-visibility';
 import { createClient } from '@supabase/supabase-js';
@@ -366,122 +365,9 @@ export async function PATCH(
   }
 }
 
-/*
- * DELETE
- *
- * Exclui um post do Meu Nook.
- *
- * O usuário só pode excluir os próprios posts.
- */
-export async function DELETE(
-  request: Request,
-  context: {
-    params: Promise<{
-      id: string;
-    }>;
-  }
-) {
-  if (!sameOrigin(request)) return new NextResponse(null, { status: 403 });
-
-  try {
-    const db = getD1PreviewDatabase('auth');
-    if (db) {
-      const hash = await getSessionTokenHash();
-      const session = hash && await db.prepare('SELECT 1 FROM d1_social_actors WHERE token_hash=?').bind(hash).first();
-      if (!hash || !session) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
-      const { id } = await context.params;
-      if (!uuid.test(id)) return NextResponse.json({ error: 'ID do post inválido.' }, { status: 400 });
-      const deleted = await d1Feed(db).remove(hash,id);
-      return deleted ? NextResponse.json({ success: true, message: 'Post excluído com sucesso.', postId: deleted.id })
-        : NextResponse.json({ error: 'Post não encontrado ou você não tem permissão para excluí-lo.' }, { status: 404 });
-    }
-    const userId = await currentViewerProfileId(supabase);
-
-    if (!userId) {
-      return NextResponse.json(
-        {
-          error: 'Não autenticado.',
-        },
-        {
-          status: 401,
-        }
-      );
-    }
-
-    const { id } = await context.params;
-
-    if (!uuid.test(id)) {
-      return NextResponse.json(
-        {
-          error: 'ID do post inválido.',
-        },
-        {
-          status: 400,
-        }
-      );
-    }
-
-    /*
-     * O filtro user_id é importante:
-     * mesmo conhecendo o ID de outro post,
-     * um usuário não consegue apagá-lo.
-     */
-    const { data: deletedPost, error } =
-      await supabase
-        .from('nook_posts')
-        .delete()
-        .eq('id', id)
-        .eq('user_id', userId)
-        .select('id')
-        .maybeSingle();
-
-    if (error) {
-      console.error(
-        'ERRO AO EXCLUIR POST DO NOOK:',
-        error
-      );
-
-      return NextResponse.json(
-        {
-          error:
-            'Não foi possível excluir o post.',
-        },
-        {
-          status: 500,
-        }
-      );
-    }
-
-    if (!deletedPost) {
-      return NextResponse.json(
-        {
-          error:
-            'Post não encontrado ou você não tem permissão para excluí-lo.',
-        },
-        {
-          status: 404,
-        }
-      );
-    }
-
-    return NextResponse.json({
-      success: true,
-      message: 'Post excluído com sucesso.',
-      postId: deletedPost.id,
-    });
-  } catch (error) {
-    console.error(
-      'ERRO GERAL AO EXCLUIR POST DO NOOK:',
-      error
-    );
-
-    return NextResponse.json(
-      {
-        error: 'Erro interno do servidor.',
-      },
-      {
-        status: 500,
-      }
-    );
-  }
+export async function DELETE() {
+  return NextResponse.json(
+    { error: 'A exclusão de postagens está desativada.' },
+    { status: 405, headers: { Allow: 'PATCH, OPTIONS' } },
+  );
 }

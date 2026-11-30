@@ -5,7 +5,6 @@ export type WallMessage = {
   body: string;
   pinned: boolean;
   created_at: string;
-  can_remove: boolean;
   author: {
     id: string;
     username: string;

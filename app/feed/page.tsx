@@ -27,7 +27,7 @@ import {
 } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Ellipsis, Trash2, Heart, Share2, Plus, Repeat2, CalendarDays, Sparkles } from 'lucide-react';
+import { Heart, Share2, Plus, Repeat2, CalendarDays, Sparkles } from 'lucide-react';
 import { PostMention } from '@/components/PostMention';
 import NookPostComposer from '@/components/NookPostComposer';
 import StoryComposer from '@/components/StoryComposer';
@@ -1267,14 +1267,10 @@ function CommentItem({ comment, children, replyCount, onReply, onChange }: {
 function FeedPost({
   post,
   onPostUpdated,
-  onPostDeleted,
-  viewerId,
   expanded=false,
 }: {
   post: Post;
   expanded?:boolean;
-  viewerId?: string;
-  onPostDeleted: (postId: string) => void;
   onPostUpdated: (
     postId: string,
     changes: Partial<Post>
@@ -1305,26 +1301,7 @@ function FeedPost({
     setReplyingTo,
   ] = useState<Comment | null>(null);
 
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState('');
   const [shareNotice, setShareNotice] = useState('');
-
-  async function deletePost() {
-    if (deleting || !window.confirm('Apagar esta publicação? As respostas e as nookladas dela também serão removidas.')) return;
-    setDeleteError('');
-    setDeleting(true);
-    try {
-      const response = await fetch('/api/nook-posts/' + encodeURIComponent(post.id), { method: 'DELETE' });
-      if (!response.ok) {
-        const result = await response.json().catch(() => null);
-        throw new Error(result?.error || 'Não foi possível apagar a publicação.');
-      }
-      onPostDeleted(post.id);
-    } catch (error) {
-      setDeleteError(error instanceof Error ? error.message : 'Não foi possível apagar a publicação.');
-      setDeleting(false);
-    }
-  }
 
   const [commentImage, setCommentImage] = useState<File | null>(null);
   const [commentError, setCommentError] = useState('');
@@ -1746,24 +1723,12 @@ function FeedPost({
                     <time dateTime={post.created_at} title={formatPostDateTime(post.created_at)}>{compactPostTime(post.created_at)}</time>
                   </a>
                 )}
-                {viewerId === post.user_id && !post.repost && <details className="relative">
-                  <summary aria-label="Opções da publicação" className="grid size-10 cursor-pointer list-none place-items-center rounded-full text-white/65 hover:bg-white/10 hover:text-pink-200 focus-visible:outline-2 focus-visible:outline-pink-300 [&::-webkit-details-marker]:hidden">
-                    <Ellipsis aria-hidden="true" className="size-5" />
-                  </summary>
-                  <div className="absolute right-0 top-full z-20 w-52 rounded-xl border border-pink-200/20 bg-[#221521] p-1 shadow-xl">
-                    <button type="button" disabled={deleting} onClick={() => void deletePost()} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold text-rose-200 hover:bg-rose-300/10 disabled:opacity-50">
-                      <Trash2 aria-hidden="true" className="size-4 shrink-0" />
-                      {deleting ? 'Apagando…' : 'Apagar publicação'}
-                    </button>
-                  </div>
-                </details>}
               </div>
             </div>
           </div>
         </div>
 
         {shareNotice && <p role="status" className="text-sm text-pink-200">{shareNotice}</p>}
-        {deleteError && <p role="alert" className="mt-2 text-sm text-rose-200">{deleteError}</p>}
         <PostBody body={post.body} />{post.story_id && <LinkedStoryCard storyId={post.story_id}/>}<LinkedNewsCard slug={post.news_slug}/>
 
         <PostMedia post={post} expanded={expanded} />
@@ -2620,8 +2585,6 @@ function FeedSearchLocation({ onChange }: { onChange: (open: boolean) => void })
 
 export default function FeedPage() {
   const detailDialog = useRef<HTMLDialogElement>(null);
-  const deletedPostIds = useRef(new Set<string>());
-  const [deleteNotice, setDeleteNotice] = useState('');
   const [detailPost, setDetailPost] = useState<Post | null>(null);
   const [detailError, setDetailError] = useState('');
   const [detailLoading, setDetailLoading] = useState(false);
@@ -3085,7 +3048,7 @@ export default function FeedPage() {
       setPosts(current => {
         const seen = new Set(before ? current.map(post => post.repost?.id || post.id) : []);
         const fresh = incoming.filter(post =>
-          !deletedPostIds.current.has(post.id) && !seen.has(post.repost?.id || post.id));
+          !seen.has(post.repost?.id || post.id));
         return before ? [...current, ...fresh] : fresh;
       });
       setFeedCursor(data.next_cursor ?? null);
@@ -3209,14 +3172,6 @@ export default function FeedPage() {
     );
   }
 
-  function removePost(postId: string) {
-    deletedPostIds.current.add(postId);
-    setPosts(current => current.filter(post => post.id !== postId));
-    setDetailPost(current => current?.id === postId ? null : current);
-    if (detailDialog.current?.dataset.postId === postId) detailDialog.current.close();
-    setDeleteNotice('Publicação apagada.');
-  }
-
   return (
     <main data-social-page="feed" data-scroll-pending={loading || activeTag === null ? '' : undefined} className="feed-page min-h-screen text-white">
 
@@ -3282,7 +3237,6 @@ export default function FeedPage() {
           onCreateStory={() => setStoryComposerOpen(true)}
         />
         <nav className="feed-timeline-tabs" aria-label="Explorar publicações"><button type="button" aria-pressed={feedScope === 'all'} onClick={() => setFeedScope('all')}>Feed</button><button type="button" aria-pressed={feedScope === 'following'} onClick={() => setFeedScope('following')}>Seguindo</button><Link href="/explorar">Descobrir</Link></nav>
-        <p role="status" className={deleteNotice ? 'my-3 text-sm text-pink-200' : 'sr-only'}>{deleteNotice}</p>
         {activeTag && <Link href="/feed" className="my-3 inline-flex rounded-full border border-pink-300/30 px-3 py-2 text-sm text-pink-200">#{activeTag} · Limpar filtro</Link>}
           <div>
 
@@ -3362,8 +3316,6 @@ export default function FeedPage() {
                   <FeedPost
                     key={post.repost?.id||post.id}
                     post={post}
-                    viewerId={currentUser?.id}
-                    onPostDeleted={removePost}
                     onPostUpdated={
                       updatePost
                     }
@@ -3418,7 +3370,7 @@ export default function FeedPage() {
         }}
       />
 
-      <dialog ref={detailDialog} data-post-id={detailPost?.id} className="nook-dialog feed-detail" aria-labelledby="feed-detail-title" onClose={() => {
+      <dialog ref={detailDialog} className="nook-dialog feed-detail" aria-labelledby="feed-detail-title" onClose={() => {
         const url = new URL(window.location.href);
         if (url.searchParams.get(notificationReturnParam) === 'notificacoes') {
           window.location.assign(notificationsPath);
@@ -3431,7 +3383,7 @@ export default function FeedPage() {
           <button type="button" onClick={() => detailDialog.current?.close()} className="min-h-11 rounded-full border border-white/15 px-4 text-sm">← Voltar</button>
           <h2 id="feed-detail-title" className="font-bold">Publicação</h2>
         </header>
-        {detailLoading&&<p role="status">Carregando publicação…</p>}{detailError&&<p role="alert">{detailError}</p>}{detailPost&&<FeedPost key={detailPost.id} expanded post={detailPost} viewerId={currentUser?.id} onPostDeleted={removePost} onPostUpdated={(id,changes)=>{setDetailPost(old=>old?{...old,...changes}:old);updatePost(id,changes);}}/>}
+        {detailLoading&&<p role="status">Carregando publicação…</p>}{detailError&&<p role="alert">{detailError}</p>}{detailPost&&<FeedPost key={detailPost.id} expanded post={detailPost} onPostUpdated={(id,changes)=>{setDetailPost(old=>old?{...old,...changes}:old);updatePost(id,changes);}}/>}
       </dialog>
     </main>
   );

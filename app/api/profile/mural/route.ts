@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { sameOrigin, uuid } from '@/lib/chat/server';
 import { d1Auth } from '@/lib/database/d1-auth';
-import { createWallMessage, pinWallMessage, removeWallMessage } from '@/lib/database/d1-wall-messages';
+import { createWallMessage, pinWallMessage } from '@/lib/database/d1-wall-messages';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { wallMessageLimit } from '@/lib/social/wall-messages';
 
@@ -34,14 +34,9 @@ async function change(request: Request) {
       return message ? reply({ message }, 201) : reply({ error: 'Você não pode publicar nesse mural agora.' }, 403);
     }
     if (typeof data?.id !== 'string' || !uuid.test(data.id)) return reply({ error: 'Mensagem inválida.' }, 400);
-    const id = data.id.toLowerCase();
-    if (request.method === 'PATCH') {
-      if (typeof data.pinned !== 'boolean') return reply({ error: 'Ação inválida.' }, 400);
-      const updated = await pinWallMessage(db, hash, id, data.pinned);
-      return updated ? reply({ pinned: data.pinned }) : reply({ error: 'Mensagem indisponível.' }, 404);
-    }
-    const removed = await removeWallMessage(db, hash, id);
-    return removed ? reply({ removed: true }) : reply({ error: 'Mensagem indisponível.' }, 404);
+    if (typeof data.pinned !== 'boolean') return reply({ error: 'Ação inválida.' }, 400);
+    const updated = await pinWallMessage(db, hash, data.id.toLowerCase(), data.pinned);
+    return updated ? reply({ pinned: data.pinned }) : reply({ error: 'Mensagem indisponível.' }, 404);
   } catch (error) {
     console.error('Profile wall mutation:', error);
     return reply({ error: 'Não foi possível atualizar o mural.' }, 503);
@@ -50,4 +45,9 @@ async function change(request: Request) {
 
 export const POST = change;
 export const PATCH = change;
-export const DELETE = change;
+export async function DELETE() {
+  return NextResponse.json(
+    { error: 'A exclusão de postagens está desativada.' },
+    { status: 405, headers: { Allow: 'POST, PATCH, OPTIONS', 'Cache-Control': 'private, no-store' } },
+  );
+}

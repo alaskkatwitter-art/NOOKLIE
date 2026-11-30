@@ -24,7 +24,6 @@ export async function verifyD1Community(db,feedFactory,eventFactory) {
   const page=await feed.feed(tokens.reader,1),next=await feed.feed(tokens.reader,1,{date:page[0].created_at,id:page[0].id});
   check(next.length===1&&next[0].id!==page[0].id,'feed cursor pagination does not repeat post');
   check(await feed.edit(tokens.reader,'c5_feed','Hacked')===null,'outsider cannot edit post');
-  check(await feed.remove(tokens.reader,'c5_feed')===null,'outsider cannot delete post');
   await feed.edit(tokens.author,'c5_feed','Edited');
   check((await feed.post(null,'c5_feed')).body==='Edited','owner can edit own post');
   await run("UPDATE nook_posts SET news_slug='boas-vindas' WHERE id='c5_feed'");
@@ -85,7 +84,6 @@ export async function verifyD1Community(db,feedFactory,eventFactory) {
   const linkedStory = {body:'',origin:'mural',image:null,story:'c5_story',news:null,tags:[]};
   check((await feed.createPublication(tokens.reader,'c5_share_story',linkedStory))?.story_id==='c5_story','reader can share a public work on their mural');
   check(await feed.createPublication(tokens.reader,'c5_share_draft',{...linkedStory,story:'c5_draft'})===null,'reader cannot share a draft');
-  await feed.remove(tokens.reader,'c5_share_story');
   check(await events.withdraw(tokens.reader,'c5_event','c5_story')===null,'outsider cannot withdraw entry');
   await run("UPDATE profiles SET is_private=1 WHERE id='c5p_author'");
   check(await feed.createPublication(tokens.reader,'c5_share_private',linkedStory)===null,'reader cannot share a private work');
@@ -109,7 +107,7 @@ export async function verifyD1Community(db,feedFactory,eventFactory) {
   await run("UPDATE d1_runtime_flags SET value='0' WHERE key='suppress_notifications'");
   await feed.create(tokens.author,'c5_resumed_post','New mural','mural');
   check((await one('SELECT count(*) n FROM user_notifications')).n>noticesBefore,'normal notification delivery resumes after import mode');
-  await feed.remove(tokens.author,'c5_feed');
+  await run("DELETE FROM nook_posts WHERE id='c5_feed'");
   check((await one("SELECT (SELECT count(*) FROM nook_comments WHERE post_id='c5_feed')+(SELECT count(*) FROM nook_post_reactions WHERE post_id='c5_feed')+(SELECT count(*) FROM nook_comment_reactions)+(SELECT count(*) FROM nook_reposts)+(SELECT count(*) FROM nook_saved_posts) n")).n===0,'post removal cascades through comments, reactions, reposts and saved items');
   await run("UPDATE nook_posts SET moderation_hidden_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id='c5_mural'");
   check(await feed.post(tokens.author,'c5_mural')===null,'moderated post stays hidden even from author repository');
