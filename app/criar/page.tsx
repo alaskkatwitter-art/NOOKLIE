@@ -238,7 +238,7 @@ export default function CriarPage() {
     <main data-writing-page className="min-h-screen bg-[#100b12] text-white">
       <div className="mx-auto max-w-3xl px-4 py-7 sm:px-5 sm:py-10">
         <div className="mb-8">
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#ff78b9]">
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-ui-accent">
             Nova história
           </p>
 
@@ -297,7 +297,7 @@ export default function CriarPage() {
                   }
                   maxLength={100}
                   placeholder="Nome da sua história"
-                  className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/20 focus:border-[#ff78b9]/60"
+                  className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/20 focus:border-ui-accent/60"
                 />
               </div>
 
@@ -331,7 +331,7 @@ export default function CriarPage() {
                   onChange={(event) =>
                     setStatus(event.target.value)
                   }
-                  className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3 text-sm text-white outline-none transition focus:border-[#ff78b9]/60"
+                  className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3 text-sm text-white outline-none transition focus:border-ui-accent/60"
                 >
                   <option value="Em andamento">
                     Em andamento
@@ -367,7 +367,7 @@ export default function CriarPage() {
               onClick={() =>
                 coverInputRef.current?.click()
               }
-              className="group relative h-72 w-full overflow-hidden rounded-3xl border border-dashed border-white/15 bg-[#100b12] transition hover:border-[#ff78b9]/50"
+              className="group relative h-72 w-full overflow-hidden rounded-3xl border border-dashed border-white/15 bg-[#100b12] transition hover:border-ui-accent/50"
             >
               {coverPreview ? (
                 <>
@@ -385,7 +385,7 @@ export default function CriarPage() {
                 </>
               ) : (
                 <div className="flex h-full flex-col items-center justify-center px-5 text-center">
-                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#ff78b9]/10 text-3xl text-[#ff78b9]">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-ui-accent/10 text-3xl text-ui-accent">
                     +
                   </div>
 
@@ -442,7 +442,7 @@ export default function CriarPage() {
                     }
                     maxLength={50}
                     placeholder="Ex.: Romance"
-                    className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/20 focus:border-[#ff78b9]/60"
+                    className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/20 focus:border-ui-accent/60"
                   />
                 </div>
 
@@ -457,7 +457,7 @@ export default function CriarPage() {
                     onChange={(event) =>
                       setRating(event.target.value)
                     }
-                    className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3 text-sm text-white outline-none transition focus:border-[#ff78b9]/60"
+                    className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3 text-sm text-white outline-none transition focus:border-ui-accent/60"
                   >
                     <option value="">
                       Selecionar
@@ -514,7 +514,7 @@ export default function CriarPage() {
                     px-3
                     py-2
                     transition
-                    focus-within:border-[#ff78b9]/60
+                    focus-within:border-ui-accent/60
                   "
                   onClick={() => {
                     document
@@ -532,13 +532,13 @@ export default function CriarPage() {
                           gap-2
                           rounded-full
                           border
-                          border-[#ff78b9]/20
-                          bg-[#ff78b9]/10
+                          border-ui-accent/20
+                          bg-ui-accent/10
                           px-3
                           py-1.5
                           text-xs
                           font-semibold
-                          text-[#ff9bc9]
+                          text-ui-accent
                         "
                       >
                         {tag}
@@ -550,7 +550,7 @@ export default function CriarPage() {
                             removeTag(tag);
                           }}
                           aria-label={`Remover tag ${tag}`}
-                          className="text-[#ff9bc9]/60 transition hover:text-white"
+                          className="text-ui-accent/60 transition hover:text-white"
                         >
                           ×
                         </button>
@@ -618,6 +618,6 @@ export default function CriarPage() {
 
 function CloudLogo() {
   return (
-    <NooklieCloud width="48" height="30" aria-label="Logo Nooklie" style={{ color: "#ff78b9" }} />
+    <NooklieCloud width="48" height="30" aria-label="Logo Nooklie" className="nooklie-brand-mark" />
   );
 }

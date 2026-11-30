@@ -75,7 +75,7 @@ export default function ProfileThemeEditor({ collection, onChange, cover, userna
           <h3 className="mb-2 text-sm font-semibold">Galeria de temas</h3>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {profileThemePresets.map(theme => (
-              <button key={theme.name} type="button" onClick={() => setDraft(theme)} className="min-h-12 rounded-xl border px-2 py-2 text-xs font-bold focus-visible:outline-2 focus-visible:outline-pink-200"
+              <button key={theme.name} type="button" onClick={() => setDraft(theme)} className="min-h-12 rounded-xl border px-2 py-2 text-xs font-bold focus-visible:outline-2 focus-visible:outline-ui-accent"
                 style={{ color: theme.text, borderColor: theme.border, background: `linear-gradient(120deg, ${theme.background}, ${theme.gradient})` }}>
                 {theme.name}
               </button>

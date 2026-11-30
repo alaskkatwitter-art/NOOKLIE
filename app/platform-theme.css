@@ -12,6 +12,34 @@
   --ui-text:#281820; --ui-muted:#66525f; --ui-border:#d8adc4;
   --ui-accent:#b91e68; --ui-accent-text:#fff; --ui-glow:#f6b6d52e;
 }
+/* Interface controls share the app palette. Profile and reader content keep local palettes. */
+:root, [data-profile-theme], .reader-surface {
+  --interface-accent: var(--ui-accent);
+  --interface-action: var(--interface-accent);
+  --interface-action-end: color-mix(in srgb, var(--interface-action) 96%, var(--interface-on-action));
+  --interface-on-action: var(--ui-accent-text);
+}
+[data-profile-theme] {
+  --interface-accent: color-mix(in srgb, var(--profile-theme-accent) 35%, var(--profile-theme-text));
+  --interface-action: var(--profile-theme-accent);
+  --interface-on-action: var(--profile-theme-accent-text);
+}
+.reader-surface {
+  --interface-accent: var(--reader-link);
+  --interface-on-action: var(--reader-background);
+}
+.nooklie-brand-mark {
+  color: var(--ui-brand-color, #ff78b9);
+}
+.account-badge--verified {
+  color: var(--ui-verification-ink, #180d15);
+  background: var(--ui-verified-color, #ff78b9);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--ui-verified-color, #ff78b9) 25%, transparent);
+}
+.account-badge--official {
+  color: var(--ui-verification-ink, #10212a);
+  background: linear-gradient(135deg, var(--ui-official-color, #8be8ff), var(--ui-official-shade, #85b8ff));
+}
 html,body { background:var(--ui-bg); color:var(--ui-text); }
 :root[data-ui-theme] main:not([data-profile-theme]) { background:radial-gradient(ellipse at 85% 0,var(--ui-glow),transparent 30rem),var(--ui-bg); color:var(--ui-text); }
 .site-shell,.site-shell[data-visual-shell="neon"] { background:var(--ui-bg); border-color:var(--ui-border); color:var(--ui-text); }

@@ -18,14 +18,14 @@ export default function SavedRepliesPage() {
     return () => controller.abort();
   }, []);
   return <main className="mx-auto min-h-screen max-w-3xl space-y-4 p-5 text-white">
-    <Link href="/feed" className="text-pink-200">← Feed</Link>
+    <Link href="/feed" className="text-ui-accent">← Feed</Link>
     <h1 className="text-2xl font-bold">Respostas salvas</h1>
     {error && <p role="alert">{error}</p>}
     {!replies && !error && <p role="status">Carregando respostas…</p>}
     {replies?.length === 0 && <p>Você ainda não salvou respostas.</p>}
-    {replies?.map(reply => <Link className="block rounded-xl border border-white/15 p-4 hover:border-pink-300/60" key={reply.id} href={`/feed?post=${reply.post_id}&reply=${reply.id}`}>
+    {replies?.map(reply => <Link className="block rounded-xl border border-white/15 p-4 hover:border-ui-accent/60" key={reply.id} href={`/feed?post=${reply.post_id}&reply=${reply.id}`}>
       <p className="line-clamp-3 break-words">{reply.content || 'Resposta com imagem'}</p>
-      <span className="mt-1 block text-sm text-pink-200">Abrir conversa</span>
+      <span className="mt-1 block text-sm text-ui-accent">Abrir conversa</span>
     </Link>)}
   </main>;
 }

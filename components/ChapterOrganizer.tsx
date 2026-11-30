@@ -23,7 +23,7 @@ export default function ChapterOrganizer({ chapters, selectedId, onSelect, onMov
     {chapters.map((chapter, index) => <div key={chapter.id} data-chapter-id={chapter.id}
       onDragOver={event => { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; }}
       onDrop={event => { event.preventDefault(); if (dragged.current !== null) void move(dragged.current, index); dragged.current = null; }}
-      className={`flex items-center gap-2 rounded-lg border p-2 ${selectedId === chapter.id ? 'border-pink-400/50 bg-pink-500/10' : 'border-white/10 bg-black/20'}`}>
+      className={`flex items-center gap-2 rounded-lg border p-2 ${selectedId === chapter.id ? 'border-ui-accent/50 bg-ui-accent/10' : 'border-white/10 bg-black/20'}`}>
       <span draggable={!busy && !working}
         aria-label={`Arrastar capítulo ${index + 1}`} title="Arraste para mudar a ordem"
         onDragStart={event => { dragged.current = index; event.dataTransfer.effectAllowed = 'move'; }}
@@ -33,7 +33,7 @@ export default function ChapterOrganizer({ chapters, selectedId, onSelect, onMov
         style={{ touchAction: 'none' }}
         className="cursor-grab select-none rounded px-1 py-3 text-gray-400 active:cursor-grabbing">⠿</span>
       <button type="button" onClick={() => onSelect(chapter.id)} className="min-w-0 flex-1 text-left" disabled={busy || working}>
-        <span className="block text-xs text-pink-300">Capítulo {index + 1} · <span className="capitalize">{statusLabel(chapter.publication_status ?? 'draft', chapter.published).toLowerCase()}</span></span>
+        <span className="block text-xs text-ui-accent">Capítulo {index + 1} · <span className="capitalize">{statusLabel(chapter.publication_status ?? 'draft', chapter.published).toLowerCase()}</span></span>
         <span className="block truncate text-sm text-white">{chapter.title || 'Sem título'}</span>
       </button>
       <div className="flex shrink-0 flex-col gap-1">

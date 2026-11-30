@@ -45,13 +45,13 @@ export default function StoryPublicationControls({ storyId, publication, release
     }
   }
 
-  return <section className="mb-5 space-y-3 rounded-2xl border border-pink-300/25 bg-pink-300/5 p-5">
+  return <section className="mb-5 space-y-3 rounded-2xl border border-ui-accent/25 bg-ui-accent/5 p-5">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="font-bold">Publicação da obra</h2>
-      <span className="rounded-full bg-pink-300/15 px-3 py-1 text-sm text-pink-200">{labels[publication]}</span>
+      <span className="rounded-full bg-ui-accent/15 px-3 py-1 text-sm text-ui-accent">{labels[publication]}</span>
     </div>
     {publication === 'scheduled' && releaseAt && <p className="text-sm">{new Date(releaseAt).toLocaleString('pt-BR')}</p>}
-    {!hasPublishedChapter && <p className="text-sm text-white/70">A obra só fica visível com pelo menos um capítulo publicado. Você pode agendar o primeiro capítulo junto com a obra. <Link href={'/historia/' + storyId + '/novo-capitulo'} className="text-pink-200 underline">Escrever capítulo</Link></p>}
+    {!hasPublishedChapter && <p className="text-sm text-white/70">A obra só fica visível com pelo menos um capítulo publicado. Você pode agendar o primeiro capítulo junto com a obra. <Link href={'/historia/' + storyId + '/novo-capitulo'} className="text-ui-accent underline">Escrever capítulo</Link></p>}
     <div className="flex flex-wrap gap-2">
       {publication !== 'published' && <button type="button" disabled={busy || !hasPublishedChapter} className="nook-primary disabled:opacity-40" onClick={() => setConfirmation('publish')}>Publicar história agora</button>}
       {publication !== 'unpublished' && <button type="button" disabled={busy} className="discovery-secondary" onClick={() => setConfirmation('unpublish')}>{publication === 'scheduled' ? 'Cancelar agendamento' : publication === 'draft' ? 'Manter obra fora do ar' : 'Retirar do ar'}</button>}
@@ -67,7 +67,7 @@ export default function StoryPublicationControls({ storyId, publication, release
       </label>
       <button disabled={busy || !date} className="discovery-secondary disabled:opacity-40">Agendar publicação</button>
     </form>}
-    {message && <p role="status" className="text-sm text-pink-200">{message}</p>}
+    {message && <p role="status" className="text-sm text-ui-accent">{message}</p>}
     {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}
   </section>;
 }

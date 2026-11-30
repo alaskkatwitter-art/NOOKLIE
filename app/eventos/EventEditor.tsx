@@ -125,7 +125,7 @@ export default function EventEditor({ event, busy, onSave, onCancel }: {
   }
 
   return (
-    <form onSubmit={submit} className="mt-6 rounded-2xl border border-[#ffc4df]/25 bg-[#170f18] p-4 sm:p-7">
+    <form onSubmit={submit} className="mt-6 rounded-2xl border border-ui-accent/25 bg-[#170f18] p-4 sm:p-7">
       <h2 ref={heading} tabIndex={-1} className="text-2xl font-bold">{event ? 'Editar evento literário' : 'Criar evento literário'}</h2>
       <fieldset disabled={busy} className="mt-5 min-w-0 space-y-5">
         <section className={box} aria-label="Informações do evento">
@@ -166,7 +166,7 @@ export default function EventEditor({ event, busy, onSave, onCancel }: {
                 <input name={topic.key + '-title'} defaultValue={topic.title} required maxLength={100} className={field} />
               </label>
               <TextField name={topic.key + '-text'} label="Texto do tópico" initial={topic.text} rows={5} limit={eventTopicLimit} required />
-              <button type="button" onClick={() => setTopics(previous => previous.filter(item => item.key !== topic.key))} className="min-h-11 text-sm text-[#ffc4df] underline">Remover tópico</button>
+              <button type="button" onClick={() => setTopics(previous => previous.filter(item => item.key !== topic.key))} className="min-h-11 text-sm text-ui-accent underline">Remover tópico</button>
             </div>
           ))}
           {topics.length < eventMaxTopics && (
@@ -198,7 +198,7 @@ export default function EventEditor({ event, busy, onSave, onCancel }: {
                   }
                   setImages(previous => previous.filter(item => item.key !== image.key));
                   setImageError('');
-                }} className="min-h-11 text-sm text-[#ffc4df] underline">Remover imagem</button>
+                }} className="min-h-11 text-sm text-ui-accent underline">Remover imagem</button>
               </div>
             </div>
           ))}
@@ -208,7 +208,7 @@ export default function EventEditor({ event, busy, onSave, onCancel }: {
               <input type="file" multiple accept={Object.keys(eventImageTypes).join(',')} onChange={e => {
                 addImages(Array.from(e.currentTarget.files ?? []));
                 e.currentTarget.value = '';
-              }} className="mt-2 block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[#ffc4df] file:px-3 file:py-2 file:text-[#28121f]" />
+              }} className="mt-2 block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-ui-action file:px-3 file:py-2 file:text-ui-on-action" />
             </label>
           )}
           {imageError && <p role="alert" className="text-sm text-rose-200">{imageError}</p>}

@@ -153,7 +153,7 @@ export default function Ombudsman() {
               <details key={t.id} className="nook-card">
                 <summary>
                   <span className="text-sm font-bold">{t.subject}</span>
-                  <span className="block text-xs text-pink-200/60 mt-1">
+                  <span className="block text-xs text-ui-accent/60 mt-1">
                     {labels[t.status]} ·{" "}
                     {new Date(t.created_at).toLocaleDateString("pt-BR")}
                   </span>
@@ -163,7 +163,7 @@ export default function Ombudsman() {
                 </p>
                 {t.response && (
                   <div className="mt-4 border-t border-white/10 pt-4">
-                    <p className="text-xs font-semibold text-pink-200">
+                    <p className="text-xs font-semibold text-ui-accent">
                       Resposta da equipe
                     </p>
                     <p className="nook-muted mt-2 whitespace-pre-wrap">

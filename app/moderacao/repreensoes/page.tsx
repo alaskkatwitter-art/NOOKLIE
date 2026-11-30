@@ -16,7 +16,7 @@ export default async function Page() {
   if (!access?.max_level) redirect('/inicio');
 
   return <main className="nook-page">
-    {access.max_level === 5 && <Link href="/moderacao" className="inline-flex items-center gap-2 text-sm text-pink-200">
+    {access.max_level === 5 && <Link href="/moderacao" className="inline-flex items-center gap-2 text-sm text-ui-accent">
       <ArrowLeft size={16} aria-hidden="true" /> Central de moderação
     </Link>}
     <h1 className="mt-3 flex items-center gap-3"><ShieldCheck size={28} aria-hidden="true" /> Central de Repreensões</h1>

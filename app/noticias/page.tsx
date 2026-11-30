@@ -36,7 +36,7 @@ export default function NoticiasPage() {
           >
             <CloudLogo />
 
-            <span className="text-xl font-black tracking-[0.18em] text-[#ff78b9]">
+            <span className="text-xl font-black tracking-[0.18em] text-ui-accent">
               NOOKLIE
             </span>
           </Link>
@@ -48,8 +48,8 @@ export default function NoticiasPage() {
                 href={item.href}
                 className={`rounded-full px-5 py-2.5 text-sm font-medium transition ${
                   item.href === "/noticias"
-                    ? "bg-gradient-to-r from-[#ff5fab] to-[#ff8fc5] text-[#180d15]"
-                    : "text-white/60 hover:bg-[#ff78b9]/10 hover:text-[#ff9bca]"
+                    ? "bg-gradient-to-r from-ui-action to-ui-action-end text-ui-on-action"
+                    : "text-white/60 hover:bg-ui-accent/10 hover:text-ui-accent"
                 }`}
               >
                 {item.label}
@@ -64,11 +64,11 @@ export default function NoticiasPage() {
       </header>
 
       <div className="mx-auto max-w-7xl px-5 py-12 md:py-16">
-        <section className="relative overflow-hidden rounded-[2rem] border border-[#ff78b9]/15 bg-gradient-to-br from-[#291522] via-[#21131e] to-[#171018] p-8 md:p-12">
-          <div className="pointer-events-none absolute -right-40 -top-40 h-96 w-96 rounded-full bg-[#ff78b9]/10 blur-[110px]" />
+        <section className="relative overflow-hidden rounded-[2rem] border border-ui-accent/15 bg-gradient-to-br from-[#291522] via-[#21131e] to-[#171018] p-8 md:p-12">
+          <div className="pointer-events-none absolute -right-40 -top-40 h-96 w-96 rounded-full bg-ui-accent/10 blur-[110px]" />
 
           <div className="relative">
-            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#ff78b9]">
+            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-ui-accent">
               Nooklie
             </p>
 
@@ -90,60 +90,60 @@ export default function NoticiasPage() {
             <p className="mt-4 max-w-xl leading-7 text-[var(--ui-muted)]">{newsArticles[readingEditionSlug].description}</p>
             <Link href={`/noticias/${readingEditionSlug}`} className="mt-6 inline-flex min-h-11 items-center font-bold text-[var(--ui-accent)] hover:underline">Ler a edição</Link>
           </article>
-          <article className="mb-5 rounded-3xl border border-pink-300/40 bg-gradient-to-br from-[#4e203e] via-[#291522] to-[#171018] p-7 sm:p-10">
-            <p className="text-sm font-bold uppercase tracking-widest text-pink-300">Novidades da plataforma · <time dateTime="2026-11-29">29 de novembro de 2026</time></p>
+          <article className="mb-5 rounded-3xl border border-ui-accent/40 bg-gradient-to-br from-[#4e203e] via-[#291522] to-[#171018] p-7 sm:p-10">
+            <p className="text-sm font-bold uppercase tracking-widest text-ui-accent">Novidades da plataforma · <time dateTime="2026-11-29">29 de novembro de 2026</time></p>
             <h2 className="mt-4 text-3xl font-black">{muralEdition.title}</h2>
             <p className="mt-4 max-w-xl leading-7 text-white/75">{muralEdition.description}</p>
-            <Link href={`/noticias/${muralEditionSlug}`} className="mt-6 inline-flex min-h-11 items-center font-bold text-pink-200 hover:underline">Ler sobre a atualização</Link>
+            <Link href={`/noticias/${muralEditionSlug}`} className="mt-6 inline-flex min-h-11 items-center font-bold text-ui-accent hover:underline">Ler sobre a atualização</Link>
           </article>
-          <article className="mb-5 rounded-3xl border border-pink-300/40 bg-gradient-to-br from-[#4e203e] via-[#291522] to-[#171018] p-7 sm:p-10">
-            <p className="text-sm font-bold uppercase tracking-widest text-pink-300">Novidades da plataforma · <time dateTime="2026-11-29">29 de novembro de 2026</time></p>
+          <article className="mb-5 rounded-3xl border border-ui-accent/40 bg-gradient-to-br from-[#4e203e] via-[#291522] to-[#171018] p-7 sm:p-10">
+            <p className="text-sm font-bold uppercase tracking-widest text-ui-accent">Novidades da plataforma · <time dateTime="2026-11-29">29 de novembro de 2026</time></p>
             <h2 className="mt-4 text-3xl font-black">{openingEdition.title}</h2>
             <p className="mt-4 max-w-xl leading-7 text-white/75">{openingEdition.description}</p>
-            <Link href={`/noticias/${openingEditionSlug}`} className="mt-6 inline-flex min-h-11 items-center font-bold text-pink-200 hover:underline">Ler sobre a abertura do Nooklie</Link>
+            <Link href={`/noticias/${openingEditionSlug}`} className="mt-6 inline-flex min-h-11 items-center font-bold text-ui-accent hover:underline">Ler sobre a abertura do Nooklie</Link>
           </article>
-          <article className="mb-5 rounded-3xl border border-pink-300/30 bg-gradient-to-br from-[#421c35] via-[#291522] to-[#171018] p-7 sm:p-10">
-            <p className="text-sm font-bold uppercase tracking-widest text-pink-300">Comunidade · <time dateTime="2026-11-20">20 de novembro de 2026</time></p>
+          <article className="mb-5 rounded-3xl border border-ui-accent/30 bg-gradient-to-br from-[#421c35] via-[#291522] to-[#171018] p-7 sm:p-10">
+            <p className="text-sm font-bold uppercase tracking-widest text-ui-accent">Comunidade · <time dateTime="2026-11-20">20 de novembro de 2026</time></p>
             <h2 className="mt-4 text-3xl font-black">{newsArticles['convites-e-vagas-moderacao'].title}</h2>
             <p className="mt-4 max-w-xl leading-7 text-white/75">{newsArticles['convites-e-vagas-moderacao'].description}</p>
-            <Link href="/noticias/convites-e-vagas-moderacao" className="mt-6 inline-flex min-h-11 items-center font-bold text-pink-200 hover:underline">Conhecer os convites e a seleção</Link>
+            <Link href="/noticias/convites-e-vagas-moderacao" className="mt-6 inline-flex min-h-11 items-center font-bold text-ui-accent hover:underline">Conhecer os convites e a seleção</Link>
           </article>
-          <article className="mb-5 rounded-3xl border border-pink-300/30 bg-gradient-to-br from-[#421c35] via-[#291522] to-[#171018] p-7 sm:p-10">
-            <p className="text-xs font-bold uppercase tracking-widest text-pink-300">Novidades · <time dateTime="2026-11-14">14 de novembro de 2026</time></p>
+          <article className="mb-5 rounded-3xl border border-ui-accent/30 bg-gradient-to-br from-[#421c35] via-[#291522] to-[#171018] p-7 sm:p-10">
+            <p className="text-xs font-bold uppercase tracking-widest text-ui-accent">Novidades · <time dateTime="2026-11-14">14 de novembro de 2026</time></p>
             <h2 className="mt-4 text-3xl font-black">{reopeningEdition.title}</h2>
             <p className="mt-4 max-w-xl leading-7 text-white/75">{reopeningEdition.description}</p>
-            <Link href="/noticias/nooklie-de-volta" className="mt-6 inline-flex min-h-11 items-center font-bold text-pink-200 hover:underline">Ler a nova edição →</Link>
+            <Link href="/noticias/nooklie-de-volta" className="mt-6 inline-flex min-h-11 items-center font-bold text-ui-accent hover:underline">Ler a nova edição →</Link>
           </article>
-          <article className="mb-5 rounded-3xl border border-pink-300/30 bg-gradient-to-br from-[#421c35] via-[#291522] to-[#171018] p-7 sm:p-10">
-            <p className="text-xs font-bold uppercase tracking-widest text-pink-300">Novidades · <time dateTime="2026-11-07">7 de novembro de 2026</time></p>
+          <article className="mb-5 rounded-3xl border border-ui-accent/30 bg-gradient-to-br from-[#421c35] via-[#291522] to-[#171018] p-7 sm:p-10">
+            <p className="text-xs font-bold uppercase tracking-widest text-ui-accent">Novidades · <time dateTime="2026-11-07">7 de novembro de 2026</time></p>
             <h2 className="mt-4 text-3xl font-black">{donationsEdition.title}</h2>
             <p className="mt-4 max-w-xl leading-7 text-white/75">{donationsEdition.description}</p>
-            <Link href="/noticias/doacoes-e-novidades" className="mt-6 inline-flex min-h-11 items-center font-bold text-pink-200 hover:underline">Ler a matéria →</Link>
+            <Link href="/noticias/doacoes-e-novidades" className="mt-6 inline-flex min-h-11 items-center font-bold text-ui-accent hover:underline">Ler a matéria →</Link>
           </article>
-          <article className="mb-5 rounded-3xl border border-pink-300/30 bg-gradient-to-br from-[#421c35] via-[#291522] to-[#171018] p-7 sm:p-10">
-            <p className="text-xs font-bold uppercase tracking-widest text-pink-300">Novidades · 6 de novembro de 2026</p>
+          <article className="mb-5 rounded-3xl border border-ui-accent/30 bg-gradient-to-br from-[#421c35] via-[#291522] to-[#171018] p-7 sm:p-10">
+            <p className="text-xs font-bold uppercase tracking-widest text-ui-accent">Novidades · 6 de novembro de 2026</p>
             <h2 className="mt-4 text-3xl font-black">Vocês testaram, nós ouvimos.</h2>
             <p className="mt-4 max-w-xl leading-7 text-white/75">Novas cores e recortes para o perfil, correções nos capítulos, respostas aos comentários e convites de grupos. Veja o que mudou e converse com a gente nos comentários da notícia.</p>
-            <Link href="/noticias/atualizacao-6-novembro-2026" className="mt-6 inline-flex min-h-11 items-center font-bold text-pink-200 hover:underline">Conhecer as mudanças →</Link>
+            <Link href="/noticias/atualizacao-6-novembro-2026" className="mt-6 inline-flex min-h-11 items-center font-bold text-ui-accent hover:underline">Conhecer as mudanças →</Link>
           </article>
-          <article className="mb-5 rounded-3xl border border-pink-300/20 bg-gradient-to-br from-[#321729] to-[#171018] p-7 sm:p-10">
-            <p className="text-xs font-bold uppercase tracking-widest text-pink-300">Obras da comunidade</p>
+          <article className="mb-5 rounded-3xl border border-ui-accent/20 bg-gradient-to-br from-[#321729] to-[#171018] p-7 sm:p-10">
+            <p className="text-xs font-bold uppercase tracking-widest text-ui-accent">Obras da comunidade</p>
             <h2 className="mt-4 text-3xl font-black">Conheça os originais do Nooklie</h2>
             <p className="mt-4 max-w-xl leading-7 text-white/75">Encontre novos livros, contos e poemas e veja como publicar sua própria história.</p>
-            <Link href="/noticias/originais" className="mt-6 inline-flex font-bold text-pink-200 hover:underline">Ler a matéria →</Link>
+            <Link href="/noticias/originais" className="mt-6 inline-flex font-bold text-ui-accent hover:underline">Ler a matéria →</Link>
           </article>
-          <article className="rounded-3xl border border-[#ff78b9]/25 bg-[#171018] p-7 sm:p-10">
-            <p className="text-xs font-bold uppercase tracking-widest text-[#ff9bca]">Jornal Nooklie · Edição 01</p>
+          <article className="rounded-3xl border border-ui-accent/25 bg-[#171018] p-7 sm:p-10">
+            <p className="text-xs font-bold uppercase tracking-widest text-ui-accent">Jornal Nooklie · Edição 01</p>
             <h2 className="mt-4 text-3xl font-black">{welcome.title}</h2>
             <p className="mt-4 max-w-xl leading-7 text-white/75">{welcome.description}</p>
-            <Link href="/noticias/boas-vindas" className="mt-6 inline-flex font-bold text-[#ff9bca] hover:underline">
+            <Link href="/noticias/boas-vindas" className="mt-6 inline-flex font-bold text-ui-accent hover:underline">
               Ler o guia de boas-vindas →
             </Link>
           </article>
         </section>
 
         <section className="mt-12 rounded-[2rem] border border-white/10 bg-[#171018] p-8 text-center md:p-12">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#ff78b9]">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ui-accent">
             Fique por dentro
           </p>
 
@@ -158,7 +158,7 @@ export default function NoticiasPage() {
 
           <Link
             href="/explorar"
-            className="mt-7 inline-flex rounded-full bg-gradient-to-r from-[#ff68ae] to-[#ff91c4] px-7 py-3.5 font-bold text-[#180d15] transition hover:-translate-y-0.5 hover:brightness-110"
+            className="mt-7 inline-flex rounded-full bg-gradient-to-r from-ui-action to-ui-action-end px-7 py-3.5 font-bold text-ui-on-action transition hover:-translate-y-0.5 hover:brightness-110"
           >
             Explorar o Nooklie
           </Link>
@@ -182,6 +182,6 @@ export default function NoticiasPage() {
 
 function CloudLogo() {
   return (
-    <NooklieCloud width="44" height="30" aria-label="Logo Nooklie" style={{ color: "#ff78b9" }} />
+    <NooklieCloud width="44" height="30" aria-label="Logo Nooklie" className="nooklie-brand-mark" />
   );
 }

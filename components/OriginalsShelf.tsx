@@ -37,10 +37,10 @@ export default function OriginalsShelf() {
   }, []);
 
   return (
-    <section aria-label="Originais recentes" className="originals-shelf mb-10 rounded-3xl border border-pink-300/20 bg-gradient-to-br from-[#301727] via-[#21131e] to-[#140e16] p-5 text-white sm:p-8">
+    <section aria-label="Originais recentes" className="originals-shelf mb-10 rounded-3xl border border-ui-accent/20 bg-gradient-to-br from-[#301727] via-[#21131e] to-[#140e16] p-5 text-white sm:p-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-pink-300">Obras da comunidade</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-ui-accent">Obras da comunidade</p>
           <h2 className="mt-2 text-2xl font-black sm:text-3xl">Originais recentes</h2>
           <p className="mt-2 text-sm leading-6 text-white/70">Conheça livros, contos e outros universos que acabaram de estrear no Nooklie.</p>
         </div>
@@ -49,14 +49,14 @@ export default function OriginalsShelf() {
       {stories?.length ? (
         <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
           {stories.map(story => (
-            <Link key={story.id} href={`/historia/${story.id}`} className="group min-w-0 rounded-2xl focus-visible:outline-pink-300">
-              <div className="originals-cover relative grid aspect-[3/4] place-items-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#5a2a46] to-[#1a101d] text-pink-200">
+            <Link key={story.id} href={`/historia/${story.id}`} className="group min-w-0 rounded-2xl focus-visible:outline-ui-accent">
+              <div className="originals-cover relative grid aspect-[3/4] place-items-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#5a2a46] to-[#1a101d] text-ui-accent">
                 {story.cover_url ? <img src={contentMediaUrl(story.cover_url, 'cover')} alt="" loading="lazy" className="h-full w-full object-cover group-hover:opacity-85" /> : <BookOpen size={32} />}
                 {story.cover_url && <ChristmasStoryBadge storyId={story.id} />}
               </div>
-              <h3 className="mt-2 line-clamp-2 text-sm font-bold group-hover:text-pink-200">{story.title}</h3>
+              <h3 className="mt-2 line-clamp-2 text-sm font-bold group-hover:text-ui-accent">{story.title}</h3>
               <p className="mt-1 truncate text-xs text-white/60">{story.author?.display_name || story.author?.username}<AccountBadge account={story.author} /></p>
-              {story.story_format && <p className="mt-1 text-xs text-pink-200">{storyFormats[story.story_format]}</p>}
+              {story.story_format && <p className="mt-1 text-xs text-ui-accent">{storyFormats[story.story_format]}</p>}
             </Link>
           ))}
         </div>

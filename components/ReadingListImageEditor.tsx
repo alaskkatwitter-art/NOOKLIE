@@ -51,7 +51,7 @@ export default function ReadingListImageEditor({ listId, imageUrl, onSaved }: {
         <button type="button" disabled={busy} className="discovery-secondary" onClick={() => input.current?.click()}>
           {imageUrl ? 'Trocar imagem' : 'Adicionar imagem'}
         </button>
-        {imageUrl && <button type="button" disabled={busy} className="block px-3 py-2 text-sm text-pink-200"
+        {imageUrl && <button type="button" disabled={busy} className="block px-3 py-2 text-sm text-ui-accent"
           onClick={() => void save()}>Remover imagem</button>}
       </div>
     </div>

@@ -42,7 +42,7 @@ function NotificationsBackLink() {
   const search = useSearchParams();
   const pathname = usePathname();
   if (pathname === notificationsPath || search.get(notificationReturnParam) !== 'notificacoes') return null;
-  return <Link prefetch={false} href={notificationsPath} className="inline-flex min-h-11 items-center gap-2 px-4 text-sm font-semibold text-pink-200 hover:underline">
+  return <Link prefetch={false} href={notificationsPath} className="inline-flex min-h-11 items-center gap-2 px-4 text-sm font-semibold text-ui-accent hover:underline">
     <ArrowLeft size={16} aria-hidden="true" /> Voltar às notificações
   </Link>;
 }
@@ -250,7 +250,7 @@ export default function SiteNavigation() {
             aria-label="Nooklie — início"
             className="site-shell-brand"
           >
-            <HolidayLogo className="h-[34px] w-12 text-[#ff78b9]" />
+            <HolidayLogo className="h-[34px] w-12 nooklie-brand-mark" />
             <span className="hidden font-black tracking-[.18em] font-nooklie-logo sm:block">
               NOOKLIE
             </span>
@@ -265,7 +265,7 @@ export default function SiteNavigation() {
             >
               <Bell size={21} />
               {unread > 0 && (
-                <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ff91c6] px-1 text-[10px] font-bold text-black">
+                <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-ui-action px-1 text-[10px] font-bold text-ui-on-action">
                   {unread > 9 ? "9+" : unread}
                 </span>
               )}
@@ -287,7 +287,7 @@ export default function SiteNavigation() {
                   )}
                 </summary>
                 <div className="profile-popover">
-                  <p className="mb-2 truncate px-3 py-2 text-xs text-[#ffb7da]">
+                  <p className="mb-2 truncate px-3 py-2 text-xs text-ui-accent">
                     @{user.username}
                   </p>
                   {[
@@ -308,7 +308,7 @@ export default function SiteNavigation() {
                     type="button"
                     onClick={logout}
                     disabled={busy}
-                    className="w-full rounded-xl px-3 py-3 text-left text-sm text-[#ffb7da] hover:bg-white/10 disabled:opacity-50"
+                    className="w-full rounded-xl px-3 py-3 text-left text-sm text-ui-accent hover:bg-white/10 disabled:opacity-50"
                   >
                     {busy ? "Saindo…" : "Sair"}
                   </button>
@@ -322,7 +322,7 @@ export default function SiteNavigation() {
             ) : (
               <Link prefetch={false}
                 href="/login"
-                className="rounded-full bg-[#ff9bcc] px-4 py-2.5 text-sm font-bold text-[#20101a]"
+                className="rounded-full bg-ui-action px-4 py-2.5 text-sm font-bold text-ui-on-action"
               >
                 Entrar
               </Link>

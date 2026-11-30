@@ -49,7 +49,7 @@ export default function StoryReadingActions({ storyId }: { storyId: string }) {
   return <div>
     <details ref={menu} className="relative">
       <summary aria-label="Opções de leitura" className="cursor-pointer list-none rounded-xl border border-white/15 px-4 py-2 text-xl leading-6">⋯</summary>
-      <div className="absolute right-0 z-20 mt-2 grid w-60 gap-1 rounded-xl border border-pink-300/25 bg-[#1b101a] p-2 text-sm shadow-xl">
+      <div className="absolute right-0 z-20 mt-2 grid w-60 gap-1 rounded-xl border border-ui-accent/25 bg-[#1b101a] p-2 text-sm shadow-xl">
         <button type="button" disabled={busy || saved} className="rounded-lg p-2 text-left hover:bg-white/10" onClick={async () => {
           if (await request('/api/library', { story_id: storyId })) {
             setSaved(true);
@@ -64,7 +64,7 @@ export default function StoryReadingActions({ storyId }: { storyId: string }) {
             dialog.current?.showModal();
           }
         }}>Adicionar a uma lista de leitura</button>
-        {error && <p role="alert" className="p-2 text-pink-200">{error} {needsLogin && <Link className="underline" href="/login">Entrar</Link>}</p>}
+        {error && <p role="alert" className="p-2 text-ui-accent">{error} {needsLogin && <Link className="underline" href="/login">Entrar</Link>}</p>}
       </div>
     </details>
     <dialog ref={dialog} className="nook-dialog" aria-label="Adicionar a uma lista de leitura">
@@ -77,10 +77,10 @@ export default function StoryReadingActions({ storyId }: { storyId: string }) {
           if (await request('/api/reading-lists', { listId: list.id, storyId })) finish('História adicionada à lista.');
         }}>{list.name}{list.containsStory && ' · História adicionada'}</button>)}
       </div>
-      {error && <p role="alert" className="mb-3 text-pink-200">{error}</p>}
+      {error && <p role="alert" className="mb-3 text-ui-accent">{error}</p>}
       <h3 className="mb-3 font-semibold">Criar uma lista</h3>
       <ReadingListForm storyId={storyId} onCreated={() => finish('Lista criada e história adicionada.')} />
     </dialog>
-    {notice && <p role="status" className="absolute right-4 mt-2 rounded bg-[#1b101a] p-2 text-xs text-pink-200">{notice}</p>}
+    {notice && <p role="status" className="absolute right-4 mt-2 rounded bg-[#1b101a] p-2 text-xs text-ui-accent">{notice}</p>}
   </div>;
 }

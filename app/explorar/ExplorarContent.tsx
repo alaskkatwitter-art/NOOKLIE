@@ -406,7 +406,7 @@ export default function ExplorarContent() {
           >
             <CloudLogo />
 
-            <span className="text-xl font-black tracking-[0.18em] text-[#ff78b9] transition group-hover:text-[#ff9bca]">
+            <span className="text-xl font-black tracking-[0.18em] text-ui-accent transition group-hover:text-ui-accent">
               NOOKLIE
             </span>
           </Link>
@@ -446,7 +446,7 @@ export default function ExplorarContent() {
               href={`/perfil/${encodeURIComponent(
                 currentUser.username
               )}`}
-              className="ml-auto flex shrink-0 items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-2 transition hover:border-[#ff78b9]/30 hover:bg-[#ff78b9]/10"
+              className="ml-auto flex shrink-0 items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-2 transition hover:border-ui-accent/30 hover:bg-ui-accent/10"
             >
               <Avatar
                 src={currentUser.avatar_url}
@@ -467,7 +467,7 @@ export default function ExplorarContent() {
           ) : (
             <Link
               href="/login"
-              className="ml-auto shrink-0 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-white/70 transition hover:border-[#ff78b9]/30 hover:bg-[#ff78b9]/10 hover:text-[#ff9bca]"
+              className="ml-auto shrink-0 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-white/70 transition hover:border-ui-accent/30 hover:bg-ui-accent/10 hover:text-ui-accent"
             >
               Entrar
             </Link>
@@ -506,18 +506,18 @@ export default function ExplorarContent() {
       </header>
 
       <div className="relative mx-auto max-w-7xl px-5">
-        <div className="pointer-events-none absolute -left-40 top-0 h-[34rem] w-[34rem] rounded-full bg-[#ff4fa3]/10 blur-3xl" />
+        <div className="pointer-events-none absolute -left-40 top-0 h-[34rem] w-[34rem] rounded-full bg-ui-accent/10 blur-3xl" />
 
-        <div className="pointer-events-none absolute -right-40 top-20 h-[32rem] w-[32rem] rounded-full bg-[#ff78b9]/10 blur-3xl" />
+        <div className="pointer-events-none absolute -right-40 top-20 h-[32rem] w-[32rem] rounded-full bg-ui-accent/10 blur-3xl" />
 
         <section className="relative py-16 md:py-20">
-          <p className="text-sm font-semibold uppercase tracking-[0.25em] text-[#ff78b9]">
+          <p className="text-sm font-semibold uppercase tracking-[0.25em] text-ui-accent">
             Descobrir
           </p>
 
           <h1 className="mt-4 max-w-4xl text-4xl font-black leading-[1.05] md:text-6xl">
             Encontre sua próxima{' '}
-            <span className="bg-gradient-to-r from-[#ff68ae] to-[#ff9acb] bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-ui-action to-ui-action-end bg-clip-text text-transparent">
               história.
             </span>
           </h1>
@@ -526,7 +526,7 @@ export default function ExplorarContent() {
             Explore histórias, autores e novos universos para acompanhar.
           </p>
 
-          <div className="mt-9 flex items-center rounded-2xl border border-white/10 bg-[#191219] px-5 py-4 transition focus-within:border-[#ff78b9]/30 focus-within:bg-[#1d141c]">
+          <div className="mt-9 flex items-center rounded-2xl border border-white/10 bg-[#191219] px-5 py-4 transition focus-within:border-ui-accent/30 focus-within:bg-[#1d141c]">
             <SearchIcon />
 
             <input
@@ -552,7 +552,7 @@ export default function ExplorarContent() {
 
         <section className="relative pb-14">
             <div className="mb-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#ff78b9]">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ui-accent">
                 Resultados
               </p>
 
@@ -603,7 +603,7 @@ export default function ExplorarContent() {
                         (user) => (
                           <div
                             key={user.id}
-                            className="rounded-2xl border border-white/10 bg-white/[0.025] p-4 transition hover:border-[#ff78b9]/30 hover:bg-[#ff78b9]/5"
+                            className="rounded-2xl border border-white/10 bg-white/[0.025] p-4 transition hover:border-ui-accent/30 hover:bg-ui-accent/5"
                           >
                             <div className="flex items-center gap-4">
                               <Link
@@ -628,7 +628,7 @@ export default function ExplorarContent() {
                                 className="min-w-0 flex-1"
                               >
                                 <div className="flex min-w-0 items-center gap-1.5">
-                                  <p className="truncate font-bold transition hover:text-[#ff9bca]">
+                                  <p className="truncate font-bold transition hover:text-ui-accent">
                                     {user.display_name ||
                                       user.username}
                                   </p>
@@ -655,7 +655,7 @@ export default function ExplorarContent() {
                                   className={`mt-4 w-full rounded-xl px-4 py-2.5 text-xs font-bold transition ${
                                     user.is_following
                                       ? 'border border-white/10 bg-white/5 text-white/55 hover:border-red-400/20 hover:bg-red-400/5 hover:text-red-300'
-                                      : 'bg-gradient-to-r from-[#ff68ae] to-[#ff91c4] text-[#180d15] hover:-translate-y-0.5 hover:brightness-110'
+                                      : 'bg-gradient-to-r from-ui-action to-ui-action-end text-ui-on-action hover:-translate-y-0.5 hover:brightness-110'
                                   }`}
                                 >
                                   {followLoading[user.id]
@@ -669,7 +669,7 @@ export default function ExplorarContent() {
                             {!currentUser && (
                               <Link
                                 href="/login"
-                                className="mt-4 flex w-full items-center justify-center rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-bold text-white/50 transition hover:border-[#ff78b9]/30 hover:bg-[#ff78b9]/10 hover:text-[#ff9bca]"
+                                className="mt-4 flex w-full items-center justify-center rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-bold text-white/50 transition hover:border-ui-accent/30 hover:bg-ui-accent/10 hover:text-ui-accent"
                               >
                                 Entrar para seguir
                               </Link>
@@ -701,7 +701,7 @@ export default function ExplorarContent() {
                         (story) => (
                           <article
                             key={story.id}
-                            className="group overflow-hidden rounded-2xl border border-white/10 bg-[#171018] transition hover:-translate-y-0.5 hover:border-[#ff78b9]/30"
+                            className="group overflow-hidden rounded-2xl border border-white/10 bg-[#171018] transition hover:-translate-y-0.5 hover:border-ui-accent/30"
                           >
                             <div className="flex items-start gap-3 p-3 sm:gap-4 sm:p-4">
                               <Link
@@ -727,11 +727,11 @@ export default function ExplorarContent() {
                                 <Link
                                   href={`/historia/${story.id}`}
                                 >
-                                  <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#ff78b9]">
+                                  <p className="text-xs font-semibold uppercase tracking-[0.15em] text-ui-accent">
                                     {story.story_kind ? storyKinds[story.story_kind] : 'História'}{story.story_format && ` · ${storyFormats[story.story_format]}`}
                                   </p>
 
-                                  <h4 className="mt-2 line-clamp-2 text-lg font-black transition group-hover:text-[#ff9bca]">
+                                  <h4 className="mt-2 line-clamp-2 text-lg font-black transition group-hover:text-ui-accent">
                                     {story.title}
                                   </h4>
                                 </Link>
@@ -746,7 +746,7 @@ export default function ExplorarContent() {
                                       href={`/perfil/${encodeURIComponent(
                                         story.author.username
                                       )}`}
-                                      className="text-white/60 hover:text-[#ff9bca]"
+                                      className="text-white/60 hover:text-ui-accent"
                                     >
                                       {story.author.display_name ||
                                         story.author.username}
@@ -756,7 +756,7 @@ export default function ExplorarContent() {
                                   </div>
                                 )}
 
-                                {story.fandom && <Link href={'/explorar?fandom=' + encodeURIComponent(story.fandom)} className="mt-2 block truncate text-xs font-medium text-pink-200">{story.fandom}</Link>}
+                                {story.fandom && <Link href={'/explorar?fandom=' + encodeURIComponent(story.fandom)} className="mt-2 block truncate text-xs font-medium text-ui-accent">{story.fandom}</Link>}
                                 {story.description && (
                                   <p className="mt-2 line-clamp-2 text-sm leading-5 text-white/55">
                                     {story.description}
@@ -766,7 +766,7 @@ export default function ExplorarContent() {
                                 {story.tags && story.tags.length > 0 && (
                                   <div className="mt-2 hidden flex-wrap gap-1.5 sm:flex">
                                     {story.tags.slice(0, 5).map((tag) => (
-                                      <Link key={tag.slug} href={`/tag/${encodeURIComponent(tag.slug)}`} className="rounded-full border border-[#ff78b9]/15 bg-[#ff78b9]/5 px-2.5 py-1 text-[10px] font-medium text-[#ff9bca]/80 transition hover:border-[#ff78b9]/40 hover:text-[#ffb7d5]">
+                                      <Link key={tag.slug} href={`/tag/${encodeURIComponent(tag.slug)}`} className="rounded-full border border-ui-accent/15 bg-ui-accent/5 px-2.5 py-1 text-[10px] font-medium text-ui-accent/80 transition hover:border-ui-accent/40 hover:text-ui-accent">
                                         {tag.name}
                                       </Link>
                                     ))}
@@ -802,8 +802,8 @@ export default function ExplorarContent() {
                                         }
                                         className={`rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
                                           story.is_saved
-                                            ? 'border border-[#ff78b9]/30 bg-[#ff78b9]/10 text-[#ff9bca] hover:bg-red-400/10 hover:text-red-300'
-                                            : 'border border-white/10 bg-white/5 text-white/45 hover:border-[#ff78b9]/30 hover:bg-[#ff78b9]/10 hover:text-[#ff9bca]'
+                                            ? 'border border-ui-accent/30 bg-ui-accent/10 text-ui-accent hover:bg-red-400/10 hover:text-red-300'
+                                            : 'border border-white/10 bg-white/5 text-white/45 hover:border-ui-accent/30 hover:bg-ui-accent/10 hover:text-ui-accent'
                                         }`}
                                       >
                                         {libraryLoading[
@@ -817,7 +817,7 @@ export default function ExplorarContent() {
                                     ) : (
                                       <Link
                                         href="/login"
-                                        className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-white/45 transition hover:border-[#ff78b9]/30 hover:bg-[#ff78b9]/10 hover:text-[#ff9bca]"
+                                        className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-white/45 transition hover:border-ui-accent/30 hover:bg-ui-accent/10 hover:text-ui-accent"
                                       >
                                         Entrar para salvar
                                       </Link>
@@ -837,23 +837,23 @@ export default function ExplorarContent() {
 
             {(currentPage > 1 || results.has_more) && (
               <nav aria-label="Paginação das histórias" className="mt-7 flex items-center justify-center gap-3">
-                <button type="button" onClick={() => changePage(currentPage - 1)} disabled={currentPage <= 1} className="rounded-full border border-white/10 px-4 py-2 text-sm font-semibold text-white/65 transition hover:border-[#ff78b9]/40 disabled:cursor-not-allowed disabled:opacity-30">
+                <button type="button" onClick={() => changePage(currentPage - 1)} disabled={currentPage <= 1} className="rounded-full border border-white/10 px-4 py-2 text-sm font-semibold text-white/65 transition hover:border-ui-accent/40 disabled:cursor-not-allowed disabled:opacity-30">
                   Anterior
                 </button>
                 <span className="text-xs text-white/40">Página {currentPage}</span>
-                <button type="button" onClick={() => changePage(currentPage + 1)} disabled={!results.has_more} className="rounded-full border border-white/10 px-4 py-2 text-sm font-semibold text-white/65 transition hover:border-[#ff78b9]/40 disabled:cursor-not-allowed disabled:opacity-30">
+                <button type="button" onClick={() => changePage(currentPage + 1)} disabled={!results.has_more} className="rounded-full border border-white/10 px-4 py-2 text-sm font-semibold text-white/65 transition hover:border-ui-accent/40 disabled:cursor-not-allowed disabled:opacity-30">
                   Próxima
                 </button>
               </nav>
             )}
           </section>
 
-        <section className="relative mb-20 overflow-hidden rounded-[2rem] border border-[#ff78b9]/15 bg-gradient-to-r from-[#291522] via-[#21131e] to-[#171018]">
-          <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-[#ff78b9]/10 blur-3xl" />
+        <section className="relative mb-20 overflow-hidden rounded-[2rem] border border-ui-accent/15 bg-gradient-to-r from-[#291522] via-[#21131e] to-[#171018]">
+          <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-ui-accent/10 blur-3xl" />
 
           <div className="relative flex flex-col items-start justify-between gap-8 p-8 md:flex-row md:items-center md:p-12">
             <div className="max-w-2xl">
-              <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#ff78b9]">
+              <p className="text-sm font-semibold uppercase tracking-[0.2em] text-ui-accent">
                 Nooklie
               </p>
 
@@ -870,14 +870,14 @@ export default function ExplorarContent() {
             {hasFilters ? (
               <Link
                 href="/explorar"
-                className="shrink-0 rounded-full border border-white/10 bg-white/5 px-7 py-3.5 font-bold transition hover:border-[#ff78b9]/30 hover:bg-[#ff78b9]/10 hover:text-[#ff9bca]"
+                className="shrink-0 rounded-full border border-white/10 bg-white/5 px-7 py-3.5 font-bold transition hover:border-ui-accent/30 hover:bg-ui-accent/10 hover:text-ui-accent"
               >
                 Limpar filtros
               </Link>
             ) : (
               <Link
                 href="/fandoms"
-                className="shrink-0 rounded-full bg-gradient-to-r from-[#ff68ae] to-[#ff91c4] px-7 py-3.5 font-bold text-[#180d15] transition duration-300 hover:-translate-y-0.5 hover:brightness-110"
+                className="shrink-0 rounded-full bg-gradient-to-r from-ui-action to-ui-action-end px-7 py-3.5 font-bold text-ui-on-action transition duration-300 hover:-translate-y-0.5 hover:brightness-110"
               >
                 Ver fandoms
               </Link>
@@ -891,21 +891,21 @@ export default function ExplorarContent() {
           <div className="flex items-center gap-6">
             <Link
               href="/"
-              className="transition hover:text-[#ff9bca]"
+              className="transition hover:text-ui-accent"
             >
               Sobre
             </Link>
 
             <Link
               href="/"
-              className="transition hover:text-[#ff9bca]"
+              className="transition hover:text-ui-accent"
             >
               Termos
             </Link>
 
             <Link
               href="/"
-              className="transition hover:text-[#ff9bca]"
+              className="transition hover:text-ui-accent"
             >
               Privacidade
             </Link>
@@ -950,7 +950,7 @@ function Avatar({
 
   return (
     <div
-      className={`${classes} flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ff68ae] to-[#ff91c4] font-black text-[#180d15]`}
+      className={`${classes} flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-ui-action to-ui-action-end font-black text-ui-on-action`}
     >
       {name.charAt(0).toUpperCase()}
     </div>
@@ -972,8 +972,8 @@ function NavLink({
       href={href}
       className={`relative rounded-full px-5 py-2.5 text-sm font-medium transition-all duration-300 ${
         active
-          ? 'bg-gradient-to-r from-[#ff5fab] to-[#ff8fc5] text-[#180d15] shadow-[0_0_20px_rgba(255,120,185,0.15)]'
-          : 'text-white/60 hover:bg-gradient-to-r hover:from-[#ff5fab]/15 hover:to-[#ff9bca]/15 hover:text-[#ff9bca]'
+          ? 'bg-gradient-to-r from-ui-action to-ui-action-end text-ui-on-action shadow-[0_0_20px_rgba(255,120,185,0.15)]'
+          : 'text-white/60 hover:bg-gradient-to-r hover:from-ui-accent/15 hover:to-ui-accent/15 hover:text-ui-accent'
       }`}
     >
       {label}
@@ -995,8 +995,8 @@ function MobileNavLink({
       href={href}
       className={`rounded-full px-4 py-2 text-sm font-medium transition-all duration-300 ${
         active
-          ? 'bg-gradient-to-r from-[#ff5fab] to-[#ff8fc5] text-[#180d15]'
-          : 'text-white/60 hover:bg-[#ff78b9]/10 hover:text-[#ff9bca]'
+          ? 'bg-gradient-to-r from-ui-action to-ui-action-end text-ui-on-action'
+          : 'text-white/60 hover:bg-ui-accent/10 hover:text-ui-accent'
       }`}
     >
       {label}
@@ -1034,8 +1034,8 @@ function CategoryCard({
         gradients[index % gradients.length]
       } ${
         active
-          ? 'border-[#ff78b9]/50 shadow-[0_0_30px_rgba(255,120,185,0.12)]'
-          : 'border-white/10 hover:border-[#ff78b9]/30'
+          ? 'border-ui-accent/50 shadow-[0_0_30px_rgba(255,120,185,0.12)]'
+          : 'border-white/10 hover:border-ui-accent/30'
       }`}
     >
       <div className="absolute -right-8 -top-8 h-24 w-24 rounded-full border border-white/5 bg-white/5 transition duration-500 group-hover:scale-125" />
@@ -1045,7 +1045,7 @@ function CategoryCard({
           {type}
         </span>
 
-        <h3 className="mt-2 text-lg font-bold transition group-hover:text-[#ff9bca]">
+        <h3 className="mt-2 text-lg font-bold transition group-hover:text-ui-accent">
           {title}
         </h3>
 
@@ -1065,7 +1065,7 @@ function CloudLogo({
   small?: boolean;
 }) {
   return (
-    <NooklieCloud width={small ? 34 : 48} height={small ? 24 : 32} aria-label="Logo Nooklie" style={{ color: "#ff78b9" }} />
+    <NooklieCloud width={small ? 34 : 48} height={small ? 24 : 32} aria-label="Logo Nooklie" className="nooklie-brand-mark" />
   );
 }
 

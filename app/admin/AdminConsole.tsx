@@ -60,9 +60,9 @@ const tabs = [
 ] as const;
 type Tab = (typeof tabs)[number][0];
 
-const inputClass = 'w-full rounded-xl border border-white/10 bg-[#100b12] px-3 py-3 text-sm text-white outline-none focus:border-[#ff78b9]/60';
-const primaryButton = 'rounded-xl bg-[#ff78b9] px-4 py-3 text-sm font-bold text-[#1b1018] transition hover:brightness-110 disabled:opacity-50';
-const secondaryButton = 'rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm font-semibold text-white/75 transition hover:border-[#ff78b9]/40 disabled:opacity-50';
+const inputClass = 'w-full rounded-xl border border-white/10 bg-[#100b12] px-3 py-3 text-sm text-white outline-none focus:border-ui-accent/60';
+const primaryButton = 'rounded-xl bg-ui-action px-4 py-3 text-sm font-bold text-ui-on-action transition hover:brightness-110 disabled:opacity-50';
+const secondaryButton = 'rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm font-semibold text-white/75 transition hover:border-ui-accent/40 disabled:opacity-50';
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const response = await fetch(url, { ...options, cache: 'no-store', headers: { 'Content-Type': 'application/json' } });
@@ -436,12 +436,12 @@ export default function AdminConsole({
                 <button type="button" aria-expanded={opened} onClick={() => openApplication(item)} className="flex w-full flex-wrap items-center justify-between gap-3 text-left">
                   <span className="min-w-0"><span className="block font-bold">{item.applicant?.display_name || item.applicant?.username || 'Candidata/o'}</span>
                     <span className="mt-1 block text-xs text-white/40">@{item.applicant?.username || 'usuário'} · {item.opportunity?.title || 'Oportunidade'} · {dateLabel(item.created_at)}</span></span>
-                  <span className="rounded-full border border-[#ff78b9]/20 px-3 py-2 text-xs font-semibold text-[#ff9aca]">{item.status === 'submitted' ? 'Enviada' : item.status === 'in_review' ? (item.interview ? 'Segunda fase' : 'Em análise') : item.status === 'approved' ? 'Aprovada' : item.status === 'rejected' ? 'Recusada' : 'Cancelada'}</span>
+                  <span className="rounded-full border border-ui-accent/20 px-3 py-2 text-xs font-semibold text-ui-accent">{item.status === 'submitted' ? 'Enviada' : item.status === 'in_review' ? (item.interview ? 'Segunda fase' : 'Em análise') : item.status === 'approved' ? 'Aprovada' : item.status === 'rejected' ? 'Recusada' : 'Cancelada'}</span>
                 </button>
                 {opened && <div className="mt-5 space-y-4 border-t border-white/10 pt-4">
                   <div className="space-y-3">{Object.entries(item.answers || {}).map(([questionId, answer]) => {
                     const question = item.opportunity?.questions?.find((candidate) => candidate.id === questionId);
-                    return <div key={questionId} className="rounded-xl bg-[#100b12] p-4"><p className="text-xs font-bold text-[#ff9aca]">{question?.prompt || 'Resposta'}</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/75">{answer}</p></div>;
+                    return <div key={questionId} className="rounded-xl bg-[#100b12] p-4"><p className="text-xs font-bold text-ui-accent">{question?.prompt || 'Resposta'}</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/75">{answer}</p></div>;
                   })}</div>
                   <InterviewReview interview={item.interview} department={item.opportunity?.department_slug || ''}
                     canInvite={canDecide && Boolean(item.opportunity?.department_slug)} busy={busy}
@@ -514,20 +514,20 @@ export default function AdminConsole({
         <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
           <div>
 
-            <p className="mt-4 text-xs font-black uppercase tracking-[0.2em] text-[#ff78b9]/70">NOOKLIE • ADMINISTRAÇÃO</p>
+            <p className="mt-4 text-xs font-black uppercase tracking-[0.2em] text-ui-accent/70">NOOKLIE • ADMINISTRAÇÃO</p>
             <h1 className="mt-2 text-3xl font-black sm:text-4xl">Painel da equipe</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-white/45">
               Gerencie departamentos, cargos e integrantes com segurança. Ações importantes pedem confirmação e ficam registradas.
             </p>
           </div>
-          {isPlatformAdmin && <span className="rounded-full border border-[#ff78b9]/30 bg-[#ff78b9]/10 px-3 py-2 text-xs font-bold text-[#ff9aca]">Administração principal</span>}
+          {isPlatformAdmin && <span className="rounded-full border border-ui-accent/30 bg-ui-accent/10 px-3 py-2 text-xs font-bold text-ui-accent">Administração principal</span>}
         </div>
 
         {isPlatformAdmin && <DonationSupporters />}
         <nav aria-label="Seções administrativas" className="mb-6 flex gap-2 overflow-x-auto pb-2">
           {visibleTabs.map(([key, label]) => (
             <button key={key} type="button" onClick={() => { if (tab !== key) { setLoading(true); setTab(key); } setError(''); setMessage(''); }}
-              className={tab === key ? 'shrink-0 rounded-full bg-[#ff78b9] px-4 py-2.5 text-xs font-bold text-[#1b1018]' : 'shrink-0 rounded-full border border-white/10 px-4 py-2.5 text-xs font-semibold text-white/60 hover:text-white'}>
+              className={tab === key ? 'shrink-0 rounded-full bg-ui-action px-4 py-2.5 text-xs font-bold text-ui-on-action' : 'shrink-0 rounded-full border border-white/10 px-4 py-2.5 text-xs font-semibold text-white/60 hover:text-white'}>
               {label}
             </button>
           ))}
@@ -577,7 +577,7 @@ export default function AdminConsole({
                 ['Integrantes ativos', String(stats?.members ?? '—')],
               ].map(([label, value]) => (
                 <article key={label} className="rounded-2xl border border-white/10 bg-[#191219] p-4 sm:p-6">
-                  <p className="text-xs text-white/45">{label}</p><p className="mt-2 text-2xl font-black text-[#ff9aca]">{value}</p>
+                  <p className="text-xs text-white/45">{label}</p><p className="mt-2 text-2xl font-black text-ui-accent">{value}</p>
                 </article>
               ))}
             </div>
@@ -627,7 +627,7 @@ export default function AdminConsole({
                 {roles.map((role) => <article key={role.id} className="rounded-xl border border-white/5 bg-[#100b12] p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div><p className="font-bold">{role.name} <span className="ml-1 text-[10px] uppercase text-white/35">{role.status === 'active' ? 'Ativo' : 'Arquivado'}</span></p>
-                      <p className="mt-1 text-xs text-[#ff9aca]">{departments.find((department) => department.id === role.department_id)?.name || 'Departamento'}</p>
+                      <p className="mt-1 text-xs text-ui-accent">{departments.find((department) => department.id === role.department_id)?.name || 'Departamento'}</p>
                       <p className="mt-2 text-xs text-white/40">{role.description || 'Sem descrição'}</p>
                       {role.badge_title && <p className="mt-2 text-xs text-white/55">Selo: {role.badge_title}{role.badge_description ? ' · ' + role.badge_description : ''}</p>}
                       <p className="mt-2 text-[10px] text-white/30">{role.permission_codes.length} permissões</p>
@@ -668,7 +668,7 @@ export default function AdminConsole({
             {canManageMembers && <form onSubmit={searchCandidates} className="rounded-2xl border border-white/10 bg-[#191219] p-4 sm:p-6">
               <h2 className="text-xl font-bold">Nomear integrante</h2><p className="mb-4 mt-1 text-sm text-white/45">Busque pelo nome de usuário. A nomeação envia uma notificação e fica no histórico.</p>
               <div className="flex flex-col gap-2 sm:flex-row"><input className={inputClass} minLength={2} maxLength={40} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar usuário" /><button className={secondaryButton} disabled={busy || search.trim().length < 2}>Buscar</button></div>
-              {candidates.length > 0 && <div className="mt-3 grid gap-2 sm:grid-cols-2">{candidates.map((candidate) => <button key={candidate.user_id} type="button" onClick={() => setSelectedCandidate(candidate)} className={selectedCandidate?.user_id === candidate.user_id ? 'flex items-center gap-3 rounded-xl border border-[#ff78b9]/60 bg-[#ff78b9]/10 p-3 text-left' : 'flex items-center gap-3 rounded-xl border border-white/10 p-3 text-left'}>
+              {candidates.length > 0 && <div className="mt-3 grid gap-2 sm:grid-cols-2">{candidates.map((candidate) => <button key={candidate.user_id} type="button" onClick={() => setSelectedCandidate(candidate)} className={selectedCandidate?.user_id === candidate.user_id ? 'flex items-center gap-3 rounded-xl border border-ui-accent/60 bg-ui-accent/10 p-3 text-left' : 'flex items-center gap-3 rounded-xl border border-white/10 p-3 text-left'}>
                 {candidate.avatar_url ? <img src={contentMediaUrl(candidate.avatar_url)} alt="" className="h-10 w-10 rounded-full object-cover" /> : <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10">✦</span>}
                 <span><span className="block text-sm font-bold">{candidate.display_name || candidate.username}</span><span className="block text-xs text-white/40">@{candidate.username}</span></span>
               </button>)}</div>}
@@ -681,7 +681,7 @@ export default function AdminConsole({
                   <div className="flex min-w-0 items-center gap-3">
                     {member.profile?.avatar_url ? <img src={contentMediaUrl(member.profile.avatar_url)} alt="" className="h-10 w-10 rounded-full object-cover" /> : <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10">✦</span>}
                     <div className="min-w-0"><p className="truncate text-sm font-bold">{member.profile?.display_name || member.profile?.username || 'Conta'}{member.profile?.username ? <span className="ml-1 text-xs font-normal text-white/35">@{member.profile.username}</span> : null}</p>
-                      <p className="mt-1 text-xs text-[#ff9aca]">{member.role?.badge_title || member.role?.name} · {member.department?.name}</p>
+                      <p className="mt-1 text-xs text-ui-accent">{member.role?.badge_title || member.role?.name} · {member.department?.name}</p>
                       <p className="mt-1 text-[10px] text-white/35">Desde {dateLabel(member.assigned_at)}{member.removed_at ? ' · removido ' + dateLabel(member.removed_at) : ''}{member.removal_reason ? ' · ' + member.removal_reason : ''}</p>
                     </div>
                   </div>
@@ -703,7 +703,7 @@ export default function AdminConsole({
                 {opportunities.map((item) => <article key={item.id} className="rounded-xl border border-white/5 bg-[#100b12] p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0"><p className="font-bold">{item.title}</p>
-                      <p className="mt-1 text-xs text-[#ff9aca]">{item.department?.name || 'Departamento'} · {item.openings} vaga(s)</p>
+                      <p className="mt-1 text-xs text-ui-accent">{item.department?.name || 'Departamento'} · {item.openings} vaga(s)</p>
                       <p className="mt-1 text-xs text-white/35">{item.status === 'open' ? 'Aberta' : item.status === 'draft' ? 'Rascunho' : item.status === 'closed' ? 'Encerrada' : 'Arquivada'} · até {dateLabel(item.closes_at)}</p>
                     </div>
                     {canManageOpportunitiesInDepartment(item.department_id) && <div className="flex flex-wrap gap-2">

@@ -8,8 +8,8 @@ export default function Page() {
     <main className="info-page min-h-screen px-5 py-12 text-white">
       <article className="mx-auto max-w-3xl">
         <header className="info-hero">
-          <NooklieCloud size={48} className="text-[#ff9bca]" />
-          <p className="mt-5 text-xs font-bold uppercase tracking-[.22em] text-[#ff9bca]">
+          <NooklieCloud size={48} className="text-ui-accent" />
+          <p className="mt-5 text-xs font-bold uppercase tracking-[.22em] text-ui-accent">
             De fã para fã
           </p>
           <h1 className="mt-4 text-4xl font-black sm:text-5xl">
@@ -19,8 +19,8 @@ export default function Page() {
             Leitura, escrita e acolhimento. Conheça a história do Nooklie.
           </p>
         </header>
-        <div className="mt-8 rounded-3xl border border-[#ff9bca]/25 bg-[#ff9bca]/[.07] p-6 sm:p-8">
-          <HeartHandshake className="mb-4 text-[#ff9bca]" />
+        <div className="mt-8 rounded-3xl border border-ui-accent/25 bg-ui-accent/[.07] p-6 sm:p-8">
+          <HeartHandshake className="mb-4 text-ui-accent" />
           <h2 className="text-xl font-bold">
             Uma equipe pequena. Um carinho enorme.
           </h2>
@@ -33,7 +33,7 @@ export default function Page() {
           </p>
         </div>
         <section className="mt-10 space-y-6 text-base leading-8 text-white/80">
-          <BookOpen className="text-[#ff9bca]" />
+          <BookOpen className="text-ui-accent" />
           <h2 className="text-2xl font-bold text-white">Como tudo começou</h2>
           <p>
             O Nooklie nasceu da vontade de criar um refúgio de leitura e escrita
@@ -58,7 +58,7 @@ export default function Page() {
             deixar seus comentários e fazer parte de um cantinho feito com muito
             carinho para quem ama o universo das fanfics.
           </p>
-          <p className="rounded-3xl bg-gradient-to-r from-[#ff78b9]/15 to-[#ad83d8]/10 p-6 text-lg font-semibold text-[#ffd1e7]">
+          <p className="rounded-3xl bg-gradient-to-r from-ui-accent/15 to-[#ad83d8]/10 p-6 text-lg font-semibold text-ui-accent">
             <Sparkles className="mb-3" />
             Ajeite a postura, escolha sua próxima história e sinta-se em casa.
           </p>
@@ -77,7 +77,7 @@ export default function Page() {
             <Link
               key={href}
               href={href}
-              className="min-h-11 rounded-xl border border-white/15 px-4 py-3 text-[#ff9bca] hover:bg-white/5"
+              className="min-h-11 rounded-xl border border-white/15 px-4 py-3 text-ui-accent hover:bg-white/5"
             >
               {label}
             </Link>

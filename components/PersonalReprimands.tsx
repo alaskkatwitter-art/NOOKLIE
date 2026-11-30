@@ -32,15 +32,15 @@ export default function PersonalReprimands({ cases, onAppeal }: {
     {error && <p role="alert" className="nook-status">{error}</p>}
     {cases.map(item => {
       const appeal = submitted.includes(item.id) ? 'pending' : item.appeal_status;
-      return <article key={item.id} className="rounded-2xl border border-pink-200/20 bg-pink-200/5 p-4 sm:p-5">
-        <h2 className="text-base font-bold text-pink-100">{reprimandLevels[item.level]}</h2>
+      return <article key={item.id} className="rounded-2xl border border-ui-accent/20 bg-ui-accent/5 p-4 sm:p-5">
+        <h2 className="text-base font-bold text-ui-accent">{reprimandLevels[item.level]}</h2>
         <p className="mt-1 text-sm text-white/70">{reprimandRules[item.rule]}</p>
         <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.reason}</p>
         <p className="mt-3 text-xs text-white/60">Aplicada em {moderationDate(item.applied_at)}</p>
-        {item.revoked_at ? <p className="mt-1 text-sm text-pink-200">Revogada</p>
-          : item.expires_at ? <p className="mt-1 text-sm text-pink-200">{item.active ? 'Válida até ' : 'Encerrada em '}{moderationDate(item.expires_at)}</p>
-          : item.level === 5 && <p className="mt-1 text-sm text-pink-200">Bloqueio por tempo indeterminado, sujeito a revisão.</p>}
-        {appeal && <p role="status" className="mt-3 text-sm text-pink-200">
+        {item.revoked_at ? <p className="mt-1 text-sm text-ui-accent">Revogada</p>
+          : item.expires_at ? <p className="mt-1 text-sm text-ui-accent">{item.active ? 'Válida até ' : 'Encerrada em '}{moderationDate(item.expires_at)}</p>
+          : item.level === 5 && <p className="mt-1 text-sm text-ui-accent">Bloqueio por tempo indeterminado, sujeito a revisão.</p>}
+        {appeal && <p role="status" className="mt-3 text-sm text-ui-accent">
           {appeal === 'pending' ? 'Recurso enviado e aguardando análise.' : appeal === 'upheld' ? 'Recurso analisado. A medida foi mantida.' : 'Recurso analisado. A medida foi revogada.'}
         </p>}
         {item.decision_reason && <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.decision_reason}</p>}

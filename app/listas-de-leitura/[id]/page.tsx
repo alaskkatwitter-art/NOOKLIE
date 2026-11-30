@@ -121,14 +121,14 @@ function ReadingListDetail({ id }: { id: string }) {
   }
 
   return <main className="mx-auto min-h-screen max-w-4xl space-y-5 p-5 text-white">
-    <Link href="/listas-de-leitura" className="text-pink-200">← Minhas listas</Link>
+    <Link href="/listas-de-leitura" className="text-ui-accent">← Minhas listas</Link>
     {error && <div role="alert" className="space-y-2 text-rose-200"><p>{error}</p>
       <button type="button" disabled={busy} className="discovery-secondary" onClick={() => {
         setError('');
         setRevision(value => value + 1);
       }}>Atualizar lista</button>
     </div>}
-    {notice && <p role="status" className="text-sm text-pink-200">{notice}</p>}
+    {notice && <p role="status" className="text-sm text-ui-accent">{notice}</p>}
     {!detail && !error && <p role="status">Carregando lista…</p>}
     {detail && <>
       <h1 className="break-words text-2xl font-bold">{detail.list.name}</h1>
@@ -139,7 +139,7 @@ function ReadingListDetail({ id }: { id: string }) {
         }} />
       <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
         <input type="checkbox" checked={detail.list.is_public} disabled={busy}
-          className="h-4 w-4 accent-pink-300" onChange={event => void changeVisibility(event.target.checked)} />
+          className="h-4 w-4 accent-ui-action" onChange={event => void changeVisibility(event.target.checked)} />
         Mostrar esta lista no meu perfil
       </label>
       {detail.stories.length > 1 && <p className="text-sm text-white/60">Arraste pela alça ou use as setas para ordenar. A ordem é salva automaticamente.</p>}
@@ -167,7 +167,7 @@ function ReadingListDetail({ id }: { id: string }) {
             style={{ touchAction: 'none' }} className="cursor-grab p-2 text-white/50 active:cursor-grabbing">
             <GripVertical size={18} aria-hidden="true" />
           </span>
-          <Link href={'/historia/' + story.id} className="flex min-w-0 flex-1 items-center gap-3 hover:text-pink-200">
+          <Link href={'/historia/' + story.id} className="flex min-w-0 flex-1 items-center gap-3 hover:text-ui-accent">
             {story.cover_url && <div className="relative hidden h-16 w-11 shrink-0 overflow-hidden rounded sm:block">
               <img src={contentMediaUrl(story.cover_url, 'cover')} alt="" className="h-full w-full object-cover" loading="lazy" />
               <ChristmasStoryBadge storyId={story.id} />
@@ -185,7 +185,7 @@ function ReadingListDetail({ id }: { id: string }) {
             </button>
           </div>
           <button type="button" disabled={busy} aria-label={`Retirar ${story.title} da lista`}
-            className="shrink-0 px-2 py-3 text-xs text-pink-200" onClick={() => void removeStory(story.id)}>Retirar</button>
+            className="shrink-0 px-2 py-3 text-xs text-ui-accent" onClick={() => void removeStory(story.id)}>Retirar</button>
         </li>
       )}</ol> : <p>Esta lista ainda não tem histórias disponíveis.</p>}
     </>}

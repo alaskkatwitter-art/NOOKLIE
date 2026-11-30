@@ -2080,7 +2080,7 @@ export default function EditarHistoriaPage() {
                 `/historia/${id}`
               )
             }
-            className="mt-6 rounded-xl bg-pink-500 px-5 py-3 text-sm font-medium hover:bg-pink-400 transition"
+            className="mt-6 rounded-xl bg-ui-action px-5 py-3 text-sm font-medium text-ui-on-action hover:bg-ui-action-end transition"
           >
             Voltar para a obra
           </button>
@@ -2246,7 +2246,7 @@ export default function EditarHistoriaPage() {
                 `/historia/${id}`
               )
             }
-            className="text-xl font-semibold tracking-tight hover:text-pink-300 transition"
+            className="text-xl font-semibold tracking-tight hover:text-ui-accent transition"
           >
             Nooklie
           </button>
@@ -2340,7 +2340,7 @@ export default function EditarHistoriaPage() {
 
             <section>
               <div className="mb-7">
-                <p className="text-xs uppercase tracking-[0.18em] text-pink-300/70">
+                <p className="text-xs uppercase tracking-[0.18em] text-ui-accent/70">
                   Editar obra
                 </p>
 
@@ -2383,7 +2383,7 @@ export default function EditarHistoriaPage() {
                       }
                       maxLength={150}
                       required
-                      className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white outline-none placeholder:text-gray-600 focus:border-pink-400/40"
+                      className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white outline-none placeholder:text-gray-600 focus:border-ui-accent/40"
                     />
                   </div>
 
@@ -2414,7 +2414,7 @@ export default function EditarHistoriaPage() {
                           event.target.value
                         )
                       }
-                      className="w-full rounded-xl border border-white/10 bg-[#110e12] px-4 py-3 text-sm text-white outline-none focus:border-pink-400/40"
+                      className="w-full rounded-xl border border-white/10 bg-[#110e12] px-4 py-3 text-sm text-white outline-none focus:border-ui-accent/40"
                     >
                       <option value="">
                         Selecione
@@ -2446,7 +2446,7 @@ export default function EditarHistoriaPage() {
                           event.target.value
                         )
                       }
-                      className="w-full rounded-xl border border-white/10 bg-[#110e12] px-4 py-3 text-sm text-white outline-none focus:border-pink-400/40"
+                      className="w-full rounded-xl border border-white/10 bg-[#110e12] px-4 py-3 text-sm text-white outline-none focus:border-ui-accent/40"
                     >
                       <option value="">
                         Selecione
@@ -2491,7 +2491,7 @@ export default function EditarHistoriaPage() {
                         )
                       }
                       maxLength={50}
-                      className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white outline-none placeholder:text-gray-600 focus:border-pink-400/40"
+                      className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white outline-none placeholder:text-gray-600 focus:border-ui-accent/40"
                       placeholder="Romance, Fantasia, Drama..."
                     />
                   </div>
@@ -2506,12 +2506,12 @@ export default function EditarHistoriaPage() {
                     Pressione Enter ou vírgula para adicionar.
                   </p>
 
-                  <div className="mt-5 flex min-h-[48px] flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-3 py-2 focus-within:border-pink-400/40">
+                  <div className="mt-5 flex min-h-[48px] flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-3 py-2 focus-within:border-ui-accent/40">
                     {tags.map(
                       (tag, index) => (
                         <span
                           key={`${tag}-${index}`}
-                          className="inline-flex items-center gap-2 rounded-lg border border-pink-400/20 bg-pink-500/10 px-3 py-1.5 text-sm text-pink-200"
+                          className="inline-flex items-center gap-2 rounded-lg border border-ui-accent/20 bg-ui-accent/10 px-3 py-1.5 text-sm text-ui-accent"
                         >
                           {tag}
 
@@ -2522,7 +2522,7 @@ export default function EditarHistoriaPage() {
                                 index
                               )
                             }
-                            className="text-pink-300/60 hover:text-pink-200 transition"
+                            className="text-ui-accent/60 hover:text-ui-accent transition"
                           >
                             ×
                           </button>
@@ -2566,7 +2566,7 @@ export default function EditarHistoriaPage() {
                   disabled={
                     savingStory
                   }
-                  className="w-full rounded-xl bg-pink-500 px-6 py-3 text-sm font-medium text-white hover:bg-pink-400 disabled:opacity-50 transition"
+                  className="w-full rounded-xl bg-ui-action px-6 py-3 text-sm font-medium text-ui-on-action hover:bg-ui-action-end disabled:opacity-50 transition"
                 >
                   {savingStory
                     ? 'Salvando...'
@@ -2600,7 +2600,7 @@ export default function EditarHistoriaPage() {
                     disabled={
                       creatingChapter
                     }
-                    className="shrink-0 rounded-lg bg-pink-500 px-3 py-2 text-xs font-medium text-white hover:bg-pink-400 disabled:opacity-50 transition"
+                    className="shrink-0 rounded-lg bg-ui-action px-3 py-2 text-xs font-medium text-ui-on-action hover:bg-ui-action-end disabled:opacity-50 transition"
                   >
                     {creatingChapter
                       ? 'CRIANDO...'
@@ -2624,7 +2624,7 @@ export default function EditarHistoriaPage() {
                         disabled={
                           creatingChapter
                         }
-                        className="mt-4 rounded-lg bg-pink-500 px-4 py-2 text-xs font-medium text-white hover:bg-pink-400 disabled:opacity-50 transition"
+                        className="mt-4 rounded-lg bg-ui-action px-4 py-2 text-xs font-medium text-ui-on-action hover:bg-ui-action-end disabled:opacity-50 transition"
                       >
                         {creatingChapter
                           ? 'CRIANDO...'
@@ -2665,7 +2665,7 @@ export default function EditarHistoriaPage() {
                     disabled={
                       creatingChapter
                     }
-                    className="shrink-0 rounded-lg bg-pink-500 px-2.5 py-2 text-[10px] font-medium text-white hover:bg-pink-400 disabled:opacity-50 transition"
+                    className="shrink-0 rounded-lg bg-ui-action px-2.5 py-2 text-[10px] font-medium text-ui-on-action hover:bg-ui-action-end disabled:opacity-50 transition"
                   >
                     {creatingChapter
                       ? 'CRIANDO...'
@@ -2695,7 +2695,7 @@ export default function EditarHistoriaPage() {
                 >
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                     <div className="min-w-0">
-                      <p className="text-xs uppercase tracking-[0.18em] text-pink-300/70">
+                      <p className="text-xs uppercase tracking-[0.18em] text-ui-accent/70">
                         Editando capítulo{' '}
                         {
                           chapter.chapter_number
@@ -2756,7 +2756,7 @@ export default function EditarHistoriaPage() {
                           savingChapter ||
                           mediaUploading
                         }
-                        className="rounded-xl bg-pink-500 px-4 py-2.5 text-sm font-medium hover:bg-pink-400 disabled:opacity-50 transition"
+                        className="rounded-xl bg-ui-action px-4 py-2.5 text-sm font-medium text-ui-on-action hover:bg-ui-action-end disabled:opacity-50 transition"
                       >
                         {savingChapter
                           ? 'Salvando...'
@@ -2766,12 +2766,12 @@ export default function EditarHistoriaPage() {
                   </div>
 
                   {storyMetadata.story_kind === 'original' && !chapter.published && <BetaReadingInvite key={chapter.id} chapterId={chapter.id} />}
-                  <details className="mb-5 rounded-2xl border border-[#ff9bca]/20 bg-[#ff9bca]/[.04] p-4" open={chapterStatus==='scheduled'||undefined}><summary className="min-h-9 cursor-pointer text-sm font-semibold text-[#ffb9da]">Agendar atualização</summary><div className="mt-4 flex flex-wrap items-end gap-3"><label className="min-w-0 flex-1 text-xs text-white/65">Dia e horário de publicação<input type="datetime-local" value={scheduledFor} onChange={e=>setScheduledFor(e.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-white/15 bg-[#171018] px-3 text-sm text-white [color-scheme:dark]"/></label><button type="button" disabled={savingChapter||mediaUploading||!scheduledFor} onClick={()=>void saveChapter('scheduled')} className="nook-primary">Agendar capítulo</button></div><p className="mt-3 text-xs leading-6 text-white/50">Horário do seu dispositivo. A atualização fica visível no calendário de quem segue você e é liberada automaticamente no minuto marcado.</p>{chapterStatus==='scheduled'&&<button type="button" disabled={savingChapter} onClick={()=>void saveChapter('draft')} className="mt-2 min-h-11 text-xs text-rose-200">Cancelar agendamento e salvar como rascunho</button>}</details>
+                  <details className="mb-5 rounded-2xl border border-ui-accent/20 bg-ui-accent/[.04] p-4" open={chapterStatus==='scheduled'||undefined}><summary className="min-h-9 cursor-pointer text-sm font-semibold text-ui-accent">Agendar atualização</summary><div className="mt-4 flex flex-wrap items-end gap-3"><label className="min-w-0 flex-1 text-xs text-white/65">Dia e horário de publicação<input type="datetime-local" value={scheduledFor} onChange={e=>setScheduledFor(e.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-white/15 bg-[#171018] px-3 text-sm text-white [color-scheme:dark]"/></label><button type="button" disabled={savingChapter||mediaUploading||!scheduledFor} onClick={()=>void saveChapter('scheduled')} className="nook-primary">Agendar capítulo</button></div><p className="mt-3 text-xs leading-6 text-white/50">Horário do seu dispositivo. A atualização fica visível no calendário de quem segue você e é liberada automaticamente no minuto marcado.</p>{chapterStatus==='scheduled'&&<button type="button" disabled={savingChapter} onClick={()=>void saveChapter('draft')} className="mt-2 min-h-11 text-xs text-rose-200">Cancelar agendamento e salvar como rascunho</button>}</details>
                   <div className="rounded-2xl border border-white/10 bg-white/[0.02]">
                     {chapter.banner_url&&<ChapterBanner value={chapter.banner_url} className="max-h-80 w-full rounded-t-2xl"/>}
                     <div className="border-b border-white/10 bg-black/20 px-3 sm:px-6 py-3">
-                      <label className="block text-sm font-semibold text-pink-200">No sumário
-                        <select value={entryKind} onChange={event => setEntryKind(event.target.value as ChapterKind)} className="ml-3 min-h-11 rounded-xl border border-pink-300/20 bg-[#171018] px-3 text-white">
+                      <label className="block text-sm font-semibold text-ui-accent">No sumário
+                        <select value={entryKind} onChange={event => setEntryKind(event.target.value as ChapterKind)} className="ml-3 min-h-11 rounded-xl border border-ui-accent/20 bg-[#171018] px-3 text-white">
                           {Object.entries(chapterKinds).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
                         </select>
                       </label>
@@ -2804,7 +2804,7 @@ export default function EditarHistoriaPage() {
 
                         {authorNotes.trim() && (
                           <div className="mt-12 border-t border-white/10 pt-8">
-                            <p className="text-xs uppercase tracking-[0.2em] text-pink-300/70">
+                            <p className="text-xs uppercase tracking-[0.2em] text-ui-accent/70">
                               NOTAS DO AUTOR
                             </p>
 
@@ -3103,7 +3103,7 @@ export default function EditarHistoriaPage() {
                                     }
                                   }}
                                   placeholder="https://exemplo.com"
-                                  className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white outline-none focus:border-pink-400/40"
+                                  className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white outline-none focus:border-ui-accent/40"
                                 />
 
                                 <button
@@ -3117,7 +3117,7 @@ export default function EditarHistoriaPage() {
                                   onClick={
                                     addLink
                                   }
-                                  className="rounded-lg bg-pink-500 px-4 py-2 text-sm font-medium hover:bg-pink-400 transition"
+                                  className="rounded-lg bg-ui-action px-4 py-2 text-sm font-medium text-ui-on-action hover:bg-ui-action-end transition"
                                 >
                                   Inserir link
                                 </button>
@@ -3126,7 +3126,7 @@ export default function EditarHistoriaPage() {
                           )}
                         </div>
 
-                        <label data-import-chapter={chapter.id} className="mx-5 my-2 inline-flex min-h-11 cursor-pointer items-center rounded-md border border-pink-300/25 px-3 text-sm font-semibold text-pink-100 focus-within:outline-2">
+                        <label data-import-chapter={chapter.id} className="mx-5 my-2 inline-flex min-h-11 cursor-pointer items-center rounded-md border border-ui-accent/25 px-3 text-sm font-semibold text-ui-accent focus-within:outline-2">
                           {importingChapter ? 'Importando…' : 'Importar .docx ou PDF'}
                           <input type="file" className="sr-only" accept=".docx,.doc,.pdf" disabled={importingChapter || savingChapter} onChange={event => void handleImportChapter(event)} />
                         </label>
@@ -3266,7 +3266,7 @@ export default function EditarHistoriaPage() {
                       maxLength={5000}
                       rows={6}
                       placeholder="Escreva uma mensagem para seus leitores..."
-                      className="mt-4 w-full resize-y rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm leading-6 text-white outline-none placeholder:text-gray-700 focus:border-pink-400/40"
+                      className="mt-4 w-full resize-y rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm leading-6 text-white outline-none placeholder:text-gray-700 focus:border-ui-accent/40"
                     />
                   </section>
 
@@ -3295,7 +3295,7 @@ export default function EditarHistoriaPage() {
                             nextStatus
                           );
                         }}
-                        className="rounded-xl border border-white/10 bg-[#110e12] px-4 py-3 text-sm text-white outline-none focus:border-pink-400/40"
+                        className="rounded-xl border border-white/10 bg-[#110e12] px-4 py-3 text-sm text-white outline-none focus:border-ui-accent/40"
                       >
                         <option value="draft">
                           Rascunho privado
@@ -3337,7 +3337,7 @@ export default function EditarHistoriaPage() {
                           savingChapter ||
                           mediaUploading
                         }
-                        className="rounded-xl bg-pink-500 px-5 py-3 text-sm font-medium text-white hover:bg-pink-400 disabled:opacity-50 transition"
+                        className="rounded-xl bg-ui-action px-5 py-3 text-sm font-medium text-ui-on-action hover:bg-ui-action-end disabled:opacity-50 transition"
                       >
                         {savingChapter
                           ? 'Salvando...'

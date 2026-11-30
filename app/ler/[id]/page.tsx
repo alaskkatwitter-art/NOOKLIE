@@ -23,17 +23,17 @@ export default function ReaderPage() {
             </p>
           </div>
 
-          <button className="rounded-full border border-white/10 px-4 py-2 text-xs font-semibold text-white/50 hover:border-[#ff78b9]/30 hover:text-[#ff78b9]">
+          <button className="rounded-full border border-white/10 px-4 py-2 text-xs font-semibold text-white/50 hover:border-ui-accent/30 hover:text-ui-accent">
             Configurações
           </button>
         </div>
 
-        <div className="h-[2px] bg-[#ff78b9]" style={{ width: '8%' }} />
+        <div className="h-[2px] bg-ui-action" style={{ width: '8%' }} />
       </header>
 
       <article className="mx-auto max-w-3xl px-6 py-14 md:px-8 md:py-20">
         <div className="mb-12 text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[#ff78b9]">
+          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-ui-accent">
             Capítulo 1
           </p>
 
@@ -105,7 +105,7 @@ export default function ReaderPage() {
 
           <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/5">
             <div
-              className="h-full rounded-full bg-[#ff78b9]"
+              className="h-full rounded-full bg-ui-action"
               style={{ width: '8%' }}
             />
           </div>
@@ -119,7 +119,7 @@ export default function ReaderPage() {
             Capítulo anterior
           </button>
 
-          <button className="rounded-full bg-[#ff78b9] px-5 py-3 text-sm font-bold text-[#180d15] hover:brightness-110">
+          <button className="rounded-full bg-ui-action px-5 py-3 text-sm font-bold text-ui-on-action hover:brightness-110">
             Próximo capítulo
           </button>
         </div>
@@ -135,7 +135,7 @@ export default function ReaderPage() {
 
           <Link
             href="/historia/1"
-            className="mt-5 inline-block rounded-full border border-white/10 px-5 py-2.5 text-xs font-semibold text-white/50 hover:border-[#ff78b9]/30 hover:text-[#ff78b9]"
+            className="mt-5 inline-block rounded-full border border-white/10 px-5 py-2.5 text-xs font-semibold text-white/50 hover:border-ui-accent/30 hover:text-ui-accent"
           >
             Ver história
           </Link>

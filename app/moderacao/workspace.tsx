@@ -131,7 +131,7 @@ export default function ModerationWorkspace({
             <details className="nook-card" key={t.id}>
               <summary>
                 <span className="text-base font-bold">{t.subject}</span>
-                <span className="block mt-1 text-xs text-pink-200/60">
+                <span className="block mt-1 text-xs text-ui-accent/60">
                   {labels[t.status]} · @{t.reporter} ·{" "}
                   {new Date(t.created_at).toLocaleDateString("pt-BR")}
                 </span>
@@ -223,7 +223,7 @@ export default function ModerationWorkspace({
                 {r.reason}
               </p>
               {r.evidence && (
-                <blockquote className="mt-4 border-l-2 border-pink-200/30 pl-4 text-sm text-white/70 whitespace-pre-wrap break-words">
+                <blockquote className="mt-4 border-l-2 border-ui-accent/30 pl-4 text-sm text-white/70 whitespace-pre-wrap break-words">
                   {r.evidence.body || "Mensagem com anexo"}
                   {r.evidence.has_attachment && (
                     <p className="nook-muted mt-2">

@@ -153,7 +153,7 @@ export default function WritingPanel({
           maxLength={maxLength}
           rows={expanded ? 20 : 7}
           placeholder="Apresente seu universo e convide o leitor a entrar…"
-          className="w-full resize-y bg-transparent p-4 text-sm leading-7 outline-none focus:ring-2 focus:ring-inset focus:ring-[#e4a0c4]"
+          className="w-full resize-y bg-transparent p-4 text-sm leading-7 outline-none focus:ring-2 focus:ring-inset focus:ring-ui-accent"
         />
       )}
       <div className="writing-counter">

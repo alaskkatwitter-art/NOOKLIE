@@ -24,7 +24,7 @@ export default function QuotedReply({ postId, replyId }: { postId: string; reply
 
   const href = '/feed?' + new URLSearchParams({ post: postId, reply: replyId });
   if (reply === null) return <p className="mt-2 rounded-xl border border-white/10 p-3 text-sm text-white/55">Resposta indisponível.</p>;
-  return <a href={href} className="mt-2 block rounded-xl border border-white/15 p-3 hover:border-pink-300/45">
+  return <a href={href} className="mt-2 block rounded-xl border border-white/15 p-3 hover:border-ui-accent/45">
     {reply?.author && <span className="mb-2 flex items-center gap-2 text-sm font-bold">
       {reply.author.avatar_animation
         ? <AnimatedProfileImage poster={reply.author.avatar_url} animation={reply.author.avatar_animation}
@@ -36,6 +36,6 @@ export default function QuotedReply({ postId, replyId }: { postId: string; reply
     </span>}
     {reply?.content && <span className="line-clamp-4 whitespace-pre-wrap break-words text-sm">{reply.content}</span>}
     {reply?.image_url && <img src={contentMediaUrl(reply.image_url, 'feed')} alt="Imagem da resposta nooklada" loading="lazy" className="mt-2 max-h-56 w-full rounded-xl object-contain" />}
-    <span className="mt-2 block text-xs text-pink-200">Ver resposta nooklada</span>
+    <span className="mt-2 block text-xs text-ui-accent">Ver resposta nooklada</span>
   </a>;
 }

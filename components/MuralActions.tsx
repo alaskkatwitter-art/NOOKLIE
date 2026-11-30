@@ -134,8 +134,8 @@ export default function MuralActions({ postId, visitor = false, initiallyOpen = 
         <div className="space-y-3 mt-3">
           {comments.map((c) => (
             <article key={c.id} className={c.parent_id && authors.has(c.parent_id)
-              ? 'ml-4 rounded-xl border-l border-pink-200/30 bg-white/5 px-3 py-2' : 'rounded-xl bg-white/5 px-3 py-2'}>
-              <p className="text-[11px] text-pink-200/70">
+              ? 'ml-4 rounded-xl border-l border-ui-accent/30 bg-white/5 px-3 py-2' : 'rounded-xl bg-white/5 px-3 py-2'}>
+              <p className="text-[11px] text-ui-accent/70">
                 @{c.author?.username || "leitor"}<AccountBadge account={c.author} />
                 {c.parent_id && authors.get(c.parent_id) && <span className="ml-2 text-white/60">em resposta a @{authors.get(c.parent_id)}</span>}
               </p>
@@ -143,13 +143,13 @@ export default function MuralActions({ postId, visitor = false, initiallyOpen = 
                 <PostMentions text={c.content} />
               </p>
               {c.image_url && <img src={contentMediaUrl(c.image_url, 'feed')} loading="lazy" alt="Imagem do comentário" className="mt-2 max-h-48 rounded-lg object-contain" />}
-              <button type="button" className="min-h-9 text-xs font-semibold text-pink-200 hover:underline"
+              <button type="button" className="min-h-9 text-xs font-semibold text-ui-accent hover:underline"
                 onClick={() => { setParent(c); input.current?.focus(); }}>Responder</button>
             </article>
           ))}
           {parent && <div className="flex flex-wrap items-center gap-2 text-xs text-white/70">
             <span role="status">Respondendo a @{parent.author?.username || 'leitor'}</span>
-            <button type="button" className="min-h-8 text-pink-200 underline"
+            <button type="button" className="min-h-8 text-ui-accent underline"
               onClick={() => { setParent(null); input.current?.focus(); }}>Cancelar resposta</button>
           </div>}
           <form

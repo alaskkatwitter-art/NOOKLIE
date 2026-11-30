@@ -7,11 +7,11 @@ export default function LinkedNewsCard({ slug }: { slug?: string | null }) {
   return (
     <Link prefetch={false}
       href={'/noticias/' + slug}
-      className="my-4 flex gap-4 rounded-2xl border border-pink-300/20 bg-gradient-to-br from-pink-400/10 to-transparent p-4 hover:border-pink-300/50"
+      className="my-4 flex gap-4 rounded-2xl border border-ui-accent/20 bg-gradient-to-br from-ui-accent/10 to-transparent p-4 hover:border-ui-accent/50"
     >
-      <Newspaper className="mt-1 shrink-0 text-pink-300" size={28} />
+      <Newspaper className="mt-1 shrink-0 text-ui-accent" size={28} />
       <span>
-        <span className="text-xs font-bold uppercase tracking-wider text-pink-300">
+        <span className="text-xs font-bold uppercase tracking-wider text-ui-accent">
           Jornal Nooklie
         </span>
         <strong className="mt-1 block text-base text-white">

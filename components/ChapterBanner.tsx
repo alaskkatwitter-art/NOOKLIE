@@ -18,7 +18,7 @@ export default function ChapterBanner({ value, className }: { value: string; cla
     /> : <button
       type="button"
       onClick={() => setPlayingVideo(youtube)}
-      className="flex aspect-video max-h-[inherit] w-full items-center justify-center gap-2 rounded-[inherit] bg-gradient-to-br from-[#372135] to-[#191019] px-3 text-sm font-semibold text-pink-100 hover:bg-pink-950"
+      className="flex aspect-video max-h-[inherit] w-full items-center justify-center gap-2 rounded-[inherit] bg-gradient-to-br from-[#372135] to-[#191019] px-3 text-sm font-semibold text-ui-accent hover:brightness-110"
     ><Play size={18} aria-hidden="true" /> Carregar vídeo do YouTube</button>}
   </div>;
   if (isUploadedBannerVideo(value)) return <video

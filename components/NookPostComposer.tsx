@@ -359,10 +359,10 @@ export default function NookPostComposer({
               className="nook-composer-text"
             />
 
-            {suggestions.length > 0 && <ul aria-label="Sugestões de menções" className="mt-2 rounded-xl border border-pink-200/20 bg-[#211520] p-1">
+            {suggestions.length > 0 && <ul aria-label="Sugestões de menções" className="mt-2 rounded-xl border border-ui-accent/20 bg-[#211520] p-1">
               {suggestions.map(person => <li key={person.id}>
                 <button type="button" onClick={() => selectMention(person.username)} disabled={publishing}
-                  className="block min-h-11 w-full rounded-lg px-3 text-left text-sm text-pink-200 hover:bg-white/10">
+                  className="block min-h-11 w-full rounded-lg px-3 text-left text-sm text-ui-accent hover:bg-white/10">
                   @{person.username}{person.display_name && <span className="ml-2 text-white/70">{person.display_name}</span>}
                 </button>
               </li>)}
@@ -389,7 +389,7 @@ export default function NookPostComposer({
                       type="button"
                       onClick={() => removeMedia(index)}
                       disabled={publishing}
-                      className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/70 text-white transition hover:bg-[#ff78b9] hover:text-[#190d16] disabled:opacity-30"
+                      className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/70 text-white transition hover:bg-ui-action hover:text-ui-on-action disabled:opacity-30"
                       aria-label="Remover arquivo"
                     >
                       ×

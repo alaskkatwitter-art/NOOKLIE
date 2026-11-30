@@ -103,9 +103,9 @@ export default function EventList() {
       <div className="mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-12">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <CalendarDays size={30} className="text-[#ffc4df]" aria-hidden="true" />
+            <CalendarDays size={30} className="text-ui-accent" aria-hidden="true" />
             <h1 className="mt-3 text-3xl font-bold">Eventos literários</h1>
-            {sharedEvent && <Link href="/eventos" className="mt-2 inline-block text-sm text-[#ffc4df] hover:underline">Ver todos os eventos</Link>}
+            {sharedEvent && <Link href="/eventos" className="mt-2 inline-block text-sm text-ui-accent hover:underline">Ver todos os eventos</Link>}
           </div>
           {admin && !editor && !sharedEvent && (
             <button type="button" disabled={busy} onClick={() => setEditor('create')} className="discovery-secondary">
@@ -114,7 +114,7 @@ export default function EventList() {
           )}
         </div>
         {error && <p role="alert" className="my-5 text-rose-200">{error}</p>}
-        {message && <p role="status" className="my-5 text-[#ffc4df]">{message}</p>}
+        {message && <p role="status" className="my-5 text-ui-accent">{message}</p>}
         {sharedUrl && <label className="my-4 block text-sm">Link do evento
           <input readOnly value={sharedUrl} onFocus={event => event.currentTarget.select()}
             className="mt-1 block w-full rounded-lg border border-white/20 bg-transparent p-2" />
@@ -146,11 +146,11 @@ export default function EventList() {
               ...content.topics,
             ];
             return (
-              <article key={event.id} className="overflow-hidden rounded-2xl border border-[#ffc4df]/20 bg-[#241520]">
+              <article key={event.id} className="overflow-hidden rounded-2xl border border-ui-accent/20 bg-[#241520]">
                 {cover && <EventPicture eventId={event.id} image={cover} className="max-h-96 w-full bg-[#100b12] object-contain" />}
                 <div className="space-y-5 p-4 sm:p-7">
                   <header>
-                    <p className="text-sm text-[#ffc4df]">{status}</p>
+                    <p className="text-sm text-ui-accent">{status}</p>
                     <h2 className="mt-2 break-words text-2xl font-bold">{event.title}</h2>
                     <p className="mt-2 text-sm text-white/65">
                       Até {new Date(event.ends_at).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}
@@ -199,7 +199,7 @@ export default function EventList() {
                       <button disabled={busy} className="discovery-secondary self-end disabled:opacity-40">Inscrever história</button>
                     </form>
                   ) : (
-                    <p className="text-sm text-white/70"><Link href="/escrever" className="text-[#ffc4df] underline">Crie e publique uma história</Link> para participar.</p>
+                    <p className="text-sm text-white/70"><Link href="/escrever" className="text-ui-accent underline">Crie e publique uma história</Link> para participar.</p>
                   ))}
                   {admin && (
                     <div className="flex flex-wrap gap-2 border-t border-white/10 pt-4">

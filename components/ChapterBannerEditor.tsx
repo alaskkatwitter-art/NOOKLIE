@@ -48,7 +48,7 @@ export default function ChapterBannerEditor({
   return (
     <section className="rounded-2xl border border-white/10 bg-white/[.025] p-4">
       <h2 className="flex items-center gap-2 text-sm font-bold">
-        <ImagePlus size={17} className="text-[#ff9bca]" />
+        <ImagePlus size={17} className="text-ui-accent" />
         Banner do capítulo
       </h2>
       <p className="mt-2 text-xs leading-6 text-white/65">

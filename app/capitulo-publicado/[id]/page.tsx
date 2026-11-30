@@ -272,7 +272,7 @@ export default function CapituloPublicadoPage() {
       <div className="mx-auto flex min-h-screen w-full max-w-2xl items-center justify-center px-5 py-12">
         <section className="w-full text-center">
           <div className="mx-auto max-w-lg">
-            <p className="text-xs font-medium uppercase tracking-[0.25em] text-pink-300/70">
+            <p className="text-xs font-medium uppercase tracking-[0.25em] text-ui-accent/70">
               {story?.publication === 'published' ? 'Publicação concluída' : 'Capítulo salvo'}
             </p>
 
@@ -285,7 +285,7 @@ export default function CapituloPublicadoPage() {
             </p>
           </div>
 
-          {story?.publication !== 'published' && <p className="mt-4 text-sm text-pink-200">
+          {story?.publication !== 'published' && <p className="mt-4 text-sm text-ui-accent">
             {story?.publication === 'scheduled'
               ? 'A história está agendada. O capítulo ficará visível quando ela entrar no ar.'
               : 'O capítulo está pronto. Publique a história para disponibilizá-lo aos leitores.'}
@@ -310,13 +310,13 @@ export default function CapituloPublicadoPage() {
           <div className="mx-auto mt-9 flex w-full max-w-md flex-col gap-3">
             {canPublishStory && (
               <button type="button" onClick={() => void publishStory()} disabled={publishing}
-                className="w-full rounded-xl bg-pink-500 px-5 py-3.5 text-sm font-medium text-white hover:bg-pink-400 disabled:opacity-50">
+                className="w-full rounded-xl bg-ui-action px-5 py-3.5 text-sm font-medium text-ui-on-action hover:bg-ui-action-end disabled:opacity-50">
                 {publishing ? 'Publicando história…' : 'Publicar história agora'}
               </button>
             )}
             {publicationError && <p role="alert" className="text-sm text-rose-200">{publicationError}</p>}
             {story?.publication === 'scheduled' && (
-              <Link href={`/editar-historia/${chapter.story_id}`} className="text-sm text-pink-200 underline">
+              <Link href={`/editar-historia/${chapter.story_id}`} className="text-sm text-ui-accent underline">
                 Gerenciar publicação agendada
               </Link>
             )}
@@ -325,7 +325,7 @@ export default function CapituloPublicadoPage() {
               onClick={
                 () => setShareOpen(true)
               }
-              className="w-full rounded-xl bg-pink-500 px-5 py-3.5 text-sm font-medium text-white hover:bg-pink-400 transition"
+              className="w-full rounded-xl bg-ui-action px-5 py-3.5 text-sm font-medium text-ui-on-action hover:bg-ui-action-end transition"
               disabled={story?.publication !== 'published'}
             >
               Compartilhar no feed
@@ -356,7 +356,7 @@ export default function CapituloPublicadoPage() {
           </button>
         </section>
       </div>
-      {shared && <p role="status" className="mx-auto my-4 max-w-md text-center text-pink-200">Capítulo compartilhado no feed.</p>}
+      {shared && <p role="status" className="mx-auto my-4 max-w-md text-center text-ui-accent">Capítulo compartilhado no feed.</p>}
       {shareOpen && <NookPostComposer open initialStoryId={chapter.story_id}
         initialBody={`Acabei de publicar o capítulo ${chapter.chapter_number} de “${story?.title || 'minha história'}”.
 ${window.location.origin}/capitulo/${chapter.id}`}

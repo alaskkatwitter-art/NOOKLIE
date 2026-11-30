@@ -16,7 +16,7 @@ export default function ShareNews({ slug }: { slug: string }) {
         Compartilhar no feed
       </button>
       {done && (
-        <p role="status" className="mt-3 text-sm text-pink-200">
+        <p role="status" className="mt-3 text-sm text-ui-accent">
           Matéria compartilhada no seu feed.
         </p>
       )}

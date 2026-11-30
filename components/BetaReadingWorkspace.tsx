@@ -70,8 +70,8 @@ export default function BetaReadingWorkspace() {
   return (
     <section className="py-4">
       <div className="mx-auto max-w-4xl space-y-6">
-        <header className="rounded-sm border border-pink-300/20 bg-gradient-to-br from-[#35192b] to-[#171018] p-6 sm:p-10">
-          <Link href="/minhas-historias" className="text-sm font-semibold text-pink-200 hover:underline">Minhas histórias</Link>
+        <header className="rounded-sm border border-ui-accent/20 bg-gradient-to-br from-[#35192b] to-[#171018] p-6 sm:p-10">
+          <Link href="/minhas-historias" className="text-sm font-semibold text-ui-accent hover:underline">Minhas histórias</Link>
           <h1 className="mt-3 text-3xl font-black">Leitura beta</h1>
           <p className="mt-3 text-white/70">Aceite convites, leia rascunhos e compartilhe comentários privados com a pessoa autora.</p>
         </header>
@@ -91,7 +91,7 @@ export default function BetaReadingWorkspace() {
           </section>
         ))}
         {draft && (
-          <section className="space-y-5 rounded-sm border border-pink-300/20 bg-[#191219] p-5 sm:p-8">
+          <section className="space-y-5 rounded-sm border border-ui-accent/20 bg-[#191219] p-5 sm:p-8">
             <h2 className="text-2xl font-bold">{draft.title}</h2>
             <div className="select-none space-y-3 rounded-sm bg-[#100b12] p-5 leading-8" dangerouslySetInnerHTML={{ __html: draft.body }} />
             {!draft.owner && draft.accepted && (
@@ -104,7 +104,7 @@ export default function BetaReadingWorkspace() {
             <h3 className="font-bold">Comentários privados</h3>
             {draft.notes.length === 0 && <p className="text-sm text-white/65">Ainda não há comentários.</p>}
             {draft.notes.map(note => <article key={note.id} className="rounded-xl border border-white/10 p-4">
-              {note.excerpt && <blockquote className="mb-2 border-l-2 border-pink-300 pl-3 text-sm text-pink-200">{note.excerpt}</blockquote>}
+              {note.excerpt && <blockquote className="mb-2 border-l-2 border-ui-accent pl-3 text-sm text-ui-accent">{note.excerpt}</blockquote>}
               <p className="whitespace-pre-wrap break-words text-sm leading-6">{note.body}</p>
             </article>)}
           </section>

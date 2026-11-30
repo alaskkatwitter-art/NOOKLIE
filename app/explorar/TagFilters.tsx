@@ -29,7 +29,7 @@ const ratings = [
 ];
 
 function filterClass() {
-  return 'rounded-xl border border-white/10 bg-[#100b12] px-3 py-2.5 text-sm text-white outline-none transition focus:border-[#ff78b9]/50';
+  return 'rounded-xl border border-white/10 bg-[#100b12] px-3 py-2.5 text-sm text-white outline-none transition focus:border-ui-accent/50';
 }
 
 export default function TagFilters({ currentUser }: Props) {
@@ -203,20 +203,20 @@ export default function TagFilters({ currentUser }: Props) {
     <section className="relative mb-10 rounded-3xl border border-white/10 bg-[#191219]/90 p-5 shadow-xl md:p-7">
       <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#ff78b9]">Busca avançada</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ui-accent">Busca avançada</p>
           <h2 className="mt-2 text-2xl font-black">Encontre do seu jeito</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-white/45">
             Todas as tags incluídas precisam combinar. Histórias com qualquer tag excluída ficam de fora.
           </p>
         </div>
-        <button type="button" onClick={() => navigate(new URLSearchParams(params.get('q') ? `q=${encodeURIComponent(params.get('q') || '')}` : ''))} className="self-start rounded-full border border-white/10 px-4 py-2 text-xs font-semibold text-white/55 transition hover:border-[#ff78b9]/40 hover:text-white md:self-auto">
+        <button type="button" onClick={() => navigate(new URLSearchParams(params.get('q') ? `q=${encodeURIComponent(params.get('q') || '')}` : ''))} className="self-start rounded-full border border-white/10 px-4 py-2 text-xs font-semibold text-white/55 transition hover:border-ui-accent/40 hover:text-white md:self-auto">
           Limpar filtros
         </button>
       </div>
 
       <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Tipo de obra">
         {([['', 'Todas'], ['original', 'Originais'], ['fanfic', 'Fanfics']] as const).map(([value, label]) => (
-          <button key={value} type="button" aria-pressed={(params.get('kind') || '') === value} onClick={() => setSingleFilter('kind', value)} className="min-h-11 rounded-full border border-pink-300/20 px-4 text-sm font-semibold text-pink-100 aria-pressed:bg-pink-300 aria-pressed:text-[#200f1b]">
+          <button key={value} type="button" aria-pressed={(params.get('kind') || '') === value} onClick={() => setSingleFilter('kind', value)} className="min-h-11 rounded-full border border-ui-accent/20 px-4 text-sm font-semibold text-ui-accent aria-pressed:bg-ui-action aria-pressed:text-ui-on-action">
             {label}
           </button>
         ))}
@@ -282,7 +282,7 @@ export default function TagFilters({ currentUser }: Props) {
                   <p className="truncate text-sm font-semibold text-white/85">{tag.name}</p>
                   <p className="text-[11px] text-white/35">{tag.category?.name || 'Sem categoria'}</p>
                 </div>
-                <button type="button" onClick={() => setTagFilter(tag.slug, 'includeTag')} aria-pressed={included.includes(tag.slug)} className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${included.includes(tag.slug) ? 'bg-[#ff78b9] text-[#180d15]' : 'border border-white/10 text-white/55 hover:border-[#ff78b9]/50'}`}>
+                <button type="button" onClick={() => setTagFilter(tag.slug, 'includeTag')} aria-pressed={included.includes(tag.slug)} className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${included.includes(tag.slug) ? 'bg-ui-action text-ui-on-action' : 'border border-white/10 text-white/55 hover:border-ui-accent/50'}`}>
                   {included.includes(tag.slug) ? 'Incluída' : 'Incluir'}
                 </button>
                 <button type="button" onClick={() => setTagFilter(tag.slug, 'excludeTag')} aria-pressed={excluded.includes(tag.slug)} className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${excluded.includes(tag.slug) ? 'bg-red-400/20 text-red-200' : 'border border-white/10 text-white/45 hover:border-red-300/40'}`}>
@@ -305,13 +305,13 @@ export default function TagFilters({ currentUser }: Props) {
                 {categories.map((category) => <option key={category.id} value={category.slug}>{category.name}</option>)}
               </select>
             </label>
-            <button type="submit" disabled={creatingTag || categories.length === 0} className="w-full rounded-xl bg-gradient-to-r from-[#ff68ae] to-[#ff91c4] px-4 py-2.5 text-sm font-bold text-[#180d15] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="submit" disabled={creatingTag || categories.length === 0} className="w-full rounded-xl bg-gradient-to-r from-ui-action to-ui-action-end px-4 py-2.5 text-sm font-bold text-ui-on-action transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
               {creatingTag ? 'Publicando...' : currentUser ? 'Publicar tag' : 'Entre para publicar uma tag'}
             </button>
           </form>
           {message && <p role="status" className="mt-3 text-xs text-emerald-300">{message}</p>}
           {error && <p role="alert" className="mt-3 text-xs text-red-300">{error}</p>}
-          {!currentUser && <Link href="/login" className="mt-2 inline-block text-xs text-[#ff9bca] underline">Entrar ou criar conta</Link>}
+          {!currentUser && <Link href="/login" className="mt-2 inline-block text-xs text-ui-accent underline">Entrar ou criar conta</Link>}
         </div>
       </div>
 
@@ -320,7 +320,7 @@ export default function TagFilters({ currentUser }: Props) {
           <p className="mb-2 text-xs font-semibold text-white/45">Filtros ativos</p>
           <div className="flex flex-wrap gap-2">
             {activeTags.map(({ slug, mode }) => (
-              <button key={`${mode}:${slug}`} type="button" onClick={() => setTagFilter(slug, mode)} className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${mode === 'includeTag' ? 'border-[#ff78b9]/25 bg-[#ff78b9]/10 text-[#ff9bca]' : 'border-red-300/20 bg-red-300/5 text-red-200'}`}>
+              <button key={`${mode}:${slug}`} type="button" onClick={() => setTagFilter(slug, mode)} className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${mode === 'includeTag' ? 'border-ui-accent/25 bg-ui-accent/10 text-ui-accent' : 'border-red-300/20 bg-red-300/5 text-red-200'}`}>
                 {mode === 'includeTag' ? 'Incluir' : 'Excluir'}: {tagsBySlug.get(slug)?.name || slug} ×
               </button>
             ))}

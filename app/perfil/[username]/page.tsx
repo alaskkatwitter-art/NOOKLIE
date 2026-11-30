@@ -7,7 +7,6 @@ import type { SpotifyLink } from '@/lib/spotify/link';
 import { PostMentions } from '@/components/PostMention';
 import { wallMessageLimit, type WallMessage } from '@/lib/social/wall-messages';
 import FeedVideo from '@/components/FeedVideo';
-import AccountBadge from '@/components/AccountBadge';
 import ProfileStats from '@/components/ProfileStats';
 import AnimatedProfileImage from '@/components/AnimatedProfileImage';
 import type { ProfileAnimation } from '@/lib/profile/animation';
@@ -37,7 +36,7 @@ import {
   useParams,
   useRouter,
 } from 'next/navigation';
-import OfficialBadge from '../../components/OfficialBadge';
+import AccountBadge from '@/components/AccountBadge';
 import ProfileActions from '@/components/ProfileActions';
 
 type User = {
@@ -221,28 +220,6 @@ function isOngoing(
   );
 }
 
-function VerifiedBadge() {
-  return (
-    <span
-      title="Perfil verificado"
-      aria-label="Perfil verificado"
-      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#ff78b9] text-[#190d16]"
-    >
-      <svg
-        viewBox="0 0 24 24"
-        className="h-3.5 w-3.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M5 12.5 9.2 17 19 7" />
-      </svg>
-    </span>
-  );
-}
-
 function StoryCard({
   story,
   onOpen,
@@ -262,7 +239,7 @@ function StoryCard({
     <button
       type="button"
       onClick={onOpen}
-      className="profile-story-card profile-themed-surface group w-full overflow-hidden rounded-lg border border-white/10 bg-[#151015] text-left transition hover:border-[#ff78b9]/30 hover:bg-[#181218]"
+      className="profile-story-card profile-themed-surface group w-full overflow-hidden rounded-lg border border-white/10 bg-[#151015] text-left transition hover:border-ui-accent/30 hover:bg-[#181218]"
     >
       <div className="flex gap-4 p-4 sm:p-5">
         <div className="profile-story-cover relative h-28 w-20 shrink-0 overflow-hidden rounded bg-[#211a21] sm:h-32 sm:w-24">
@@ -328,7 +305,7 @@ function StoryCard({
           {story.status && (
             <div className="mt-4">
               {ongoing ? (
-                <span className="inline-flex rounded-full bg-gradient-to-r from-[#ff78b9] via-[#ff9aca] to-[#b77cff] px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.12em] text-[#180d15] shadow-[0_0_20px_rgba(255,120,185,0.35)]">
+                <span className="inline-flex rounded-full bg-gradient-to-r from-ui-action via-ui-action to-[#b77cff] px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.12em] text-ui-on-action shadow-[0_0_20px_rgba(255,120,185,0.35)]">
                   {story.status}
                 </span>
               ) : (
@@ -1015,16 +992,12 @@ export default function PublicProfilePage() {
                   )}
                 </h1>
 
-                {user.is_official ? (
-                  <OfficialBadge />
-                ) : user.verified ? (
-                  <VerifiedBadge />
-                ) : null}
-                {user.donation_supporter && <span className="inline-flex items-center gap-1 rounded-full border border-current px-2 py-1 text-xs font-semibold text-pink-200">
+                <AccountBadge account={user} size="normal" />
+                {user.donation_supporter && <span className="inline-flex items-center gap-1 rounded-full border border-current px-2 py-1 text-xs font-semibold text-ui-accent">
                   <HeartHandshake size={14} aria-hidden="true" /> Apoio ao Nooklie
                 </span>}
                 {!!user.staff_badges?.length && (
-                  <span title="Integrante oficial da equipe" aria-label="Integrante oficial da equipe" className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#ff78b9] text-xs font-black text-[#190d16]">✦</span>
+                  <span title="Integrante oficial da equipe" aria-label="Integrante oficial da equipe" className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-ui-action text-xs font-black text-ui-on-action">✦</span>
                 )}
               </div>
 
@@ -1035,7 +1008,7 @@ export default function PublicProfilePage() {
               {!restricted && user.bio && <p className="profile-themed-text mt-2 whitespace-pre-wrap break-words text-sm leading-6">{user.bio}</p>}
               {followError && <p role="alert" className="profile-themed-text mt-2 text-sm">{followError}</p>}
               {user.staff_badges?.map((badge, index) => (
-                <p key={`${badge.title}-${index}`} className="mt-1 text-xs font-medium text-[#ff9aca]">
+                <p key={`${badge.title}-${index}`} className="mt-1 text-xs font-medium text-ui-accent">
                   <span className="font-bold">{badge.title}</span>
                   <span className="text-white/45"> · {badge.description}</span>
                 </p>
@@ -1049,7 +1022,7 @@ export default function PublicProfilePage() {
             {!isSelf&&<div className="mt-4 flex items-center justify-end gap-2"><ProfileActions profileId={user.id} username={user.username}/></div>}
           </div>
         </section>
-        {restricted && <p role="status" className="mt-6 rounded-3xl border border-pink-300/20 bg-pink-300/5 p-8 text-sm text-white/60">O conteúdo deste perfil está restrito. Em contas privadas, apenas seguidores aprovados têm acesso. Se você bloqueou esta pessoa, use o menu de três pontos para gerenciar o bloqueio.</p>}
+        {restricted && <p role="status" className="mt-6 rounded-3xl border border-ui-accent/20 bg-ui-accent/5 p-8 text-sm text-white/60">O conteúdo deste perfil está restrito. Em contas privadas, apenas seguidores aprovados têm acesso. Se você bloqueou esta pessoa, use o menu de três pontos para gerenciar o bloqueio.</p>}
         {!restricted && <>
         {/* ABAS */}
 
@@ -1119,7 +1092,7 @@ export default function PublicProfilePage() {
             {activeTab === 'stories' && (<section className="profile-tab-panel w-full shrink-0 px-0.5">
               <div className="mx-auto mb-5 flex w-full max-w-2xl flex-wrap gap-2" role="group" aria-label="Filtrar obras no perfil">
                 {([['', 'Todas'], ['original', 'Originais'], ['fanfic', 'Fanfics']] as const).map(([kind, label]) => (
-                  <button type="button" key={kind} aria-pressed={storyFilter === kind} onClick={() => setStoryFilter(kind)} className="min-h-11 rounded-full border border-pink-300/20 px-4 text-sm font-semibold text-pink-100 aria-pressed:bg-pink-300 aria-pressed:text-[#200f1b]">{label}</button>
+                  <button type="button" key={kind} aria-pressed={storyFilter === kind} onClick={() => setStoryFilter(kind)} className="min-h-11 rounded-full border border-ui-accent/20 px-4 text-sm font-semibold text-ui-accent aria-pressed:bg-ui-action aria-pressed:text-ui-on-action">{label}</button>
                 ))}
               </div>
               {pinError && <p role="alert" className="mx-auto mb-4 max-w-2xl text-sm text-rose-200">{pinError}</p>}
@@ -1135,7 +1108,7 @@ export default function PublicProfilePage() {
                     (a, b) => Number(b.id === user.pinned_story_id) - Number(a.id === user.pinned_story_id)
                   ).map(story => (
                     <div key={story.id}>
-                      {story.id === user.pinned_story_id && <p className="mb-2 text-sm font-semibold text-pink-200">Obra em destaque</p>}
+                      {story.id === user.pinned_story_id && <p className="mb-2 text-sm font-semibold text-ui-accent">Obra em destaque</p>}
                       <StoryCard
                         key={
                           story.id
@@ -1149,7 +1122,7 @@ export default function PublicProfilePage() {
                           )
                         }
                       />
-                      {isSelf && <button type="button" disabled={pinBusy} className="mt-2 min-h-11 rounded-full border border-pink-300/25 px-4 text-sm font-semibold text-pink-200 disabled:opacity-50" onClick={() => void pinStory(story.id === user.pinned_story_id ? null : story.id)}>{story.id === user.pinned_story_id ? 'Remover destaque' : 'Destacar no perfil'}</button>}
+                      {isSelf && <button type="button" disabled={pinBusy} className="mt-2 min-h-11 rounded-full border border-ui-accent/25 px-4 text-sm font-semibold text-ui-accent disabled:opacity-50" onClick={() => void pinStory(story.id === user.pinned_story_id ? null : story.id)}>{story.id === user.pinned_story_id ? 'Remover destaque' : 'Destacar no perfil'}</button>}
                     </div>
                   ))}
                 </div>
@@ -1182,7 +1155,7 @@ export default function PublicProfilePage() {
                   Publicar mensagem
                 </button>
               </form>}
-              {wallError && <p role="alert" className="mx-auto mb-4 max-w-2xl text-sm text-pink-200">{wallError}</p>}
+              {wallError && <p role="alert" className="mx-auto mb-4 max-w-2xl text-sm text-ui-accent">{wallError}</p>}
               {wallEntries.length === 0 ? (
                 <EmptyState
                   icon={<BookOpen size={28}/>}
@@ -1241,7 +1214,7 @@ export default function PublicProfilePage() {
                               </p>
                             </div>
 
-                            {post.pinned && <span title="Publicação fixada" className="text-pink-200">
+                            {post.pinned && <span title="Publicação fixada" className="text-ui-accent">
                               <Pin size={15} aria-label="Publicação fixada" />
                             </span>}
                           </div>
@@ -1305,7 +1278,7 @@ export default function PublicProfilePage() {
                             )}
                           {isSelf && <div className="mt-4 flex flex-wrap items-center gap-2">
                             <button type="button" disabled={wallBusy}
-                              className="min-h-11 rounded-full border border-pink-300/25 px-3 text-xs font-semibold text-pink-200 disabled:opacity-50"
+                              className="min-h-11 rounded-full border border-ui-accent/25 px-3 text-xs font-semibold text-ui-accent disabled:opacity-50"
                               onClick={() => void updateWall({ type: 'pin', id: post.id, pinned: !post.pinned, visitor: post.visitor })}>
                               {post.pinned ? 'Desafixar do mural' : 'Fixar no mural'}
                             </button>
@@ -1327,7 +1300,7 @@ export default function PublicProfilePage() {
             {/* LISTAS */}
 
             {activeTab === 'lists' && (<section className="profile-tab-panel w-full shrink-0 px-0.5">
-              {isSelf && <Link href="/listas-de-leitura" className="mb-4 inline-flex min-h-11 items-center gap-2 px-2 text-sm font-semibold text-pink-200">Organizar minhas listas</Link>}
+              {isSelf && <Link href="/listas-de-leitura" className="mb-4 inline-flex min-h-11 items-center gap-2 px-2 text-sm font-semibold text-ui-accent">Organizar minhas listas</Link>}
               {readingLists.length ===
               0 ? (
                 <EmptyState
@@ -1341,11 +1314,11 @@ export default function PublicProfilePage() {
                     <summary className="cursor-pointer list-none p-3 [&::-webkit-details-marker]:hidden">
                       <ReadingListImage src={list.image_url} className="mb-3 w-full !rounded-none" />
                       <h2 className="break-words font-bold">{list.name}</h2>
-                      <p className="mt-1 text-sm text-pink-200">{list.items.filter(item => item.story).length} obras · <span className="group-open:hidden">Abrir lista</span><span className="hidden group-open:inline">Fechar lista</span></p>
+                      <p className="mt-1 text-sm text-ui-accent">{list.items.filter(item => item.story).length} obras · <span className="group-open:hidden">Abrir lista</span><span className="hidden group-open:inline">Fechar lista</span></p>
                     </summary>
                     <div className="border-t border-white/10 p-3">
                       {list.description && <p className="mb-3 text-sm text-white/65">{list.description}</p>}
-                      {isSelf && <Link href={'/listas-de-leitura/' + list.id} className="mb-3 inline-flex min-h-11 items-center text-sm text-pink-200">Editar lista</Link>}
+                      {isSelf && <Link href={'/listas-de-leitura/' + list.id} className="mb-3 inline-flex min-h-11 items-center text-sm text-ui-accent">Editar lista</Link>}
                       {!list.items.some(item => item.story) && <p className="text-sm text-white/60">Esta lista ainda está vazia.</p>}
                       {list.items.map(item => item.story && <Link key={item.id} href={'/historia/' + item.story.id} className="flex min-w-0 gap-2 border-t border-white/10 py-3">
                         {item.story.cover_url && <div className="relative h-16 w-11 shrink-0">

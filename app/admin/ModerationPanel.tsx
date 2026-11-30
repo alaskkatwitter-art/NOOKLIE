@@ -176,7 +176,7 @@ export default function ModerationPanel({ canManage }: { canManage: boolean }) {
               {reasons[report.reason] || report.reason} ·{" "}
               {new Date(report.created_at).toLocaleDateString("pt-BR")}
             </span>
-            <span className="inline-block mt-3 rounded-full border border-white/10 px-3 py-1 text-[11px] text-pink-200/70">
+            <span className="inline-block mt-3 rounded-full border border-white/10 px-3 py-1 text-[11px] text-ui-accent/70">
               {labels[report.status]}
             </span>
           </summary>
@@ -191,7 +191,7 @@ export default function ModerationPanel({ canManage }: { canManage: boolean }) {
               </p>
             )}
             {report.content?.body && (
-              <blockquote className="mt-3 border-l-2 border-pink-200/20 pl-3 text-sm text-white/70 whitespace-pre-wrap break-words">
+              <blockquote className="mt-3 border-l-2 border-ui-accent/20 pl-3 text-sm text-white/70 whitespace-pre-wrap break-words">
                 {report.content.body}
               </blockquote>
             )}

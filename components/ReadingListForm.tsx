@@ -38,8 +38,8 @@ export default function ReadingListForm({ storyId, onCreated }: {
     <label className="block text-sm">Descrição opcional
       <textarea name="description" maxLength={240} rows={2} className="mt-1 block w-full rounded-xl border border-white/20 bg-black/25 p-3" />
     </label>
-    {error && <p role="alert" className="text-pink-200">{error}</p>}
-    <button disabled={saving} className="rounded-full bg-pink-300 px-4 py-2 font-bold text-[#190d16] disabled:opacity-50">
+    {error && <p role="alert" className="text-ui-accent">{error}</p>}
+    <button disabled={saving} className="rounded-full bg-ui-action px-4 py-2 font-bold text-ui-on-action disabled:opacity-50">
       {saving ? 'Salvando…' : storyId ? 'Criar lista e adicionar história' : 'Criar lista'}
     </button>
   </form>;

@@ -83,7 +83,7 @@ export default function UpcomingUpdatesCalendar({ updates, status, onRetry, onCl
     <section className="feed-calendar">
       <header className="flex items-start justify-between gap-2 border-b border-white/10 px-4 py-4">
         <div>
-          <h2 className="flex items-center gap-2 text-sm font-bold text-pink-100">
+          <h2 className="flex items-center gap-2 text-sm font-bold text-ui-accent">
             <CalendarDays size={17} aria-hidden="true" /> Calendário de atualizações
           </h2>
           <p className="mt-1 text-xs leading-5 text-white/70">Capítulos programados dos autores que você segue.</p>
@@ -131,11 +131,11 @@ export default function UpcomingUpdatesCalendar({ updates, status, onRetry, onCl
           <h3 className="text-sm font-bold text-white" aria-live="polite">
             {selectedDay === null ? 'Programação do mês' : fullDate.format(new Date(year, monthIndex, selectedDay))}
           </h3>
-          {selectedDay !== null && <button type="button" className="min-h-11 rounded-lg px-2 text-xs font-semibold text-pink-200 hover:bg-white/10" onClick={() => setSelectedDay(null)}>Ver o mês</button>}
+          {selectedDay !== null && <button type="button" className="min-h-11 rounded-lg px-2 text-xs font-semibold text-ui-accent hover:bg-white/10" onClick={() => setSelectedDay(null)}>Ver o mês</button>}
         </div>
         {status === 'loading' && <p role="status" className="text-xs text-white/70">Carregando a programação…</p>}
-        {status === 'signed-out' && <p className="text-xs leading-5 text-white/75"><Link href="/login" className="font-semibold text-pink-200 underline" onClick={onClose}>Entre na sua conta</Link> para ver a programação de quem você segue.</p>}
-        {status === 'error' && <div role="status" className="text-xs text-white/75">A programação está indisponível. <button type="button" onClick={onRetry} className="min-h-11 rounded-lg px-2 font-semibold text-pink-200 underline">Tentar novamente</button></div>}
+        {status === 'signed-out' && <p className="text-xs leading-5 text-white/75"><Link href="/login" className="font-semibold text-ui-accent underline" onClick={onClose}>Entre na sua conta</Link> para ver a programação de quem você segue.</p>}
+        {status === 'error' && <div role="status" className="text-xs text-white/75">A programação está indisponível. <button type="button" onClick={onRetry} className="min-h-11 rounded-lg px-2 font-semibold text-ui-accent underline">Tentar novamente</button></div>}
         {status === 'ready' && visible.length === 0 && (
           <p role="status" className="text-xs leading-5 text-white/70">
             {selectedDay === null ? 'Nenhum capítulo programado para este mês.' : 'Nenhum capítulo programado para este dia.'}
@@ -151,11 +151,11 @@ export default function UpcomingUpdatesCalendar({ updates, status, onRetry, onCl
                     <ChristmasStoryBadge storyId={update.story_id} />
                   </div>}
                   <div className="min-w-0 flex-1">
-                    <p className="mb-1 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-pink-200">
+                    <p className="mb-1 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-ui-accent">
                       <Clock3 size={12} aria-hidden="true" /> Programado
                       <time dateTime={update.scheduled_for}>{selectedDay === null && `${shortDate.format(date)} · `}{time.format(date)}</time>
                     </p>
-                    <p className="break-words text-sm font-bold text-white group-hover:text-pink-100">{update.story_title}</p>
+                    <p className="break-words text-sm font-bold text-white group-hover:text-ui-accent">{update.story_title}</p>
                     <p className="break-words text-xs leading-5 text-white/75">Cap. {update.chapter_number}{update.chapter_title && ` · ${update.chapter_title}`}</p>
                     <p className="break-words text-xs leading-5 text-white/70">@{update.author.username}<AccountBadge account={update.author} /></p>
                   </div>
