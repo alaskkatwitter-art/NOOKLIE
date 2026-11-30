@@ -1,3 +1,4 @@
+import { quotedPostExcerpt } from '../social/feed-links';
 import type { NooklieD1 } from './d1';
 
 function authorJson(alias: 'a' | 'reposter' | 'quoted_author') {
@@ -81,11 +82,11 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
         'comment', r.comment, 'created_at', r.created_at, 'author', ${authorJson('reposter')})
       END AS repost_json,
       CASE WHEN quoted_author.id IS NOT NULL THEN json_object(
-        'id', q.id, 'body', substr(q.body, 1, 400), 'image_url', q.image_url,
+        'id', q.id, 'body', q.body, 'image_url', q.image_url,
         'created_at', q.created_at, 'author', ${authorJson('quoted_author')},
-        'media', (SELECT json_group_array(json_object('id', m.id, 'media_url', m.media_url, 'media_type', m.media_type))
+        'media', json((SELECT json_group_array(json_object('id', m.id, 'media_url', m.media_url, 'media_type', m.media_type))
           FROM (SELECT id, media_url, media_type FROM nook_post_media
-                WHERE post_id = q.id AND media_type IN ('image', 'gif') ORDER BY position, created_at, id LIMIT 4) m)
+                WHERE post_id = q.id ORDER BY position, created_at, id LIMIT 4) m))
       ) END AS quote_json,
       (SELECT json_group_array(json_object('id',m.id,'post_id',m.post_id,'media_url',m.media_url,
         'media_type',m.media_type,'created_at',m.created_at))
@@ -113,7 +114,7 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
       event_time, event_key, pinned, saved, ...post }) => ({
       ...post, pinned: Boolean(pinned), saved: Boolean(saved), author: JSON.parse(author_json),
       media: JSON.parse(media_json), reaction_counts: JSON.parse(reactions_json), user_reactions: JSON.parse(selected_json),
-      ...(quote_post_id ? { quote: quote_json ? JSON.parse(quote_json) : null } : {}),
+      ...(quote_post_id ? { quote: quote_json ? quotedPostExcerpt(JSON.parse(quote_json)) : null } : {}),
       ...(repost_json ? { repost: JSON.parse(repost_json) } : {}),
     })),
     next_cursor: result.results.length > pageSize && last ? last.event_time + ':' + last.event_key : null,

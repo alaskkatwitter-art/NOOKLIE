@@ -243,7 +243,8 @@ body:has([data-visual-shell="neon"]) .site-shell-brand > span { display:none; }
   border-radius: 16px;
   background: color-mix(in srgb, var(--ui-accent) 4%, transparent);
 }
-a.feed-quote:hover { border-color: var(--ui-accent); }
+.feed-quote-link { display: block; }
+.feed-quote:has(> .feed-quote-link:is(:hover,:focus-visible)) { border-color: var(--ui-accent); }
 .feed-quote-author {
   display: flex;
   flex-wrap: wrap;

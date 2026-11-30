@@ -20,3 +20,16 @@ export function linkedVideoId(value: string, currentOrigin: string) {
   if (!url || (url.origin !== currentOrigin && url.origin !== 'https://nooklie.vercel.app')) return null;
   return /^\/video\/([0-9a-f-]{36})\/?$/i.exec(url.pathname)?.[1] ?? null;
 }
+
+export function quotedPostExcerpt<T extends { body: string | null; media: { id: string; media_type: string }[] }>(post: T) {
+  const videoIds = new Set(post.media.filter(item => item.media_type === 'video').map(item => item.id));
+  const linkedVideos: string[] = [];
+  for (const [url] of (post.body ?? '').matchAll(new RegExp(linkToken, 'g'))) {
+    const id = linkedVideoId(url, 'https://nooklie.app');
+    if (!id || videoIds.has(id)) continue;
+    linkedVideos.push(id);
+    videoIds.add(id);
+    if (linkedVideos.length === 4) break;
+  }
+  return { ...post, body: post.body?.slice(0, 400) ?? null, linked_video_ids: linkedVideos };
+}

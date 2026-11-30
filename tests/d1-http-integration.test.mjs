@@ -886,7 +886,17 @@ test('D1 tags, discovery preferences and reposts preserve account and privacy co
     assert.equal((await prefs.PUT(save(f.user))).status,200);
     assert.deepEqual((await (await prefs.GET()).json()).favorite_fandoms,['D1 Fandom']);
     const post = '33000000-0000-4000-8000-000000000003';
-    f.sqlite.prepare("INSERT INTO nook_posts(id,user_id,body) VALUES(?,?,'Original')").run(post,peer.profile);
+    const photo = '33000000-0000-4000-8000-000000000005';
+    const clip = '33000000-0000-4000-8000-000000000006';
+    const linkedClip = '33000000-0000-4000-8000-000000000007';
+    const outsideClip = '33000000-0000-4000-8000-000000000008';
+    const originalText = 'Original ' + 'palavra '.repeat(60);
+    const body = originalText + 'https://nooklie.app/video/' + linkedClip + ' https://nooklie.app/video/' + clip
+      + ' https://video.example/video/' + outsideClip;
+    f.sqlite.prepare('INSERT INTO nook_posts(id,user_id,body) VALUES(?,?,?)').run(post,peer.profile,body);
+    const attach = f.sqlite.prepare('INSERT INTO nook_post_media(id,post_id,media_url,media_type,position) VALUES(?,?,?,?,?)');
+    attach.run(photo,post,'photo.gif','gif',1);
+    attach.run(clip,post,'clip.mp4','video',0);
     const reposts = route('nook-posts/reposts');
     const change = (method, comment) => f.request('/api/nook-posts/reposts', method, { post_id: post, comment });
     assert.equal((await reposts.POST(change('POST'))).status, 200);
@@ -902,6 +912,11 @@ test('D1 tags, discovery preferences and reposts preserve account and privacy co
     const tagged = await load('feed', 'tag=leitura');
     assert.equal(tagged.posts[0].id, quote);
     assert.equal(tagged.posts[0].quote.id, post);
+    assert.equal(tagged.posts[0].quote.body, originalText.slice(0, 400));
+    assert.deepEqual(tagged.posts[0].quote.media.map(item => [item.id, item.media_type]),
+      [[clip, 'video'], [photo, 'gif']]);
+    assert.deepEqual(tagged.posts[0].quote.linked_video_ids, [linkedClip]);
+    assert.deepEqual((await load('nook-posts/detail', 'id=' + quote)).post.quote.media, tagged.posts[0].quote.media);
 
     const reaction = await route('nook-posts/reactions').POST(f.request('/api/nook-posts/reactions', 'POST', { post_id: quote, emoji: '❤️' }));
     assert.equal(reaction.status, 201);

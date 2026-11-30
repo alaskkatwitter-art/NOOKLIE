@@ -1,3 +1,4 @@
+import { quotedPostExcerpt } from './feed-links';
 import { chatDb } from "@/lib/chat/server";
 import { getPublicProfileIds } from "@/lib/moderation/content-visibility";
 import { hiddenFeedProfiles } from "@/lib/moderation/feed-controls";
@@ -11,17 +12,17 @@ export async function visiblePosts(ids: string[], viewer: string | null): Promis
   return posts.map(({ quote_post_id, ...post }) => {
     if (!quote_post_id) return post;
     const source = sources.get(quote_post_id);
-    return { ...post, quote: source ? {
-      id: source.id, body: source.body?.slice(0, 400), created_at: source.created_at,
+    return { ...post, quote: source ? quotedPostExcerpt({
+      id: source.id, body: source.body, created_at: source.created_at,
       author: source.author, image_url: source.image_url,
-      media: source.media.filter(item => item.media_type !== 'video').slice(0, 4),
-    } : null };
+      media: source.media.slice(0, 4),
+    }) : null };
   });
 }
 
 type BasePost = Awaited<ReturnType<typeof readVisiblePosts>>[number];
 type VisiblePost = Omit<BasePost, 'quote_post_id'> & {
-  quote?: Pick<BasePost, 'id' | 'body' | 'created_at' | 'author' | 'image_url' | 'media'> | null;
+  quote?: Pick<BasePost, 'id' | 'body' | 'created_at' | 'author' | 'image_url' | 'media'> & { linked_video_ids: string[] } | null;
 };
 
 async function readVisiblePosts(ids: string[], viewer: string | null, preview = false) {
