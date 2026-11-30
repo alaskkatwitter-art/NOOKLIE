@@ -9,6 +9,10 @@ type Person = {
   username: string;
   display_name: string | null; verified?: boolean; is_official?: boolean;
   avatar_url: string | null;
+  self: boolean;
+  following: boolean;
+  follows_you: boolean;
+  requested: boolean;
 };
 export default function ProfileStats({
   profileId,
@@ -32,6 +36,7 @@ export default function ProfileStats({
     [next, setNext] = useState<number | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [changing, setChanging] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const supplied = providedCounts !== undefined;
   const visibleCounts = providedCounts || counts;
@@ -64,6 +69,24 @@ export default function ProfileStats({
       setError(e instanceof Error ? e.message : "Tente novamente.");
     } finally {
       setBusy(false);
+    }
+  }
+  async function follow(person: Person) {
+    setChanging(person.id);
+    setError("");
+    try {
+      const response = await fetch("/api/follows", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ following_id: person.id }),
+      });
+      if (!response.ok) throw Error("Não foi possível seguir esta pessoa.");
+      const { following, requested } = await response.json();
+      setPeople(rows => rows.map(row => row.id === person.id ? { ...row, following, requested } : row));
+    } catch {
+      setError("Não foi possível seguir esta pessoa. Tente novamente.");
+    } finally {
+      setChanging(null);
     }
   }
   function open(value: typeof kind) {
@@ -116,10 +139,10 @@ export default function ProfileStats({
           </p>
         )}
         {people.map((p) => (
+          <div key={p.id} className="flex items-center gap-2">
           <Link
-            key={p.id}
             href={"/perfil/" + encodeURIComponent(p.username)}
-            className="flex items-center gap-3 rounded-2xl p-3 hover:bg-white/5"
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-3 hover:bg-white/5"
           >
             {p.avatar_url ? (
               <img
@@ -139,6 +162,14 @@ export default function ProfileStats({
               <span className="text-xs text-white/50">@{p.username}</span>
             </span>
           </Link>
+          {!p.self && (p.following || p.requested ? (
+            <span className="shrink-0 px-2 text-xs text-[var(--ui-muted)]">{p.following ? 'Seguindo' : 'Solicitado'}</span>
+          ) : (
+            <button type="button" disabled={changing !== null} onClick={() => void follow(p)} className="nook-choice shrink-0">
+              {changing === p.id ? 'Aguarde…' : p.follows_you ? 'Seguir de volta' : 'Seguir'}
+            </button>
+          ))}
+          </div>
         ))}
         {busy ? (
           <p role="status" className="p-4 text-sm">

@@ -35,8 +35,13 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
   const is_self = row.id===viewer;
   if (!allowed) return {user,is_self,restricted:true,stories:[],posts:[],reading_lists:[],fic_clubs:[]};
   const [stories,posts,lists,clubs,badges,theme,wall_messages] = await Promise.all([
-    db.prepare('SELECT * FROM released_stories WHERE author_id=? ORDER BY julianday(updated_at) DESC,id')
-      .bind(row.id).all<Record<string,unknown> & {id:string;spotify_link:string|null}>(),
+    db.prepare(`SELECT s.* FROM released_stories s JOIN profiles p ON p.id=s.author_id
+      JOIN auth_accounts a ON a.id=p.user_id WHERE (s.author_id=?1 OR EXISTS(
+        SELECT 1 FROM story_coauthors c WHERE c.story_id=s.id AND c.profile_id=?1 AND c.accepted=1
+          AND NOT EXISTS(SELECT 1 FROM chat_blocks b WHERE
+            (b.blocker_id=s.author_id AND b.blocked_id=?1) OR (b.blocker_id=?1 AND b.blocked_id=s.author_id))))
+      AND ${storyVisibility} ORDER BY julianday(s.updated_at) DESC,s.id`)
+      .bind(row.id,viewer).all<Record<string,unknown> & {id:string;spotify_link:string|null}>(),
     db.prepare(`SELECT n.id,n.user_id,n.body,n.image_url,n.story_id,n.news_slug,n.pinned,n.created_at,n.updated_at,
       (SELECT json_group_array(json_object('id',m.id,'post_id',m.post_id,'media_url',m.media_url,
         'media_type',m.media_type,'position',m.position,'created_at',m.created_at))

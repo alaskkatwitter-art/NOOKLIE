@@ -478,7 +478,7 @@ export default function PublicProfilePage() {
       username;
 
     const controller = new AbortController();
-    setVisiblePostCount(12);
+    setVisiblePostCount(Math.max(12, Number(window.history.state?.nookWallCount) || 12));
     const query = new URLSearchParams(window.location.search);
     setHighlightedMessage(query.get('mural') || '');
     setActiveTab(TAB_ORDER.find(tab => tab === query.get('aba')) ?? 'nook');
@@ -1292,7 +1292,11 @@ export default function PublicProfilePage() {
                 </div>
               )}
               {wallEntries.length > visiblePostCount && (
-                <button type="button" className="library-filter mx-auto mt-4 block" onClick={() => setVisiblePostCount(count => count + 12)}>
+                <button type="button" className="library-filter mx-auto mt-4 block" onClick={() => {
+                  const count = visiblePostCount + 12;
+                  window.history.replaceState({ ...window.history.state, nookWallCount: count }, '');
+                  setVisiblePostCount(count);
+                }}>
                   Mostrar mais publicações
                 </button>
               )}

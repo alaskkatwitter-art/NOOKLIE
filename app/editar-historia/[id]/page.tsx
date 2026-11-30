@@ -4,12 +4,14 @@ import StoryCoverFormatPicker from '@/components/StoryCoverFormatPicker';
 import { storyCoverFormats, storyCoverOrientation, type StoryCoverOrientation } from '@/lib/stories/cover-orientation';
 import ChristmasBadgeEditor from '@/components/ChristmasBadgeEditor';
 import StoryPlanner from '@/components/StoryPlanner';
+import StoryConnections from '@/components/StoryConnections';
 import { SpotifyField } from '@/components/SpotifyLink';
 import type { SpotifyLink } from '@/lib/spotify/link';
 import ChapterBanner from '@/components/ChapterBanner';
 import ChapterOrganizer from '@/components/ChapterOrganizer';
 import StoryPublicationControls from '@/components/StoryPublicationControls';
 import type { StoryPublication } from '@/lib/stories/publication';
+import ChapterPolls from '@/components/ChapterPolls';
 import ChapterBannerEditor from '@/components/ChapterBannerEditor';
 import DeleteStoryButton from '@/components/DeleteStoryButton';
 import {contentMediaUrl} from '@/lib/security/content-media';
@@ -2361,6 +2363,7 @@ export default function EditarHistoriaPage() {
                 </p>
               </div>
 
+              <StoryConnections key={story.id} mode="invite" storyId={story.id} />
               <StoryPlanner storyId={story.id} />
               <StoryPublicationControls storyId={story.id} publication={story.publication ?? 'draft'}
                 releaseAt={story.release_at} hasPublishedChapter={story.chapters.some(chapter => chapter.published)}
@@ -2651,6 +2654,7 @@ export default function EditarHistoriaPage() {
             <aside className="lg:sticky lg:top-24 lg:self-start space-y-4">
               <SpotifyField label="Trilha deste capítulo" value={chapterSpotifyUrl} onChange={setChapterSpotifyUrl} saved={chapter.spotify_link} />
               <ChapterBannerEditor key={chapter.id} chapterId={chapter.id} value={chapter.banner_url||null} onChange={banner=>setChapter(old=>old?{...old,banner_url:banner}:old)}/>
+              <ChapterPolls key={chapter.id} chapterId={chapter.id} editor />
               <button type="button" onClick={clearChapterSelection} className="nook-choice w-full">Editar informações da obra</button>
 
               <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4">

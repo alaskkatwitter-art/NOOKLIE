@@ -19,7 +19,7 @@ export async function d1StoryDetails(db:NooklieD1, hash:string|null, id:string, 
   if (!row) return null;
   const {title,description,cover_url,cover_orientation}=row;
   if (summary) return {story:{id,title,description,cover_url,cover_orientation}};
-  const [author, chapterRows, tags, likes, series, stats] = await Promise.all([
+  const [author, chapterRows, tags, likes, series, stats, coauthors] = await Promise.all([
     db.prepare('SELECT id,username,display_name,avatar_url,display_verified AS verified,is_official FROM d1_profiles_with_badges WHERE id=?')
       .bind(String(row.author_id)).first<{verified:number;is_official:number}>(),
     db.prepare(`SELECT c.id,c.story_id,c.chapter_number,c.entry_kind,c.title,c.body,c.published,c.publication_status,
@@ -37,8 +37,16 @@ export async function d1StoryDetails(db:NooklieD1, hash:string|null, id:string, 
       ORDER BY series_volume,id`).bind(String(row.author_id),String(row.series_name)).all() : null,
     db.prepare(`SELECT ${storyStatsColumns} FROM story_daily_engagement WHERE story_id=? AND reader_id<>?`)
       .bind(id,String(row.author_id)).first<StoryStats>(),
+    db.prepare(`WITH viewer AS (SELECT profile_id FROM d1_social_actors WHERE token_hash=?1)
+      SELECT p.id,p.username,p.display_name FROM story_coauthors c JOIN profiles p ON p.id=c.profile_id
+      JOIN auth_accounts a ON a.id=p.user_id AND a.account_status='active'
+      WHERE c.story_id=?2 AND c.accepted=1 AND p.moderation_hidden_at IS NULL
+        AND NOT EXISTS(SELECT 1 FROM chat_blocks b WHERE
+          (b.blocker_id=p.id AND b.blocked_id IN (?3,(SELECT profile_id FROM viewer))) OR
+          (b.blocked_id=p.id AND b.blocker_id IN (?3,(SELECT profile_id FROM viewer))))
+      ORDER BY p.username`).bind(hash,id,String(row.author_id)).all(),
   ]);
-  if (!chapterRows.success || !tags.success || (series && !series.success)) throw Error('Story details unavailable');
+  if (!chapterRows.success || !tags.success || !coauthors.success || (series && !series.success)) throw Error('Story details unavailable');
   // Recheck after loading chapter content in case access or the release changed.
   const current = await books.story(hash,id);
   if (!current || Boolean(current.is_owner)!==Boolean(row.is_owner)) return null;
@@ -50,7 +58,7 @@ export async function d1StoryDetails(db:NooklieD1, hash:string|null, id:string, 
     fandom:row.fandom || tags.results.filter(t=>t.category_slug==='fandom').map(t=>t.name).join(', '),
     publication:storyPublication(row.release_at as string|null,chapters.some(c=>c.published)),
     series_books:series?.results ?? [],author:author ? {...author,verified:Boolean(author.verified),is_official:Boolean(author.is_official)} : null,
-    tags:tags.results,chapters,...stats,likes:likes?.likes ?? 0,liked:Boolean(likes?.liked),
+    coauthors:coauthors.results,tags:tags.results,chapters,...stats,likes:likes?.likes ?? 0,liked:Boolean(likes?.liked),
   },chapters};
 }
 
