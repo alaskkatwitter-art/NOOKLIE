@@ -3,6 +3,7 @@ import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import { NooklieCloud } from "@/components/NooklieCloud";
 
 import BookDownloads from '@/components/BookDownloads';
+import OfflineStoryButton from '@/components/OfflineStoryButton';
 import { SpotifyCard } from '@/components/SpotifyLink';
 import type { SpotifyLink } from '@/lib/spotify/link';
 import AccountBadge from '@/components/AccountBadge';
@@ -322,7 +323,8 @@ export default function HistoriaPage() {
               <SpotifyCard value={story.spotify_link} label="Trilha da história" />
 
               <Link href={`/nookview?story=${encodeURIComponent(story.id)}`} className="mt-4 inline-flex min-h-11 items-center border border-ui-accent/30 px-4 text-sm font-bold text-ui-accent">Avaliar e resenhar no Nookview</Link>
-              {story.allows_download && story.chapters?.some(chapter => chapter.published) && <BookDownloads id={story.id} />}
+              {story.allows_download && publishedChapters.length > 0 && <BookDownloads id={story.id} />}
+              {currentUserId && story.allows_download && publishedChapters.length > 0 && <OfflineStoryButton key={story.id} id={story.id} />}
 
               {!!story.tags?.length && (
                 <ul aria-label="Tags da obra" className="mt-4 flex flex-wrap gap-2">

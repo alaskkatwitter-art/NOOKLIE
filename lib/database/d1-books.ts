@@ -165,17 +165,27 @@ export function d1Books(db: NooklieD1, sanitizeChapter: (html: string) => string
           WHERE s.id=chapters.story_id AND a.token_hash=?1 AND s.moderation_hidden_at IS NULL) RETURNING id`)
         .bind(hash,id,published?1:0).first<{id:string}>();
     },
-    async download(hash: string | null, id: string) {
+    async download(hash: string | null, id: string, offline = false) {
       session(hash);
-      const result = await rows<{ title: string; username: string; chapter_title: string; body: string }>(
+      const result = await rows<{
+        title: string; username: string; rating: string | null; content_warnings: string | null;
+        has_content_warnings: number; chapter_id: string; chapter_title: string; body: string;
+      }>(
         access + ` SELECT s.title,p.username,c.title AS chapter_title,c.body
+        ${offline ? ', s.rating, s.content_warnings, s.has_content_warnings, c.id AS chapter_id' : ''}
         FROM accessible s JOIN released_stories r ON r.id=s.id JOIN profiles p ON p.id=s.author_id
         JOIN chapters c ON c.story_id=s.id AND c.published=1
         WHERE s.id=?2 AND s.allows_download=1 AND p.username<>''
+          ${offline ? 'AND p.is_private=0 AND EXISTS(SELECT 1 FROM viewer)' : ''}
         ORDER BY c.chapter_number,c.id`, hash, id);
       if (!result.length) return null;
-      return { id, title: result[0].title, author: result[0].username,
-        chapters: result.map(chapter => ({ title: chapter.chapter_title, html: sanitizeChapter(chapter.body || '') })) };
+      const { title, username, rating, content_warnings, has_content_warnings } = result[0];
+      return { id, title, author: username,
+        ...(offline ? { rating, warnings: content_warnings || (has_content_warnings ? 'A obra contém temas sensíveis.' : null) } : {}),
+        chapters: result.map(chapter => ({
+          ...(offline ? { id: chapter.chapter_id } : {}),
+          title: chapter.chapter_title, html: sanitizeChapter(chapter.body || ''),
+        })) };
     },
     async release(hash: string, id: string, action: 'publish' | 'schedule' | 'unpublish', schedule: string | null) {
       session(hash);

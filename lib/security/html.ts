@@ -2,6 +2,7 @@ import sanitizeHtml from "sanitize-html";
 export function safeChapterHtml(
   value: string,
   uploads?: ReadonlyMap<string, { id: string; url: string }>,
+  offline = false,
 ) {
   return sanitizeHtml(value, {
     allowedTags: [
@@ -24,8 +25,7 @@ export function safeChapterHtml(
       "ol",
       "li",
       "hr",
-      "a",
-      "img",
+      ...(offline ? [] : ["a", "img"]),
     ],
     allowedAttributes: {
       img: ["src", "alt", "title", "data-media-id"],
