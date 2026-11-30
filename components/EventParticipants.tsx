@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import { useEffect, useState } from 'react';
 import { BookOpen } from 'lucide-react';
 import { contentMediaUrl } from '@/lib/security/content-media';
@@ -49,7 +50,10 @@ export default function EventParticipants({ eventId }: { eventId: string }) {
       {entries.length > 0 && <ul className="grid gap-2 sm:grid-cols-2">
         {entries.map(story => <li key={story.id}>
           <Link href={'/historia/' + story.id} className="flex min-h-14 items-center gap-3 rounded-xl border border-white/10 bg-black/15 p-2 hover:border-pink-300/40">
-            {story.cover_url && <img src={contentMediaUrl(story.cover_url, 'cover')} alt="" className="h-14 w-10 shrink-0 rounded-md object-cover" loading="lazy" />}
+            {story.cover_url && <span className="relative block h-14 w-10 shrink-0">
+              <img src={contentMediaUrl(story.cover_url, 'cover')} alt="" className="h-full w-full rounded-md object-cover" loading="lazy" />
+              <ChristmasStoryBadge storyId={story.id} />
+            </span>}
             <span className="min-w-0 break-words text-sm font-semibold">{story.title}</span>
           </Link>
         </li>)}

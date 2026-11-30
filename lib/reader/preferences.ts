@@ -23,7 +23,7 @@ export type ReaderPreferences = {
 };
 
 export const DEFAULT_READER_PREFERENCES: ReaderPreferences = {
-  fontId: 'browser-serif', fontSize: 18, lineHeight: 32 / 18, margin: 0, theme: 'dark',
+  fontId: 'browser-serif', fontSize: 18, lineHeight: 32 / 18, margin: 0, theme: 'system',
 };
 
 export function isReaderPreferences(value: unknown): value is ReaderPreferences {

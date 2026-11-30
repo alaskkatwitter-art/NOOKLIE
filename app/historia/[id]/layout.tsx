@@ -1,3 +1,5 @@
+import { getSessionTokenHash } from '@/lib/auth/session';
+import { readerStoryDatabase } from '@/lib/database/d1-reader-story-filter';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import {contentMediaUrl} from '@/lib/security/content-media';
 import type { Metadata } from 'next';
@@ -10,7 +12,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const unavailable: Metadata = { title: 'História | Nooklie', robots: { index: false, follow: false } };
   if (!uuid.test(id)) return unavailable;
   try {
-    const db = getD1PreviewDatabase('auth');
+    const source = getD1PreviewDatabase('auth');
+    const db = source ? await readerStoryDatabase(source, await getSessionTokenHash()) : undefined;
     let data: { title: string; description: string | null; cover_url: string | null };
     if (db) {
       const story = await db.prepare(`SELECT s.title,s.description,s.cover_url FROM released_stories s

@@ -1,3 +1,4 @@
+import { readerStoryDatabase } from '@/lib/database/d1-reader-story-filter';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { d1Books } from '@/lib/database/d1-books';
 import { getSessionTokenHash } from '@/lib/auth/session';
@@ -17,7 +18,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   try {
     const preview = getD1PreviewDatabase('auth');
     if (preview) {
-      const book = await d1Books(preview, safeChapterHtml).download(await getSessionTokenHash(), id.toLowerCase());
+      const hash = await getSessionTokenHash();
+      const book = await d1Books(await readerStoryDatabase(preview, hash, true), safeChapterHtml).download(hash, id.toLowerCase());
       return book ? NextResponse.json(book, { headers: privateHeaders }) : unavailable();
     }
     const { data: released, error: releaseError } = await db.from('released_stories')

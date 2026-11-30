@@ -1,3 +1,4 @@
+import { readerStoryDatabase } from '@/lib/database/d1-reader-story-filter';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { d1Explore } from '@/lib/database/d1-explore';
@@ -111,9 +112,11 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Ordenação inválida.' }, { status: 400 });
     }
 
-    const db = getD1PreviewDatabase('auth');
+    const source = getD1PreviewDatabase('auth');
+    const hash = source ? await getSessionTokenHash() : null;
+    const db = source ? await readerStoryDatabase(source, hash) : undefined;
     if (db) {
-      return NextResponse.json(await d1Explore(db,await getSessionTokenHash(),{
+      return NextResponse.json(await d1Explore(db,hash,{
         query,include:includedTagSlugs,exclude:excludedTagSlugs,rating,status:storyStatus,kind,format,sort,page:requestedPage,
       }));
     }

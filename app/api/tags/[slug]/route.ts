@@ -1,3 +1,4 @@
+import { readerStoryDatabase } from '@/lib/database/d1-reader-story-filter';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import {isPublicStoryVisible} from '@/lib/moderation/content-visibility';
@@ -29,14 +30,15 @@ export async function GET(
       );
     }
 
-    const db = getD1PreviewDatabase('auth');
+    const source = getD1PreviewDatabase('auth');
+    const hash = source ? await getSessionTokenHash() : null;
+    const db = source ? await readerStoryDatabase(source, hash) : undefined;
     if (db) {
       const headers = {'Cache-Control':'no-store, private',Vary:'Cookie'};
       const tag = await db.prepare(`SELECT t.id,t.name,t.slug,c.name AS category,c.slug AS category_slug
         FROM tags t LEFT JOIN tag_categories c ON c.id=t.category_id WHERE t.slug=?`)
         .bind(slug).first<{id:string}>();
       if (!tag) return NextResponse.json({error:'Tag não encontrada.'},{status:404,headers});
-      const hash = await getSessionTokenHash();
       const result = await db.prepare(`WITH viewer AS (SELECT profile_id FROM d1_social_actors WHERE token_hash=?1)
         SELECT s.id,s.author_id,s.title,s.description,s.cover_url,s.status,s.rating,s.created_at,s.updated_at,
         json_object('id',p.id,'username',p.username,'display_name',p.display_name,'avatar_url',p.avatar_url,

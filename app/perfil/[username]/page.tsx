@@ -1,4 +1,5 @@
 'use client';
+import { HeartHandshake } from 'lucide-react';
 import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import ReadingListImage from '@/components/ReadingListImage';
 import { SpotifyCard } from '@/components/SpotifyLink';
@@ -55,6 +56,7 @@ type User = {
   avatar_position?: ProfileAvatarPosition;
   verified?: boolean;
   is_official?: boolean;
+  donation_supporter?: boolean;
   staff_badges?: { title: string; description: string }[];
 };
 
@@ -1018,6 +1020,9 @@ export default function PublicProfilePage() {
                 ) : user.verified ? (
                   <VerifiedBadge />
                 ) : null}
+                {user.donation_supporter && <span className="inline-flex items-center gap-1 rounded-full border border-current px-2 py-1 text-xs font-semibold text-pink-200">
+                  <HeartHandshake size={14} aria-hidden="true" /> Apoio ao Nooklie
+                </span>}
                 {!!user.staff_badges?.length && (
                   <span title="Integrante oficial da equipe" aria-label="Integrante oficial da equipe" className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#ff78b9] text-xs font-black text-[#190d16]">✦</span>
                 )}

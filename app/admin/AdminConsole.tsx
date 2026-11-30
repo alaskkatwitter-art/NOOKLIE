@@ -1,5 +1,6 @@
 'use client';
 
+import DonationSupporters from './DonationSupporters';
 import {contentMediaUrl} from '@/lib/security/content-media';
 import Link from 'next/link';
 import InterviewReview from './InterviewReview';
@@ -522,6 +523,7 @@ export default function AdminConsole({
           {isPlatformAdmin && <span className="rounded-full border border-[#ff78b9]/30 bg-[#ff78b9]/10 px-3 py-2 text-xs font-bold text-[#ff9aca]">Administração principal</span>}
         </div>
 
+        {isPlatformAdmin && <DonationSupporters />}
         <nav aria-label="Seções administrativas" className="mb-6 flex gap-2 overflow-x-auto pb-2">
           {visibleTabs.map(([key, label]) => (
             <button key={key} type="button" onClick={() => { if (tab !== key) { setLoading(true); setTab(key); } setError(''); setMessage(''); }}

@@ -3,7 +3,7 @@
 
 import { NooklieCloud } from "@/components/NooklieCloud";
 import Link from "next/link";
-import { muralEditionSlug, newsArticles, openingEditionSlug } from "@/lib/news/articles";
+import { muralEditionSlug, newsArticles, openingEditionSlug, readingEditionSlug } from "@/lib/news/articles";
 import AuthStatus from "../../components/AuthStatus";
 
 const menu = [
@@ -84,6 +84,12 @@ export default function NoticiasPage() {
         </section>
 
         <section className="mt-12" aria-label="Edições do Jornal Nooklie">
+          <article className="mb-5 rounded-3xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-7 text-[var(--ui-text)] sm:p-10">
+            <p className="text-sm font-bold text-[var(--ui-accent)]">Novidades da plataforma · <time dateTime="2026-11-29">29 de novembro de 2026</time></p>
+            <h2 className="mt-4 text-3xl font-black">{newsArticles[readingEditionSlug].title}</h2>
+            <p className="mt-4 max-w-xl leading-7 text-[var(--ui-muted)]">{newsArticles[readingEditionSlug].description}</p>
+            <Link href={`/noticias/${readingEditionSlug}`} className="mt-6 inline-flex min-h-11 items-center font-bold text-[var(--ui-accent)] hover:underline">Ler a edição</Link>
+          </article>
           <article className="mb-5 rounded-3xl border border-pink-300/40 bg-gradient-to-br from-[#4e203e] via-[#291522] to-[#171018] p-7 sm:p-10">
             <p className="text-sm font-bold uppercase tracking-widest text-pink-300">Novidades da plataforma · <time dateTime="2026-11-29">29 de novembro de 2026</time></p>
             <h2 className="mt-4 text-3xl font-black">{muralEdition.title}</h2>

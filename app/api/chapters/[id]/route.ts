@@ -1,3 +1,4 @@
+import { readerStoryDatabase } from '@/lib/database/d1-reader-story-filter';
 import { getMediaBucket } from '@/lib/media/r2-binding';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
@@ -19,6 +20,7 @@ const supabase = createClient(
 );
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 const MAX_MEDIA_PER_CHAPTER = 25;
 
 const ALLOWED_MEDIA_TYPES: Record<string, 'image' | 'gif'> = {
@@ -179,7 +181,12 @@ export async function GET(
 
     const d1 = getD1PreviewDatabase('auth');
     if (d1) {
-      const result = await d1Books(d1, safeChapterHtml).chapterForReader(await getSessionTokenHash(), id);
+      const hash = await getSessionTokenHash();
+      const editing = new URL(request.url).searchParams.get('editor') === '1' && hash &&
+        await d1.prepare(`SELECT 1 FROM chapters c JOIN stories s ON c.story_id=s.id
+          JOIN d1_social_actors a ON a.profile_id=s.author_id WHERE c.id=? AND a.token_hash=?`).bind(id, hash).first();
+      const db = editing ? d1 : await readerStoryDatabase(d1, hash, true);
+      const result = await d1Books(db, safeChapterHtml).chapterForReader(hash, id);
       return result
         ? NextResponse.json(result, { headers: noCacheHeaders() })
         : NextResponse.json({ error: 'Capítulo não encontrado.' }, { status: 404, headers: noCacheHeaders() });
@@ -534,8 +541,13 @@ export async function PUT(
       );
     }
 
-    const formData =
-      await request.formData();
+    if (Number(request.headers.get('content-length')) > MAX_UPLOAD_BYTES + 2 * 1024 * 1024) {
+      return NextResponse.json({ error: 'Envie até 20 MB de imagens por vez.' }, { status: 413, headers: noCacheHeaders() });
+    }
+    const formData = await request.formData().catch(() => null);
+    if (!formData) {
+      return NextResponse.json({ error: 'Não foi possível ler o capítulo enviado. Tente novamente.' }, { status: 400, headers: noCacheHeaders() });
+    }
 
     const music = await spotifyUpdate(formData.get('spotify_url') ?? undefined, d1 && typeof chapter.spotify_link === 'string' ? JSON.parse(chapter.spotify_link) : chapter.spotify_link);
     if (music instanceof NextResponse) return music;
@@ -649,7 +661,7 @@ export async function PUT(
       );
     }
 
-    if (!body) {
+    if (!body && publicationStatus !== 'draft') {
       return NextResponse.json(
         {
           error:
@@ -735,23 +747,26 @@ export async function PUT(
       const captured = await d1.prepare('SELECT * FROM chapter_media WHERE chapter_id=? ORDER BY position,id').bind(id).all<{ id: string }>();
       if (!captured.success) throw Error('Unable to load chapter media');
       const retained = formData.getAll('existing_media_ids');
-      const files = formData.getAll('media').filter((item): item is File => item instanceof File && item.size > 0);
+      const files = formData.getAll('media').filter((item): item is File => typeof item !== 'string');
+      if (files.reduce((size, file) => size + file.size, 0) > MAX_UPLOAD_BYTES) {
+        return NextResponse.json({ error: 'Envie até 20 MB de imagens por vez.' }, { status: 413, headers });
+      }
       const replaceMedia = formData.get('replace_media') === '1' || retained.length > 0 || files.length > 0;
       const ids = replaceMedia ? retained : captured.results.map(item => item.id);
       if (new Set(ids).size !== ids.length || ids.some(item => typeof item !== 'string' || !captured.results.some(media => media.id === item)) ||
           ids.length + files.length > MAX_MEDIA_PER_CHAPTER) {
         return NextResponse.json({ error: 'Seleção de mídias inválida.' }, { status: 400, headers });
       }
-      const uploads: { id: string; key: string; url: string; type: string; mime: string; bytes: ArrayBuffer }[] = [];
+      const uploads: { id: string; key: string; url: string; type: string; mime: string; file: File }[] = [];
       for (const file of files) {
         const type = ALLOWED_MEDIA_TYPES[file.type];
         if (!type || file.size > MAX_FILE_SIZE) return NextResponse.json({ error: 'Imagem inválida ou acima de 5 MB.' }, { status: 400, headers });
-        const bytes = await file.arrayBuffer();
-        if (!imageMatchesType(new Uint8Array(bytes), file.type)) return NextResponse.json({ error: 'Formato da imagem inválido.' }, { status: 400, headers });
+        const signature = new Uint8Array(await file.slice(0, 32).arrayBuffer());
+        if (!imageMatchesType(signature, file.type)) return NextResponse.json({ error: 'Formato da imagem inválido.' }, { status: 400, headers });
         const mediaId = crypto.randomUUID();
         const key = `d1-chapters/${mediaId}.${extensionFromMime(file.type)}`;
         const url = '/api/content-media?' + new URLSearchParams({ bucket: 'chapter-media', path: key });
-        uploads.push({ id: mediaId, key, url, type, mime: file.type, bytes });
+        uploads.push({ id: mediaId, key, url, type, mime: file.type, file });
       }
       if (pendingIds.length && (pendingIds.length !== uploads.length ||
           new Set(pendingIds).size !== pendingIds.length ||
@@ -801,7 +816,7 @@ export async function PUT(
       try {
         for (const item of uploads) {
           const key = 'chapter-media/' + item.key;
-          const written = await bucket!.put(key,item.bytes,{ onlyIf:{ etagDoesNotMatch:'*' },httpMetadata:{contentType:item.mime} });
+          const written = await bucket!.put(key,await item.file.arrayBuffer(),{ onlyIf:{ etagDoesNotMatch:'*' },httpMetadata:{contentType:item.mime} });
           if (!written) throw Error('Unable to store chapter media');
           stored.push(key);
         }

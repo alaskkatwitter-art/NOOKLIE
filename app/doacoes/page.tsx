@@ -1,9 +1,12 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import DonationPix from '@/components/DonationPix';
 import { HeartHandshake } from 'lucide-react';
 
 export const metadata: Metadata = { title: 'Doação voluntária | Nooklie' };
 export const dynamic = 'force-dynamic';
 
+const temporaryPixKey = 'cf4752bb-accd-429f-b73c-e739eac7db52';
 const goalInCents = 16_000;
 const timeZone = 'America/Sao_Paulo';
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -15,6 +18,7 @@ export default function DonationsPage() {
   const rawTotal = process.env.NOOKLIE_DONATION_TOTAL_CENTS ?? '';
   const total = Number(rawTotal);
   const hasTotal = process.env.NOOKLIE_DONATION_MONTH === month && /^\d+$/.test(rawTotal) && Number.isSafeInteger(total);
+  const pixKey = process.env.NOOKLIE_DONATION_PIX_KEY?.trim() || temporaryPixKey;
   const configuredUrl = URL.parse(process.env.NOOKLIE_DONATION_URL ?? '');
   const donationUrl = configuredUrl?.protocol === 'https:' && !configuredUrl.username && !configuredUrl.password ? configuredUrl.href : null;
 
@@ -34,8 +38,11 @@ export default function DonationsPage() {
           <p className="mt-3 text-sm text-white/75">{currency.format(total / 100)} arrecadados neste mês</p>
         </> : <p className="mt-4 text-sm text-white/65">O total arrecadado neste mês ainda não foi divulgado.</p>}
       </div>
-      {donationUrl ? <a className="nook-primary mt-6 inline-flex items-center" href={donationUrl} target="_blank" rel="noopener noreferrer">Fazer uma doação</a>
-        : <p className="mt-6 text-sm text-pink-200">O canal de doação estará disponível em breve.</p>}
+      <DonationPix pixKey={pixKey} temporary={pixKey === temporaryPixKey} />
+      {donationUrl && <a className="nook-primary mt-6 inline-flex items-center" href={donationUrl} target="_blank" rel="noopener noreferrer">Outras opções para doar</a>}
+      <p className="mt-4 text-sm leading-6 text-[var(--ui-muted)]">
+        Se quiser receber o selo <strong>Apoio ao Nooklie</strong>, avise pela <Link className="font-semibold underline" href="/ouvidoria">Ouvidoria</Link> usando a conta em que quer receber o selo. Após confirmar a contribuição, a equipe envia um agradecimento individual nas notificações.
+      </p>
       <p className="mt-4 text-sm leading-6 text-white/65">A contribuição é opcional. Todas as funções continuam gratuitas para a comunidade.</p>
     </section>
   </main>;

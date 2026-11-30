@@ -1,3 +1,4 @@
+import { readerStoryDatabase } from '@/lib/database/d1-reader-story-filter';
 import { d1Events } from '@/lib/database/d1-events';
 import { getPublicProfileIds } from '@/lib/moderation/content-visibility';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
@@ -133,7 +134,8 @@ async function eventParticipants(db: NooklieD1 | undefined | null, params: URLSe
       !Number.isFinite(Date.parse(cursor[0])) || !uuid.test(cursor[1])))) return problem('Evento ou página inválida.');
   const pageSize = 30;
   if (db) {
-    const rows = await d1Events(db).entries(await getSessionTokenHash(), eventId.toLowerCase(),
+    const hash = await getSessionTokenHash();
+    const rows = await d1Events(await readerStoryDatabase(db, hash)).entries(hash, eventId.toLowerCase(),
       cursor ? [cursor[0], cursor[1]] : null, pageSize + 1);
     const items = rows.slice(0, pageSize);
     const last = items.at(-1);

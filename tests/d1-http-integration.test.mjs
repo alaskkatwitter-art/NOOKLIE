@@ -2107,3 +2107,93 @@ test('D1 chapter PUT publishes multiple images in their inline document order in
     assert.equal(f.objects.size, 2);
   } finally { f.sqlite.close(); }
 });
+
+test('D1 reading preference hides both AI signals before catalog and detail reads, while authors can edit', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const stories = ['work', 'cover', 'original', 'clean'].map((name, i) => ({
+      name, id: '77000000-0000-4000-8000-00000000001' + i,
+      chapter: '77000000-0000-4000-8000-00000000002' + i,
+    }));
+    const insertStory = f.sqlite.prepare('INSERT INTO stories(id,author_id,title,story_kind,work_has_ai,cover_has_ai) VALUES(?,?,?,?,?,?)');
+    const insertChapter = f.sqlite.prepare("INSERT INTO chapters(id,story_id,chapter_number,title,body,published,publication_status) VALUES(?,?,1,'Capítulo','Texto',1,'published')");
+    for (const story of stories) {
+      insertStory.run(story.id, peer.profile, story.name, story.name === 'original' ? 'original' : 'fanfic',
+        Number(story.name === 'work' || story.name === 'original'), Number(story.name === 'cover'));
+      insertChapter.run(story.chapter, story.id);
+    }
+    const route = name => f.load(root + '/app/api/' + name + '/route.ts');
+    const params = id => ({ params: Promise.resolve({ id }) });
+    const details = (id, suffix = '') => route('stories/[id]').GET(f.request('/api/stories/' + id + suffix), params(id));
+    const chapter = id => route('chapters/[id]').GET(f.request('/api/chapters/' + id), params(id));
+    const preference = route('reader/content-preferences');
+    const toggle = (accountId, hideAiFanfiction) =>
+      preference.PUT(f.request('/api/reader/content-preferences', 'PUT', { accountId, hideAiFanfiction }));
+    const titles = async () => {
+      const response = await route('explore').GET(f.request('/api/explore'));
+      assert.equal(response.status, 200);
+      return (await response.json()).stories.map(row => row.title).sort();
+    };
+    assert.deepEqual(await titles(), ['clean', 'cover', 'original', 'work']);
+    assert.equal((await toggle(peer.user, true)).status, 409);
+    assert.equal((await toggle(f.user, true)).status, 200);
+    assert.deepEqual(await titles(), ['clean', 'original']);
+    assert.equal((await details(stories[0].id, '?editor=1')).status, 404);
+    assert.equal((await chapter(stories[1].chapter)).status, 404);
+    assert.equal((await details(stories[2].id)).status, 200);
+    f.sqlite.prepare("INSERT INTO user_notifications(id,user_id,notification_type,title,href) VALUES('ai-chapter',?,'chapter_release','Título',?)")
+      .run(f.user, '/capitulo/' + stories[1].chapter);
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS count FROM reader_hidden_notifications').get().count, 1);
+    assert.equal((await toggle(f.user, false)).status, 200);
+    assert.equal((await chapter(stories[1].chapter)).status, 200);
+    f.setToken(peer.hash);
+    assert.equal((await toggle(peer.user, true)).status, 200);
+    assert.equal((await details(stories[0].id)).status, 404);
+    assert.equal((await details(stories[0].id, '?editor=1')).status, 200);
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 grants a public donation badge and one private thank-you only after admin confirmation', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const route = f.load(root + '/app/api/admin/doacoes/route.ts');
+    const confirm = () => route.POST(f.request('/api/admin/doacoes', 'POST', { username: '@http_peer' }));
+    assert.equal((await confirm()).status, 403);
+    f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES(?)').run(f.user);
+    assert.deepEqual(await (await confirm()).json(), { username: 'http_peer', awarded: true });
+    assert.deepEqual(await (await confirm()).json(), { username: 'http_peer', awarded: false });
+    const notes = f.sqlite.prepare("SELECT user_id,body FROM user_notifications WHERE notification_type='donation'").all();
+    assert.equal(notes.length, 1);
+    assert.equal(notes[0].user_id, peer.user);
+    assert.match(notes[0].body, /@http_peer/);
+    const { d1PublicProfile } = f.load(root + '/lib/database/d1-public-profile.ts');
+    assert.equal((await d1PublicProfile(f.db, null, 'http_peer')).user.donation_supporter, true);
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 restores the Christmas overlay from active entries and lets only the author position it', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const { christmasEventId } = f.load(root + '/lib/discovery/christmas-badge.ts');
+    const story = '88000000-0000-4000-8000-000000000001';
+    f.sqlite.prepare("INSERT INTO story_events(id,title,description,starts_at,ends_at,created_by,revision) VALUES(?,'Natal','Mostra','2026-11-01','2099-12-25',?,'initial')")
+      .run(christmasEventId, f.user);
+    f.sqlite.prepare("INSERT INTO stories(id,author_id,title) VALUES(?,?,'História participante')").run(story, peer.profile);
+    f.sqlite.prepare("INSERT INTO chapters(id,story_id,chapter_number,title,body,published,publication_status) VALUES('natal-cap',?,1,'Natal','Texto',1,'published')").run(story);
+    f.sqlite.prepare('INSERT INTO story_event_entries(event_id,story_id) VALUES(?,?)').run(christmasEventId, story);
+    const route = f.load(root + '/app/api/events/christmas-participants/route.ts');
+    const path = '/api/events/christmas-participants';
+    const read = async (query = '') => (await route.GET(f.request(path + query))).json();
+    const change = () => route.PUT(f.request(path, 'PUT', { storyId: story, position: 'top' }));
+    assert.deepEqual((await read()).storyIds, [story]);
+    assert.deepEqual((await read('?own=1')).storyIds, []);
+    assert.equal((await change()).status, 404);
+    f.setToken(peer.hash);
+    assert.equal((await change()).status, 200);
+    assert.equal((await read('?own=1')).positions[story], 'top');
+    assert.equal((await read()).positions[story], 'top');
+  } finally { f.sqlite.close(); }
+});

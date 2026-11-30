@@ -283,7 +283,7 @@ export default function HistoriaPage() {
               {workLabels && (
                 <p className="mb-2 wrap-anywhere text-xs font-semibold text-pink-200 sm:text-sm">{workLabels}</p>
               )}
-              <h1 className="wrap-anywhere text-2xl leading-tight font-bold tracking-tight text-white sm:text-4xl lg:text-5xl">
+              <h1 className="wrap-anywhere text-2xl leading-tight font-bold tracking-tight text-[var(--ui-text)] sm:text-4xl lg:text-5xl">
                 {story.title}
               </h1>
               <ul aria-label="Detalhes da obra" className="mt-3 flex flex-wrap items-center gap-2 text-xs text-white/75 sm:text-sm">
@@ -311,7 +311,7 @@ export default function HistoriaPage() {
 
             <div className="col-span-2 row-start-3 min-w-0 border-t border-white/10 pt-4 lg:mt-6 lg:pt-5">
               <section aria-labelledby="sinopse-obra">
-                <h2 id="sinopse-obra" className="mb-2 text-lg font-semibold text-pink-50">Sinopse</h2>
+                <h2 id="sinopse-obra" className="mb-2 text-lg font-semibold text-[var(--ui-text)]">Sinopse</h2>
                 {story.description?.trim() ? (
                   <StorySynopsis key={story.id} text={story.description} />
                 ) : (

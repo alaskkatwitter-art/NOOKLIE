@@ -1,4 +1,5 @@
 'use client';
+import ChristmasBadgeEditor from '@/components/ChristmasBadgeEditor';
 import StoryPlanner from '@/components/StoryPlanner';
 import { SpotifyField } from '@/components/SpotifyLink';
 import type { SpotifyLink } from '@/lib/spotify/link';
@@ -405,7 +406,7 @@ export default function EditarHistoriaPage() {
 
       try {
         const response = await fetch(
-          `/api/stories/${id}`,
+          `/api/stories/${id}?editor=1`,
           {
             cache: 'no-store',
           }
@@ -547,7 +548,7 @@ export default function EditarHistoriaPage() {
 
       try {
         const response = await fetch(
-          `/api/chapters/${selectedChapterId}`,
+          `/api/chapters/${selectedChapterId}?editor=1`,
           {
             cache: 'no-store',
           }
@@ -1379,12 +1380,26 @@ export default function EditarHistoriaPage() {
         )
         .join('');
 
-    document.execCommand(
-      'insertHTML',
-      false,
-      html
-    );
-
+    const editor = editorRef.current;
+    if (!editor) return;
+    const selection = window.getSelection();
+    const range = selection?.rangeCount && editor.contains(selection.getRangeAt(0).commonAncestorContainer)
+      ? selection.getRangeAt(0).cloneRange() : document.createRange();
+    if (!editor.contains(range.commonAncestorContainer)) {
+      range.selectNodeContents(editor);
+      range.collapse(false);
+    } else {
+      range.collapse(false);
+    }
+    const fragment = range.createContextualFragment(html);
+    const last = fragment.lastChild;
+    range.insertNode(fragment);
+    if (last && selection) {
+      range.setStartAfter(last);
+      range.collapse(true);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
     saveSelection();
     syncEditorBody();
   }
@@ -1638,10 +1653,8 @@ export default function EditarHistoriaPage() {
         )
         .trim();
 
-    if (
-      !sanitizedBody ||
-      sanitizedBody === '<br>' ||
-      (plainText === '' && !/<img\b/i.test(sanitizedBody))
+    if (finalStatus !== 'draft' &&
+      (plainText === '' && !/<img\b|data-pending-media-id=/i.test(sanitizedBody))
     ) {
       setError(
         'O conteúdo do capítulo não pode estar vazio.'
@@ -1687,6 +1700,14 @@ export default function EditarHistoriaPage() {
       marker.replaceChildren();
     }
     const existing = chapterMedia.filter(media => media.existing);
+    if (markerIds.length !== pending.length) {
+      setError('Uma imagem perdeu a seleção original. Remova o marcador e selecione o arquivo novamente.');
+      return;
+    }
+    if (pending.reduce((size, item) => size + (item.file?.size ?? 0), 0) > 20 * 1024 * 1024) {
+      setError('Envie até 20 MB de imagens por vez. Salve em partes para incluir mais imagens.');
+      return;
+    }
 
     try {
       setSavingChapter(true);
@@ -1730,7 +1751,7 @@ export default function EditarHistoriaPage() {
 
       const save = () => fetch(`/api/chapters/${chapter.id}`, { method: 'PUT', body: formData });
       let response = await save();
-      let data: ChapterResponse = await response.json();
+      let data: ChapterResponse = await response.json().catch(() => ({ error: 'Não foi possível salvar o capítulo. Tente novamente.' }));
       // Older storage returns the newly uploaded files in upload order.
       if (response.ok && pending.length && !data.inline_media_saved) {
         const newMedia = (data.media || []).filter(media => !existing.some(item => item.id === media.id));
@@ -2372,6 +2393,7 @@ export default function EditarHistoriaPage() {
                     </label>
 
                     <WritingPanel value={description} onChange={setDescription} />
+                    <ChristmasBadgeEditor key={id} storyId={id} />
                     <SpotifyField label="Trilha da história" value={storySpotifyUrl} onChange={setStorySpotifyUrl} saved={story?.spotify_link} playlistOnly />
                     <StoryKindFields value={storyMetadata} onChange={setStoryMetadata} /><StoryMetadataFields value={storyMetadata} onChange={setStoryMetadata} />
 

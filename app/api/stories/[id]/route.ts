@@ -1,3 +1,4 @@
+import { readerStoryDatabase } from '@/lib/database/d1-reader-story-filter';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { getSessionTokenHash, getAuthenticatedUserContext } from '@/lib/auth/session';
 import { d1FollowActor } from '@/lib/database/d1-follow-http';
@@ -116,7 +117,13 @@ export async function GET(
 
     const db = getD1PreviewDatabase('auth');
     if (db) {
-      const details = await d1StoryDetails(db,await getSessionTokenHash(),id,new URL(request.url).searchParams.get('summary')==='1');
+      const hash = await getSessionTokenHash();
+      const params = new URL(request.url).searchParams;
+      const editing = params.get('editor') === '1' && hash && await db.prepare(`SELECT 1
+        FROM stories s JOIN d1_social_actors a ON a.profile_id=s.author_id WHERE s.id=? AND a.token_hash=?`)
+        .bind(id, hash).first();
+      const details = await d1StoryDetails(editing ? db : await readerStoryDatabase(db, hash, true),
+        hash,id,params.get('summary')==='1');
       return details ? NextResponse.json(details,{headers:privateHeaders})
         : NextResponse.json({error:'História não encontrada.'},{status:404,headers:privateHeaders});
     }
@@ -850,7 +857,7 @@ export async function PUT(
       null;
 
     if (
-      cover instanceof File &&
+      cover !== null && typeof cover !== 'string' &&
       cover.size > 0
     ) {
       const allowedTypes =
