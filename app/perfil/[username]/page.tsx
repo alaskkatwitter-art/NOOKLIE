@@ -37,7 +37,7 @@ import {
   useParams,
   useRouter,
 } from 'next/navigation';
-import AccountBadge from '@/components/AccountBadge';
+import AccountBadge, { type AccountBadgeFlags } from '@/components/AccountBadge';
 import ProfileActions from '@/components/ProfileActions';
 
 type User = {
@@ -58,6 +58,7 @@ type User = {
   is_official?: boolean;
   donation_supporter?: boolean;
   mood?: string | null;
+  staff_group?: AccountBadgeFlags['staff_group'];
   staff_badges?: { title: string; description: string }[];
 };
 
@@ -1000,7 +1001,7 @@ export default function PublicProfilePage() {
                 {user.donation_supporter && <span className="inline-flex items-center gap-1 rounded-full border border-current px-2 py-1 text-xs font-semibold text-ui-accent">
                   <HeartHandshake size={14} aria-hidden="true" /> Apoiador do Nooklie
                 </span>}
-                {!!user.staff_badges?.length && (
+                {!user.staff_group && !!user.staff_badges?.length && (
                   <span title="Integrante oficial da equipe" aria-label="Integrante oficial da equipe" className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-ui-action text-xs font-black text-ui-on-action">✦</span>
                 )}
               </div>

@@ -3,10 +3,10 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Search, Users } from 'lucide-react';
-import AccountBadge from '@/components/AccountBadge';
+import AccountBadge, { type AccountBadgeFlags } from '@/components/AccountBadge';
 import { contentMediaUrl } from '@/lib/security/content-media';
 
-type Member = { username: string; display_name: string | null; avatar_url: string | null; verified: boolean; is_official: boolean; role: string };
+type Member = AccountBadgeFlags & { username: string; display_name: string | null; avatar_url: string | null; verified: boolean; is_official: boolean; role: string };
 type Group = { id: string; name: string; members: Member[] };
 const fold = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
 

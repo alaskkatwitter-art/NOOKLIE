@@ -21,6 +21,7 @@ test('D1 administrative schema preserves encrypted chat scenarios',async()=>{con
 test('an interview invitation and response are private and respect the approval limit', async () => {
  const { d1ApplicationCards, d1InviteApplicationInterview, d1ReviewApplication, d1SubmitApplicationInterview } =
    await import('../lib/database/d1-applications.ts');
+ const { respondToApplicationAgreement } = await import('../lib/database/d1-application-agreements.ts');
  const { sqlite, db } = fixture();
  const token = { admin: 'a'.repeat(64), candidate: 'b'.repeat(64), other: 'c'.repeat(64) };
  try {
@@ -61,6 +62,10 @@ test('an interview invitation and response are private and respect the approval 
    assert.equal(await d1SubmitApplicationInterview(db, token.candidate, 'one', answer, 3), true);
    assert.equal(await d1ReviewApplication(db, token.admin, 'one', 'approved', '', 'role'), true);
    assert.equal(await d1ReviewApplication(db, token.admin, 'two', 'approved', '', 'role'), false);
+   assert.equal(await respondToApplicationAgreement(db, token.candidate, 'one', '1.0', 'decline', false), true);
+   assert.equal(sqlite.prepare("SELECT status FROM applications WHERE id='one'").get().status,'cancelled');
+   assert.equal(await respondToApplicationAgreement(db, token.candidate, 'one', '1.0', 'accept', false), false);
+   assert.equal(await d1ReviewApplication(db, token.admin, 'two', 'approved', '', 'role'), true);
    assert.equal(sqlite.prepare("SELECT count(*) AS n FROM user_notifications WHERE user_id='candidate' AND notification_type='application_interview'").get().n, 2);
    assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(), []);
  } finally { sqlite.close(); }

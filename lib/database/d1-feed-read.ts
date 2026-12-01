@@ -1,9 +1,11 @@
+import { staffGroupSql } from '../team/roles';
 import { quotedPostExcerpt } from '../social/feed-links';
 import type { NooklieD1 } from './d1';
 
 function authorJson(alias: 'a' | 'reposter' | 'quoted_author') {
   return `json_object('id', ${alias}.id, 'username', ${alias}.username, 'display_name', ${alias}.display_name,
     'pronouns', ${alias}.pronouns, 'avatar_url', ${alias}.avatar_url, 'avatar_animation', json(${alias}.avatar_animation),
+    'staff_group', ${staffGroupSql(alias)},
     'verified', json(CASE WHEN ${alias}.display_verified THEN 'true' ELSE 'false' END),
     'is_official', json(CASE WHEN ${alias}.is_official THEN 'true' ELSE 'false' END))`;
 }

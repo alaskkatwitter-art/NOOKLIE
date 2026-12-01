@@ -10,7 +10,7 @@ import SantaHat from './SantaHat';
 import { feedImageTypes, maxFeedUploadBytes } from '@/lib/social/attachments';
 import { notificationReturnParam, notificationsPath } from '@/lib/notifications/presentation';
 import { feedTokenPattern, linkedVideoId, normalizeHashtag } from '@/lib/social/feed-links';
-import AccountBadge from '@/components/AccountBadge';
+import AccountBadge, { type AccountBadgeFlags } from '@/components/AccountBadge';
 import StoryMoodBubble from '@/components/StoryMoodBubble';
 import RepostActions from '@/components/RepostActions';
 import QuotedPostCard, { type QuotedPost } from '@/components/QuotedPostCard';
@@ -46,7 +46,7 @@ const StoryComposer = lazy(() => import('@/components/StoryComposer'));
    TIPOS
 ========================================================= */
 
-type Profile = {
+type Profile = AccountBadgeFlags & {
   pronouns?: string | null;
   id: string;
   username: string;

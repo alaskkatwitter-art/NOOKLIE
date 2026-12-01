@@ -1,3 +1,4 @@
+import { staffGroupSql } from '../team/roles';
 import type { NooklieD1 } from './d1';
 import { readWallMessages } from './d1-wall-messages';
 import { parseProfileTheme } from '@/lib/profile/themes';
@@ -17,6 +18,7 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
   const row = await db.prepare(`WITH v AS (SELECT (SELECT profile_id FROM d1_social_actors WHERE token_hash=?1) AS id)
     SELECT ${profileColumns},p.user_id,p.spotify_link,p.avatar_animation,p.cover_animation,p.pinned_story_id,
       p.moderation_hidden_at,p.mood,v.id AS viewer,
+      ${staffGroupSql('p')} AS staff_group,
       EXISTS(SELECT 1 FROM donation_supporters d WHERE d.user_id=p.user_id) AS donation_supporter,
       (coalesce(p.is_private,0)=0 OR p.id=v.id OR EXISTS(SELECT 1 FROM follows WHERE follower_id=v.id AND following_id=p.id))
         AND NOT EXISTS(SELECT 1 FROM chat_blocks b WHERE (b.blocker_id=v.id AND b.blocked_id=p.id)
@@ -30,7 +32,7 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
     }>();
   if (!row) return null;
   const {user_id,viewer,allowed,verified,is_official,is_private,spotify_link,avatar_animation,cover_animation,pinned_story_id,
-    moderation_hidden_at,donation_supporter,mood,...publicCard} = row;
+    moderation_hidden_at,donation_supporter,mood,staff_group,...publicCard} = row;
   const user = {...publicCard,verified:Boolean(verified),is_official:Boolean(is_official),is_private:Boolean(is_private),donation_supporter:Boolean(donation_supporter)};
   const is_self = row.id===viewer;
   if (!allowed) return {user,is_self,restricted:true,stories:[],posts:[],reading_lists:[],fic_clubs:[]};
@@ -75,7 +77,7 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
   return {
     restricted:false,is_self,wall_messages,
     can_write_wall: Boolean(viewer && !is_self),
-    user:{...user,mood,spotify_link:spotify_link ? JSON.parse(spotify_link) : null,
+    user:{...user,mood,staff_group,spotify_link:spotify_link ? JSON.parse(spotify_link) : null,
       avatar_animation:avatar_animation ? JSON.parse(avatar_animation) : null,
       cover_animation:cover_animation ? JSON.parse(cover_animation) : null,
       moderation_hidden_at, pinned_story_id:stories.results.some(s=>s.id===pinned_story_id) ? pinned_story_id : null,

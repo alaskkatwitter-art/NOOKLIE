@@ -32,7 +32,7 @@ const mediaBucket = {
   },
   async delete(keys) { for (const key of keys) objects.delete(key); },
 };
-const cache=new Map();function load(file){if(cache.has(file))return cache.get(file);const exports={};cache.set(file,exports);const code=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true,target:ts.ScriptTarget.ES2022}}).outputText;new Function('require','exports',code)(name=>{if(name==='@/lib/auth/session')return{getSessionTokenHash:async()=>token,getAuthenticatedUserContext:async()=>token&&sqlite.prepare('SELECT user_id AS userId,token_hash AS sessionTokenHash FROM d1_social_actors WHERE token_hash=?').get(token)||null};if(name==='@/lib/chat/server')return{sameOrigin:request=>request.headers.get('origin')===new URL(request.url).origin,uuid:/^[a-f0-9-]{36}$/i,privateHeaders:{'Cache-Control':'no-store'},chatActor:()=>{throw Error('Supabase used in D1 path');}};if(name==='@/lib/media/r2-binding')return{getMediaBucket:()=>mediaBucket,getHistoricalMediaBucket:()=>mediaBucket};if(name==='@/lib/media/optimize-upload')return{optimizeUploadedImage:async bytes=>bytes};if(name==='@/lib/media/storage')return{mediaStorage:()=>{throw Error('Live media used in D1 path');},r2MediaResponse:async(bucket,path)=>{const data=objects.get(bucket+'/'+path);return data?new Response(data):null;}};if(name==='@/lib/database/preview')return{getD1PreviewDatabase:()=>db};if(name==='@/lib/database/d1')return{getD1Database:()=>db};if(name==='next/headers')return{cookies:async()=>({get:name=>name==='toriland_session'&&sessionCookie?{value:sessionCookie}:undefined})};if(name==='next/server')return{NextResponse:class extends Response{static json(body,options){const response=Response.json(body,options);response.cookies={set(cookie,value){const entry=typeof cookie==='string'?{name:cookie,value}:cookie;response.headers.set('Set-Cookie',entry.name+'='+entry.value);}};return response;}}};if(name==='@supabase/supabase-js')return{createClient:()=>({from(){throw Error('Supabase used in D1 path');}})};if(name.startsWith('@/'))return load(root+'/'+name.slice(2)+'.ts');if(name.startsWith('.'))return load(path.resolve(path.dirname(file),name)+'.ts');return nativeRequire(name);},exports);return exports;}
+const cache=new Map();function load(file){if(cache.has(file))return cache.get(file);const exports={};cache.set(file,exports);const code=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true,target:ts.ScriptTarget.ES2022}}).outputText;new Function('require','exports',code)(name=>{if(name==='@/lib/auth/session')return{getSessionTokenHash:async()=>token,getAuthenticatedUserContext:async()=>token&&sqlite.prepare('SELECT user_id AS userId,token_hash AS sessionTokenHash FROM d1_social_actors WHERE token_hash=?').get(token)||null};if(name==='@/lib/chat/server')return{sameOrigin:request=>request.headers.get('origin')===new URL(request.url).origin,uuid:/^[a-f0-9-]{36}$/i,privateHeaders:{'Cache-Control':'no-store'},chatActor:()=>{throw Error('Supabase used in D1 path');}};if(name==='@/lib/media/r2-binding')return{getMediaBucket:()=>mediaBucket,getHistoricalMediaBucket:()=>mediaBucket};if(name==='@/lib/media/optimize-upload')return{optimizeUploadedImage:async bytes=>bytes};if(name==='@/lib/media/storage')return{mediaStorage:()=>{throw Error('Live media used in D1 path');},r2MediaResponse:async(bucket,path)=>{const data=objects.get(bucket+'/'+path);return data?new Response(data):null;}};if(name==='@/lib/database/preview'||name==='./preview')return{getD1PreviewDatabase:()=>db};if(name==='@/lib/database/d1')return{getD1Database:()=>db};if(name==='next/headers')return{cookies:async()=>({get:name=>name==='toriland_session'&&sessionCookie?{value:sessionCookie}:undefined})};if(name==='next/server')return{NextResponse:class extends Response{static json(body,options){const response=Response.json(body,options);response.cookies={set(cookie,value){const entry=typeof cookie==='string'?{name:cookie,value}:cookie;response.headers.set('Set-Cookie',entry.name+'='+entry.value);}};return response;}}};if(name==='@supabase/supabase-js')return{createClient:()=>({from(){throw Error('Supabase used in D1 path');}})};if(name.startsWith('@/'))return load(root+'/'+name.slice(2)+'.ts');if(name.startsWith('.'))return load(path.resolve(path.dirname(file),name.endsWith('.ts') ? name : name+'.ts'));return nativeRequire(name);},exports);return exports;}
 const request=(url,method='GET',body,origin='https://preview.invalid')=>new Request('https://preview.invalid'+url,{method,headers:origin?{origin}:{},...(body===undefined?{}:{body:JSON.stringify(body)})});return{sqlite,db,load,request,hash,user,profile,objects,setToken:t=>token=t,setSessionCookie:value=>sessionCookie=value};}
 test('D1 news HTTP preserves the UI contract, privacy and CSRF protection',async()=>{const f=fixture();try{const{d1NewsHttp}=f.load(root+'/lib/database/d1-news-http.ts');const post=await d1NewsHttp(f.request('/api/news/comments','POST',{article:'boas-vindas',body:'HTTP integration comment'}),'POST',f.db);assert.equal(post.status,201);const saved=(await post.json()).comment;assert.equal(saved.author.id,f.profile);assert.equal(saved.can_delete,true);assert.equal(typeof saved.author.verified,'boolean');const list=await d1NewsHttp(f.request('/api/news/comments?article=boas-vindas'),'GET',f.db);assert.equal((await list.json()).comments.length,1);assert.equal((await d1NewsHttp(f.request('/api/news/comments','DELETE',{article:'boas-vindas',id:saved.id},'https://foreign.invalid'),'DELETE',f.db)).status,403);assert.equal((await d1NewsHttp(f.request('/api/news/comments','DELETE',{article:'boas-vindas',id:saved.id}),'DELETE',f.db)).status,200);const after=await(await d1NewsHttp(f.request('/api/news/comments?article=boas-vindas'),'GET',f.db)).json();assert.equal(after.comments[0].body,null);assert.equal(after.comments[0].author,null);f.setToken(null);assert.equal((await d1NewsHttp(f.request('/api/news/comments','POST',{article:'boas-vindas',body:'anonymous'}),'POST',f.db)).status,401);}finally{f.sqlite.close();}});
 test('D1 wiki HTTP keeps unapproved biography private and blocks cross-origin writes',async()=>{const f=fixture();try{const{d1WikiHttp}=f.load(root+'/lib/database/d1-wiki-http.ts');const body={action:'submit',name:'HTTP Character',universe:'HTTP Universe',biography:'A complete unapproved biography.',source:'https://example.com/source'};assert.equal((await d1WikiHttp(f.request('/api/characters','POST',body,'https://foreign.invalid'),'POST',f.db)).status,403);const posted=await d1WikiHttp(f.request('/api/characters','POST',body),'POST',f.db);assert.equal(posted.status,201);const data=await(await d1WikiHttp(f.request('/api/characters'),'GET',f.db)).json();assert.equal(data.characters.length,0);assert.equal(data.favorites.length,1);assert.equal(data.favorites[0].biography,undefined);assert.equal((await d1WikiHttp(f.request('/api/characters?pending=1'),'GET',f.db)).status,403);}finally{f.sqlite.close();}});
@@ -1289,7 +1289,7 @@ test('D1 story creation accepts a soundtrack when Workers refuses to follow a pr
   } finally { f.sqlite.close(); }
 });
 
-test('D1 application review rejects self-appointment and atomically appoints an applicant', async () => {
+test('D1 application review requires a private agreement before activating a role', async () => {
   const f = fixture();
   try {
     const peer = addMigrationPeer(f);
@@ -1313,9 +1313,55 @@ test('D1 application review rejects self-appointment and atomically appoints an 
     assert.deepEqual(listed.applications[0].opportunity.questions,[]);
     assert.equal((await route.PATCH(request('PATCH'))).status,200);
     assert.equal((await route.PATCH(request('PATCH'))).status,400);
+    assert.equal(f.sqlite.prepare('SELECT user_id FROM team_memberships WHERE role_id=?').get(role),undefined);
+    const agreementRoute = f.load(root+'/app/api/applications/agreement/route.ts');
+    const mine = f.load(root+'/app/api/applications/mine/route.ts');
+    const agreementPath = '/api/applications/agreement';
+    const acceptance = { id: application, action: 'accept', version: '1.0', confirm: true, allowAnnouncement: true };
+    assert.equal((await agreementRoute.POST(f.request(agreementPath,'POST',acceptance))).status,409);
+    assert.equal((await agreementRoute.GET(f.request(agreementPath+'?id='+application))).status,404);
+    assert.equal((await (await route.GET(request('GET'))).json()).applications[0].can_announce,0);
+    f.sqlite.prepare("UPDATE team_roles SET name='Alterado' WHERE id=?").run(role);
+    f.setToken(peer.hash);
+    const personal = await (await mine.GET()).json();
+    assert.equal(personal.applications[0].agreement.document.role,'Cargo');
+    assert.equal(personal.applications[0].agreement.accepted_at,null);
+    assert.equal((await agreementRoute.POST(f.request(agreementPath,'POST',acceptance,'https://foreign.invalid'))).status,403);
+    assert.equal((await agreementRoute.POST(f.request(agreementPath,'POST',{ ...acceptance, version: '0.9' }))).status,409);
+    assert.equal((await agreementRoute.POST(f.request(agreementPath,'POST',acceptance))).status,200);
+    assert.equal((await agreementRoute.POST(f.request(agreementPath,'POST',acceptance))).status,409);
+    const copy = await agreementRoute.GET(f.request(agreementPath+'?id='+application));
+    assert.match(await copy.text(),/Aceite registrado.*@http_peer/);
     assert.equal(f.sqlite.prepare('SELECT user_id FROM team_memberships WHERE role_id=?').get(role).user_id,peer.user);
-    assert.equal(f.sqlite.prepare("SELECT count(*) AS n FROM user_notifications WHERE notification_type='team_appointment'").get().n,1);
-    assert.equal(f.sqlite.prepare("SELECT count(*) AS n FROM admin_audit_log WHERE action='application.approved'").get().n,1);
+    assert.equal(f.sqlite.prepare("SELECT count(*) AS n FROM user_notifications WHERE notification_type='application_agreement'").get().n,1);
+    assert.equal(f.sqlite.prepare("SELECT count(*) AS n FROM admin_audit_log WHERE action='application.agreement_signed'").get().n,1);
+    f.setToken(f.hash);
+    assert.equal((await (await route.GET(request('GET'))).json()).applications[0].can_announce,1);
+    f.sqlite.prepare('UPDATE profiles SET is_private=1 WHERE user_id=?').run(peer.user);
+    assert.equal((await (await route.GET(request('GET'))).json()).applications[0].can_announce,0);
+    f.sqlite.prepare('UPDATE profiles SET is_private=0 WHERE user_id=?').run(peer.user);
+    const owner = 'be272a49-1f7b-49ca-998f-d265029f4b34';
+    const ownerToken = 'f'.repeat(64);
+    f.sqlite.prepare("INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,'nooklie_owner','x','owner')").run(owner);
+    f.sqlite.prepare("INSERT INTO profiles(id,user_id,username) VALUES(?,?,'nooklie_owner')").run(owner,owner);
+    f.sqlite.prepare("INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES('owner',?,?,'2099-01-01')").run(owner,ownerToken);
+    f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES(?)').run(owner);
+    f.sqlite.exec("INSERT INTO departments(id,name,slug) VALUES('jornal','Jornal Nooklie','jornal-nooklie')");
+    f.setToken(ownerToken);
+    const work = f.load(root+'/app/api/team/work/route.ts');
+    const article = { department: 'jornal-nooklie', title: 'Boas-vindas', summary: 'Resumo', body: 'Anúncio' };
+    const edit = data => work.POST(f.request('/api/team/work','POST',{ ...article, ...data }));
+    const draft = await edit({ action: 'create', appointmentId: application });
+    assert.equal(draft.status,201,await draft.clone().text());
+    const { id } = await draft.json();
+    assert.deepEqual(await (await edit({ action: 'create', appointmentId: application })).json(),{ id });
+    assert.equal((await edit({ action: 'submit', id, revision: 1 })).status,200);
+    assert.equal((await edit({ action: 'approve', id, revision: 2 })).status,200);
+    f.setToken(peer.hash);
+    assert.equal((await agreementRoute.PATCH(f.request(agreementPath,'PATCH',{ id: application, action: 'withdraw_announcement' }))).status,200);
+    f.setToken(ownerToken);
+    assert.equal((await edit({ action: 'publish', id, revision: 3 })).status,409);
+    assert.equal(f.sqlite.prepare('SELECT status FROM team_work_items WHERE id=?').get(id).status,'approved');
   } finally { f.sqlite.close(); }
 });
 
