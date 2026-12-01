@@ -13,7 +13,10 @@ import { nooklieBody, nooklieHeading } from '@/lib/fonts/interface';
 
 export const metadata = {
 title: 'Nooklie — seu cantinho de histórias',
-icons: { icon: { url: '/nooklie-icon.svg', type: 'image/svg+xml', sizes: 'any' } },
+icons: {
+  icon: { url: '/nooklie-icon.svg', type: 'image/svg+xml', sizes: 'any' },
+  apple: { url: '/nooklie-apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+},
 manifest: '/nooklie.webmanifest',
 description: 'Um cantinho para histórias que nunca aconteceram.',
 };
