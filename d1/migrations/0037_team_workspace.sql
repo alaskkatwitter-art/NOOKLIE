@@ -1,4 +1,4 @@
-CREATE TABLE team_work_items (
+CREATE TABLE IF NOT EXISTS team_work_items (
   id TEXT PRIMARY KEY,
   department_id TEXT NOT NULL REFERENCES departments(id),
   author_id TEXT NOT NULL,
@@ -11,8 +11,8 @@ CREATE TABLE team_work_items (
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   published_at TEXT
 );
-CREATE INDEX team_work_by_department ON team_work_items(department_id, updated_at DESC);
-CREATE INDEX team_work_published ON team_work_items(published_at DESC) WHERE status='published';
+CREATE INDEX IF NOT EXISTS team_work_by_department ON team_work_items(department_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS team_work_published ON team_work_items(published_at DESC) WHERE status='published';
 
 INSERT OR IGNORE INTO permissions(code, name, description, scope) VALUES
   ('news.review', 'Revisar matérias', 'Editar matérias em revisão e aprovar ou pedir ajustes.', 'department'),

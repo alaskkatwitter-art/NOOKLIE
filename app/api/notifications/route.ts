@@ -7,7 +7,7 @@ const supabase = createClient(
   process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SECRET_KEY!
 );
-const showsNotification = 'NOT EXISTS (SELECT 1 FROM reader_hidden_notifications hidden WHERE hidden.id=n.id)';
+const showsNotification = "n.notification_type <> 'nook_mural_post' AND NOT EXISTS (SELECT 1 FROM reader_hidden_notifications hidden WHERE hidden.id=n.id)";
 
 const noStore = { 'Cache-Control': 'no-store' };
 
@@ -43,6 +43,7 @@ export async function GET(request: NextRequest) {
       const { data, error } = await supabase.from('user_notifications')
         .select('read_at')
         .eq('user_id', user.userId)
+      .neq('notification_type', 'nook_mural_post')
         .order('created_at', { ascending: false })
         .limit(50);
       if (error) throw error;
@@ -53,6 +54,7 @@ export async function GET(request: NextRequest) {
     const { data, error } = await supabase.from('user_notifications')
       .select('id, notification_type, title, body, href, created_at, read_at, actor_id')
       .eq('user_id', user.userId)
+      .neq('notification_type', 'nook_mural_post')
       .order('created_at', { ascending: false })
       .limit(50);
     if (error) throw error;
@@ -89,6 +91,7 @@ export async function PATCH(request: NextRequest) {
     let query = supabase.from('user_notifications')
       .update({ read_at: new Date().toISOString() })
       .eq('user_id', user.userId)
+      .neq('notification_type', 'nook_mural_post')
       .is('read_at', null);
     if (body?.all !== true) {
       if (typeof body?.id !== 'string') return NextResponse.json({ error: 'Notificação inválida.' }, { status: 400, headers: noStore });

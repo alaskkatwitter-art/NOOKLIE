@@ -7,6 +7,7 @@ import type { SpotifyLink } from '@/lib/spotify/link';
 import { PostMentions } from '@/components/PostMention';
 import { wallMessageLimit, type WallMessage } from '@/lib/social/wall-messages';
 import FeedVideo from '@/components/FeedVideo';
+import PostRevisions from '@/components/PostRevisions';
 import ProfileStats from '@/components/ProfileStats';
 import AnimatedProfileImage from '@/components/AnimatedProfileImage';
 import type { ProfileAnimation } from '@/lib/profile/animation';
@@ -56,6 +57,7 @@ type User = {
   verified?: boolean;
   is_official?: boolean;
   donation_supporter?: boolean;
+  mood?: string | null;
   staff_badges?: { title: string; description: string }[];
 };
 
@@ -85,6 +87,7 @@ type PostMedia = {
 };
 
 type NookPost = {
+  has_revisions?: number | boolean;
   id: string;
   user_id: string;
   body: string;
@@ -995,7 +998,7 @@ export default function PublicProfilePage() {
 
                 <AccountBadge account={user} size="normal" />
                 {user.donation_supporter && <span className="inline-flex items-center gap-1 rounded-full border border-current px-2 py-1 text-xs font-semibold text-ui-accent">
-                  <HeartHandshake size={14} aria-hidden="true" /> Apoio ao Nooklie
+                  <HeartHandshake size={14} aria-hidden="true" /> Apoiador do Nooklie
                 </span>}
                 {!!user.staff_badges?.length && (
                   <span title="Integrante oficial da equipe" aria-label="Integrante oficial da equipe" className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-ui-action text-xs font-black text-ui-on-action">✦</span>
@@ -1019,6 +1022,10 @@ export default function PublicProfilePage() {
 
             </div>
             {!restricted && <SpotifyCard value={user.spotify_link} label="Música do perfil" />}
+            {!restricted && user.mood && <p className="mt-2 break-words text-sm text-ui-accent"><strong>Mood</strong> · {user.mood}</p>}
+            {isSelf && <Link href="/configuracoes#idade-e-mood" className="inline-flex min-h-10 items-center text-xs font-semibold text-ui-accent">
+              {user.mood ? 'Editar mood' : 'Adicionar mood'}
+            </Link>}
             {!restricted && <ProfileStats profileId={user.id} stories={stories.length} posts={posts.length} onViewPosts={() => switchTab('nook')} counts={{followers_count:followersCount,following_count:followingCount}}/>}
             {!isSelf&&<div className="mt-4 flex items-center justify-end gap-2"><ProfileActions profileId={user.id} username={user.username}/></div>}
           </div>
@@ -1220,6 +1227,9 @@ export default function PublicProfilePage() {
                             </span>}
                           </div>
 
+                          {!post.visitor && (Boolean(post.has_revisions) || isSelf) && <PostRevisions
+                            postId={post.id} body={post.body} canEdit={isSelf} edited={Boolean(post.has_revisions)}
+                            onSaved={body => setPosts(current => current.map(item => item.id === post.id ? { ...item, body, has_revisions: true } : item))} />}
                           {post.story_id && <LinkedStoryCard storyId={post.story_id}/>}<LinkedNewsCard slug={post.news_slug}/>{post.body && (
                             <p className="profile-themed-text mt-5 whitespace-pre-wrap text-sm leading-7 text-white/75">
                               <PostMentions text={post.body} />

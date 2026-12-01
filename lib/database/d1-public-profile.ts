@@ -16,7 +16,7 @@ const storyVisibility = `p.moderation_hidden_at IS NULL AND a.account_status='ac
 export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:string) {
   const row = await db.prepare(`WITH v AS (SELECT (SELECT profile_id FROM d1_social_actors WHERE token_hash=?1) AS id)
     SELECT ${profileColumns},p.user_id,p.spotify_link,p.avatar_animation,p.cover_animation,p.pinned_story_id,
-      p.moderation_hidden_at,v.id AS viewer,
+      p.moderation_hidden_at,p.mood,v.id AS viewer,
       EXISTS(SELECT 1 FROM donation_supporters d WHERE d.user_id=p.user_id) AS donation_supporter,
       (coalesce(p.is_private,0)=0 OR p.id=v.id OR EXISTS(SELECT 1 FROM follows WHERE follower_id=v.id AND following_id=p.id))
         AND NOT EXISTS(SELECT 1 FROM chat_blocks b WHERE (b.blocker_id=v.id AND b.blocked_id=p.id)
@@ -30,7 +30,7 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
     }>();
   if (!row) return null;
   const {user_id,viewer,allowed,verified,is_official,is_private,spotify_link,avatar_animation,cover_animation,pinned_story_id,
-    moderation_hidden_at,donation_supporter,...publicCard} = row;
+    moderation_hidden_at,donation_supporter,mood,...publicCard} = row;
   const user = {...publicCard,verified:Boolean(verified),is_official:Boolean(is_official),is_private:Boolean(is_private),donation_supporter:Boolean(donation_supporter)};
   const is_self = row.id===viewer;
   if (!allowed) return {user,is_self,restricted:true,stories:[],posts:[],reading_lists:[],fic_clubs:[]};
@@ -43,6 +43,7 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
       AND ${storyVisibility} ORDER BY julianday(s.updated_at) DESC,s.id`)
       .bind(row.id,viewer).all<Record<string,unknown> & {id:string;spotify_link:string|null}>(),
     db.prepare(`SELECT n.id,n.user_id,n.body,n.image_url,n.story_id,n.news_slug,n.pinned,n.created_at,n.updated_at,
+      EXISTS(SELECT 1 FROM nook_post_revisions history WHERE history.post_id=n.id) AS has_revisions,
       (SELECT json_group_array(json_object('id',m.id,'post_id',m.post_id,'media_url',m.media_url,
         'media_type',m.media_type,'position',m.position,'created_at',m.created_at))
         FROM (SELECT * FROM nook_post_media WHERE post_id=n.id ORDER BY position,id LIMIT 4) m) AS media
@@ -74,7 +75,7 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
   return {
     restricted:false,is_self,wall_messages,
     can_write_wall: Boolean(viewer && !is_self),
-    user:{...user,spotify_link:spotify_link ? JSON.parse(spotify_link) : null,
+    user:{...user,mood,spotify_link:spotify_link ? JSON.parse(spotify_link) : null,
       avatar_animation:avatar_animation ? JSON.parse(avatar_animation) : null,
       cover_animation:cover_animation ? JSON.parse(cover_animation) : null,
       moderation_hidden_at, pinned_story_id:stories.results.some(s=>s.id===pinned_story_id) ? pinned_story_id : null,
