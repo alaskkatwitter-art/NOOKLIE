@@ -34,6 +34,8 @@ import { useSearchParams } from 'next/navigation';
 import { Share2, Plus, Repeat2, CalendarDays, Sparkles } from 'lucide-react';
 import { PostMention } from '@/components/PostMention';
 import EditorialShortcut from '@/components/EditorialShortcut';
+import { useNearViewport } from '@/components/useNearViewport';
+import { fetchAuthSummary } from '@/lib/auth/client-summary';
 
 const NookPostComposer = lazy(() => import('@/components/NookPostComposer'));
 const StoryComposer = lazy(() => import('@/components/StoryComposer'));
@@ -1075,26 +1077,7 @@ function SpotifyPreview({
 ========================================================= */
 
 function FeedPreview({ children, placeholder }: { children: ReactNode; placeholder?: ReactNode }) {
-  const element = useRef<HTMLDivElement>(null);
-  const [nearViewport, setNearViewport] = useState(false);
-
-  useEffect(() => {
-    if (!element.current) return;
-    if (typeof IntersectionObserver === 'undefined') {
-      setNearViewport(true);
-      return;
-    }
-
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        setNearViewport(true);
-        observer.disconnect();
-      }
-    }, { rootMargin: '400px 0px' });
-    observer.observe(element.current);
-    return () => observer.disconnect();
-  }, []);
-
+  const { element, nearViewport } = useNearViewport<HTMLDivElement>('400px 0px');
   return <div ref={element}>{nearViewport ? children : placeholder}</div>;
 }
 
@@ -2744,40 +2727,19 @@ export default function FeedPage() {
      USUÁRIO LOGADO
   ======================================================= */
 
-  const loadCurrentUser =
-    useCallback(async () => {
-      try {
-        const response =
-          await fetch(
-            '/api/auth/me?summary=1',
-            {
-              cache: 'no-store',
-            }
-          );
-
-        const data =
-          await response.json();
-
-        if (
-          response.ok &&
-          data.authenticated &&
-          data.user
-        ) {
-          setCurrentUser(
-            data.user
-          );
-        } else {
-          setCurrentUser(null);
-        }
-      } catch (error) {
-        console.error(
-          'Erro ao carregar usuário:',
-          error
-        );
-
-        setCurrentUser(null);
-      }
-    }, []);
+  useEffect(() => {
+    let active = true;
+    void fetchAuthSummary().then(async response => {
+      if (!active) return;
+      const data = await response.json();
+      if (active) setCurrentUser(response.ok && data.authenticated ? data.user ?? null : null);
+    }).catch(error => {
+      if (!active) return;
+      console.error('Erro ao carregar usuário:', error);
+      setCurrentUser(null);
+    });
+    return () => { active = false; };
+  }, []);
 
   /* =======================================================
      BUSCAR USUÁRIOS
@@ -3048,10 +3010,6 @@ export default function FeedPage() {
   /* =======================================================
      CARREGAMENTO INICIAL
   ======================================================= */
-
-  useEffect(() => {
-    loadCurrentUser();
-  }, [loadCurrentUser]);
 
   useEffect(() => {
     if (loading || storiesLastLoaded.current) return;
