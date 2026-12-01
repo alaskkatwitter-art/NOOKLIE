@@ -90,13 +90,13 @@ export default function OpportunitiesPage() {
     }
   }
 
-  async function submitInterview(event: FormEvent<HTMLFormElement>, id: string) {
+  async function submitInterview(event: FormEvent<HTMLFormElement>, id: string, phase: number) {
     event.preventDefault();
     setBusy(true); setError(''); setNotice('');
     try {
       const response = await fetch('/api/applications/mine', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, response: interviewDrafts[id] || '' }),
+        body: JSON.stringify({ id, phase, response: interviewDrafts[id + ':' + phase] || '' }),
       });
       const data = await response.json();
       if (!response.ok) throw Error(data.error);
@@ -172,20 +172,28 @@ export default function OpportunitiesPage() {
           <h2 className="text-xl font-bold sm:text-2xl">Minhas candidaturas</h2>
           <div className="mt-4 space-y-3">{applications.map((application) => <article key={application.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#191219] p-4">
             <div><p className="font-bold">{application.opportunity?.title || 'Oportunidade'}</p><p className="mt-1 text-xs text-white/40">{application.opportunity?.department?.name || 'Nooklie'} · enviada em {formatDate(application.created_at)}</p></div>
-            <div className="flex items-center gap-2"><span className="rounded-full border border-ui-accent/20 px-3 py-2 text-xs font-semibold text-ui-accent">{application.interview && application.status === 'in_review' ? 'Segunda fase' : statusLabel[application.status] || application.status}</span>
+            <div className="flex items-center gap-2"><span className="rounded-full border border-ui-accent/20 px-3 py-2 text-xs font-semibold text-ui-accent">{application.interview && application.status === 'in_review' ? 'Fase ' + application.interview.phase : statusLabel[application.status] || application.status}</span>
               {['submitted', 'in_review'].includes(application.status) && <button disabled={busy} type="button" onClick={() => void cancel(application)} className="rounded-full border border-white/10 px-3 py-2 text-xs text-white/50 hover:text-white">Cancelar inscrição</button>}</div>
             {application.interview && <div className="w-full rounded-xl border border-ui-accent/20 bg-ui-accent/5 p-4">
-              <h3 className="font-bold text-ui-accent">Segunda fase · atividade prática</h3>
+              <h3 className="font-bold text-ui-accent">Fase {application.interview.phase} · {application.interview.title}</h3>
               <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-white/80">{application.interview.prompt}</p>
               <p className="mt-2 text-xs text-white/65">Prazo em {new Date(application.interview.due_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} (horário de Brasília)</p>
+              {!!application.interview.history.length && <details className="mt-3 rounded-lg border border-[var(--ui-border)] p-3">
+                <summary className="cursor-pointer text-sm font-semibold">Fases anteriores</summary>
+                {application.interview.history.map(phase => <div className="mt-3 text-sm" key={phase.phase}>
+                  <h4 className="font-semibold">Fase {phase.phase} · {phase.title}</h4>
+                  <p className="mt-1 whitespace-pre-wrap break-words">{phase.prompt}</p>
+                  <p className="mt-2 whitespace-pre-wrap break-words text-[var(--ui-muted)]">{phase.response}</p>
+                </div>)}
+              </details>}
               {application.interview.submitted_at ? <div className="mt-3 space-y-2 text-sm">
                 <p className="font-semibold text-ui-accent">Atividade enviada</p>
                 <p className="whitespace-pre-wrap break-words text-white/75">{application.interview.response}</p>
               </div> : application.status === 'in_review' && (
-                Date.parse(application.interview.due_at) > Date.now() ? <form className="mt-3 space-y-3" onSubmit={event => void submitInterview(event, application.id)}>
+                Date.parse(application.interview.due_at) > Date.now() ? <form className="mt-3 space-y-3" onSubmit={event => void submitInterview(event, application.id, application.interview!.phase)}>
                   <label className="block text-sm font-semibold">Sua resposta
-                    <textarea required minLength={20} maxLength={8000} rows={6} value={interviewDrafts[application.id] || ''}
-                      onChange={event => setInterviewDrafts(current => ({ ...current, [application.id]: event.target.value }))}
+                    <textarea required minLength={20} maxLength={8000} rows={6} value={interviewDrafts[application.id + ':' + application.interview.phase] || ''}
+                      onChange={event => setInterviewDrafts(current => ({ ...current, [application.id + ':' + application.interview!.phase]: event.target.value }))}
                       className="mt-2 w-full rounded-xl border border-white/15 bg-[#100b12] p-3" />
                   </label>
                   <button disabled={busy} className="rounded-xl bg-ui-action px-4 py-2 text-sm font-bold text-ui-on-action disabled:opacity-50">Enviar atividade</button>

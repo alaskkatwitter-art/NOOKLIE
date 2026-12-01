@@ -19,7 +19,8 @@ export async function GET() {
     if (db) {
       const result = await db.prepare(`SELECT x.id,x.opportunity_id,x.answers,x.status,x.created_at,x.updated_at,
         CASE WHEN i.application_id IS NOT NULL THEN json_object('prompt',i.prompt,'due_at',i.due_at,
-          'response',i.response,'submitted_at',i.submitted_at) END AS interview,
+          'response',i.response,'submitted_at',i.submitted_at,
+      'phase',i.phase,'title',i.title,'history',json(i.history)) END AS interview,
         CASE WHEN o.id IS NULL THEN NULL ELSE json_object('id',o.id,'title',o.title,'department_id',o.department_id,
           'department',CASE WHEN d.id IS NOT NULL THEN json_object('id',d.id,'name',d.name) END) END AS opportunity
         FROM applications x JOIN d1_social_actors a ON a.user_id=x.user_id
@@ -78,11 +79,13 @@ export async function POST(request: Request) {
     const db = getD1PreviewDatabase('auth');
     if (!db) return respond({ error: 'Segunda fase indisponível.' }, 503);
     const body = await request.json().catch(() => null);
+    const phase = body?.phase ?? 2;
+    if (!Number.isSafeInteger(phase) || phase < 2) return respond({ error: 'Fase inválida.' }, 400);
     const answer = typeof body?.response === 'string' ? body.response.trim() : '';
     if (typeof body?.id !== 'string' || !uuid.test(body.id) || answer.length < 20 || answer.length > 8000) {
       return respond({ error: 'Sua resposta deve ter de 20 a 8.000 caracteres.' }, 400);
     }
-    const sent = await d1SubmitApplicationInterview(db, user.sessionTokenHash, body.id.toLowerCase(), answer);
+    const sent = await d1SubmitApplicationInterview(db, user.sessionTokenHash, body.id.toLowerCase(), answer, phase);
     return sent ? respond({ submitted: true }) : respond({ error: 'A atividade já foi enviada, expirou ou está indisponível.' }, 409);
   } catch (error) {
     console.error('POST /api/applications/mine:', error);

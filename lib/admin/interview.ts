@@ -1,9 +1,13 @@
-export type ApplicationInterview = {
+export type ApplicationPhase = {
+  phase: number;
+  title: string;
   prompt: string;
   due_at: string;
   response: string | null;
   submitted_at: string | null;
 };
+
+export type ApplicationInterview = ApplicationPhase & { history: ApplicationPhase[] };
 
 const exercises: Record<string, string> = {
   'coordenador-de-redes-sociais': 'Uma mostra de fanfics abre na próxima semana. Escreva uma legenda curta para divulgar a abertura e descreva como você adaptaria o conteúdo para um vídeo curto.',
@@ -26,3 +30,19 @@ export const interviewCriteria = [
   'Adequação à rotina do departamento',
   'Cuidado com a comunidade e viabilidade da proposta',
 ];
+
+export const applicationQuestionTemplates = [
+  'Por que você quer fazer parte deste departamento?',
+  'Qual é sua disponibilidade semanal para as atividades da equipe?',
+  'Conte uma experiência que te preparou para esta vaga.',
+  'Como você lidaria com uma divergência dentro da equipe?',
+];
+
+export function interviewTemplates(department: string) {
+  return [
+    { title: 'Atividade prática', prompt: interviewPrompt(department) },
+    { title: 'Entrevista escrita', prompt: '1. Por que você quer fazer parte deste departamento?\n2. Conte como lidou com um imprevisto em um trabalho em grupo.\n3. Qual é sua disponibilidade para participar da equipe?' },
+    { title: 'Análise de caso', prompt: 'Imagine que duas demandas urgentes chegam ao mesmo tempo. Explique o que você faria primeiro, como organizaria o restante e como manteria a equipe informada.' },
+    { title: 'Portfólio', prompt: 'Envie até três links para trabalhos seus que ajudem a conhecer sua experiência. Explique sua contribuição em cada trabalho e por que escolheu esses exemplos.' },
+  ];
+}

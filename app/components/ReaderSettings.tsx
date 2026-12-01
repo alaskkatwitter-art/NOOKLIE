@@ -7,8 +7,8 @@ type Props = { value: ReaderPreferences; onChange: (value: ReaderPreferences) =>
 
 export default function ReaderSettings({ value, onChange, ready, status }: Props) {
   const [open, setOpen] = useState(false);
-  return <section className="reader-settings mb-6 text-white" aria-label="Personalização da leitura">
-    <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="reader-settings" className="min-h-11 rounded-full border border-white/10 bg-white/[.03] px-4 text-left text-xs font-semibold text-ui-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ui-accent">{open ? 'Fechar opções de leitura' : 'Personalizar leitura'} <span aria-hidden="true">{open ? '−' : '+'}</span></button>
+  return <section className={`reader-settings min-w-0 text-white ${open ? 'basis-full' : ''}`} aria-label="Personalização da leitura">
+    <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="reader-settings" className="nook-choice !min-h-11 !rounded-full !py-2">{open ? 'Fechar opções de leitura' : 'Personalizar leitura'} <span aria-hidden="true">{open ? '−' : '+'}</span></button>
     {open && <div id="reader-settings" className="mt-4 space-y-5">
       <p className="text-sm leading-6 text-white/75">Ajuste a aparência dos capítulos. O texto original e os comentários permanecem preservados.</p>
       <fieldset disabled={!ready} className="space-y-5 disabled:opacity-60">

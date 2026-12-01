@@ -175,6 +175,7 @@ function fixture({
     '@/lib/auth/session': unusedModule('D1 session'),
     '@/lib/social/shareable-story': unusedModule('story sharing'),
     '@/lib/discovery/server': { uuid: server.uuid },
+    '@/lib/media/r2-binding': { getMediaBucket: () => undefined },
     '@/lib/media/preview-images': unusedModule('D1 image storage'),
     '@/lib/media/storage': load('lib/media/storage.ts', {
       '@/lib/media/r2-binding': { getMediaBucket: () => undefined },
@@ -184,6 +185,7 @@ function fixture({
     }),
     '@/lib/chat/server': server,
     '@/lib/security/rate-key': { rateLimitKey: () => 'hash' },
+    '@/lib/security/bounded-form-data': load('lib/security/bounded-form-data.ts', {}),
     '@/lib/security/uploads': {
       imageMatchesType: (bytes, type) =>
         type === 'image/png' && bytes[0] === 137,

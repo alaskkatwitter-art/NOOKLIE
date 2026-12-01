@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ArrowUpRight, BookOpen, CalendarDays, Clock, Feather, Heart, Mail, MessageCircle, Plus, Sparkles, Star, Users } from 'lucide-react';
@@ -8,6 +8,7 @@ import { NooklieCloud } from '@/components/NooklieCloud';
 import { contentMediaUrl } from '@/lib/security/content-media';
 import { monthlyWindow, noteMessage, roomLabels, thanksMessage, type Message, type Monthly, type Person, type Room, type RoomDetails, type RoomKind, type Story } from '@/lib/community/entre-nooks';
 import styles from './entre-nooks.module.css';
+import { cardStyles, renderShareCard, type CardStyle } from './share-card';
 
 type View = 'month' | 'week' | 'club' | 'sprint' | 'review' | 'notes' | 'common';
 const tabs = [
@@ -119,18 +120,36 @@ function ShareForm({initial,cancel}: {initial:string;cancel:()=>void}) {
   const [busy,setBusy]=useState(false);
   const [status,setStatus]=useState('');
   const [href,setHref]=useState('');
+  const [theme,setTheme]=useState<CardStyle>('rose');
+  const canvas=useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    if (canvas.current) renderShareCard(canvas.current,body,theme);
+  },[body,theme]);
   async function publish(event:FormEvent) {
     event.preventDefault();
     setBusy(true);
     setStatus('');
     try {
-      const response = await request<{post:{id:string}}>('/api/nook-posts',{body});
+      const preview = canvas.current;
+      if (!preview) throw new Error('A imagem ainda não está pronta.');
+      renderShareCard(preview,body,theme);
+      const image = await new Promise<Blob | null>(resolve => preview.toBlob(resolve,'image/png'));
+      if (!image) throw new Error('Não foi possível gerar a imagem.');
+      const form = new FormData();
+      form.set('body',body);
+      form.set('card',image,'entre-nooks.png');
+      const response = await request<{post:{id:string}}>('/api/nook-posts',form);
       setHref(`/feed?post=${response.post.id}`);
     } catch (error) { setStatus((error as Error).message); }
     finally { setBusy(false); }
   }
   return href ? <p role="status">Publicado. <Link href={href}>Ver no feed</Link></p> : <form className={styles.form} onSubmit={publish}>
-    <label>Prévia editável<textarea required maxLength={5000} rows={5} value={body} onChange={event=>setBody(event.target.value)} /></label>
+    <canvas ref={canvas} className={styles.shareArt} width={880} height={600} role="img" aria-label="Prévia da imagem do post" />
+    <label>Estilo da imagem<select value={theme} onChange={event=>setTheme(event.target.value as CardStyle)}>
+      {Object.entries(cardStyles).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+    </select></label>
+    <label>Legenda do post<textarea required maxLength={5000} rows={5} value={body} onChange={event=>setBody(event.target.value)} /></label>
     <div className={styles.actions}><button className={styles.primary} disabled={busy || !body.trim()}>Publicar no feed</button><button className={styles.secondary} type="button" onClick={cancel}>Fechar</button></div>
     {status && <p role="status">{status}</p>}
   </form>;

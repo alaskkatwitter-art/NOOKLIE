@@ -1,3 +1,6 @@
+import { boundedFormData } from '@/lib/security/bounded-form-data';
+import { getMediaBucket } from '@/lib/media/r2-binding';
+import { imageMatchesType } from '@/lib/security/uploads';
 import { canShareLegacyStory } from '@/lib/social/shareable-story';
 import { uuid } from '@/lib/discovery/server';
 import { randomUUID } from 'node:crypto';
@@ -355,7 +358,14 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
+    const multipart = request.headers.get('content-type')?.startsWith('multipart/form-data');
+    const form = multipart ? await boundedFormData(request,1024 * 1024 + 48 * 1024) : null;
+    if (multipart && !form) return NextResponse.json({ error: 'Publicação inválida.' }, { status: 400 });
+    const card = form?.get('card');
+    if (form && (!(card instanceof File) || card.size > 1024 * 1024 || card.type !== 'image/png')) {
+      return NextResponse.json({ error: 'A imagem do cartão precisa ser um PNG de até 1 MB.' }, { status: 400 });
+    }
+    const body = form ? { body: form.get('body') } : await request.json();
     const origin = body.origin ?? 'feed';
     if (origin !== 'feed' && origin !== 'mural') {
       return NextResponse.json({ error: 'Origem da publicação inválida.' }, { status: 400 });
@@ -366,6 +376,7 @@ export async function POST(request: Request) {
         ? body.body.trim()
         : '';
 
+    if (form && !text) return NextResponse.json({ error: 'Escreva uma legenda para o cartão.' }, { status: 400 });
     const imageUrl =
       typeof body.image_url === 'string' &&
       body.image_url.trim()
@@ -416,12 +427,27 @@ export async function POST(request: Request) {
     if (db && hash) {
       const feed = d1Feed(db);
       const tags = extractHashtags(String(text));
-      const post = await feed.createPublication(hash, randomUUID(), { body: text, origin, image: imageUrl, story: storyId, news: newsSlug, tags });
+      const postId = randomUUID();
+      let cardPath: string | null = null;
+      const bucket = card instanceof File ? getMediaBucket() : undefined;
+      if (card instanceof File) {
+        const bytes = new Uint8Array(await card.arrayBuffer());
+        const png = new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+        if (bytes.length < 24 || !imageMatchesType(bytes,card.type) || png.getUint32(16) !== 880 || png.getUint32(20) !== 600) return NextResponse.json({ error: 'Imagem de cartão inválida.' }, { status: 415 });
+        cardPath = `d1-feed/${userId}/${postId}.png`;
+        if (!await bucket?.put('nook-media/' + cardPath,bytes,{ onlyIf:{etagDoesNotMatch:'*'}, httpMetadata:{contentType:card.type} })) {
+          return NextResponse.json({ error: 'Não foi possível guardar a imagem do cartão.' }, { status: 503 });
+        }
+      }
+      const image = cardPath ? '/api/content-media?' + new URLSearchParams({ bucket:'nook-media',path:cardPath }) : imageUrl;
+      const post = await feed.createPublication(hash, postId, { body: text, origin, image, story: storyId, news: newsSlug, tags });
+      if (!post && cardPath) await bucket?.delete(['nook-media/' + cardPath]);
       if (!post) return NextResponse.json({ error: 'Publicação indisponível ou história sem permissão.' }, { status: 403 });
       return NextResponse.json({ post: { ...post, pinned: Boolean(post.pinned), author: await feed.author(userId),
         media: [], reaction_counts: {}, user_reactions: [], comments_count: 0 } }, { status: 201 });
     }
 
+    if (card) return NextResponse.json({ error: 'Publicação com cartão indisponível.' }, { status: 503 });
     if (storyId && !await canShareLegacyStory(supabase, storyId, userId)) {
       return NextResponse.json({ error: 'A história escolhida está indisponível.' }, { status: 403 });
     }
