@@ -9,7 +9,7 @@ import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { d1Feed } from '@/lib/database/d1-feed';
 import { readD1Feed } from '@/lib/database/d1-feed-read';
 import { extractHashtags } from '@/lib/social/feed-links';
-import { isNewsArticle } from '@/lib/news/articles';
+import { isPublishedNewsReference } from '@/lib/database/d1-news-reference';
 import { sameOrigin } from '@/lib/chat/server';
 import { NextResponse } from 'next/server';
 import { currentViewerProfileId } from '@/lib/moderation/content-visibility';
@@ -398,7 +398,7 @@ export async function POST(request: Request) {
      * /api/nook-posts/media.
      */
     const newsSlug = body.news_slug ?? null;
-    if ((newsSlug !== null && !isNewsArticle(newsSlug)) || (newsSlug && storyId)) return NextResponse.json({error:'Selecione uma matéria ou uma história válida.'},{status:400});
+    if ((newsSlug !== null && !await isPublishedNewsReference(db,newsSlug)) || (newsSlug && storyId)) return NextResponse.json({error:'Selecione uma matéria ou uma história válida.'},{status:400});
     if (storyId && !uuid.test(storyId)) return NextResponse.json({ error: 'História inválida.' }, { status: 400 });
     if (!text && !imageUrl && !newsSlug && !storyId) {
       return NextResponse.json(

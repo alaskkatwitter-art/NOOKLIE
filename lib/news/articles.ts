@@ -25,3 +25,11 @@ export const newsArticles = {
   'doacoes-e-novidades': { title: 'Doação voluntária e novidades da ouvidoria', description: 'Conheça a meta mensal do Nooklie e veja o que mudou nas menções, nas notificações e na edição pelo celular.' },
   'nooklie-de-volta': { title: 'O Nooklie está de volta', description: 'Entenda por que o site ficou fora do ar, conheça o novo endereço e veja o que mudou para quem lê, escreve e participa da comunidade.' },
 } satisfies Record<typeof newsArticleSlugs[number], {title:string;description:string}>;
+
+export function isEditorialArticleId(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
+}
+
+export function articleHref(reference: string) {
+  return isEditorialArticleId(reference) ? '/noticias/materia/' + reference : '/noticias/' + reference;
+}

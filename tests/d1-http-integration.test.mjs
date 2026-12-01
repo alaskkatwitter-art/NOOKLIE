@@ -2428,3 +2428,45 @@ test('D1 quoted photo posts keep prior text visible only to readers of the curre
     assert.equal((await revisions()).status,404);
   } finally { f.sqlite.close(); }
 });
+
+test('D1 editorial news can be shared and discussed once published', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const article = 'd3ef2bbb-084c-4cf7-80c5-e7cdab45f852';
+    f.sqlite.exec("INSERT INTO departments(id,name,slug) VALUES('journal','Jornal','jornal-nooklie');");
+    f.sqlite.prepare("INSERT INTO team_work_items(id,department_id,author_id,title,summary,status) VALUES(?,'journal',?,'Edição','Resumo','draft')")
+      .run(article,f.user);
+    const comments = f.load(root+'/app/api/news/comments/route.ts');
+    const preview = f.load(root+'/app/api/news/article/[id]/route.ts');
+    const feed = f.load(root+'/app/api/nook-posts/route.ts');
+    const list = () => comments.GET(f.request('/api/news/comments?article='+article));
+    const metadata = () => preview.GET(f.request('/api/news/article/'+article),{params:Promise.resolve({id:article})});
+    const post = (body, parent_id = null) => comments.POST(f.request('/api/news/comments','POST',{article,body,parent_id}));
+    const share = () => feed.POST(f.request('/api/nook-posts','POST',{news_slug:article}));
+    assert.equal((await list()).status,404);
+    assert.equal((await metadata()).status,404);
+    assert.equal((await post('Comentário em rascunho')).status,404);
+    assert.equal((await share()).status,400);
+
+    f.sqlite.prepare("UPDATE team_work_items SET status='published',published_at=CURRENT_TIMESTAMP WHERE id=?").run(article);
+    assert.deepEqual(await (await metadata()).json(),{article:{title:'Edição',description:'Resumo'}});
+    assert.equal((await list()).status,200);
+    const shared = await share();
+    assert.equal(shared.status,201);
+    assert.equal((await shared.json()).post.news_slug,article);
+
+    const rootComment = await post('Comentário na edição');
+    assert.equal(rootComment.status,201);
+    const original = (await rootComment.json()).comment;
+    f.setToken(peer.hash);
+    const answer = await post('Resposta na edição',original.id);
+    assert.equal(answer.status,201);
+    const reply = (await answer.json()).comment;
+    const notice = f.sqlite.prepare('SELECT href FROM user_notifications WHERE source_key=?').get('news-reply:'+reply.id);
+    assert.equal(notice.href,'/noticias/materia/'+article+'#comentario-'+reply.id);
+    assert.equal((await (await list()).json()).comments.find(comment=>comment.id===reply.id).parent_id,original.id);
+  } finally {
+    f.sqlite.close();
+  }
+});

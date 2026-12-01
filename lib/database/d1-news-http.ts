@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { getSessionTokenHash } from '@/lib/auth/session';
-import { newsArticleSlugs,isNewsArticle } from '@/lib/news/articles';
+import { isPublishedNewsReference } from './d1-news-reference';
 import { d1News } from './d1-news';
 import type { NooklieD1 } from './d1';
 const headers={'Cache-Control':'no-store, private',Vary:'Cookie'};
@@ -8,10 +8,11 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 export async function d1NewsHttp(request:Request,method:'GET'|'POST'|'DELETE',db:NooklieD1){
  const reply=(data:unknown,status=200)=>Response.json(data,{status,headers});
  try{
-  const hash=await getSessionTokenHash();const news=d1News(db,newsArticleSlugs);
+  const hash=await getSessionTokenHash();
   const actor=hash?await db.prepare('SELECT profile_id FROM d1_social_actors WHERE token_hash=?').bind(hash).first<{profile_id:string}>():null;
   if(method==='GET'){
-   const params=new URL(request.url).searchParams,article=params.get('article');if(!isNewsArticle(article))return reply({error:'Notícia não encontrada.'},404);
+   const params=new URL(request.url).searchParams,article=params.get('article');if(!article||!await isPublishedNewsReference(db,article))return reply({error:'Notícia não encontrada.'},404);
+   const news=d1News(db,[article]);
    let cursor:null|{createdAt:string;id:string}=null;const raw=params.get('cursor');
    if(raw){if(raw.length>300)return reply({error:'Página inválida.'},400);try{const c=JSON.parse(raw);if(!c||typeof c.created_at!=='string'||!Number.isFinite(Date.parse(c.created_at))||!uuid.test(c.id??''))throw Error();cursor={createdAt:c.created_at,id:c.id};}catch{return reply({error:'Página inválida.'},400);}}
    const all=await news.comments(hash,article,31,cursor),rows=all.slice(0,30),last=rows.at(-1);
@@ -22,7 +23,8 @@ export async function d1NewsHttp(request:Request,method:'GET'|'POST'|'DELETE',db
   if(!actor||!hash)return reply({error:'Entre na sua conta.'},401);
   const raw=await request.text();if(raw.length>(method==='DELETE'?500:20000))return reply({error:'Dados muito longos.'},400);
   let input;try{input=JSON.parse(raw);}catch{return reply({error:'Dados inválidos.'},400);}
-  if(!input||!isNewsArticle(input.article))return reply({error:'Notícia não encontrada.'},404);
+  if(!input||typeof input.article!=='string'||!await isPublishedNewsReference(db,input.article))return reply({error:'Notícia não encontrada.'},404);
+  const news=d1News(db,[input.article]);
   if(method==='DELETE'){
    if(!uuid.test(input.id??''))return reply({error:'Comentário inválido.'},400);
    await news.remove(hash,crypto.randomUUID(),input.article,input.id);return reply({success:true});
