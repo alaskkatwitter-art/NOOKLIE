@@ -6,7 +6,7 @@ import { normalizeHashtag } from '@/lib/social/feed-links';
 import { chatActor, chatDb, privateHeaders, sameOrigin, uuid } from '@/lib/chat/server';
 import { boundedFormData } from '@/lib/security/bounded-form-data';
 import { maxFeedUploadBytes } from '@/lib/social/attachments';
-import { isNewsArticle } from '@/lib/news/articles';
+import { isPublishedNewsReference } from '@/lib/database/d1-news-reference';
 import { AttachmentError, removeFeedAttachments, uploadFeedAttachments } from '@/lib/social/upload-attachments';
 
 export async function POST(request: Request) {
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
       return respond({ error: 'A publicação original está indisponível.' }, 404);
     }
     if (text.length > 5000 || (storyId && !uuid.test(storyId)) ||
-      (newsSlug && (!isNewsArticle(newsSlug) || storyId))) {
+      (newsSlug && (!await isPublishedNewsReference(db,newsSlug) || storyId))) {
       return respond({ error: 'Confira o texto e o vínculo desta publicação.' }, 400);
     }
     if (storyId && !db) {

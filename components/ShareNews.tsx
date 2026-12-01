@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import NookPostComposer from './NookPostComposer';
-export default function ShareNews({ slug }: { slug: string }) {
+export default function ShareNews({ slug, title }: { slug: string; title?: string }) {
   const [open, setOpen] = useState(false),
     [done, setDone] = useState(false);
   return (
@@ -24,6 +24,7 @@ export default function ShareNews({ slug }: { slug: string }) {
         key={String(open)}
         open={open}
         initialNewsSlug={slug}
+        initialNewsTitle={title}
         onClose={() => setOpen(false)}
         onPublished={() => setDone(true)}
       />

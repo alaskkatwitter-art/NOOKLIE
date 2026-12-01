@@ -5,7 +5,7 @@ import { feedImageTypes, feedVideoTypes, maxFeedUploadBytes } from '@/lib/social
 import { activeMention } from '@/lib/social/mentions';
 import LinkedNewsCard from './LinkedNewsCard';
 import LinkedStoryCard from './LinkedStoryCard';
-import {isNewsArticle, newsArticles, newsArticleSlugs} from '@/lib/news/articles';
+import {isEditorialArticleId, isNewsArticle, newsArticles, newsArticleSlugs} from '@/lib/news/articles';
 import {contentMediaUrl} from '@/lib/security/content-media';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -21,6 +21,7 @@ type Props = {
   open: boolean;
   origin?: 'feed' | 'mural';
   initialNewsSlug?: string;
+  initialNewsTitle?: string;
   initialStoryId?: string;
   sharedStory?: boolean;
   initialBody?: string;
@@ -39,6 +40,7 @@ export default function NookPostComposer({
   onPublished,
   origin = 'feed',
   initialNewsSlug,
+  initialNewsTitle,
   initialStoryId = '',
   sharedStory = false,
   initialBody = '',
@@ -86,7 +88,7 @@ export default function NookPostComposer({
     });
   }
   const [storyId, setStoryId] = useState(initialStoryId);
-  const [newsSlug,setNewsSlug]=useState(isNewsArticle(initialNewsSlug)?initialNewsSlug:'');
+  const [newsSlug,setNewsSlug]=useState(isNewsArticle(initialNewsSlug) || isEditorialArticleId(initialNewsSlug) ? initialNewsSlug : '');
   const [stories, setStories] = useState<Story[]>([]);
   const [mediaFiles, setMediaFiles] = useState<File[]>([]);
   const [mediaPreviews, setMediaPreviews] = useState<string[]>([]);
@@ -408,6 +410,7 @@ export default function NookPostComposer({
                       if (event.target.value) setStoryId('');
                     }} className="nook-input mt-2 w-full">
                       <option value="">Nenhuma matéria</option>
+                      {isEditorialArticleId(initialNewsSlug) && <option value={initialNewsSlug}>{initialNewsTitle || 'Matéria do Jornal Nooklie'}</option>}
                       {newsArticleSlugs.map(slug => <option key={slug} value={slug}>{newsArticles[slug].title}</option>)}
                     </select>
                   </label>

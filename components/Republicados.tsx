@@ -2,7 +2,7 @@
 
 import { NooklieCloud } from "@/components/NooklieCloud";
 import RepostAttribution, {type RepostAuthor} from './RepostAttribution';
-import {isNewsArticle,newsArticles} from '@/lib/news/articles';
+import LinkedNewsCard from '@/components/LinkedNewsCard';
 import AccountBadge from '@/components/AccountBadge';
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -155,7 +155,6 @@ export default function Republicados({
               </strong>
               <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-white/80">
                 {p.body}
-                {isNewsArticle(p.news_slug)&&<span className="mt-3 block rounded-xl border border-ui-accent/20 p-3"><span className="block text-xs text-ui-accent">Jornal Nooklie</span>{newsArticles[p.news_slug].title}</span>}
               </p>
               {(p.media?.length
                 ? p.media
@@ -175,6 +174,7 @@ export default function Republicados({
                 Abrir publicação e comentários
               </span>
             </Link>
+            <LinkedNewsCard slug={p.news_slug} />
             <RepostActions postId={p.id} />
           </article>
         ))

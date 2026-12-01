@@ -1,7 +1,7 @@
 import { normalizeHashtag } from '@/lib/social/feed-links';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
-import { isNewsArticle } from '@/lib/news/articles';
+import { isPublishedNewsReference } from '@/lib/database/d1-news-reference';
 import { sameOrigin } from '@/lib/chat/server';
 import { NextResponse } from 'next/server';
 import { currentViewerProfileId } from '@/lib/moderation/content-visibility';
@@ -245,7 +245,7 @@ export async function PATCH(
     }
 
     if (Object.prototype.hasOwnProperty.call(body,'news_slug')) {
-      if (body.news_slug !== null && !isNewsArticle(body.news_slug)) return NextResponse.json({error:'Matéria inválida.'},{status:400});
+      if (body.news_slug !== null && !await isPublishedNewsReference(db,body.news_slug)) return NextResponse.json({error:'Matéria inválida.'},{status:400});
       updates.news_slug=body.news_slug;
       if(updates.news_slug) updates.story_id=null;
     }
