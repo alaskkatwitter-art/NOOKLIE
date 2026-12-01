@@ -1,0 +1,148 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState, type FormEvent } from 'react';
+import type { TeamDepartment, WorkItem, WorkListItem, WorkStatus } from '@/lib/database/d1-team-work';
+
+const labels: Record<WorkStatus, string> = {
+  draft: 'Rascunho', review: 'Em revisão', approved: 'Aprovada', published: 'Publicada',
+  todo: 'A fazer', doing: 'Em andamento', done: 'Concluída',
+};
+
+const button = 'min-h-11 rounded-xl border border-ui-accent/40 px-4 py-2 text-sm font-bold text-ui-accent hover:bg-ui-accent/10 disabled:opacity-50';
+const field = 'mt-2 w-full rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg)] px-3 py-2 font-normal';
+const panel = 'rounded-2xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-5';
+
+const tasks: Record<string, { name: string; hint: string }> = {
+  comunidade: { name: 'Atividade de comunidade', hint: 'Descreva a ação de acolhimento ou participação.' },
+  'equipe-editorial': { name: 'Demanda editorial', hint: 'Registre o apoio solicitado e os próximos passos.' },
+  eventos: { name: 'Tarefa de evento', hint: 'Registre o evento e o que precisa ser preparado.' },
+  design: { name: 'Briefing de design', hint: 'Informe a peça, as dimensões e o prazo.' },
+  'clube-de-leitura': { name: 'Atividade do clube', hint: 'Informe a leitura, a data e a atividade proposta.' },
+  'coordenador-de-redes-sociais': { name: 'Pauta para redes sociais', hint: 'Informe o canal, a data e o conteúdo proposto.' },
+};
+
+export default function WorkBoard({
+  department, items, selected, page, hasNext, actor, admin, journal, review, publish,
+}: {
+  department: TeamDepartment; items: WorkListItem[]; selected?: WorkItem; page: number; hasNext: boolean; actor: string;
+  admin: boolean; journal: boolean; review: boolean; publish: boolean;
+}) {
+  const href = `?area=${encodeURIComponent(department.slug)}`;
+  const listHref = page > 1 ? `${href}&page=${page}` : href;
+  const task = tasks[department.slug] ?? { name: 'Tarefa', hint: 'Descreva a atividade e os próximos passos.' };
+  return (
+    <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <aside className={panel}>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold">{journal ? 'Matérias' : department.name}</h2>
+          <Link href={listHref} className={button}>{journal ? 'Nova matéria' : 'Criar tarefa'}</Link>
+        </div>
+        {items.length ? (
+          <ul className="space-y-2">
+            {items.map(item => (
+              <li key={item.id}>
+                <Link href={`${listHref}&item=${item.id}#editor-de-trabalho`} prefetch={false}
+                  aria-current={selected?.id === item.id ? 'page' : undefined}
+                  className={`block break-words rounded-xl px-3 py-2 hover:bg-ui-accent/10 ${selected?.id === item.id ? 'bg-ui-accent/15' : ''}`}>
+                  <span className="block font-semibold">{item.title}</span>
+                  <span className="text-xs text-[var(--ui-muted)]">{labels[item.status]}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-sm text-[var(--ui-muted)]">{journal ? 'Ainda não há matérias.' : 'Ainda não há tarefas.'}</p>}
+        {(page > 1 || hasNext) && (
+          <nav aria-label="Páginas de trabalho" className="mt-4 flex flex-wrap gap-3 text-sm font-semibold text-ui-accent">
+            {page > 1 && <Link href={`${href}&page=${page - 1}`}>Anterior</Link>}
+            {hasNext && <Link href={`${href}&page=${page + 1}`}>Próxima</Link>}
+          </nav>
+        )}
+      </aside>
+      <WorkEditor key={selected ? `${selected.id}:${selected.revision}` : 'new'} item={selected} href={href}
+        department={department.slug} actor={actor} admin={admin} journal={journal} review={review}
+        publish={publish} task={task} />
+    </div>
+  );
+}
+
+function WorkEditor({ item, href, department, actor, admin, journal, review, publish, task }: {
+  item?: WorkItem; href: string; department: string; actor: string; admin: boolean; journal: boolean;
+  review: boolean; publish: boolean; task: { name: string; hint: string };
+}) {
+  const router = useRouter();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const editingDraft = item?.status === 'draft' && (item.author_id === actor || admin);
+  const reviewing = item?.status === 'review' && review;
+  const publishing = item?.status === 'approved' && publish;
+  const editable = !item || !journal || editingDraft || reviewing || (item.status === 'published' && publish);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const action = submitter?.getAttribute('value') ?? (item ? 'save' : 'create');
+    const data = new FormData(event.currentTarget);
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch('/api/team/work', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          department, action, id: item?.id, revision: item?.revision,
+          title: data.get('title'), summary: data.get('summary'), body: data.get('body'),
+          status: data.get('status'), note: data.get('note'),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Não foi possível salvar.');
+      const destination = `${href}&item=${encodeURIComponent(result.id)}`;
+      if (window.location.search === destination) router.refresh();
+      else router.push(`${destination}#editor-de-trabalho`);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Não foi possível salvar.');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form id="editor-de-trabalho" onSubmit={save} className={`${panel} space-y-4`}>
+      <div>
+        <h2 className="text-xl font-bold">{item ? labels[item.status] : journal ? 'Nova matéria' : task.name}</h2>
+        {!journal && !item && <p className="mt-1 text-sm text-[var(--ui-muted)]">{task.hint}</p>}
+        {item?.status === 'published' && <Link href={`/noticias/materia/${item.id}`} className="text-sm font-semibold text-ui-accent hover:underline">Ver no Jornal</Link>}
+      </div>
+      {item?.review_note && (
+        <div className="rounded-xl bg-ui-accent/10 p-3 text-sm"><strong>Último pedido de ajustes</strong>
+          <p className="mt-1 whitespace-pre-wrap">{item.review_note}</p>
+        </div>
+      )}
+      <label className="block text-sm font-semibold">Título
+        <input className={field} name="title" defaultValue={item?.title} readOnly={!editable} maxLength={160} required />
+      </label>
+      {journal && <label className="block text-sm font-semibold">Resumo
+        <textarea className={field} name="summary" defaultValue={item?.summary} readOnly={!editable} maxLength={350} rows={2} />
+      </label>}
+      <label className="block text-sm font-semibold">{journal ? 'Texto da matéria' : 'Descrição'}
+        <textarea className={field} name="body" defaultValue={item?.body} readOnly={!editable} maxLength={50000} rows={journal ? 14 : 6} />
+      </label>
+      {!journal && item && <label className="block text-sm font-semibold">Etapa
+        <select className={field} name="status" defaultValue={item.status}>
+          {(['todo', 'doing', 'done'] as const).map(status => <option key={status} value={status}>{labels[status]}</option>)}
+        </select>
+      </label>}
+      {reviewing && <label className="block text-sm font-semibold">Orientações para ajustes
+        <textarea className={field} name="note" maxLength={2000} rows={3} />
+      </label>}
+      {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+      <fieldset disabled={busy} className="flex flex-wrap gap-2">
+        {editable && <button className={button} value={item ? 'save' : 'create'}>{busy ? 'Salvando…' : journal && (!item || editingDraft) ? 'Salvar rascunho' : 'Salvar'}</button>}
+        {editingDraft && <button className={button} value="submit">Enviar para revisão</button>}
+        {reviewing && <><button className={button} value="return">Pedir ajustes</button><button className={button} value="approve">Aprovar matéria</button></>}
+        {publishing && <button className={button} value="publish">Publicar no Jornal</button>}
+      </fieldset>
+    </form>
+  );
+}

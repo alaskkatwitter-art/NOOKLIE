@@ -3,6 +3,7 @@
 
 import { NooklieCloud } from "@/components/NooklieCloud";
 import Link from "next/link";
+import type { PublishedNews } from "@/lib/database/d1-team-work";
 import { entreNooksEditionSlug, muralEditionSlug, newsArticles, openingEditionSlug, readingAndConnectionsEditionSlug, readingEditionSlug } from "@/lib/news/articles";
 import AuthStatus from "../../components/AuthStatus";
 
@@ -25,7 +26,7 @@ const welcome = {
     "O primeiro guia do Jornal Nooklie, com capturas da plataforma e passos para ler, escrever e participar da comunidade.",
 };
 
-export default function NoticiasClient({showEntreNooks}: {showEntreNooks:boolean}) {
+export default function NoticiasClient({ showEntreNooks, articles }: { showEntreNooks: boolean; articles: PublishedNews[] }) {
   return (
     <main className="min-h-screen bg-[#100b12] text-white">
       <header className="sticky top-0 z-50 border-b border-white/10 bg-[#100b12]/95 backdrop-blur-xl">
@@ -84,6 +85,13 @@ export default function NoticiasClient({showEntreNooks}: {showEntreNooks:boolean
         </section>
 
         <section className="mt-12" aria-label="Edições do Jornal Nooklie">
+          {articles.map(article => (
+            <article key={article.id} className="mb-5 rounded-3xl border border-ui-accent/40 bg-gradient-to-br from-[#4e203e] via-[#291522] to-[#171018] p-7 sm:p-10">
+              <h2 className="break-words text-3xl font-black">{article.title}</h2>
+              <p className="mt-4 max-w-xl break-words leading-7 text-white/75">{article.summary}</p>
+              <Link href={`/noticias/materia/${article.id}`} className="mt-6 inline-flex min-h-11 items-center font-bold text-ui-accent hover:underline">Ler a matéria</Link>
+            </article>
+          ))}
           <article className="mb-5 rounded-3xl border border-ui-accent/40 bg-gradient-to-br from-[#4e203e] via-[#291522] to-[#171018] p-7 sm:p-10">
             <p className="text-sm font-bold text-ui-accent">Novidades da plataforma · <time dateTime="2026-11-30">30 de novembro de 2026</time></p>
             <h2 className="mt-4 text-3xl font-black">{newsArticles[readingAndConnectionsEditionSlug].title}</h2>
