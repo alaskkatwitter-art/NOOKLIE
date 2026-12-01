@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import DonationReceipt from './DonationReceipt';
 import DonationPix from '@/components/DonationPix';
 import { HeartHandshake } from 'lucide-react';
 
@@ -40,9 +40,7 @@ export default function DonationsPage() {
       </div>
       <DonationPix pixKey={pixKey} temporary={pixKey === temporaryPixKey} />
       {donationUrl && <a className="nook-primary mt-6 inline-flex items-center" href={donationUrl} target="_blank" rel="noopener noreferrer">Outras opções para doar</a>}
-      <p className="mt-4 text-sm leading-6 text-[var(--ui-muted)]">
-        Se quiser receber o selo <strong>Apoio ao Nooklie</strong>, avise pela <Link className="font-semibold underline" href="/ouvidoria">Ouvidoria</Link> usando a conta em que quer receber o selo. Após confirmar a contribuição, a equipe envia um agradecimento individual nas notificações.
-      </p>
+      <DonationReceipt />
       <p className="mt-4 text-sm leading-6 text-white/65">A contribuição é opcional. Todas as funções continuam gratuitas para a comunidade.</p>
     </section>
   </main>;

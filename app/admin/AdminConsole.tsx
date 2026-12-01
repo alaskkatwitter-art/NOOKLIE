@@ -1,12 +1,14 @@
 'use client';
 
+import { Briefcase, ChevronDown, Plus, Search, Users } from 'lucide-react';
+import OpportunityQuestions, { type OpportunityQuestion } from './OpportunityQuestions';
 import DonationSupporters from './DonationSupporters';
 import {contentMediaUrl} from '@/lib/security/content-media';
 import Link from 'next/link';
 import InterviewReview from './InterviewReview';
 import type { ApplicationInterview } from '@/lib/admin/interview';
 import ModerationPanel from './ModerationPanel';
-import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 
 type Department = {
   id: string; name: string; slug: string; description: string;
@@ -28,7 +30,6 @@ type Member = {
 };
 type Candidate = { user_id: string; username: string; display_name: string | null; avatar_url: string | null };
 type AdminUser = { user_id: string; username: string; display_name: string | null; avatar_url: string | null; created_at: string; account_status: 'active' | 'suspended' };
-type OpportunityQuestion = { id: string; prompt: string; required: boolean };
 type Opportunity = {
   id: string; department_id: string; title: string; description: string; requirements: string;
   openings: number; questions: OpportunityQuestion[]; opens_at: string; closes_at: string;
@@ -59,6 +60,24 @@ const tabs = [
   ['audit', 'Histórico'],
 ] as const;
 type Tab = (typeof tabs)[number][0];
+
+const applicationStates = {
+  submitted: 'Novas',
+  in_review: 'Em análise',
+  awaiting: 'Aguardando resposta',
+  answered: 'Resposta recebida',
+  expired: 'Prazo encerrado',
+  approved: 'Aprovadas',
+  rejected: 'Recusadas',
+  cancelled: 'Canceladas',
+} as const;
+type ApplicationStage = keyof typeof applicationStates;
+
+function applicationStage(item: AdminApplication): ApplicationStage {
+  if (item.status !== 'in_review' || !item.interview) return item.status;
+  if (item.interview.submitted_at) return 'answered';
+  return Date.parse(item.interview.due_at) <= Date.now() ? 'expired' : 'awaiting';
+}
 
 const inputClass = 'w-full rounded-xl border border-white/10 bg-[#100b12] px-3 py-3 text-sm text-white outline-none focus:border-ui-accent/60';
 const primaryButton = 'rounded-xl bg-ui-action px-4 py-3 text-sm font-bold text-ui-on-action transition hover:brightness-110 disabled:opacity-50';
@@ -109,8 +128,15 @@ export default function AdminConsole({
   const [opportunityClosesAt, setOpportunityClosesAt] = useState('');
   const [opportunityStatus, setOpportunityStatus] = useState<'draft' | 'open' | 'closed' | 'archived'>('draft');
   const [opportunityQuestions, setOpportunityQuestions] = useState<OpportunityQuestion[]>([]);
-  const [questionDraft, setQuestionDraft] = useState('');
-  const [questionRequired, setQuestionRequired] = useState(true);
+  const [vacancyEditor, setVacancyEditor] = useState(false);
+  const vacancyForm = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (vacancyEditor && tab === 'opportunities') vacancyForm.current?.focus();
+  }, [vacancyEditor,tab]);
+  const [vacancyStatus, setVacancyStatus] = useState<Opportunity['status'] | ''>('');
+  const [applicationQuery, setApplicationQuery] = useState('');
+  const [applicationStageFilter, setApplicationStageFilter] = useState<ApplicationStage | ''>('');
+  const [applicationVacancy, setApplicationVacancy] = useState('');
   const [selectedApplication, setSelectedApplication] = useState<AdminApplication | null>(null);
   const [internalNotes, setInternalNotes] = useState('');
   const [applicationRoleId, setApplicationRoleId] = useState('');
@@ -334,6 +360,7 @@ export default function AdminConsole({
   }
 
   function editOpportunity(item: Opportunity) {
+    setVacancyEditor(true);
     setEditingOpportunity(item); setOpportunityDepartment(item.department_id);
     setOpportunityTitle(item.title); setOpportunityDescription(item.description);
     setOpportunityRequirements(item.requirements); setOpportunityOpenings(String(item.openings));
@@ -343,17 +370,6 @@ export default function AdminConsole({
       return date.toISOString().slice(0, 16);
     };
     setOpportunityOpensAt(toLocal(item.opens_at)); setOpportunityClosesAt(toLocal(item.closes_at));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  function addQuestion() {
-    const prompt = questionDraft.trim();
-    if (!prompt || prompt.length > 300 || opportunityQuestions.length >= 10) return;
-    setOpportunityQuestions((current) => [...current, {
-      id: 'q-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
-      prompt, required: questionRequired,
-    }]);
-    setQuestionDraft(''); setQuestionRequired(true);
   }
 
   async function saveOpportunity(event: FormEvent<HTMLFormElement>) {
@@ -362,13 +378,13 @@ export default function AdminConsole({
       const body = {
         resource: 'opportunity', id: editingOpportunity?.id, department_id: opportunityDepartment,
         title: opportunityTitle, description: opportunityDescription, requirements: opportunityRequirements,
-        openings: Number(opportunityOpenings), questions: opportunityQuestions,
+        openings: Number(opportunityOpenings), questions: opportunityQuestions.map(question => ({ ...question, prompt: question.prompt.trim() })),
         opens_at: new Date(opportunityOpensAt).toISOString(),
         closes_at: new Date(opportunityClosesAt).toISOString(), status: opportunityStatus,
       };
       await request('/api/admin/manage', { method: editingOpportunity ? 'PATCH' : 'POST', body: JSON.stringify(body) });
       setMessage(editingOpportunity ? 'Vaga atualizada.' : 'Vaga criada.');
-      resetOpportunityForm(); await loadOpportunities(); await loadOverview();
+      resetOpportunityForm(); setVacancyEditor(false); await loadOpportunities(); await loadOverview();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Falha ao salvar vaga.'); }
     finally { setBusy(false); }
   }
@@ -409,18 +425,18 @@ export default function AdminConsole({
     setApplicationRoleId(matches.length===1?matches[0].id:'');
   }
 
-  async function reviewApplication(status: 'in_review' | 'approved' | 'rejected' | 'interview', prompt?: string, dueAt?: string) {
+  async function reviewApplication(status: 'in_review' | 'approved' | 'rejected' | 'interview', prompt?: string, dueAt?: string, title?: string, phase?: number) {
     if (!selectedApplication) return;
     if ((status === 'approved' || status === 'rejected') &&
         !window.confirm(status === 'approved' ? 'Aprovar e nomear esta pessoa para o cargo selecionado?' : 'Recusar esta candidatura?')) return;
     setBusy(true); setError(''); setMessage('');
     try {
       await request('/api/admin/applications', { method: 'PATCH', body: JSON.stringify({
-        id: selectedApplication.id, status, internal_notes: internalNotes, prompt, due_at: dueAt,
+        id: selectedApplication.id, status, internal_notes: internalNotes, prompt, due_at: dueAt, title, phase,
         role_id: status === 'approved' ? applicationRoleId : null,
         confirm: status === 'approved' || status === 'rejected',
       }) });
-      setMessage(status === 'approved' ? 'Candidatura aprovada e nomeação registrada.' : status === 'rejected' ? 'Candidatura recusada.' : status === 'interview' ? 'Convite para a segunda fase enviado.' : 'Candidatura movida para análise.');
+      setMessage(status === 'approved' ? 'Candidatura aprovada e nomeação registrada.' : status === 'rejected' ? 'Candidatura recusada.' : status === 'interview' ? `Convite para a fase ${phase} enviado.` : 'Candidatura movida para análise.');
       setSelectedApplication(null); await loadApplications(tab === 'opportunities' ? expandedVacancy : undefined); await loadOverview();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Falha ao analisar candidatura.'); }
     finally { setBusy(false); }
@@ -432,33 +448,59 @@ export default function AdminConsole({
               const canAppoint = canManageInDepartment(departmentId);
               const canDecide = canReview && ['submitted', 'in_review'].includes(item.status);
               const opened = selectedApplication?.id === item.id;
+              const stage = applicationStage(item);
+              const questions = new Map(item.opportunity?.questions?.map(question => [question.id,question.prompt]));
+              const answers = Object.entries(item.answers || {});
+              const order = [...questions.keys(), ...answers.map(([id]) => id).filter(id => !questions.has(id))];
               return <article key={item.id} className="rounded-2xl border border-white/10 bg-[#191219] p-4 sm:p-5">
                 <button type="button" aria-expanded={opened} onClick={() => openApplication(item)} className="flex w-full flex-wrap items-center justify-between gap-3 text-left">
-                  <span className="min-w-0"><span className="block font-bold">{item.applicant?.display_name || item.applicant?.username || 'Candidata/o'}</span>
-                    <span className="mt-1 block text-xs text-white/40">@{item.applicant?.username || 'usuário'} · {item.opportunity?.title || 'Oportunidade'} · {dateLabel(item.created_at)}</span></span>
-                  <span className="rounded-full border border-ui-accent/20 px-3 py-2 text-xs font-semibold text-ui-accent">{item.status === 'submitted' ? 'Enviada' : item.status === 'in_review' ? (item.interview ? 'Segunda fase' : 'Em análise') : item.status === 'approved' ? 'Aprovada' : item.status === 'rejected' ? 'Recusada' : 'Cancelada'}</span>
+                  <span className="flex min-w-0 flex-1 items-center gap-3">
+                    {item.applicant?.avatar_url ? <img src={contentMediaUrl(item.applicant.avatar_url)} alt="" className="size-10 shrink-0 rounded-full object-cover" /> :
+                      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ui-accent/10 text-ui-accent"><Users size={17} aria-hidden /></span>}
+                    <span className="min-w-0"><span className="block break-words font-bold">{item.applicant?.display_name || item.applicant?.username || 'Candidata/o'}</span>
+                      <span className="mt-1 block text-xs text-[var(--ui-muted)]">@{item.applicant?.username || 'usuário'} · {item.opportunity?.title || 'Oportunidade'} · {dateLabel(item.created_at)}</span></span>
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <span className="rounded-full bg-ui-accent/10 px-3 py-2 text-xs font-semibold text-ui-accent">
+                      {item.status === 'in_review' && item.interview && `Fase ${item.interview.phase} · `}{applicationStates[stage]}
+                    </span>
+                    <ChevronDown size={17} className={opened ? 'rotate-180' : ''} aria-hidden />
+                  </span>
                 </button>
                 {opened && <div className="mt-5 space-y-4 border-t border-white/10 pt-4">
-                  <div className="space-y-3">{Object.entries(item.answers || {}).map(([questionId, answer]) => {
-                    const question = item.opportunity?.questions?.find((candidate) => candidate.id === questionId);
-                    return <div key={questionId} className="rounded-xl bg-[#100b12] p-4"><p className="text-xs font-bold text-ui-accent">{question?.prompt || 'Resposta'}</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/75">{answer}</p></div>;
-                  })}</div>
+                  <details className="space-y-3 rounded-xl border border-[var(--ui-border)] p-4" open><summary className="cursor-pointer font-semibold">Respostas da inscrição</summary><div className="space-y-3">{order.filter(id => Object.hasOwn(item.answers || {},id)).map(id => <div key={id} className="rounded-xl bg-[#100b12] p-4">
+                    <p className="text-xs font-bold text-ui-accent">{questions.get(id) || 'Resposta de uma pergunta anterior'}</p>
+                    <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-white/75">{item.answers[id]}</p>
+                  </div>)}{!answers.length && <p className="mt-3 text-sm text-[var(--ui-muted)]">Nenhuma resposta registrada.</p>}</div></details>
                   <InterviewReview interview={item.interview} department={item.opportunity?.department_slug || ''}
                     canInvite={canDecide && Boolean(item.opportunity?.department_slug)} busy={busy}
-                    onInvite={(prompt, due) => void reviewApplication('interview', prompt, due)} />
+                    onInvite={(prompt,due,title,phase) => void reviewApplication('interview',prompt,due,title,phase)} />
                   <label className="block text-xs font-semibold text-white/60">Observações internas<textarea maxLength={8000} rows={4} className={inputClass + ' mt-2'} value={internalNotes} onChange={(event) => setInternalNotes(event.target.value)} /></label>
-                  {canDecide && <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <button type="button" disabled={busy} className={secondaryButton} onClick={() => void reviewApplication('in_review')}>Salvar análise</button>
-                    <button type="button" disabled={busy || !canAppoint || !applicationRoleId || Boolean(item.interview && !item.interview.submitted_at)} className={primaryButton} onClick={() => void reviewApplication('approved')}>Aprovar e nomear</button>
-                    <button type="button" disabled={busy} className={secondaryButton} onClick={() => void reviewApplication('rejected')}>Recusar</button>
+                  {canDecide && <div className="space-y-3 border-t border-[var(--ui-border)] pt-4">
+                    {canAppoint && <label className="block text-sm text-[var(--ui-muted)]">Cargo para nomeação
+                      <select className={inputClass + ' mt-1'} value={applicationRoleId} onChange={event => setApplicationRoleId(event.target.value)}>
+                        <option value="">Escolha um cargo no departamento</option>
+                        {roles.filter(role => role.status === 'active' && role.department_id === departmentId).map(role => <option key={role.id} value={role.id}>{role.name}</option>)}
+                      </select>
+                    </label>}
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" disabled={busy} className={secondaryButton} onClick={() => void reviewApplication('in_review')}>Salvar análise</button>
+                      {canAppoint && <button type="button" disabled={busy || !applicationRoleId || Boolean(item.interview && !item.interview.submitted_at)} className={primaryButton} onClick={() => void reviewApplication('approved')}>Aprovar e nomear</button>}
+                      <button type="button" disabled={busy} className={secondaryButton} onClick={() => void reviewApplication('rejected')}>Recusar</button>
+                    </div>
                   </div>}
-                  {canDecide && <label className="block text-xs text-white/55">Cargo para nomeação<select className={inputClass + ' mt-1'} value={applicationRoleId} onChange={(event) => setApplicationRoleId(event.target.value)}><option value="">Escolha um cargo no departamento</option>{roles.filter((role) => role.status === 'active' && role.department_id === departmentId && canAppoint).map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}</select>
-                    {!canAppoint && <span className="mt-1 block text-[11px] text-white/35">Seu cargo permite analisar, mas a nomeação exige members.manage neste departamento.</span>}
-                  </label>}
                   {!canDecide && <p className="text-xs text-white/35">Esta candidatura já recebeu uma decisão final ou foi cancelada.</p>}
                 </div>}
               </article>;
             }
+
+  const applicationVacancies = new Map(applications.map(item => [item.opportunity_id,item.opportunity?.title ?? 'Oportunidade']));
+  const normalizedQuery = applicationQuery.trim().toLocaleLowerCase('pt-BR').replace(/^@/,'');
+  const filteredApplications = applications.filter(item =>
+    (!applicationStageFilter || applicationStage(item) === applicationStageFilter)
+    && (!applicationVacancy || item.opportunity_id === applicationVacancy)
+    && (!normalizedQuery || [item.applicant?.username,item.applicant?.display_name,item.opportunity?.title]
+      .some(field => field?.toLocaleLowerCase('pt-BR').includes(normalizedQuery))));
 
   const visibleTabs = tabs.filter(([key]) =>
     (key !== 'users' || canViewUsers) &&
@@ -526,7 +568,7 @@ export default function AdminConsole({
         {isPlatformAdmin && <DonationSupporters />}
         <nav aria-label="Seções administrativas" className="mb-6 flex gap-2 overflow-x-auto pb-2">
           {visibleTabs.map(([key, label]) => (
-            <button key={key} type="button" onClick={() => { if (tab !== key) { setLoading(true); setTab(key); } setError(''); setMessage(''); }}
+            <button key={key} type="button" aria-pressed={tab === key} onClick={() => { if (tab !== key) { setSelectedApplication(null); setExpandedVacancy(''); setLoading(true); setTab(key); } setError(''); setMessage(''); }}
               className={tab === key ? 'shrink-0 rounded-full bg-ui-action px-4 py-2.5 text-xs font-bold text-ui-on-action' : 'shrink-0 rounded-full border border-white/10 px-4 py-2.5 text-xs font-semibold text-white/60 hover:text-white'}>
               {label}
             </button>
@@ -695,12 +737,26 @@ export default function AdminConsole({
 
 
         {tab === 'opportunities' && (
-          <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.9fr)]">
-            <div className="rounded-2xl border border-white/10 bg-[#191219] p-4 sm:p-6">
-              <h2 className="text-xl font-bold">Oportunidades</h2>
-              <p className="mb-4 mt-1 text-sm text-white/45">Crie e atualize as vagas da Central de Oportunidades.</p>
+          <section className="space-y-5">
+            <header className="flex flex-wrap items-end justify-between gap-4 rounded-3xl border border-ui-accent/20 bg-linear-to-br from-ui-accent/15 to-transparent p-5 sm:p-7">
+              <div><Briefcase size={23} className="mb-2 text-ui-accent" aria-hidden /><h2 className="text-2xl font-bold">Vagas da equipe</h2>
+                <p className="mt-1 text-sm text-[var(--ui-muted)]">Organize as inscrições e acompanhe as candidaturas de cada vaga.</p></div>
+              {canManageOpportunities && <button type="button" className="nook-primary" onClick={() => { resetOpportunityForm(); setVacancyEditor(true); }}><Plus size={17} aria-hidden /> Nova vaga</button>}
+            </header>
+            <div className={vacancyEditor ? 'grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(23rem,1fr)]' : 'grid gap-5'}>
+            <div className={`rounded-2xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-4 sm:p-6 ${vacancyEditor ? 'order-2 xl:order-0' : ''}`}>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h3 className="font-bold">Vagas cadastradas</h3>
+                <label className="text-sm">
+                  <span className="sr-only">Filtrar vagas por situação</span>
+                  <select className="nook-input !py-2" value={vacancyStatus} onChange={event => setVacancyStatus(event.target.value as typeof vacancyStatus)}>
+                    <option value="">Todas as situações</option><option value="open">Abertas</option>
+                    <option value="draft">Rascunhos</option><option value="closed">Encerradas</option><option value="archived">Arquivadas</option>
+                  </select>
+                </label>
+              </div>
               <div className="space-y-3">
-                {opportunities.map((item) => <article key={item.id} className="rounded-xl border border-white/5 bg-[#100b12] p-4">
+                {opportunities.filter(item => !vacancyStatus || item.status === vacancyStatus).map((item) => <article key={item.id} className="rounded-xl border border-white/5 bg-[#100b12] p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0"><p className="font-bold">{item.title}</p>
                       <p className="mt-1 text-xs text-ui-accent">{item.department?.name || 'Departamento'} · {item.openings} vaga(s)</p>
@@ -726,12 +782,12 @@ export default function AdminConsole({
                     </div>
                   )}
                 </article>)}
-                {!opportunities.length && <p className="rounded-xl border border-dashed border-white/10 p-5 text-sm text-white/40">Nenhuma vaga cadastrada nos departamentos acessíveis.</p>}
+                {!opportunities.some(item => !vacancyStatus || item.status === vacancyStatus) && <p className="rounded-xl border border-dashed border-[var(--ui-border)] p-5 text-sm text-[var(--ui-muted)]">Nenhuma vaga nesta situação.</p>}
               </div>
             </div>
 
-            {canManageOpportunities && <form onSubmit={saveOpportunity} className="h-fit space-y-3 rounded-2xl border border-white/10 bg-[#191219] p-4 sm:p-6">
-              <h2 className="text-xl font-bold">{editingOpportunity ? 'Editar vaga' : 'Nova vaga'}</h2>
+            {canManageOpportunities && vacancyEditor && <form onSubmit={saveOpportunity} className="h-fit space-y-3 rounded-2xl border border-white/10 bg-[#191219] p-4 sm:p-6">
+              <h2 ref={vacancyForm} tabIndex={-1} className="scroll-mt-24 text-xl font-bold">{editingOpportunity ? 'Editar vaga' : 'Nova vaga'}</h2>
               <label className="block text-xs text-white/55">Departamento<select required className={inputClass + ' mt-1'} value={opportunityDepartment} onChange={(event) => setOpportunityDepartment(event.target.value)}><option value="">Selecione</option>{departments.filter((item) => item.status === 'active' && canManageOpportunitiesInDepartment(item.id)).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
               <label className="block text-xs text-white/55">Nome do cargo/vaga<input required maxLength={120} className={inputClass + ' mt-1'} value={opportunityTitle} onChange={(event) => setOpportunityTitle(event.target.value)} placeholder="Jornalista do Nooklie" /></label>
               <label className="block text-xs text-white/55">Descrição<textarea rows={4} maxLength={12000} className={inputClass + ' mt-1'} value={opportunityDescription} onChange={(event) => setOpportunityDescription(event.target.value)} /></label>
@@ -744,27 +800,41 @@ export default function AdminConsole({
               <label className="block text-xs text-white/55">Status<select className={inputClass + ' mt-1'} value={opportunityStatus} onChange={(event) => setOpportunityStatus(event.target.value as Opportunity['status'])}>
                 <option value="draft">Rascunho</option><option value="open">Aberta/publicada</option><option value="closed">Encerrada</option><option value="archived">Arquivada</option>
               </select></label>
-              <fieldset className="rounded-xl border border-white/10 p-3">
-                <legend className="px-1 text-xs font-bold text-white/70">Perguntas para candidatura (até 10)</legend>
-                <div className="space-y-2">{opportunityQuestions.map((question) => <div key={question.id} className="flex items-start justify-between gap-2 rounded-lg bg-[#100b12] p-3">
-                  <p className="text-xs text-white/75">{question.prompt}{question.required ? ' · obrigatória' : ''}</p>
-                  <button type="button" onClick={() => setOpportunityQuestions((current) => current.filter((item) => item.id !== question.id))} className="text-xs text-red-200/70">Remover</button>
-                </div>)}</div>
-                {opportunityQuestions.length < 10 && <div className="mt-3 space-y-2">
-                  <textarea rows={2} maxLength={300} className={inputClass} value={questionDraft} onChange={(event) => setQuestionDraft(event.target.value)} placeholder="Escreva uma pergunta personalizada" />
-                  <div className="flex flex-wrap items-center justify-between gap-2"><label className="flex items-center gap-2 text-xs text-white/55"><input type="checkbox" checked={questionRequired} onChange={(event) => setQuestionRequired(event.target.checked)} />Obrigatória</label><button type="button" className={secondaryButton} onClick={addQuestion}>Adicionar pergunta</button></div>
-                </div>}
-              </fieldset>
-              <div className="flex flex-wrap gap-2"><button disabled={busy || !opportunityDepartment} className={primaryButton}>{busy ? 'Salvando…' : editingOpportunity ? 'Salvar vaga' : 'Criar vaga'}</button>{editingOpportunity && <button type="button" className={secondaryButton} onClick={resetOpportunityForm}>Cancelar edição</button>}</div>
+              <OpportunityQuestions questions={opportunityQuestions} onChange={setOpportunityQuestions} />
+              <div className="flex flex-wrap gap-2">
+                <button disabled={busy || !opportunityDepartment} className={primaryButton}>{busy ? 'Salvando…' : editingOpportunity ? 'Salvar vaga' : 'Criar vaga'}</button>
+                <button type="button" className={secondaryButton} onClick={() => { resetOpportunityForm(); setVacancyEditor(false); }}>Cancelar</button>
+              </div>
             </form>}
+            </div>
           </section>
         )}
 
         {tab === 'applications' && (
           <section className="space-y-4">
-            <div><h2 className="text-xl font-bold">Candidaturas</h2><p className="mt-1 text-sm text-white/45">Respostas e observações internas são visíveis somente à equipe autorizada.</p></div>
-            {applications.map(renderApplication)}
-            {!applications.length && <p className="rounded-2xl border border-dashed border-white/10 p-8 text-center text-sm text-white/40">Não há candidaturas nos departamentos disponíveis.</p>}
+            <header className="rounded-3xl border border-ui-accent/20 bg-linear-to-br from-ui-accent/15 to-transparent p-5 sm:p-7">
+              <Users size={24} className="mb-2 text-ui-accent" aria-hidden />
+              <h2 className="text-2xl font-bold">Candidaturas</h2>
+              <p className="mt-1 text-sm text-[var(--ui-muted)]">Abra uma candidatura para consultar respostas, enviar a próxima fase ou registrar uma decisão.</p>
+            </header>
+            <div className="grid gap-3 rounded-2xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-4 md:grid-cols-[2fr_1fr_1fr]">
+              <label className="nook-field"><span className="flex items-center gap-2"><Search size={15} aria-hidden /> Buscar candidaturas</span>
+                <input type="search" className="nook-input" value={applicationQuery} onChange={event => setApplicationQuery(event.target.value)} placeholder="Nome, @ ou vaga" />
+              </label>
+              <label className="nook-field">Vaga
+                <select className="nook-input" value={applicationVacancy} onChange={event => setApplicationVacancy(event.target.value)}>
+                  <option value="">Todas as vagas</option>{[...applicationVacancies].map(([id,title]) => <option value={id} key={id}>{title}</option>)}
+                </select>
+              </label>
+              <label className="nook-field">Situação
+                <select className="nook-input" value={applicationStageFilter} onChange={event => setApplicationStageFilter(event.target.value as typeof applicationStageFilter)}>
+                  <option value="">Todas as situações</option>{Object.entries(applicationStates).map(([id,label]) => <option value={id} key={id}>{label}</option>)}
+                </select>
+              </label>
+            </div>
+            {!loading && <p className="text-sm text-[var(--ui-muted)]">{filteredApplications.length} de {applications.length} candidaturas</p>}
+            {!loading && filteredApplications.map(renderApplication)}
+            {!loading && !filteredApplications.length && <p className="rounded-2xl border border-dashed border-[var(--ui-border)] p-8 text-center text-sm text-[var(--ui-muted)]">Nenhuma candidatura encontrada.</p>}
           </section>
         )}
 

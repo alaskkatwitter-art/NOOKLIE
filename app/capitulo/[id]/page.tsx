@@ -92,6 +92,10 @@ export default function CapituloPage() {
 
   const id = String(params.id);
   const reader = useReaderPreferences();
+  const [wideReading, setWideReading] = useState(false);
+  useEffect(() => {
+    try { setWideReading(localStorage.getItem('nooklie:reader:wide') === '1'); } catch { /* Optional browser preference. */ }
+  }, []);
   const chapterBodyRef = useRef<HTMLElement | null>(null);
   const [readerTools, setReaderTools] = useState<{ chapterId: string; polls: ChapterPoll[]; highlights: ChapterHighlight[] } | null>(null);
   const readerData = readerTools?.chapterId === id ? readerTools : null;
@@ -918,7 +922,7 @@ export default function CapituloPage() {
     getCommentGroups();
 
   return (
-    <main className="min-h-screen bg-[#0d0d0d] text-white">
+    <main className="chapter-reader-page min-h-screen">
       <style>
         {`
           .chapter-content {
@@ -1031,61 +1035,40 @@ export default function CapituloPage() {
         `}
       </style>
 
-      <div className="chapter-reading-shell max-w-[54rem] mx-auto px-3 sm:px-5 py-8 sm:py-12">
+      <div className="chapter-reading-shell py-5 sm:py-10" data-reading-width={wideReading ? 'wide' : 'standard'}>
 
         {chapter.story_id && chapter.published && <ReadingProgressTracker chapterId={id} storyId={chapter.story_id} />}
-        {/* TOPO */}
-
-        <div className="flex items-center justify-end gap-4 mb-8">
-
-
-          <button
-            type="button"
-            onClick={() =>
-              setShowContents(true)
-            }
-            className="
-              px-4
-              py-2
-              rounded-xl
-              bg-gradient-to-r from-ui-action to-ui-action-end
-              text-ui-on-action
-              shadow-[0_6px_24px_#ff78b930]
-              text-sm
-              font-semibold
-              hover:border-ui-accent/50
-              transition
-            "
-          >
-            Sumário
-          </button>
-        </div>
-
-        {/* CABEÇALHO */}
-
-        {chapter.banner_url&&<ChapterBanner value={chapter.banner_url} className="mb-8 max-h-96 w-full rounded-3xl"/>}
-        <header className="chapter-heading mb-10 border-b border-ui-accent/15 pb-8 text-center">
-          <p className="text-sm text-ui-accent mb-2">
-            {chapter.entry_kind && chapter.entry_kind !== 'chapter' ? chapterKinds[chapter.entry_kind] : `Capítulo ${chapter.chapter_number}`}
-          </p>
-
-          <h1 className="text-3xl font-bold">
-            {chapter.title}
-          </h1>
-
-          {error && (
-            <p className="mt-4 text-sm text-red-400">
-              {error}
+        <div className="chapter-reader-header">
+          {chapter.banner_url&&<ChapterBanner value={chapter.banner_url} className="mb-8 max-h-96 w-full rounded-3xl"/>}
+          <header className="chapter-heading mb-5 border-b border-ui-accent/15 pb-5 text-center">
+            <p className="text-sm text-ui-accent mb-2">
+              {chapter.entry_kind && chapter.entry_kind !== 'chapter' ? chapterKinds[chapter.entry_kind] : `Capítulo ${chapter.chapter_number}`}
             </p>
-          )}
-        </header>
 
-        <SpotifyCard value={chapter.spotify_link} label="Trilha deste capítulo" />
+            <h1 className="text-3xl font-bold">
+              {chapter.title}
+            </h1>
 
+            {error && (
+              <p className="mt-4 text-sm text-red-400">
+                {error}
+              </p>
+            )}
+          </header>
+
+          <SpotifyCard value={chapter.spotify_link} label="Trilha deste capítulo" />
+
+          <div className="mb-4 flex flex-wrap items-start gap-2">
+            <button type="button" className="nook-choice !min-h-11 !rounded-full !py-2" onClick={() => setShowContents(true)}>Sumário</button>
+            <button type="button" className="nook-choice !min-h-11 !rounded-full !py-2" aria-pressed={wideReading} onClick={() => {
+              setWideReading(!wideReading);
+              try { localStorage.setItem('nooklie:reader:wide', wideReading ? '0' : '1'); } catch { /* Optional browser preference. */ }
+            }}>{wideReading ? 'Largura padrão' : 'Ampliar leitura'}</button>
+            <ReaderSettings value={reader.preferences} onChange={reader.update} ready={reader.ready} status={reader.status} />
+          </div>
+        </div>
         {/* CONTEÚDO */}
-
-        <ReaderSettings value={reader.preferences} onChange={reader.update} ready={reader.ready} status={reader.status} />
-        <section className="reader-surface" data-reader-theme={reader.preferences.theme} aria-label="Texto do capítulo" style={{
+        <section className="reader-surface" data-reader-theme={reader.preferences.theme} data-reading-width={wideReading ? 'wide' : 'standard'} aria-label="Texto do capítulo" style={{
           '--reader-font': readerFontFamily(reader.preferences),
           '--reader-size': `${reader.preferences.fontSize / 16}rem`,
           '--reader-line-height': reader.preferences.lineHeight,

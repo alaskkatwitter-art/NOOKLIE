@@ -8,7 +8,8 @@ export async function d1ApplicationCards(db: NooklieD1, hash: string, opportunit
     CASE WHEN p.id IS NOT NULL THEN json_object('user_id',p.user_id,'username',p.username,
       'display_name',p.display_name,'avatar_url',p.avatar_url) END AS applicant_json,
     CASE WHEN i.application_id IS NOT NULL THEN json_object('prompt',i.prompt,'due_at',i.due_at,
-      'response',i.response,'submitted_at',i.submitted_at) END AS interview_json,
+      'response',i.response,'submitted_at',i.submitted_at,
+      'phase',i.phase,'title',i.title,'history',json(i.history)) END AS interview_json,
     json_object('id',o.id,'department_id',o.department_id,'title',o.title,'questions',json(o.questions),'department_slug',d.slug) AS opportunity_json
     FROM applications x JOIN opportunities o ON o.id=x.opportunity_id JOIN departments d ON d.id=o.department_id
     LEFT JOIN application_interviews i ON i.application_id=x.id
@@ -68,39 +69,48 @@ export async function d1ReviewApplication(db: NooklieD1, hash: string, id: strin
 }
 
 export async function d1InviteApplicationInterview(
-  db: NooklieD1, hash: string, id: string, prompt: string, dueAt: string, notes: string,
+  db: NooklieD1, hash: string, id: string, prompt: string, dueAt: string, notes: string, title: string, phase: number,
 ) {
   const auditId = crypto.randomUUID();
   const audit = db.prepare(`INSERT INTO admin_audit_log(id,actor_user_id,action,subject_type,subject_id,details)
     SELECT ?3,a.user_id,'application.interview_invited','application',x.id,
-      json_object('opportunity_id',o.id,'due_at',?4)
+      json_object('opportunity_id',o.id,'due_at',?4,'phase',?5)
     FROM applications x JOIN opportunities o ON o.id=x.opportunity_id JOIN d1_mod_actor a ON a.token_hash=?1
     WHERE x.id=?2 AND x.user_id<>a.user_id AND x.status IN ('submitted','in_review')
       AND julianday(?4)>julianday('now') AND ${permitted('applications.review')}
-      AND NOT EXISTS(SELECT 1 FROM application_interviews i WHERE i.application_id=x.id)`)
-    .bind(hash,id,auditId,dueAt);
-  const invite = db.prepare(`INSERT INTO application_interviews(application_id,reviewer_id,prompt,due_at)
-    SELECT subject_id,actor_user_id,?2,?3 FROM admin_audit_log WHERE id=?1`).bind(auditId,prompt,dueAt);
+      AND ?5=coalesce((SELECT i.phase + 1 FROM application_interviews i WHERE i.application_id=x.id),2)
+      AND NOT EXISTS(SELECT 1 FROM application_interviews i WHERE i.application_id=x.id AND i.response IS NULL)`)
+    .bind(hash,id,auditId,dueAt,phase);
+  const invite = db.prepare(`INSERT INTO application_interviews(application_id,reviewer_id,prompt,due_at,title,phase)
+    SELECT subject_id,actor_user_id,?2,?3,?4,?5 FROM admin_audit_log WHERE id=?1
+    ON CONFLICT(application_id) DO UPDATE SET
+      history=json_insert(application_interviews.history,'$[#]',json_object(
+        'phase',application_interviews.phase,'title',application_interviews.title,
+        'prompt',application_interviews.prompt,'due_at',application_interviews.due_at,
+        'response',application_interviews.response,'submitted_at',application_interviews.submitted_at)),
+      phase=excluded.phase,title=excluded.title,prompt=excluded.prompt,due_at=excluded.due_at,
+      reviewer_id=excluded.reviewer_id,response=NULL,submitted_at=NULL,
+      created_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')`).bind(auditId,prompt,dueAt,title,phase);
   const update = db.prepare(`UPDATE applications SET status='in_review',internal_notes=?2,
     updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
     WHERE id=(SELECT subject_id FROM admin_audit_log WHERE id=?1)`).bind(auditId,notes);
   const notification = db.prepare(`INSERT INTO user_notifications(id,user_id,notification_type,title,body,href)
-    SELECT ?2,x.user_id,'application_interview','Você passou para a segunda fase',
-      'A atividade da sua seleção está disponível em Minhas candidaturas. Confira o enunciado e o prazo.',
+    SELECT ?2,x.user_id,'application_interview','Você passou para a fase '||?3,
+      'A fase “'||?4||'” está disponível em Minhas candidaturas. Confira as instruções e o prazo.',
       '/oportunidades#minhas-candidaturas' FROM applications x JOIN admin_audit_log b ON b.subject_id=x.id
     WHERE b.id=?1 AND coalesce((SELECT value FROM d1_runtime_flags WHERE key='suppress_notifications'),'0')='0'`)
-    .bind(auditId,crypto.randomUUID());
+    .bind(auditId,crypto.randomUUID(),phase,title);
   const result = await db.batch([audit,invite,update,notification]);
   if (result.some(row => !row.success)) throw Error('Interview invitation failed');
   return Boolean(result[1].meta.changes);
 }
 
-export async function d1SubmitApplicationInterview(db: NooklieD1, hash: string, id: string, response: string) {
+export async function d1SubmitApplicationInterview(db: NooklieD1, hash: string, id: string, response: string, phase: number) {
   const update = await db.prepare(`UPDATE application_interviews
     SET response=?3,submitted_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
-    WHERE application_id=?2 AND response IS NULL AND julianday(due_at)>julianday('now')
+    WHERE application_id=?2 AND phase=?4 AND response IS NULL AND julianday(due_at)>julianday('now')
       AND EXISTS(SELECT 1 FROM applications x JOIN d1_social_actors a ON a.user_id=x.user_id
         WHERE x.id=?2 AND x.status='in_review' AND a.token_hash=?1)
-    RETURNING application_id`).bind(hash,id,response).first();
+    RETURNING application_id`).bind(hash,id,response,phase).first();
   return Boolean(update);
 }

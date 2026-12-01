@@ -122,3 +122,13 @@
   .monthGrid,.grid,.circleTile { grid-template-columns: 1fr; }
   .circleTile .orbit { grid-row: 1; }
 }
+
+.shareArt { width: 100%; max-width: 36rem; height: auto; border-radius: 1rem; }
+.monthGrid > .tile:first-child { background: linear-gradient(145deg, color-mix(in srgb,var(--ui-accent) 16%,var(--ui-surface)),var(--ui-surface) 75%); }
+.monthGrid > .tile:nth-child(2) { background: radial-gradient(ellipse at top right,#ad89e324,transparent 64%),var(--ui-surface); }
+.stats div { border: 1px solid var(--ui-border); }
+.stats dd { color: var(--ui-accent); }
+.tabs { flex-wrap: wrap; }
+@media (max-width: 42rem) {
+  .tabs { flex-wrap: nowrap; }
+}

@@ -133,17 +133,22 @@ export async function PATCH(request: NextRequest) {
       }
       if (body.status === 'interview') {
         const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+        const title = typeof body.title === 'string' ? body.title.trim() : 'Atividade prática';
+        const phase = body.phase ?? 2;
+        if (title.length < 3 || title.length > 100 || !Number.isSafeInteger(phase) || phase < 2) {
+          return NextResponse.json({ error: 'Confira o nome e o número da fase.' }, { status: 400, headers: noStore });
+        }
         const due = typeof body.due_at === 'string' ? Date.parse(body.due_at) : NaN;
         if (prompt.length < 20 || prompt.length > 4000 || !Number.isFinite(due) || due <= Date.now()) {
           return NextResponse.json({ error: 'Escreva o enunciado e informe um prazo futuro.' }, { status: 400, headers: noStore });
         }
-        const sent = await d1InviteApplicationInterview(db, hash, id, prompt, new Date(due).toISOString(), notes);
+        const sent = await d1InviteApplicationInterview(db, hash, id, prompt, new Date(due).toISOString(), notes, title, phase);
         return sent ? NextResponse.json({ updated: true }, { headers: noStore })
-          : NextResponse.json({ error: 'A candidatura já foi convidada ou está indisponível.' }, { status: 409, headers: noStore });
+          : NextResponse.json({ error: 'A fase já foi enviada, há uma atividade pendente ou a candidatura está indisponível.' }, { status: 409, headers: noStore });
       }
       const updated = await d1ReviewApplication(db,hash,id,body.status,notes,approving ? body.role_id.toLowerCase() : null);
       return updated ? NextResponse.json({updated:true},{headers:noStore})
-        : NextResponse.json({ error: 'Confira o cargo, o limite de vagas e o envio da segunda fase.' }, { status: 400, headers: noStore });
+        : NextResponse.json({ error: 'Confira o cargo, o limite de vagas e o envio da atividade pendente.' }, { status: 400, headers: noStore });
     }
     if (!staff) return staffPermissionErrorResponse(401);
     if (body.status === 'interview') return NextResponse.json({ error: 'Segunda fase indisponível.' }, { status: 503, headers: noStore });
