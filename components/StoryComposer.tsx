@@ -1,8 +1,10 @@
 'use client';
 
-import { storyImageLimit, storyVideoLimit, storyVideoTypes } from '@/lib/social/story-extras';
+import { storyImageLimit, storyMoodLimit, storyVideoLimit, storyVideoTypes } from '@/lib/social/story-extras';
+import StoryMoodBubble from '@/components/StoryMoodBubble';
 import {contentMediaUrl} from '@/lib/security/content-media';
 import {
+  type ReactNode,
   useEffect,
   useRef,
   useState,
@@ -10,6 +12,7 @@ import {
 
 type StoryComposerProps = {
   open: boolean;
+  avatar: ReactNode;
   onClose: () => void;
   onPublished?: () => void;
 };
@@ -29,6 +32,7 @@ type Filter =
 
 export default function StoryComposer({
   open,
+  avatar,
   onClose,
   onPublished,
 }: StoryComposerProps) {
@@ -43,6 +47,8 @@ export default function StoryComposer({
 
   const [preview, setPreview] =
     useState('');
+
+  const [mood, setMood] = useState('');
 
   const [thought, setThought] =
     useState('');
@@ -66,7 +72,7 @@ export default function StoryComposer({
     useState('');
 
   const [step, setStep] =
-    useState<'select' | 'edit'>('select');
+    useState<'select' | 'edit' | 'mood'>('select');
 
   /*
    * Limpa Object URLs quando o componente
@@ -130,6 +136,7 @@ export default function StoryComposer({
     setPollQuestion('');
     setPollOptions(['', '']);
     setPreview('');
+    setMood('');
     setThought('');
     setText('');
     setSelectedEmoji('');
@@ -266,30 +273,23 @@ export default function StoryComposer({
    * separadamente para a API.
    */
   async function publish() {
-    if (!file || loading) return;
+    if (loading || (step === 'mood' ? !mood.trim() : !file)) return;
 
     setLoading(true);
     setError('');
 
     try {
-      const formData =
-        new FormData();
-
-      formData.append(
-        'file',
-        file
-      );
-
-      if (thought.trim()) {
-        formData.append(
-          'thought',
-          thought.trim()
-        );
+      const formData = new FormData();
+      if (step === 'mood') {
+        formData.set('kind', 'mood');
+        formData.set('thought', mood.trim());
+      } else if (file) {
+        formData.set('file', file);
+        if (thought.trim()) formData.set('thought', thought.trim());
+        if (link.trim()) formData.set('link', link);
+        if (pollQuestion.trim()) formData.set('poll_question', pollQuestion);
+        for (const option of pollOptions) if (option.trim()) formData.append('poll_option', option);
       }
-
-      if (link.trim()) formData.set('link', link);
-      if (pollQuestion.trim()) formData.set('poll_question', pollQuestion);
-      for (const option of pollOptions) if (option.trim()) formData.append('poll_option', option);
 
       const response =
         await fetch(
@@ -353,9 +353,7 @@ export default function StoryComposer({
         <div className="flex items-center justify-between border-b border-black/5 px-5 py-4">
           <div>
             <h2 className="text-lg font-black text-[#21151d]">
-              {step === 'select'
-                ? 'Criar Story'
-                : 'Editar Story'}
+              {step === 'select' ? 'Criar Story' : step === 'mood' ? 'Mood do dia' : 'Editar Story'}
             </h2>
 
             {step === 'edit' && (
@@ -410,12 +408,42 @@ export default function StoryComposer({
                 Fotos e GIFs até 5 MB · MP4 ou WebM até 20 MB
               </p>
 
+              <button type="button" className="mt-5 rounded-full border border-black/15 px-6 py-2.5 text-sm font-bold text-[#21151d] hover:bg-black/5"
+                onClick={() => { setError(''); setStep('mood'); }}>
+                Publicar mood do dia
+              </button>
+
               {error && (
                 <p className="mt-5 rounded-xl bg-red-50 px-4 py-3 text-center text-sm font-semibold text-red-600">
                   {error}
                 </p>
               )}
             </div>
+          ) : step === 'mood' ? (
+            <form className="mx-auto grid w-full max-w-md gap-4 p-5 text-[#21151d]" onSubmit={event => {
+              event.preventDefault();
+              void publish();
+            }}>
+              <div className="grid justify-items-center gap-2 rounded-2xl bg-[#281a25] p-5">
+                <StoryMoodBubble className="max-w-full px-3 py-1.5 text-sm">{mood.trim() || 'Seu mood'}</StoryMoodBubble>
+                {avatar}
+              </div>
+              <p className="text-sm">A nuvenzinha aparece no seu avatar na faixa de stories por 24 horas.</p>
+              <label className="grid gap-1 text-sm font-bold">
+                Como você está hoje?
+                <input className="rounded-xl border border-black/15 bg-white p-3 font-normal"
+                  value={mood} maxLength={storyMoodLimit} disabled={loading} required
+                  onChange={event => setMood(event.target.value)} />
+              </label>
+              <span className="justify-self-end text-xs text-black/55">{mood.length}/{storyMoodLimit}</span>
+              {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+              <div className="flex justify-end gap-2">
+                <button type="button" className="rounded-xl px-4 py-3 text-sm font-bold" disabled={loading}
+                  onClick={() => { setError(''); setStep('select'); }}>Voltar</button>
+                <button className="rounded-xl bg-[#21151d] px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
+                  disabled={!mood.trim() || loading}>{loading ? 'Publicando…' : 'Publicar mood'}</button>
+              </div>
+            </form>
           ) : (
             <div className="flex w-full flex-col gap-5 p-5 lg:flex-row">
               {/* PREVIEW */}

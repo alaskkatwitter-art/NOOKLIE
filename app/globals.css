@@ -1967,6 +1967,60 @@ body:has(.site-drawer[open]) {
   width: 44px;
   height: 44px;
 }
+.feed-story-entry {
+  position: relative;
+  flex-shrink: 0;
+}
+.feed-story-entry-with-mood {
+  width: 96px;
+}
+.feed-story-mood {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  max-width: 76px;
+  font-size: 10px;
+  line-height: 1.15;
+}
+.story-mood-bubble {
+  position: relative;
+  display: inline-block;
+  border-radius: 16px;
+  background: #fff2fa;
+  color: #402035;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.story-mood-bubble::before,
+.story-mood-bubble::after {
+  position: absolute;
+  content: "";
+  border-radius: 50%;
+  background: inherit;
+  pointer-events: none;
+}
+.story-mood-bubble::before {
+  bottom: -3px;
+  left: 18%;
+  width: 6px;
+  height: 6px;
+}
+.story-mood-bubble::after {
+  bottom: -7px;
+  left: 13%;
+  width: 3px;
+  height: 3px;
+}
+.feed-story-mood .story-mood-bubble {
+  padding: 5px 7px;
+}
+.feed-story-mood .story-mood-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .drawer-tag {
   max-width: 100%;
   white-space: normal;
