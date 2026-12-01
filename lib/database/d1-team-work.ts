@@ -1,0 +1,78 @@
+import { getSessionTokenHash } from '@/lib/auth/session';
+import { d1Permissions } from './d1-permissions';
+import { d1StaffContext } from './d1-staff';
+import { isWorkspaceOwner, workspaceAccess } from './d1-team-access';
+import type { NooklieD1 } from './d1';
+import { getD1PreviewDatabase } from './preview';
+
+export type TeamDepartment = { id: string; name: string; slug: string };
+export type WorkStatus = 'draft' | 'review' | 'approved' | 'published' | 'todo' | 'doing' | 'done';
+export type WorkItem = {
+  id: string;
+  author_id: string;
+  title: string;
+  summary: string;
+  body: string;
+  status: WorkStatus;
+  review_note: string;
+  revision: number;
+};
+
+export const journalSlug = 'jornal-nooklie';
+
+export async function teamWorkspace() {
+  const db = getD1PreviewDatabase('auth');
+  const hash = await getSessionTokenHash();
+  if (!db || !hash) return null;
+  const staff = await d1StaffContext(db, hash);
+  if (!staff || !(await workspaceAccess(db, staff))) return null;
+  const departments = await db.prepare(`SELECT d.id,d.name,d.slug FROM departments d
+    WHERE d.status='active' AND (?1=1 OR d.id IN (SELECT value FROM json_each(?2)))
+    ORDER BY d.sort_order,d.name`).bind(
+    Number(isWorkspaceOwner(staff)), JSON.stringify(staff.memberships.map(member => member.department_id)),
+  ).all<TeamDepartment>();
+  if (!departments.success) throw new Error('Unable to load team departments');
+  return { db, staff, departments: departments.results };
+}
+
+export async function workPermissions(db: NooklieD1, hash: string, department: TeamDepartment) {
+  if (department.slug !== journalSlug) return { review: false, publish: false };
+  const { hasPermission } = d1Permissions(db);
+  const [review, publish] = await Promise.all([
+    hasPermission(hash, 'news.review', department.id),
+    hasPermission(hash, 'news.publish', department.id),
+  ]);
+  return { review, publish };
+}
+
+export const workPageSize = 25;
+export type WorkListItem = Pick<WorkItem, 'id' | 'title' | 'status'>;
+
+export function listWork(db: NooklieD1, department: string, page: number) {
+  return db.prepare(`SELECT id,title,status FROM team_work_items
+    WHERE department_id=? ORDER BY updated_at DESC,id LIMIT ? OFFSET ?`)
+    .bind(department, workPageSize + 1, (page - 1) * workPageSize).all<WorkListItem>();
+}
+
+export function readWork(db: NooklieD1, department: string, id: string) {
+  return db.prepare(`SELECT id,author_id,title,summary,body,status,review_note,revision
+    FROM team_work_items WHERE department_id=? AND id=?`).bind(department, id).first<WorkItem>();
+}
+
+export type PublishedNews = { id: string; title: string; summary: string; published_at: string };
+
+export async function publishedNews() {
+  const db = getD1PreviewDatabase('news');
+  if (!db) return [];
+  const rows = await db.prepare(`SELECT id,title,summary,published_at FROM team_work_items
+    WHERE status='published' ORDER BY published_at DESC,id LIMIT 100`).all<PublishedNews>();
+  if (!rows.success) throw new Error('Unable to load published news');
+  return rows.results;
+}
+
+export async function publishedArticle(id: string) {
+  const db = getD1PreviewDatabase('news');
+  if (!db || !/^[0-9a-f-]{36}$/.test(id)) return null;
+  return db.prepare(`SELECT id,title,summary,body,published_at FROM team_work_items
+    WHERE id=? AND status='published'`).bind(id).first<PublishedNews & { body: string }>();
+}

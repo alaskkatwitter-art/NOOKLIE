@@ -129,6 +129,7 @@ export default function SiteNavigation() {
   const [user, setUser] = useState<User | null>(null);
   const [unread, setUnread] = useState(0);
   const [staff, setStaff] = useState(false);
+  const [teamWorkspace, setTeamWorkspace] = useState(false);
   const [admin, setAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -166,6 +167,7 @@ export default function SiteNavigation() {
           const permissions = access.ok ? await access.json() : null;
           if (!controller.signal.aborted) {
             setStaff(Boolean(permissions?.moderation_allowed));
+            setTeamWorkspace(Boolean(permissions?.workspace_allowed));
             setAdmin(Boolean(permissions?.allowed));
           }
           const result = notifications.ok ? await notifications.json() : null;
@@ -175,6 +177,7 @@ export default function SiteNavigation() {
           if (!authTransition && response.status === 401) lastLoaded.current = Date.now();
           setUnread(0);
           setStaff(false);
+          setTeamWorkspace(false);
           setAdmin(false);
         }
       } catch {
@@ -418,6 +421,12 @@ export default function SiteNavigation() {
               <ArrowUpRight size={14} className="drawer-link-arrow" aria-hidden="true" />
             </Link>
           ))}
+          {teamWorkspace && (
+            <Link prefetch={false} href="/equipe/central" aria-current={pathname === "/equipe/central" ? "page" : undefined}>
+              <span><Briefcase size={20} /></span>
+              Central da Equipe
+            </Link>
+          )}
           {staff && (
             <Link prefetch={false} href="/moderacao">
               <span>
