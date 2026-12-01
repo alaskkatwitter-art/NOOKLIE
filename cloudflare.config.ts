@@ -9,7 +9,14 @@ export default defineConfig({
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
-      runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
+      runWorkerFirst: [
+        "/*",
+        "!/_next/static/*",
+        "!/*/_next/static/*",
+        "!/nooklie-icon.svg",
+        "!/nooklie-apple-touch-icon.png",
+        "!/nooklie.webmanifest",
+      ],
     },
     env: {
       ASSETS: bindings.assets(),

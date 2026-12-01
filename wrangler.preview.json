@@ -34,7 +34,10 @@
     "run_worker_first": [
       "/*",
       "!/_next/static/*",
-      "!/*/_next/static/*"
+      "!/*/_next/static/*",
+      "!/nooklie-icon.svg",
+      "!/nooklie-apple-touch-icon.png",
+      "!/nooklie.webmanifest"
     ]
   },
   "limits": {
