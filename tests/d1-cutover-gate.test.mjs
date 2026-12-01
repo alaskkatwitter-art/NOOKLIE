@@ -2,6 +2,23 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cutoverFetch } from '../cloudflare/d1-cutover-gate.mjs';
 
+test('public interface assets on the canonical domain are served without opening D1', async () => {
+  const request = new Request('https://nooklie.app/nooklie-icon.svg');
+  const env = {
+    ASSETS: {
+      fetch: incoming => {
+        assert.equal(incoming, request);
+        return new Response('<svg/>', { headers: { 'Content-Type': 'image/svg+xml' } });
+      },
+    },
+    NOOKLIE_DB: { prepare: () => assert.fail('A public asset does not need D1') },
+  };
+  const response = await cutoverFetch({}, request, env);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Content-Type'), 'image/svg+xml');
+  assert.equal(await response.text(), '<svg/>');
+});
+
 test('an internal D1 error returns a retryable response before a request can write', async t => {
   t.mock.method(console, 'error', () => {});
   const worker = { fetch: () => assert.fail('The application must stay gated') };

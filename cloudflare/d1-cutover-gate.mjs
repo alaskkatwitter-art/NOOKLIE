@@ -1,8 +1,27 @@
+const publicInterfaceAssets = new Set([
+  '/nooklie-icon.svg',
+  '/nooklie-apple-touch-icon.png',
+  '/nooklie.webmanifest',
+]);
+
 export async function cutoverPaused(db) {
   return (await db.prepare("SELECT value FROM d1_runtime_flags WHERE key='cutover_paused'").first())?.value === '1';
 }
 
 export async function cutoverFetch(worker, request, env, ctx) {
+  const url = new URL(request.url);
+  if (
+    env.ASSETS && (request.method === 'GET' || request.method === 'HEAD') &&
+    url.origin === 'https://nooklie.app' && publicInterfaceAssets.has(url.pathname)
+  ) {
+    const asset = await env.ASSETS.fetch(request);
+    if (asset.ok || asset.status === 304) {
+      const response = new Response(asset.body, asset);
+      response.headers.set('Strict-Transport-Security', 'max-age=31536000');
+      response.headers.set('X-Content-Type-Options', 'nosniff');
+      return response;
+    }
+  }
   if (!env.NOOKLIE_DB) throw Error('D1 production binding missing');
   let paused;
   try {
@@ -18,7 +37,7 @@ export async function cutoverFetch(worker, request, env, ctx) {
       'Cache-Control': 'no-store',
       'X-Nooklie-Database': 'd1',
     };
-    if (new URL(request.url).pathname.startsWith('/api/')) {
+    if (url.pathname.startsWith('/api/')) {
       return Response.json({ error: message }, { status: 503, headers });
     }
     return new Response(request.method === 'HEAD' ? null : message, { status: 503, headers });
