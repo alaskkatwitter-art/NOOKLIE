@@ -37,6 +37,7 @@ import EditorialShortcut from '@/components/EditorialShortcut';
 import { useNearViewport } from '@/components/useNearViewport';
 import { fetchAuthSummary } from '@/lib/auth/client-summary';
 
+const PostRevisions = lazy(() => import('@/components/PostRevisions'));
 const NookPostComposer = lazy(() => import('@/components/NookPostComposer'));
 const StoryComposer = lazy(() => import('@/components/StoryComposer'));
 
@@ -103,6 +104,7 @@ type Comment = {
 };
 
 type Post = {
+  has_revisions?: number | boolean;
   quote?: QuotedPost | null;
   repost?: {id:string;comment:string|null;created_at:string;author:Profile};
   id: string;
@@ -140,6 +142,8 @@ type UserStory = {
   media_url: string;
   media_type?: 'image' | 'gif' | 'video';
   thought?: string | null;
+  link_url?: string | null;
+  poll?: { question: string; options: string[]; choice: number | null; totals: number[] | null } | null;
   created_at: string;
   expires_at?: string;
   user: StoryUser;
@@ -764,9 +768,13 @@ function StoryViewer({
   stories,
   onSelect,
   onClose,
+  viewerId,
+  onVote,
 }: {
   story: UserStory | null;
   stories: UserStory[];
+  viewerId?: string;
+  onVote: (storyId: string, choice: number, totals: number[]) => void;
   onSelect: (story: UserStory) => void;
   onClose: () => void;
 }) {
@@ -785,6 +793,11 @@ function StoryViewer({
   const currentStory = userStories[currentIndex] ?? story;
   const [paused, setPaused] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
+  const [sound, setSound] = useState(false);
+  const [interacting, setInteracting] = useState(false);
+  const [reply, setReply] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState('');
   const open = Boolean(currentStory);
 
   const next = userStories[currentIndex + 1] ?? groups[groupIndex + 1]?.[0];
@@ -798,6 +811,7 @@ function StoryViewer({
     document.body.style.overflow = 'hidden';
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') onClose();
+      if (event.target instanceof HTMLElement && event.target.closest('input, textarea')) return;
       if (event.key === 'ArrowRight') goNext();
       if (event.key === 'ArrowLeft') goPrevious();
     }
@@ -809,10 +823,10 @@ function StoryViewer({
   }, [open, onClose, goNext, goPrevious]);
 
   useEffect(() => {
-    if (!currentStory || paused || currentStory.media_type === 'video') return;
+    if (!currentStory || paused || interacting || currentStory.poll || currentStory.link_url || currentStory.media_type === 'video') return;
     const timer = window.setTimeout(goNext, 6500);
     return () => window.clearTimeout(timer);
-  }, [currentStory, goNext, paused]);
+  }, [currentStory, goNext, interacting, paused]);
 
   function togglePause() {
     if (paused) void video.current?.play().catch(() => undefined);
@@ -821,6 +835,33 @@ function StoryViewer({
   }
 
   if (!currentStory) return null;
+  const poll = currentStory.poll;
+  const choice = poll?.choice;
+  const totals = poll?.totals;
+  const isOwner = currentStory.user_id === viewerId;
+
+  async function interact(payload: { action: 'vote'; choice: number } | { action: 'reply'; text: string }) {
+    if (busy || !currentStory) return;
+    setBusy(true);
+    setInteracting(true);
+    setFeedback('');
+    try {
+      const response = await fetch('/api/social-stories/' + currentStory.id + '/interaction', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error);
+      if (payload.action === 'vote') onVote(currentStory.id,data.choice,data.totals);
+      else {
+        setReply('');
+        setFeedback('Resposta enviada pelo chat.');
+      }
+    } catch (failure) {
+      setFeedback(failure instanceof Error && failure.message ? failure.message : 'Não foi possível interagir.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/90 p-4 backdrop-blur-md">
@@ -862,13 +903,13 @@ function StoryViewer({
           />
 
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-white">
+            <Link href={'/perfil/' + encodeURIComponent(currentStory.user.username)} className="truncate text-sm font-bold text-white">
               @
               {
                 currentStory.user
                   .username
               }<AccountBadge account={currentStory.user} />
-            </p>
+            </Link>
 
             <p className="text-[10px] text-white/45">
               {new Date(
@@ -894,9 +935,9 @@ function StoryViewer({
               }
               ref={video}
               autoPlay={!paused}
-              muted
-              onEnded={goNext}
-              onError={goNext}
+              muted={!sound}
+              onEnded={() => { if (!interacting && !poll && !currentStory.link_url) goNext(); }}
+              onError={() => setFeedback('Não foi possível reproduzir o vídeo.')}
               playsInline
               className="h-full w-full object-contain"
             />
@@ -952,15 +993,34 @@ function StoryViewer({
           className="absolute right-4 top-8 z-30 rounded-full bg-black/55 px-3 py-2 text-xs text-white">
           {paused ? 'Continuar' : 'Pausar'}
         </button>
-        {currentStory.thought && (
-          <div className="absolute bottom-6 left-5 right-5 z-30">
-            <div className="rounded-2xl bg-black/55 px-4 py-3 text-center text-sm text-white backdrop-blur-md">
-              {
-                currentStory.thought
-              }
-            </div>
-          </div>
-        )}
+        {currentStory.media_type === 'video' && <button type="button"
+          className="absolute right-4 top-[4.75rem] z-30 rounded-full bg-black/55 px-3 py-2 text-xs"
+          onClick={() => setSound(value => !value)}>{sound ? 'Desativar som' : 'Ativar som'}</button>}
+        <div className="absolute inset-x-4 bottom-4 z-40 grid max-h-[50%] gap-2 overflow-y-auto text-sm">
+          {currentStory.thought && <p className="rounded-xl bg-black/75 p-2 text-center">{currentStory.thought}</p>}
+          {currentStory.link_url && <a href={currentStory.link_url} target="_blank" rel="noopener noreferrer"
+            className="justify-self-center rounded-xl bg-black/85 px-4 py-2 font-semibold">Abrir link · {new URL(currentStory.link_url).hostname}</a>}
+          {poll && <fieldset className="grid gap-1 rounded-xl bg-black/85 p-3" disabled={busy || isOwner || choice != null}>
+            <legend className="sr-only">Enquete</legend>
+            <p className="break-words font-semibold">{poll.question}</p>
+            {poll.options.map((option, index) => <button type="button" key={index} aria-pressed={choice === index}
+              onClick={() => void interact({ action: 'vote', choice:index })}
+              className="flex items-center justify-between gap-2 rounded-md border border-white/35 px-2 py-1.5 text-left aria-pressed:bg-ui-accent/25">
+              <span className="break-words">{option}</span>
+              {totals && <span className="shrink-0">{totals[index]} {totals[index] === 1 ? 'voto' : 'votos'}</span>}
+            </button>)}
+          </fieldset>}
+          {viewerId && !isOwner && <form className="flex gap-2 rounded-xl bg-black/85 p-2" onSubmit={event => {
+            event.preventDefault();
+            if (reply.trim()) void interact({ action:'reply', text:reply });
+          }}>
+            <input aria-label="Responder ao Story" placeholder="Responder pelo chat…" value={reply} maxLength={1000}
+              onFocus={() => setInteracting(true)} onChange={event => setReply(event.target.value)}
+              className="min-w-0 flex-1 rounded-lg px-2 text-white" />
+            <button className="px-2 font-semibold text-ui-accent" disabled={busy || !reply.trim()}>Enviar</button>
+          </form>}
+          {feedback && <p role="status" className="rounded-lg bg-black/85 p-2">{feedback}</p>}
+        </div>
       </div>
     </div>
   );
@@ -1258,8 +1318,10 @@ const FeedPost = memo(function FeedPost({
   post,
   onPostUpdated,
   expanded=false,
+  viewerId,
 }: {
   post: Post;
+  viewerId?: string;
   expanded?:boolean;
   onPostUpdated: (
     postId: string,
@@ -1711,6 +1773,10 @@ const FeedPost = memo(function FeedPost({
         </div>
 
         {shareNotice && <p role="status" className="text-sm text-ui-accent">{shareNotice}</p>}
+        {(Boolean(post.has_revisions) || viewerId === post.user_id) && <Suspense fallback={null}>
+          <PostRevisions postId={post.id} body={post.body} canEdit={viewerId === post.user_id}
+            edited={Boolean(post.has_revisions)} onSaved={body => onPostUpdated(post.id, { body, has_revisions: true })} />
+        </Suspense>}
         <PostBody body={post.body} />
         {post.story_id && <FeedPreview><LinkedStoryCard storyId={post.story_id} /></FeedPreview>}
         <LinkedNewsCard slug={post.news_slug} />
@@ -3075,6 +3141,10 @@ export default function FeedPage() {
     <main data-social-page="feed" data-scroll-pending={loading || activeTag === null ? '' : undefined} className="feed-page min-h-screen text-white">
 
       {activeStory && <StoryViewer
+        key={activeStory.id}
+        viewerId={currentUser?.id}
+        onVote={(id, choice, totals) => setStories(current => current.map(item =>
+          item.id === id && item.poll ? { ...item, poll: { ...item.poll, choice, totals } } : item))}
         story={activeStory}
         stories={stories}
         onSelect={setActiveStory}
@@ -3213,6 +3283,7 @@ export default function FeedPage() {
                   <FeedPost
                     key={post.repost?.id||post.id}
                     post={post}
+                    viewerId={currentUser?.id}
                     onPostUpdated={
                       updatePost
                     }
@@ -3272,7 +3343,7 @@ export default function FeedPage() {
           <button type="button" onClick={() => detailDialog.current?.close()} className="min-h-11 rounded-full border border-white/15 px-4 text-sm">← Voltar</button>
           <h2 id="feed-detail-title" className="font-bold">Publicação</h2>
         </header>
-        {detailLoading&&<p role="status">Carregando publicação…</p>}{detailError&&<p role="alert">{detailError}</p>}{detailPost&&<FeedPost key={detailPost.id} expanded post={detailPost} onPostUpdated={(id,changes)=>{setDetailPost(old=>old?{...old,...changes}:old);updatePost(id,changes);}}/>}
+        {detailLoading&&<p role="status">Carregando publicação…</p>}{detailError&&<p role="alert">{detailError}</p>}{detailPost&&<FeedPost key={detailPost.id} expanded post={detailPost} viewerId={currentUser?.id} onPostUpdated={(id,changes)=>{setDetailPost(old=>old?{...old,...changes}:old);updatePost(id,changes);}}/>}
       </dialog>
     </main>
   );

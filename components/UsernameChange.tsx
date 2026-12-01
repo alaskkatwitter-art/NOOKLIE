@@ -44,7 +44,7 @@ export default function UsernameChange({ username, onChange }: { username: strin
         onClose={() => { setPassword(''); setError(''); }}>
         <form className="space-y-4" onSubmit={submit}>
           <h2 id="username-change-title" className="text-xl font-bold">Alterar username</h2>
-          <p className="text-sm text-white/70">Use o novo @ para entrar na conta. Os links antigos do seu perfil continuam funcionando.</p>
+          <p className="text-sm text-white/70">Use o novo @ para entrar na conta. Seu @ antigo fica disponível. O link antigo aponta para seu perfil enquanto ninguém assumir esse @.</p>
           <label className="block text-sm font-semibold">Novo username
             <input className="nook-input mt-1 w-full" autoComplete="off" autoCapitalize="none"
               minLength={3} maxLength={30} pattern="[A-Za-z0-9_]{3,30}" value={name}

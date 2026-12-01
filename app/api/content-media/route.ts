@@ -101,7 +101,8 @@ export async function GET(request: Request) {
         if (!allowed && (bucket === 'nook-media' || legacy)) {
           const rows = await d1.prepare(`SELECT post_id,NULL AS reply_id FROM nook_post_media WHERE media_url IN (?1,?2,?3)
             UNION ALL SELECT post_id,id FROM nook_comments WHERE image_url IN (?1,?2,?3)
-            UNION ALL SELECT id,NULL FROM nook_posts WHERE image_url IN (?1,?2,?3)`)
+            UNION ALL SELECT id,NULL FROM nook_posts WHERE image_url IN (?1,?2,?3)
+            UNION ALL SELECT post_id,NULL FROM nook_post_revisions WHERE image_url IN (?1,?2,?3)`)
             .bind(...urls).all<{post_id:string;reply_id:string|null}>();
           if (!rows.success) throw Error('Unable to look up feed media');
           const feed = d1Feed(d1);
@@ -150,9 +151,12 @@ export async function GET(request: Request) {
           headers.set('Content-Range','bytes */' + stored.size);
           return new Response(null,{status:416,headers});
         }
+        await stored.body.cancel();
+        const partial = await storage?.get(bucket + '/' + path, { range: { offset: start, length: end - start + 1 } });
+        if (!partial) return unavailable();
         headers.set('Content-Range',`bytes ${start}-${end}/${stored.size}`);
         headers.set('Content-Length',String(end-start+1));
-        return new Response((await stored.blob()).slice(start,end+1),{status:206,headers});
+        return new Response(partial.body,{status:206,headers});
       }
     }
 

@@ -5,6 +5,7 @@ import { NooklieCloud } from "@/components/NooklieCloud";
 import { SetVideoAutoplay } from '@/components/VideoAutoplayPreference';
 import UiThemeControl from '@/components/UiThemeControl';
 import AiFanfictionPreference from '@/components/AiFanfictionPreference';
+import AccountPreferences from '@/components/AccountPreferences';
 import UsernameChange from '@/components/UsernameChange';
 import AccountDeletion from '@/components/AccountDeletion';
 import AccountBadge from '@/components/AccountBadge';
@@ -528,6 +529,10 @@ export default function ConfiguracoesPage() {
                   Sair
                 </button>
               </div>
+            </section>
+            <section id="idade-e-mood" className="scroll-mt-24 rounded-3xl border border-white/10 p-5">
+              <h2 className="font-bold">Idade e mood</h2>
+              <AccountPreferences />
             </section>
             <AccountDeletion />
           </div>

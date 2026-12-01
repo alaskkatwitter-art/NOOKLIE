@@ -8,7 +8,7 @@ export interface StoredMedia {
 }
 
 export interface MediaBucket {
-  get(key: string): Promise<StoredMedia | null>;
+  get(key: string, options?: { range: { offset: number; length: number } }): Promise<StoredMedia | null>;
   head(key: string): Promise<Omit<StoredMedia, 'body' | 'blob'> | null>;
   put(
     key: string,

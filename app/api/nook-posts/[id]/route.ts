@@ -65,8 +65,10 @@ export async function PATCH(
      * e pertence ao usuário logado.
      */
     const { data: existingPost, error: existingError } = db
-      ? { data: await db.prepare('SELECT body,image_url,news_slug FROM nook_posts WHERE id=? AND user_id=? AND moderation_hidden_at IS NULL')
-          .bind(id,userId).first<{body:string;image_url:string|null;news_slug:string|null}>(), error: null }
+      ? { data: await db.prepare(`SELECT body,image_url,news_slug,story_id,quote_post_id,
+        EXISTS(SELECT 1 FROM nook_post_media WHERE post_id=nook_posts.id) AS has_media
+        FROM nook_posts WHERE id=? AND user_id=? AND moderation_hidden_at IS NULL`)
+          .bind(id,userId).first<{body:string;image_url:string|null;news_slug:string|null;story_id:string|null;quote_post_id:string|null;has_media:number}>(), error: null }
       : await supabase
         .from('nook_posts')
         .select(
@@ -262,7 +264,10 @@ export async function PATCH(
         : existingPost.image_url;
 
     const pinOnly = updates.pinned !== undefined && Object.keys(updates).length === 1;
-    if (!pinOnly && !finalBody && !finalImage && !(updates.news_slug === undefined ? existingPost.news_slug : updates.news_slug)) {
+    const finalStory = updates.story_id === undefined ? existingPost.story_id : updates.story_id;
+    const finalNews = updates.news_slug === undefined ? existingPost.news_slug : updates.news_slug;
+    const hasMedia = 'has_media' in existingPost && (existingPost.has_media || existingPost.quote_post_id);
+    if (!pinOnly && !finalBody && !finalImage && !finalStory && !finalNews && !hasMedia) {
       return NextResponse.json(
         {
           error:

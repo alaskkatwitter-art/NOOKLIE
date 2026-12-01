@@ -35,7 +35,6 @@ export async function PATCH(request: Request) {
       SELECT v.user_id FROM d1_social_actors v JOIN profiles p ON p.id=v.profile_id
       WHERE v.token_hash=?1 AND p.is_official=0
         AND NOT EXISTS(SELECT 1 FROM profiles taken WHERE lower(taken.username)=?2 AND taken.id<>p.id)
-        AND NOT EXISTS(SELECT 1 FROM profile_username_aliases taken WHERE lower(taken.username)=?2 AND taken.profile_id<>p.id)
     ) AND NOT EXISTS(SELECT 1 FROM auth_accounts taken WHERE lower(taken.username)=?2 AND taken.id<>auth_accounts.id)
     RETURNING username`).bind(hash, username, account.password_hash, account.username).first<{username:string}>();
     if (updated) return reply(updated);
@@ -43,13 +42,11 @@ export async function PATCH(request: Request) {
     const reason = await db.prepare(`SELECT
       EXISTS(SELECT 1 FROM profiles WHERE lower(username)=?2 AND id<>v.profile_id)
         OR EXISTS(SELECT 1 FROM auth_accounts WHERE lower(username)=?2 AND id<>v.user_id) AS occupied,
-      EXISTS(SELECT 1 FROM profile_username_aliases WHERE lower(username)=?2 AND profile_id<>v.profile_id) AS reserved,
       a.username AS current_username
       FROM d1_social_actors v JOIN auth_accounts a ON a.id=v.user_id WHERE v.token_hash=?1`)
-      .bind(hash, username).first<{ occupied: number; reserved: number; current_username: string }>();
+      .bind(hash, username).first<{ occupied: number; current_username: string }>();
     if (!reason) return reply({ error: 'Sua sessão expirou. Entre de novo para trocar seu @.' }, 401);
     if (reason.occupied) return reply({ error: 'Esse @ já está em uso. Escolha outro username.' }, 409);
-    if (reason.reserved) return reply({ error: 'Esse @ está reservado para manter os links antigos de outro perfil. Escolha outro username.' }, 409);
     if (reason.current_username === username) return reply({ username });
     return reply({ error: 'Sua conta foi atualizada durante a troca. Reabra as configurações e tente de novo.' }, 409);
   } catch (error) {

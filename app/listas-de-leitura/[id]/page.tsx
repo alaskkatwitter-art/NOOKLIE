@@ -25,6 +25,7 @@ function ReadingListDetail({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [newName, setNewName] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const dragging = useRef<number | null>(null);
   const touchIndex = useRef<number | null>(null);
@@ -132,6 +133,32 @@ function ReadingListDetail({ id }: { id: string }) {
     {!detail && !error && <p role="status">Carregando lista…</p>}
     {detail && <>
       <h1 className="break-words text-2xl font-bold">{detail.list.name}</h1>
+      {newName === null ? <button type="button" className="discovery-secondary" disabled={busy}
+        onClick={() => setNewName(detail.list.name)}>Renomear lista</button> :
+        <form className="flex flex-wrap items-end gap-2" onSubmit={async event => {
+          event.preventDefault();
+          if (busy) return;
+          const name = newName.trim();
+          setBusy(true);
+          setError('');
+          setNotice('');
+          try {
+            await update('PATCH', { action: 'rename', name });
+            if (!mounted.current) return;
+            setDetail(previous => previous && { ...previous, list: { ...previous.list, name } });
+            setNewName(null);
+            setNotice('Lista renomeada.');
+          } catch (failure) {
+            if (mounted.current) setError(failure instanceof Error ? failure.message : 'Não foi possível renomear.');
+          } finally {
+            if (mounted.current) setBusy(false);
+          }
+        }}>
+          <label className="grid gap-1">Novo nome<input className="nook-input" required maxLength={80}
+            value={newName} disabled={busy} onChange={event => setNewName(event.target.value)} /></label>
+          <button className="discovery-secondary" disabled={busy || !newName.trim()}>Salvar nome</button>
+          <button type="button" className="discovery-secondary" disabled={busy} onClick={() => setNewName(null)}>Cancelar</button>
+        </form>}
       {detail.list.description && <p className="break-words text-white/70">{detail.list.description}</p>}
       <ReadingListImageEditor key={id} listId={id} imageUrl={detail.list.image_url}
         onSaved={image_url => {

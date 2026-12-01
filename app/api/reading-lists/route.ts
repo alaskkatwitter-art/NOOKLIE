@@ -169,6 +169,22 @@ export async function PATCH(request: Request) {
     const raw = await request.text();
     const body = raw.length <= 200_000 ? await new Response(raw).json().catch(() => null) : null;
     if (typeof body?.listId !== 'string' || !uuid.test(body.listId)) return respond({ error: 'Lista inválida.' }, 400);
+    if (body.action === 'rename') {
+      const name = typeof body.name === 'string' ? body.name.trim() : '';
+      if (!name || name.length > 80 || name.toLowerCase() === 'biblioteca') {
+        return respond({ error: 'Escolha um nome de até 80 caracteres diferente de Biblioteca.' }, 400);
+      }
+      if (db) {
+        const saved = await db.prepare(`UPDATE reading_lists SET name=?1
+          WHERE id=?2 AND name<>'Biblioteca' AND user_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?3)
+          RETURNING id`).bind(name,body.listId,actor.sessionTokenHash).first();
+        return saved ? respond({ name }) : respond({ error: 'Lista indisponível.' }, 404);
+      }
+      const result = await chatDb.from('reading_lists').update({ name })
+        .eq('id', body.listId).eq('user_id', actor.profileId).neq('name', 'Biblioteca').select('id').maybeSingle();
+      if (result.error) throw result.error;
+      return result.data ? respond({ name }) : respond({ error: 'Lista indisponível.' }, 404);
+    }
     if (body.action === 'reorder') {
       if (!Array.isArray(body.ids) || body.ids.length > 5000 ||
           !body.ids.every((id: unknown) => typeof id === 'string' && uuid.test(id))) {

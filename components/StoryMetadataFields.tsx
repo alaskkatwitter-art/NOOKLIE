@@ -4,17 +4,18 @@ import { StoryMetadata, storyFormats, storyKinds } from '@/lib/stories/metadata'
 
 export function StoryKindFields({ value, onChange }: { value: StoryMetadata; onChange: (value: StoryMetadata) => void }) {
   const fandomListId = useId();
+  const [fandomField, setFandomField] = useState<0 | 1>(0);
   const [fandoms, setFandoms] = useState<{ id: string; name: string }[]>([]);
   const isOriginal = value.story_kind === 'original';
   useEffect(() => {
     if (isOriginal) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      fetch('/api/tags?category=fandom&q=' + encodeURIComponent(value.fandom.slice(0, 100)), { signal: controller.signal })
+      fetch('/api/tags?category=fandom&q=' + encodeURIComponent((value.fandom.split(",")[fandomField] ?? "").trim().slice(0, 100)), { signal: controller.signal })
         .then(response => response.json()).then(data => setFandoms(data.tags ?? [])).catch(() => {});
     }, 200);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [isOriginal, value.fandom]);
+  }, [fandomField, isOriginal, value.fandom]);
   return (
     <fieldset className="min-w-0 space-y-5 rounded-2xl border border-ui-accent/20 bg-gradient-to-br from-[#33172a] to-[#160e18] p-4 sm:p-5">
       <legend className="max-w-full px-2 text-sm font-bold leading-6 text-ui-accent [overflow-wrap:anywhere]">Que tipo de história você vai publicar?</legend>
@@ -48,10 +49,18 @@ export function StoryKindFields({ value, onChange }: { value: StoryMetadata; onC
           </select>
         </label>
       ) : (
-        <label className="block text-sm font-semibold">Fandom ou universo
-          <input list={fandomListId} value={value.fandom} onChange={e => onChange({ ...value, fandom: e.target.value })} maxLength={200} placeholder="Ex.: Harry Potter, BTS…" className="mt-2 w-full rounded-xl border border-white/20 bg-[#100b12] p-3" />
+        <fieldset className="text-sm font-semibold"><legend>Fandoms ou universos</legend>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <input aria-label="Primeiro fandom" list={fandomField === 0 ? fandomListId : undefined} onFocus={() => setFandomField(0)} value={value.fandom.split(',')[0]} onChange={event => {
+              const [, ...rest] = value.fandom.split(',');
+              onChange({ ...value, fandom: [event.target.value.replaceAll(',', ''), ...rest].join(',') });
+            }} maxLength={100} placeholder="Primeiro fandom" className="nook-input" />
+            <input aria-label="Segundo fandom (opcional)" list={fandomField === 1 ? fandomListId : undefined} onFocus={() => setFandomField(1)} value={value.fandom.split(',').slice(1).join(',').trimStart()} onChange={event => {
+              onChange({ ...value, fandom: value.fandom.split(',')[0] + ',' + event.target.value });
+            }} maxLength={Math.max(0,199 - value.fandom.split(',')[0].length)} placeholder="Segundo fandom (opcional)" className="nook-input" />
+          </div>
           <datalist id={fandomListId}>{fandoms.map(fandom => <option key={fandom.id} value={fandom.name} />)}</datalist>
-        </label>
+        </fieldset>
       )}
     </fieldset>
   );
@@ -66,6 +75,14 @@ export default function StoryMetadataFields({ value, onChange }: { value: StoryM
     <fieldset className="mt-6 min-w-0 space-y-3"><legend className="mb-3 text-sm font-semibold">Transparência sobre IA</legend>
       {([['work_has_ai', 'Esta obra tem IA'], ['cover_has_ai', 'Esta capa tem IA']] as const).map(([key, label]) => <label key={key} className="flex min-h-11 items-center gap-3 rounded-xl border border-white/10 p-3"><input type="checkbox" checked={value[key]} onChange={e => onChange({ ...value, [key]: e.target.checked })} className="h-5 w-5 shrink-0 accent-ui-action" />{label}</label>)}
     </fieldset>
+    <label className="mt-6 grid gap-2 text-sm">Críticas e resenhas nesta obra
+      <select className="nook-input" value={value.feedback_preference}
+        onChange={event => onChange({ ...value, feedback_preference: event.target.value as StoryMetadata['feedback_preference'] })}>
+        <option value="">Prefiro não informar</option>
+        <option value="welcome">Aceito críticas e resenhas</option>
+        <option value="declined">Prefiro não receber críticas e resenhas</option>
+      </select>
+    </label>
     <label className="mt-6 flex min-h-11 items-center gap-3"><input type="checkbox" checked={value.allows_download} onChange={e => onChange({ ...value, allows_download: e.target.checked })} className="h-5 w-5 shrink-0 accent-ui-action" />Permito baixar esta obra em EPUB ou PDF</label>
     <label className="mt-6 flex min-h-11 items-center gap-3"><input type="checkbox" checked={hasWarnings} onChange={e => setHasWarnings(e.target.checked)} className="h-5 w-5 shrink-0 accent-ui-action" />Esta obra tem avisos de conteúdo e gatilhos</label>
     {hasWarnings && <label className="mt-2 block text-sm">Quais temas o leitor precisa conhecer antes de ler?

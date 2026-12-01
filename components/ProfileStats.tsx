@@ -160,6 +160,7 @@ export default function ProfileStats({
                 {p.display_name || p.username}<AccountBadge account={p} />
               </strong>
               <span className="text-xs text-white/50">@{p.username}</span>
+              {p.follows_you && <span className="ml-2 rounded bg-white/10 px-1.5 py-0.5 text-xs">Segue você</span>}
             </span>
           </Link>
           {!p.self && (p.following || p.requested ? (

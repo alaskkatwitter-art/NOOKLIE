@@ -13,7 +13,7 @@ type FeedRow = {
   news_slug: string | null; pinned: number; created_at: string; updated_at: string;
   author_json: string; media_json: string; reactions_json: string; selected_json: string;
   repost_json: string | null; quote_json: string | null; quote_post_id: string | null; comments_count: number; saved: number;
-  event_time: number; event_key: string;
+  event_time: number; event_key: string; has_revisions: number;
 };
 
 export async function readD1Feed(db: NooklieD1, hash: string | null, following: boolean, tag: string,
@@ -77,6 +77,7 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
       ORDER BY event_time DESC, event_key DESC LIMIT ?5
     )
     SELECT p.id,p.user_id,p.body,p.image_url,p.story_id,p.news_slug,p.pinned,p.created_at,p.updated_at,
+      EXISTS(SELECT 1 FROM nook_post_revisions history WHERE history.post_id=p.id) AS has_revisions,
       t.event_time,t.event_key,p.quote_post_id,${authorJson('a')} AS author_json,
       CASE WHEN r.id IS NOT NULL THEN json_object('id', r.id, 'user_id', r.user_id, 'post_id', r.post_id,
         'comment', r.comment, 'created_at', r.created_at, 'author', ${authorJson('reposter')})

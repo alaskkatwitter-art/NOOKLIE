@@ -1,3 +1,4 @@
+import { serviceBriefQuestions } from '@/lib/community/service-brief';
 import { communityContext,communityFailure,CommunityError,reply,requireUuid } from '@/lib/community/http';
 import { serviceCategories,serviceStates,shortText,httpsUrl } from '@/lib/community/options';
 import { serviceBody } from '@/lib/community/portfolio-upload';
@@ -49,7 +50,14 @@ export async function POST(request:Request){
   return reply({ok:true,portfolio});
  }else if(b.action==='request'){
   if(typeof b.category!=='string'||!Object.hasOwn(serviceCategories,b.category))throw new CommunityError('Categoria inválida.');
-  let title,brief;try{title=shortText(b.title,3,120);brief=shortText(b.brief,10,3000);}catch(e){throw new CommunityError((e as Error).message);}
+  let title,brief;
+  try {
+    title=shortText(b.title,3,120);
+    brief=b.answers && typeof b.answers==='object' ? serviceBriefQuestions.flatMap(({key,label,required})=>{
+      const answer=shortText(b.answers[key] ?? '',required ? 10 : 0,500);
+      return answer ? [label+'\n'+answer] : [];
+    }).join('\n\n') : shortText(b.brief,10,3000);
+  } catch(e) { throw new CommunityError((e as Error).message); }
   saved=await repo.createRequest(hash!,crypto.randomUUID(),{provider:requireUuid(b.provider),category:b.category,title,brief});
  }else if(b.action==='status'){
   if(!['accepted','declined','completed','cancelled'].includes(b.status))throw new CommunityError('Situação inválida.');

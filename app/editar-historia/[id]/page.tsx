@@ -1,5 +1,7 @@
 'use client';
 
+import ChapterTextTools, { replaceTypedSymbol, type TextReplacement } from '@/components/ChapterTextTools';
+
 import StoryCoverFormatPicker from '@/components/StoryCoverFormatPicker';
 import { storyCoverFormats, storyCoverOrientation, type StoryCoverOrientation } from '@/lib/stories/cover-orientation';
 import ChristmasBadgeEditor from '@/components/ChristmasBadgeEditor';
@@ -25,6 +27,7 @@ import React, {
   FormEvent,
   KeyboardEvent,
   MouseEvent,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -69,6 +72,7 @@ type Story = {
   content_warnings?: string;
   accepts_translation?: boolean;
   allows_download?: boolean;
+  feedback_preference?: StoryMetadata['feedback_preference'];
   id: string;
   title: string;
   description: string;
@@ -247,6 +251,10 @@ export default function EditarHistoriaPage() {
 
   const id = String(params.id);
 
+  const replacementRules = useRef<TextReplacement[]>([]);
+  const updateReplacementRules = useCallback((rules: TextReplacement[]) => {
+    replacementRules.current = rules;
+  }, []);
   const editorRef =
     useRef<HTMLDivElement | null>(null);
 
@@ -487,7 +495,7 @@ export default function EditarHistoriaPage() {
         setDescription(
           normalizedStory.description || ''
         );
-        setStoryMetadata({ series_name: normalizedStory.series_name ?? '', series_volume: normalizedStory.series_volume ?? null, story_kind: normalizedStory.story_kind ?? '', story_format: normalizedStory.story_format ?? '', fandom: normalizedStory.fandom ?? "", work_has_ai: normalizedStory.work_has_ai ?? false, cover_has_ai: normalizedStory.cover_has_ai ?? false, has_content_warnings: normalizedStory.has_content_warnings ?? false, content_warnings: normalizedStory.content_warnings ?? "", accepts_translation: normalizedStory.accepts_translation ?? false, allows_download: normalizedStory.allows_download ?? false });
+        setStoryMetadata({ series_name: normalizedStory.series_name ?? '', series_volume: normalizedStory.series_volume ?? null, story_kind: normalizedStory.story_kind ?? '', story_format: normalizedStory.story_format ?? '', fandom: normalizedStory.fandom ?? "", work_has_ai: normalizedStory.work_has_ai ?? false, cover_has_ai: normalizedStory.cover_has_ai ?? false, has_content_warnings: normalizedStory.has_content_warnings ?? false, content_warnings: normalizedStory.content_warnings ?? "", accepts_translation: normalizedStory.accepts_translation ?? false, feedback_preference: normalizedStory.feedback_preference ?? '', allows_download: normalizedStory.allows_download ?? false });
 
         setStatus(
           normalizedStory.status || ''
@@ -1917,8 +1925,9 @@ export default function EditarHistoriaPage() {
     }
   }
 
-  function handleEditorInput() {
+  function handleEditorInput(event: React.FormEvent<HTMLDivElement>) {
     if (!editorRef.current) return;
+    replaceTypedSymbol(editorRef.current, event.nativeEvent as InputEvent, replacementRules.current);
 
     setChapterBody(
       editorRef.current.innerHTML
@@ -3143,6 +3152,8 @@ export default function EditarHistoriaPage() {
                           <input type="file" className="sr-only" accept=".docx,.doc,.pdf" disabled={importingChapter || savingChapter} onChange={event => void handleImportChapter(event)} />
                         </label>
 
+                        <ChapterTextTools editor={editorRef} onChange={syncEditorBody}
+                          onRulesChange={updateReplacementRules} />
                         <div
                           ref={
                             editorRef

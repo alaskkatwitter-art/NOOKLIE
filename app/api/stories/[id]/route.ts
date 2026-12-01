@@ -152,7 +152,7 @@ export async function GET(
         cover_orientation,
         status,
         rating,
-        story_kind, story_format, series_name, series_volume, has_content_warnings, fandom, work_has_ai, cover_has_ai, content_warnings, accepts_translation, allows_download,
+        story_kind, story_format, series_name, series_volume, has_content_warnings, fandom, work_has_ai, cover_has_ai, content_warnings, accepts_translation, allows_download, feedback_preference,
         created_at,
         updated_at,
         moderation_hidden_at, release_at
