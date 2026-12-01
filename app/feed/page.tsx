@@ -11,6 +11,7 @@ import { feedImageTypes, maxFeedUploadBytes } from '@/lib/social/attachments';
 import { notificationReturnParam, notificationsPath } from '@/lib/notifications/presentation';
 import { feedTokenPattern, linkedVideoId, normalizeHashtag } from '@/lib/social/feed-links';
 import AccountBadge from '@/components/AccountBadge';
+import StoryMoodBubble from '@/components/StoryMoodBubble';
 import RepostActions from '@/components/RepostActions';
 import QuotedPostCard, { type QuotedPost } from '@/components/QuotedPostCard';
 
@@ -139,8 +140,8 @@ type StoryUser = {
 type UserStory = {
   id: string;
   user_id: string;
-  media_url: string;
-  media_type?: 'image' | 'gif' | 'video';
+  media_url: string | null;
+  media_type?: 'image' | 'gif' | 'video' | 'mood';
   thought?: string | null;
   link_url?: string | null;
   poll?: { question: string; options: string[]; choice: number | null; totals: number[] | null } | null;
@@ -727,12 +728,15 @@ function StoriesRow({
   onCreateStory: () => void;
 }) {
   const groupedStories = useMemo(() => {
-    const map = new Map<string, UserStory>();
+    const map = new Map<string, { first: UserStory; mood?: UserStory }>();
 
     for (const story of stories) {
-      if (!map.has(story.user_id)) {
-        map.set(story.user_id, story);
+      const group = map.get(story.user_id) ?? { first: story };
+      if (story.media_type === 'mood' && story.thought &&
+          (!group.mood || story.created_at >= group.mood.created_at)) {
+        group.mood = story;
       }
+      map.set(story.user_id, group);
     }
 
     return Array.from(map.values());
@@ -748,11 +752,18 @@ function StoriesRow({
           </span>
           <span>Seu story</span>
         </button>
-        {groupedStories.map(story => (
-          <button type="button" key={story.user_id} onClick={() => onOpen(story)} className="feed-story" aria-label={'Ver story de @' + story.user.username}>
-            <span className="feed-story-ring"><Avatar profile={story.user} /></span>
-            <span>{story.user_id === currentUser?.id ? 'Ver seu story' : '@' + story.user.username}<AccountBadge account={story.user} /></span>
-          </button>
+        {groupedStories.map(({ first, mood }) => (
+          <div key={first.user_id} className={mood ? 'feed-story-entry feed-story-entry-with-mood' : 'feed-story-entry'}>
+            <button type="button" onClick={() => onOpen(first)} className="feed-story"
+              aria-label={`Ver story de @${first.user.username}`}>
+              <span className="feed-story-ring"><Avatar profile={first.user} /></span>
+              <span>{first.user_id === currentUser?.id ? 'Ver seu story' : '@' + first.user.username}<AccountBadge account={first.user} /></span>
+            </button>
+            {mood && <button type="button" className="feed-story-mood" onClick={() => onOpen(mood)}
+              aria-label={`Mood de @${first.user.username}: ${mood.thought}`}>
+              <StoryMoodBubble>{mood.thought}</StoryMoodBubble>
+            </button>}
+          </div>
         ))}
       </div>
     </section>
@@ -839,6 +850,7 @@ function StoryViewer({
   const choice = poll?.choice;
   const totals = poll?.totals;
   const isOwner = currentStory.user_id === viewerId;
+  const isMood = currentStory.media_type === 'mood';
 
   async function interact(payload: { action: 'vote'; choice: number } | { action: 'reply'; text: string }) {
     if (busy || !currentStory) return;
@@ -926,8 +938,13 @@ function StoryViewer({
         </div>
 
         <div className="relative flex h-full w-full items-center justify-center">
-          {currentStory.media_type ===
-          'video' ? (
+          {isMood ? (
+            <div className="flex w-full flex-col items-center gap-4 px-8 text-center">
+              <p className="text-sm font-semibold text-white/75">Mood do dia</p>
+              <StoryMoodBubble className="max-w-full px-5 py-3 text-lg">{currentStory.thought}</StoryMoodBubble>
+              <Avatar profile={currentStory.user} size="large" />
+            </div>
+          ) : currentStory.media_type === 'video' ? (
             <video
               key={currentStory.id}
               src={
@@ -997,7 +1014,7 @@ function StoryViewer({
           className="absolute right-4 top-[4.75rem] z-30 rounded-full bg-black/55 px-3 py-2 text-xs"
           onClick={() => setSound(value => !value)}>{sound ? 'Desativar som' : 'Ativar som'}</button>}
         <div className="absolute inset-x-4 bottom-4 z-40 grid max-h-[50%] gap-2 overflow-y-auto text-sm">
-          {currentStory.thought && <p className="rounded-xl bg-black/75 p-2 text-center">{currentStory.thought}</p>}
+          {!isMood && currentStory.thought && <p className="rounded-xl bg-black/75 p-2 text-center">{currentStory.thought}</p>}
           {currentStory.link_url && <a href={currentStory.link_url} target="_blank" rel="noopener noreferrer"
             className="justify-self-center rounded-xl bg-black/85 px-4 py-2 font-semibold">Abrir link · {new URL(currentStory.link_url).hostname}</a>}
           {poll && <fieldset className="grid gap-1 rounded-xl bg-black/85 p-3" disabled={busy || isOwner || choice != null}>
@@ -3073,6 +3090,22 @@ export default function FeedPage() {
       }
     }, []);
 
+  useEffect(() => {
+    const nextExpiry = stories.reduce((earliest, story) => {
+      const expiry = Date.parse(story.expires_at ?? '');
+      return Number.isFinite(expiry) ? Math.min(earliest, expiry) : earliest;
+    }, Infinity);
+    if (!Number.isFinite(nextExpiry)) return;
+
+    const timer = window.setTimeout(() => {
+      const now = Date.now();
+      const expired = (story: UserStory) => Date.parse(story.expires_at ?? '') <= now;
+      setStories(current => current.filter(story => !expired(story)));
+      setActiveStory(current => current && expired(current) ? null : current);
+    }, Math.max(0, nextExpiry - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [stories]);
+
   /* =======================================================
      CARREGAMENTO INICIAL
   ======================================================= */
@@ -3324,6 +3357,7 @@ export default function FeedPage() {
         {storyComposerOpen && (
           <StoryComposer
             open
+            avatar={<Avatar profile={currentUser} size="large" />}
             onClose={() => setStoryComposerOpen(false)}
             onPublished={() => void loadStories()}
           />

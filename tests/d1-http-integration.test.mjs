@@ -1421,6 +1421,50 @@ test('D1 social stories are visible to their author and followers and can be rem
   } finally { f.sqlite.close(); }
 });
 
+test('D1 mood stories need no upload, expire after 24 hours and respect story visibility', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const route = f.load(root + '/app/api/stories/route.ts');
+    const publish = (text, attach = false) => {
+      const form = new FormData();
+      form.set('kind', 'mood');
+      form.set('thought', text);
+      if (attach) form.set('file', new File(['unused'], 'story.png', { type: 'image/png' }));
+      return route.POST(new Request('https://preview.invalid/api/stories', {
+        method: 'POST', headers: { origin: 'https://preview.invalid' }, body: form,
+      }));
+    };
+    const list = async () => (await (await route.GET()).json()).stories;
+    f.sqlite.prepare('UPDATE profiles SET mood=? WHERE id=?').run('Lendo', f.profile);
+
+    assert.equal((await publish('   ')).status, 400);
+    assert.equal((await publish('x'.repeat(81))).status, 400);
+    assert.equal((await publish('Com anexo', true)).status, 400);
+    const saved = await publish('  Com saudade de escrever  ');
+    assert.equal(saved.status, 201);
+    const { story } = await saved.json();
+    assert.equal(story.media_type, 'mood');
+    assert.equal(story.thought, 'Com saudade de escrever');
+    assert.equal(story.media_url, null);
+    assert.equal(Date.parse(story.expires_at) - Date.parse(story.created_at), 86_400_000);
+    assert.equal(f.objects.size, 0);
+    assert.equal(f.sqlite.prepare('SELECT mood FROM profiles WHERE id=?').get(f.profile).mood, 'Lendo');
+    assert.equal((await list())[0].media_type, 'mood');
+
+    f.setToken(peer.hash);
+    assert.deepEqual(await list(), []);
+    f.sqlite.prepare('INSERT INTO follows(follower_id,following_id) VALUES(?,?)').run(peer.profile, f.profile);
+    assert.equal((await list())[0].id, story.id);
+    f.sqlite.prepare("UPDATE social_stories SET expires_at='2000-01-01T00:00:00Z' WHERE id=?").run(story.id);
+    assert.deepEqual(await list(), []);
+
+    f.setToken(f.hash);
+    assert.equal((await route.DELETE(f.request('/api/stories', 'DELETE', { id: story.id }))).status, 200);
+    assert.equal(f.objects.size, 0);
+  } finally { f.sqlite.close(); }
+});
+
 test('D1 public profile hides private content and returns public lists and posts to followers', async () => {
   const f=fixture();
   try {

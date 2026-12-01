@@ -1,3 +1,4 @@
+export const storyMoodLimit = 80;
 export const storyImageLimit = 5 * 1024 * 1024;
 export const storyVideoLimit = 20 * 1024 * 1024;
 export const storyVideoTypes = ['video/mp4', 'video/webm'];

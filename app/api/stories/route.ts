@@ -5,7 +5,7 @@ import { getMediaBucket } from '@/lib/media/r2-binding';
 import { sameOrigin, uuid } from '@/lib/chat/server';
 import { mediaStorage } from '@/lib/media/storage';
 import { boundedFormData } from '@/lib/security/bounded-form-data';
-import { storyExtras, storyImageLimit, storyVideoLimit, storyVideoTypes } from '@/lib/social/story-extras';
+import { storyExtras, storyImageLimit, storyMoodLimit, storyVideoLimit, storyVideoTypes } from '@/lib/social/story-extras';
 import { imageMatchesType, videoMatchesType } from '@/lib/security/uploads';
 import { contentMediaUrl } from '@/lib/security/content-media';
 import { privateHeaders } from '@/lib/discovery/server';
@@ -62,13 +62,19 @@ function getStoragePathFromPublicUrl(
   );
 }
 
+function storyMedia(story: { media_url: string }) {
+  // An empty media URL represents a text-only mood in the existing stories table.
+  if (story.media_url === '') return { media_url: null, media_type: 'mood' as const };
+  return { media_url: contentMediaUrl(story.media_url) };
+}
+
 export async function GET() {
   try {
     const db = getD1PreviewDatabase('auth');
     if (db) {
       const actor = await d1FollowActor(db);
       const rows = actor ? await d1SocialStoryList(db,actor.hash) : [];
-      return NextResponse.json({stories:rows.map(story=>({...story,media_url:contentMediaUrl(story.media_url)}))},
+      return NextResponse.json({stories:rows.map(story=>({...story,...storyMedia(story)}))},
         {headers:privateHeaders});
     }
     const userId = await currentViewerProfileId(supabaseAdmin);
@@ -182,7 +188,7 @@ export async function GET() {
       (stories || []).filter(s=>allowed.has(s.user_id)).map(
         (story: any) => ({
           ...story,
-          media_url: contentMediaUrl(story.media_url),
+          ...storyMedia(story),
           user: Array.isArray(
             story.user
           )
@@ -283,6 +289,39 @@ export async function POST(
 
     const formData = await boundedFormData(request, (db ? storyVideoLimit : storyImageLimit) + 64 * 1024);
     if (!formData) return NextResponse.json({ error: 'Confira o tamanho do arquivo.' }, { status: 400 });
+    if (formData.get('kind') === 'mood') {
+      const value = formData.get('thought');
+      const mood = typeof value === 'string' ? value.trim() : '';
+      if (!mood || mood.length > storyMoodLimit || /[\r\n]/.test(mood) ||
+          ['file', 'link', 'poll_question', 'poll_option'].some(field => formData.has(field))) {
+        return NextResponse.json({ error: 'Escreva um mood de até ' + storyMoodLimit + ' caracteres.' },
+          { status: 400, headers: privateHeaders });
+      }
+
+      const columns = 'id,user_id,media_url,media_type,thought,created_at,expires_at';
+      let story;
+      if (db && actor) {
+        story = await db.prepare(`INSERT INTO social_stories(id,user_id,media_url,thought)
+          SELECT ?2,profile_id,'',?3 FROM d1_social_actors WHERE token_hash=?1 RETURNING ${columns}`)
+          .bind(actor.hash, crypto.randomUUID(), mood).first<{ media_url: string }>();
+      } else {
+        const now = Date.now();
+        const result = await supabaseAdmin.from('social_stories').insert({
+          user_id: userId, media_url: '', media_type: 'image', thought: mood,
+          created_at: new Date(now).toISOString(), expires_at: new Date(now + 86_400_000).toISOString(),
+        }).select(columns).single();
+        if (result.error) throw result.error;
+        story = result.data;
+      }
+
+      if (!story) throw Error('Mood could not be saved');
+      return NextResponse.json({
+        story: { ...story, ...storyMedia(story), user: {
+          ...profile, verified: Boolean(profile.verified), is_official: Boolean(profile.is_official),
+        } },
+      }, { status: 201, headers: privateHeaders });
+    }
+
     let extras;
     try { extras = storyExtras(formData); }
     catch (error) { return NextResponse.json({ error: (error as Error).message }, { status: 400 }); }
