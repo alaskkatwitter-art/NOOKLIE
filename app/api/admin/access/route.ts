@@ -1,6 +1,7 @@
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { getReprimandAccess } from '@/lib/database/d1-moderation-reprimands';
+import { workspaceAccess } from '@/lib/database/d1-team-access';
 import { d1StaffContext } from '@/lib/database/d1-staff';
 import { d1Permissions } from '@/lib/database/d1-permissions';
 import { NextResponse } from 'next/server';
@@ -29,7 +30,7 @@ export async function GET() {
       return NextResponse.json({
         allowed,
         moderation_allowed: view || manage || Boolean(reprimands?.max_level),
-        workspace_allowed: Boolean(staff?.isPlatformAdmin || staff?.memberships.length),
+        workspace_allowed: await workspaceAccess(db, staff),
       }, { headers });
     }
     const staff = await getStaffContext();

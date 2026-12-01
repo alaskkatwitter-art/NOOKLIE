@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { journalSlug, listWork, readWork, teamWorkspace, workPageSize, workPermissions } from '@/lib/database/d1-team-work';
+import { isWorkspaceOwner, workspaceMembers } from '@/lib/database/d1-team-access';
+import AccessPanel from './access-panel';
 import WorkBoard from './work-board';
 
 export const dynamic = 'force-dynamic';
@@ -14,7 +16,9 @@ export default async function TeamWorkspacePage({
   if (!workspace) redirect('/equipe');
   const { area, item, page: pageParam } = await searchParams;
   const page = pageParam && /^[1-9][0-9]{0,5}$/.test(pageParam) ? Number(pageParam) : 1;
-  const department = workspace.departments.find(entry => entry.slug === area) ?? workspace.departments[0];
+  const owner = isWorkspaceOwner(workspace.staff);
+  const managing = owner && area === 'acessos';
+  const department = managing ? undefined : (workspace.departments.find(entry => entry.slug === area) ?? workspace.departments[0]);
   const moderation = department?.slug === 'moderacao';
   const [rows, selected, permissions] = department && !moderation
     ? await Promise.all([
@@ -32,6 +36,12 @@ export default async function TeamWorkspacePage({
         <h1 className="mt-2 text-3xl font-black sm:text-4xl">Central da Equipe</h1>
       </header>
       <nav aria-label="Departamentos" className="mb-6 flex flex-wrap gap-2">
+        {owner && (
+          <Link href="?area=acessos" aria-current={managing ? 'page' : undefined}
+            className="rounded-full border border-ui-accent/40 bg-ui-accent/10 px-4 py-2 text-sm font-bold text-ui-accent hover:bg-ui-accent/20">
+            Gerenciar acessos
+          </Link>
+        )}
         {workspace.departments.map(entry => (
           <Link key={entry.id} prefetch={false} href={`?area=${encodeURIComponent(entry.slug)}`}
             aria-current={entry.id === department?.id ? 'page' : undefined}
@@ -40,7 +50,7 @@ export default async function TeamWorkspacePage({
           </Link>
         ))}
       </nav>
-      {moderation ? (
+      {managing ? <AccessPanel initialMembers={await workspaceMembers(workspace.db)} /> : moderation ? (
         <section className="rounded-2xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-6">
           <h2 className="text-xl font-bold">Moderação</h2>
           <p className="mb-4 mt-1 text-sm text-[var(--ui-muted)]">Denúncias, ocorrências e repreensões da comunidade.</p>

@@ -1,6 +1,7 @@
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { d1Permissions } from './d1-permissions';
 import { d1StaffContext } from './d1-staff';
+import { isWorkspaceOwner, workspaceAccess } from './d1-team-access';
 import type { NooklieD1 } from './d1';
 import { getD1PreviewDatabase } from './preview';
 
@@ -24,11 +25,11 @@ export async function teamWorkspace() {
   const hash = await getSessionTokenHash();
   if (!db || !hash) return null;
   const staff = await d1StaffContext(db, hash);
-  if (!staff || (!staff.isPlatformAdmin && !staff.memberships.length)) return null;
+  if (!staff || !(await workspaceAccess(db, staff))) return null;
   const departments = await db.prepare(`SELECT d.id,d.name,d.slug FROM departments d
     WHERE d.status='active' AND (?1=1 OR d.id IN (SELECT value FROM json_each(?2)))
     ORDER BY d.sort_order,d.name`).bind(
-    Number(staff.isPlatformAdmin), JSON.stringify(staff.memberships.map(member => member.department_id)),
+    Number(isWorkspaceOwner(staff)), JSON.stringify(staff.memberships.map(member => member.department_id)),
   ).all<TeamDepartment>();
   if (!departments.success) throw new Error('Unable to load team departments');
   return { db, staff, departments: departments.results };
