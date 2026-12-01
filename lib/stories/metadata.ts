@@ -17,9 +17,10 @@ export type StoryMetadata = {
   content_warnings: string;
   accepts_translation: boolean;
   allows_download: boolean;
+  feedback_preference: '' | 'welcome' | 'declined';
 };
 
-export const emptyStoryMetadata: StoryMetadata = { series_name: '', series_volume: null, story_kind: '', story_format: '', has_content_warnings: false, fandom: '', work_has_ai: false, cover_has_ai: false, content_warnings: '', accepts_translation: false, allows_download: false };
+export const emptyStoryMetadata: StoryMetadata = { series_name: '', series_volume: null, story_kind: '', story_format: '', has_content_warnings: false, fandom: '', work_has_ai: false, cover_has_ai: false, content_warnings: '', accepts_translation: false, allows_download: false, feedback_preference: '' };
 
 // A missing field on older clients must not erase a saved declaration.
 export function parseStoryMetadata(form: FormData): Partial<StoryMetadata> {
@@ -28,13 +29,18 @@ export function parseStoryMetadata(form: FormData): Partial<StoryMetadata> {
     if (!form.has(key)) continue;
     const value = form.get(key);
     if (typeof value !== 'string' || value.length > limit) throw new Error(`O campo ${key === 'fandom' ? 'fandom' : 'avisos'} deve ter no máximo ${limit} caracteres.`);
-    result[key] = value.trim();
+    result[key] = key === 'fandom' ? value.split(',').map(name => name.trim()).filter(Boolean).join(',') : value.trim();
   }
   for (const key of ['has_content_warnings', 'work_has_ai', 'cover_has_ai', 'accepts_translation', 'allows_download'] as const) {
     if (!form.has(key)) continue;
     const value = form.get(key);
     if (value !== 'true' && value !== 'false') throw new Error('Opção de publicação inválida.');
     result[key] = value === 'true';
+  }
+  if (form.has('feedback_preference')) {
+    const value = form.get('feedback_preference');
+    if (value !== '' && value !== 'welcome' && value !== 'declined') throw new Error('Preferência de resenhas inválida.');
+    result.feedback_preference = value;
   }
   if (form.has('story_kind')) {
     const kind = form.get('story_kind');

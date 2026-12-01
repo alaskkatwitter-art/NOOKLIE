@@ -3,6 +3,8 @@ import AccountBadge from '@/components/AccountBadge';
 import { useId, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, MessageSquare, Repeat2 as CloudUpload, Users, X } from "lucide-react";
+import { feedImageTypes, maxFeedUploadBytes } from '@/lib/social/attachments';
+import { optimizeJpegUpload } from '@/lib/media/optimize-jpeg-client';
 import { contentMediaUrl } from "@/lib/security/content-media";
 type Person = {
   id: string;
@@ -15,6 +17,7 @@ export default function RepostActions({ postId }: { postId: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [opened, setOpened] = useState(false);
   const [animate, setAnimate] = useState(false);
+  const [photo, setPhoto] = useState<File | null>(null);
   const [count, setCount] = useState(0);
   const [mode, setMode] = useState<"menu" | "quote" | "people">("menu"),
     [text, setText] = useState(""),
@@ -53,7 +56,14 @@ export default function RepostActions({ postId }: { postId: string }) {
     setBusy(true);
     setError("");
     try {
-      const r = await fetch("/api/nook-posts/reposts", {
+      const form = !remove && mode === 'quote' && photo ? new FormData() : null;
+      if (form && photo) {
+        form.set('quote_post_id', postId);
+        form.set('body', text);
+        form.append('files', await optimizeJpegUpload(photo));
+      }
+      const r = form ? await fetch('/api/nook-posts/attachments', { method: 'POST', body: form }) :
+        await fetch("/api/nook-posts/reposts", {
         method: remove ? "DELETE" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -69,6 +79,7 @@ export default function RepostActions({ postId }: { postId: string }) {
       }
       setAnimate(!remove);
       setText("");
+      setPhoto(null);
       dialog.current?.close();
       window.dispatchEvent(new Event("nooklie:reposts-changed"));
     } catch (e) {
@@ -167,7 +178,22 @@ export default function RepostActions({ postId }: { postId: string }) {
               className="w-full rounded-2xl border border-white/15 bg-black/20 p-4"
               placeholder="Acrescente seu comentário…"
             />
-            <button disabled={busy || !text.trim()} className="nook-primary">
+            <label className="grid gap-1 text-sm text-ui-accent">Anexar foto
+              <input type="file" accept={feedImageTypes.join(',')} disabled={busy} onChange={event => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (!file) return;
+                if (!feedImageTypes.includes(file.type) || file.size > maxFeedUploadBytes) {
+                  setError('Escolha uma foto JPG, PNG, WebP ou GIF de até 4 MB.');
+                } else {
+                  setError('');
+                  setPhoto(file);
+                }
+              }} />
+            </label>
+            {photo && <button type="button" disabled={busy} className="block break-all text-sm text-ui-accent"
+              onClick={() => setPhoto(null)}>{photo.name} · Remover</button>}
+            <button disabled={busy || (!text.trim() && !photo)} className="nook-primary">
               {busy ? "Nooklando…" : "Nooklar com comentário"}
             </button>
           </form>

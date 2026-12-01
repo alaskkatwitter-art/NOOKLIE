@@ -2,9 +2,11 @@ import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { d1FollowActor } from '@/lib/database/d1-follow-http';
 import { d1SocialStoryList } from '@/lib/database/d1-social-stories';
 import { getMediaBucket } from '@/lib/media/r2-binding';
-import { uuid } from '@/lib/chat/server';
+import { sameOrigin, uuid } from '@/lib/chat/server';
 import { mediaStorage } from '@/lib/media/storage';
-import { imageMatchesType } from '@/lib/security/uploads';
+import { boundedFormData } from '@/lib/security/bounded-form-data';
+import { storyExtras, storyImageLimit, storyVideoLimit, storyVideoTypes } from '@/lib/social/story-extras';
+import { imageMatchesType, videoMatchesType } from '@/lib/security/uploads';
 import { contentMediaUrl } from '@/lib/security/content-media';
 import { privateHeaders } from '@/lib/discovery/server';
 import {hiddenFeedProfiles} from '@/lib/moderation/feed-controls';
@@ -32,9 +34,6 @@ const supabaseAdmin =
 
 const BUCKET =
   'social-stories';
-
-const MAX_FILE_SIZE =
-  5 * 1024 * 1024;
 
 const ALLOWED_TYPES = [
   'image/jpeg',
@@ -225,6 +224,7 @@ export async function POST(
   let uploadedPath: string | null =
     null;
 
+  if (!sameOrigin(request)) return new NextResponse(null, { status: 403 });
   try {
     const db = getD1PreviewDatabase('auth');
     const actor = db ? await d1FollowActor(db) : null;
@@ -281,8 +281,14 @@ export async function POST(
       );
     }
 
-    const formData =
-      await request.formData();
+    const formData = await boundedFormData(request, (db ? storyVideoLimit : storyImageLimit) + 64 * 1024);
+    if (!formData) return NextResponse.json({ error: 'Confira o tamanho do arquivo.' }, { status: 400 });
+    let extras;
+    try { extras = storyExtras(formData); }
+    catch (error) { return NextResponse.json({ error: (error as Error).message }, { status: 400 }); }
+    if (!db && (extras.link || extras.options)) {
+      return NextResponse.json({ error: 'Links e enquetes estão indisponíveis.' }, { status: 503 });
+    }
 
     const file =
       formData.get(
@@ -298,7 +304,7 @@ export async function POST(
       return NextResponse.json(
         {
           error:
-            'Nenhuma imagem foi enviada.',
+            'Nenhum arquivo foi enviado.',
         },
         {
           status: 400,
@@ -318,14 +324,12 @@ export async function POST(
       );
     }
 
-    if (
-      file.size >
-      MAX_FILE_SIZE
-    ) {
+    const video = storyVideoTypes.includes(file.type);
+    if (file.size > (video ? storyVideoLimit : storyImageLimit)) {
       return NextResponse.json(
         {
           error:
-            'A imagem ou GIF deve ter no máximo 5 MB.',
+            'Envie uma imagem ou GIF de até 5 MB ou um vídeo de até 20 MB.',
         },
         {
           status: 400,
@@ -333,15 +337,11 @@ export async function POST(
       );
     }
 
-    if (
-      !ALLOWED_TYPES.includes(
-        file.type
-      )
-    ) {
+    if (!ALLOWED_TYPES.includes(file.type) && !(db && video)) {
       return NextResponse.json(
         {
           error:
-            'Formato não permitido. Use JPG, PNG, WEBP ou GIF.',
+            'Formato não permitido. Use JPG, PNG, WebP, GIF, MP4 ou WebM.',
         },
         {
           status: 400,
@@ -383,8 +383,8 @@ export async function POST(
       Buffer.from(
         arrayBuffer
       );
-    if (!imageMatchesType(buffer, file.type)) {
-      return NextResponse.json({ error: 'O conteúdo do arquivo não corresponde ao formato da imagem.' }, { status: 415 });
+    if (!(video ? videoMatchesType(buffer, file.type) : imageMatchesType(buffer, file.type))) {
+      return NextResponse.json({ error: 'O conteúdo do arquivo não corresponde ao formato informado.' }, { status: 415 });
     }
 
 
@@ -399,10 +399,11 @@ export async function POST(
       const id = crypto.randomUUID();
       let saved = false;
       try {
-        const story = await db.prepare(`INSERT INTO social_stories(id,user_id,media_url,media_type,thought)
-          SELECT ?2,profile_id,?3,?4,?5 FROM d1_social_actors WHERE token_hash=?1
-          RETURNING id,user_id,media_url,media_type,thought,created_at,expires_at`)
-          .bind(actor.hash,id,mediaUrl,file.type==='image/gif'?'gif':'image',thought || null).first<object>();
+        const story = await db.prepare(`INSERT INTO social_stories(id,user_id,media_url,media_type,thought,link_url,poll_question,poll_options)
+          SELECT ?2,profile_id,?3,?4,?5,?6,?7,?8 FROM d1_social_actors WHERE token_hash=?1
+          RETURNING id,user_id,media_url,media_type,thought,created_at,expires_at,link_url`)
+          .bind(actor.hash,id,mediaUrl,video ? 'video' : file.type==='image/gif' ? 'gif' : 'image',
+            thought || null,extras.link,extras.pollQuestion,extras.options ? JSON.stringify(extras.options) : null).first<object>();
         if (!story) throw Error('Story could not be saved');
         saved = true;
         return NextResponse.json({story:{...story,user:{...profile,verified:Boolean(profile.verified),

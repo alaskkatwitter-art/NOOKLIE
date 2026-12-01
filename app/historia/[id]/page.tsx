@@ -49,6 +49,7 @@ type Story = {
   series_books?: SeriesBook[];
   story_kind?: keyof typeof storyKinds;
   story_format?: keyof typeof storyFormats;
+  feedback_preference?: 'welcome' | 'declined' | '';
   has_content_warnings?: boolean; fandom?: string; work_has_ai?: boolean; cover_has_ai?: boolean; content_warnings?: string; accepts_translation?: boolean;
   id: string;
   author_id: string;
@@ -230,7 +231,7 @@ export default function HistoriaPage() {
   const chapterCount = `${publishedChapters.length} ${publishedChapters.length === 1 ? 'capítulo' : 'capítulos'}`;
   const workLabels = [
     story.story_kind && storyKinds[story.story_kind],
-    story.fandom || story.series_name ||
+    story.feedback_preference || story.fandom || story.series_name ||
       story.tags?.find((tag) => tag.category_slug === 'genre')?.name ||
       (story.story_format && storyFormats[story.story_format]),
   ].filter(Boolean).join(' · ');
@@ -486,7 +487,8 @@ export default function HistoriaPage() {
         )}
         <section aria-label="Informações da obra" className="mt-8 space-y-2 rounded-2xl border border-white/10 bg-white/[0.025] p-4 text-sm leading-6 text-white/75">
           {story.story_kind && <p><strong>Tipo de obra</strong> · {storyKinds[story.story_kind]}{story.story_format && ` · ${storyFormats[story.story_format]}`}</p>}
-          {story.fandom && <p><strong>Fandom</strong> · {story.fandom}</p>}
+          {story.feedback_preference && <p><strong>Críticas e resenhas</strong> · {story.feedback_preference === 'welcome' ? 'A autoria aceita críticas e resenhas.' : 'A autoria prefere não receber críticas e resenhas.'}</p>}
+          {story.fandom && <p><strong>Fandom</strong> · {story.fandom.split(',').map(name => name.trim()).filter(Boolean).join(', ')}</p>}
           {story.work_has_ai && <p className="text-ui-accent">Esta obra tem IA</p>}
           {story.cover_has_ai && <p className="text-ui-accent">Esta capa tem IA</p>}
           <p>{story.accepts_translation ? 'O autor aceita propostas de tradução. Solicite autorização antes de publicar.' : 'Traduções não autorizadas. Consulte o autor antes de traduzir.'}</p>

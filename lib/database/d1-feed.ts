@@ -116,12 +116,24 @@ export function d1Feed(db: NooklieD1) {
   async unreact(hash:string,kind:'post'|'comment',target:string,emoji:string){session(hash);if(!['post','comment'].includes(kind))throw new Error('Invalid reaction');
    const table=kind==='post'?'nook_post_reactions':'nook_comment_reactions',column=kind==='post'?'post_id':'comment_id';
    return db.prepare(`DELETE FROM ${table} WHERE ${column}=?2 AND emoji=?3 AND user_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?1) RETURNING id`).bind(hash,target,emoji).first<{id:string}>();},
-  async createQuote(hash: string, id: string, target: string, body: string, tags: string[]) {
+  prepareQuote(hash: string, id: string, target: string, body: string, tags: string[], hasAttachment = false) {
    session(hash);
-   text(body);
+   text(body,hasAttachment);
    return db.prepare(context + ` INSERT INTO nook_posts(id,user_id,body,quote_post_id,hashtags)
-     SELECT ?2,v.profile_id,?4,p.id,?5 FROM visible p CROSS JOIN viewer v WHERE p.id=?3 RETURNING id`)
-     .bind(hash,id,target,body.trim(),JSON.stringify(tags)).first<{id:string}>();
+     SELECT ?2,v.profile_id,?4,p.id,?5 FROM visible p CROSS JOIN viewer v WHERE p.id=?3` + (hasAttachment ? '' : ' RETURNING id'))
+     .bind(hash,id,target,body.trim(),JSON.stringify(tags));
+  },
+  async createQuote(hash: string, id: string, target: string, body: string, tags: string[]) {
+   return this.prepareQuote(hash,id,target,body,tags).first<{id:string}>();
+  },
+  async postHistory(hash: string | null, id: string, before: number | null) {
+   session(hash);
+   const result = await db.prepare(context + ` SELECT r.revision,r.body,r.image_url,r.story_id,r.news_slug,r.replaced_at
+     FROM nook_post_revisions r JOIN visible p ON p.id=r.post_id
+     WHERE p.id=?2 AND (?3 IS NULL OR r.revision<?3) ORDER BY r.revision DESC LIMIT 21`)
+     .bind(hash,id,before).all<{revision:number;body:string|null;image_url:string|null;story_id:string|null;news_slug:string|null;replaced_at:string}>();
+   if (!result.success) throw Error('Post history unavailable');
+   return result.results;
   },
   async repost(hash:string,id:string,target:string,quote:string|null=null){session(hash);if(quote!==null)text(quote);
    return db.prepare(context+` INSERT INTO nook_reposts(id,user_id,post_id,comment) SELECT ?2,v.profile_id,p.id,?4 FROM visible p JOIN viewer v WHERE p.id=?3

@@ -1,5 +1,6 @@
 'use client';
 
+import { storyImageLimit, storyVideoLimit, storyVideoTypes } from '@/lib/social/story-extras';
 import {contentMediaUrl} from '@/lib/security/content-media';
 import {
   useEffect,
@@ -13,10 +14,8 @@ type StoryComposerProps = {
   onPublished?: () => void;
 };
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024;
-
 const ACCEPTED_TYPES =
-  'image/jpeg,image/png,image/webp,image/gif';
+  ['image/jpeg', 'image/png', 'image/webp', 'image/gif', ...storyVideoTypes].join(',');
 
 const MAX_THOUGHT_LENGTH = 100;
 
@@ -48,6 +47,9 @@ export default function StoryComposer({
   const [thought, setThought] =
     useState('');
 
+  const [link, setLink] = useState('');
+  const [pollQuestion, setPollQuestion] = useState('');
+  const [pollOptions, setPollOptions] = useState(['', '']);
   const [text, setText] =
     useState('');
 
@@ -124,6 +126,9 @@ export default function StoryComposer({
     clearPreviewUrl();
 
     setFile(null);
+    setLink('');
+    setPollQuestion('');
+    setPollOptions(['', '']);
     setPreview('');
     setThought('');
     setText('');
@@ -153,10 +158,10 @@ export default function StoryComposer({
 
     if (
       selectedFile.size >
-      MAX_FILE_SIZE
+      (storyVideoTypes.includes(selectedFile.type) ? storyVideoLimit : storyImageLimit)
     ) {
       setError(
-        'A imagem ou GIF deve ter no máximo 5 MB.'
+        'Envie uma imagem ou GIF de até 5 MB ou um vídeo de até 20 MB.'
       );
 
       return;
@@ -167,6 +172,7 @@ export default function StoryComposer({
       'image/png',
       'image/webp',
       'image/gif',
+      ...storyVideoTypes,
     ];
 
     if (
@@ -175,7 +181,7 @@ export default function StoryComposer({
       )
     ) {
       setError(
-        'Formato não permitido. Use JPG, PNG, WEBP ou GIF.'
+        'Use JPG, PNG, WebP, GIF, MP4 ou WebM.'
       );
 
       return;
@@ -281,6 +287,10 @@ export default function StoryComposer({
         );
       }
 
+      if (link.trim()) formData.set('link', link);
+      if (pollQuestion.trim()) formData.set('poll_question', pollQuestion);
+      for (const option of pollOptions) if (option.trim()) formData.append('poll_option', option);
+
       const response =
         await fetch(
           '/api/stories',
@@ -380,11 +390,11 @@ export default function StoryComposer({
               </button>
 
               <h3 className="mt-6 text-xl font-black text-[#21151d]">
-                Adicione uma imagem
+                Adicione uma foto ou um vídeo
               </h3>
 
               <p className="mt-2 max-w-[360px] text-center text-sm leading-6 text-black/50">
-                Escolha uma imagem ou GIF para
+                Escolha uma foto, um GIF ou um vídeo para
                 começar seu Story.
               </p>
 
@@ -397,8 +407,7 @@ export default function StoryComposer({
               </button>
 
               <p className="mt-4 text-xs text-black/35">
-                JPG, PNG, WEBP ou GIF · máximo
-                5 MB
+                Fotos e GIFs até 5 MB · MP4 ou WebM até 20 MB
               </p>
 
               {error && (
@@ -413,7 +422,8 @@ export default function StoryComposer({
 
               <div className="flex flex-1 items-center justify-center">
                 <div className="relative aspect-[9/14] w-full max-w-[390px] overflow-hidden rounded-[24px] bg-black shadow-2xl">
-                  {preview && (
+                  {preview && (file && storyVideoTypes.includes(file.type) ?
+                    <video src={preview} controls playsInline className="h-full w-full object-contain" /> :
                     <img
                       src={contentMediaUrl(preview)}
                       alt="Prévia do Story"
@@ -626,6 +636,28 @@ export default function StoryComposer({
                     )}
                   </div>
                 </div>
+
+                <label className="grid gap-1 text-sm font-bold text-[#21151d]">Link HTTPS (opcional)
+                  <input type="url" value={link} maxLength={1000} onChange={event => setLink(event.target.value)}
+                    className="rounded-xl border border-black/15 p-3" placeholder="https://…" />
+                </label>
+                <details className="rounded-xl border border-black/15 p-3 text-sm text-[#21151d]">
+                  <summary className="cursor-pointer font-bold">Adicionar enquete</summary>
+                  <div className="mt-3 grid gap-2">
+                    <label className="grid gap-1">Pergunta<input className="rounded-lg border border-black/15 p-2"
+                      value={pollQuestion} maxLength={120} onChange={event => setPollQuestion(event.target.value)} /></label>
+                    {pollOptions.map((option, index) => <label key={index} className="grid gap-1">Opção {index + 1}
+                      <input className="rounded-lg border border-black/15 p-2" value={option} maxLength={60}
+                        onChange={event => setPollOptions(current => current.map((item, i) => i === index ? event.target.value : item))} />
+                    </label>)}
+                    {pollOptions.length < 4 && <button type="button" className="justify-self-start font-bold"
+                      onClick={() => setPollOptions(current => [...current, ''])}>Adicionar opção</button>}
+                    <button type="button" className="justify-self-start" onClick={() => {
+                      setPollQuestion('');
+                      setPollOptions(['', '']);
+                    }}>Limpar enquete</button>
+                  </div>
+                </details>
 
                 {/* ERRO */}
 

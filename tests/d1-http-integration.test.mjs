@@ -22,10 +22,11 @@ const mediaBucket = {
     objects.set(key, bytes);
     return {};
   },
-  async get(key) {
+  async get(key, options) {
     const bytes = objects.get(key);
     if (!bytes) return null;
-    const blob = new Blob([bytes]);
+    const range = options?.range;
+    const blob = new Blob([range ? bytes.subarray(range.offset, range.offset + range.length) : bytes]);
     return { size: bytes.length, body: blob.stream(), blob: async () => blob,
       httpEtag: bytes.httpEtag, httpMetadata: bytes.httpMetadata };
   },
@@ -1382,15 +1383,36 @@ test('D1 social stories are visible to their author and followers and can be rem
     const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aB0UAAAAASUVORK5CYII=','base64');
     form.set('file',new File([png],'story.png',{type:'image/png'}));
     form.set('thought','Oi');
-    const saved=await route.POST(new Request('https://preview.invalid/api/stories',{method:'POST',body:form}));
+    form.set('link','https://example.com/edit');
+    form.set('poll_question','Qual capa?');
+    form.append('poll_option','Rosa');
+    form.append('poll_option','Preta');
+    const upload = origin => route.POST(new Request('https://preview.invalid/api/stories',{
+      method:'POST', headers:{origin}, body:form,
+    }));
+    assert.equal((await upload('https://foreign.invalid')).status,403);
+    const saved=await upload('https://preview.invalid');
     assert.equal(saved.status,201);
     const {story}=await saved.json();
     assert.equal(story.thought,'Oi');
     f.setToken(peer.hash);
     assert.equal((await media.GET(f.request(story.media_url))).status,404);
     f.sqlite.prepare('INSERT INTO follows(follower_id,following_id) VALUES(?,?)').run(peer.profile,f.profile);
-    assert.equal((await (await route.GET()).json()).stories[0].user.username,'http_reader');
+    const posted = (await (await route.GET()).json()).stories[0];
+    assert.equal(posted.user.username,'http_reader');
+    assert.equal(posted.link_url,'https://example.com/edit');
+    assert.deepEqual(posted.poll,{question:'Qual capa?',options:['Rosa','Preta'],choice:null,totals:null});
+    const interaction=f.load(root+'/app/api/social-stories/[id]/interaction/route.ts');
+    const vote = choice => interaction.POST(f.request('/api/social-stories/'+story.id+'/interaction','POST',{action:'vote',choice}),{
+      params:Promise.resolve({id:story.id}),
+    });
+    assert.equal((await vote(2)).status,404);
+    assert.deepEqual(await (await vote(1)).json(),{choice:1,totals:[0,1],saved:true});
+    assert.deepEqual(await (await vote(0)).json(),{choice:1,totals:[0,1],saved:false});
     assert.equal((await media.GET(f.request(story.media_url))).status,200);
+    const ranged = await media.GET(new Request('https://preview.invalid'+story.media_url,{headers:{range:'bytes=1-3'}}));
+    assert.equal(ranged.status,206);
+    assert.deepEqual(Buffer.from(await ranged.arrayBuffer()),png.subarray(1,4));
     const remove=()=>route.DELETE(f.request('/api/stories','DELETE',{id:story.id}));
     assert.equal((await remove()).status,404);
     f.setToken(f.hash);
@@ -1993,7 +2015,7 @@ test('D1 mural threads link replies, reject another thread’s parent, and respe
   } finally { f.sqlite.close(); }
 });
 
-test('D1 username change keeps profile links, reserves old names, and updates login', async () => {
+test('D1 username change updates login and keeps old links until someone claims the name', async () => {
   const f = fixture();
   try {
     addMigrationPeer(f);
@@ -2013,9 +2035,11 @@ test('D1 username change keeps profile links, reserves old names, and updates lo
     const { d1Auth } = f.load(root + '/lib/database/d1-auth.ts');
     assert.equal(await d1Auth(f.db).accountForLogin('http_reader'),null);
     assert.equal((await d1Auth(f.db).accountForLogin('name_test')).id,f.user);
-    assert.equal(await d1Auth(f.db).register('other','http_reader','password','recovery',null),false);
-    assert.equal((await patch('http_reader')).status,200);
-    assert.equal((await d1PublicProfile(f.db,null,'name_test')).user.username,'http_reader');
+    assert.equal(await d1Auth(f.db).register('other','http_reader','password','recovery',null),true);
+    assert.equal((await d1PublicProfile(f.db,null,'http_reader')).user.id,'other');
+    assert.equal((await patch('http_reader')).status,409);
+    assert.equal((await patch('another_name')).status,200);
+    assert.equal((await d1PublicProfile(f.db,null,'name_test')).user.username,'another_name');
   } finally { f.sqlite.close(); }
 });
 
@@ -2341,4 +2365,66 @@ test('coauthorship requires the recipient’s acceptance and gifts reach eligibl
   } finally {
     f.sqlite.close();
   }
+});
+
+test('D1 account preferences keep age private and allow the owner to clear both fields', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const route = f.load(root + '/app/api/auth/account/preferences/route.ts');
+    const { d1PublicProfile } = f.load(root + '/lib/database/d1-public-profile.ts');
+    const save = (age, mood, origin) => route.PATCH(f.request('/api/auth/account/preferences','PATCH',{ age, mood },origin));
+    assert.equal((await save(22,'Lendo','https://foreign.invalid')).status,403);
+    assert.equal((await save(22.5,'Lendo')).status,400);
+    assert.equal((await save(22,'Lendo')).status,200);
+    assert.deepEqual(await (await route.GET()).json(),{ age:22,mood:'Lendo' });
+    const publicProfile = await d1PublicProfile(f.db,peer.hash,'http_reader');
+    assert.equal(publicProfile.user.mood,'Lendo');
+    assert.ok(!Object.hasOwn(publicProfile.user,'age'));
+    f.setToken(peer.hash);
+    assert.deepEqual(await (await route.GET()).json(),{ age:null,mood:null });
+    f.setToken(f.hash);
+    assert.equal((await save(null,'')).status,200);
+    assert.deepEqual(await (await route.GET()).json(),{ age:null,mood:null });
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 quoted photo posts keep prior text visible only to readers of the current post', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const original = '11000000-0000-4000-8000-000000000115';
+    f.sqlite.prepare('INSERT INTO nook_posts(id,user_id,body) VALUES(?,?,?)').run(original,peer.profile,'Original');
+    const attachments = f.load(root + '/app/api/nook-posts/attachments/route.ts');
+    const form = new FormData();
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aB0UAAAAASUVORK5CYII=','base64');
+    form.set('files',new File([png],'quote.png',{type:'image/png'}));
+    form.set('quote_post_id',original);
+    const response = await attachments.POST(new Request('https://preview.invalid/api/nook-posts/attachments',{
+      method:'POST', headers:{origin:'https://preview.invalid'}, body:form,
+    }));
+    assert.equal(response.status,201);
+    const { post: { id } } = await response.json();
+    assert.equal(f.sqlite.prepare('SELECT quote_post_id FROM nook_posts WHERE id=?').get(id).quote_post_id,original);
+    assert.equal(f.sqlite.prepare('SELECT media_type FROM nook_post_media WHERE post_id=?').get(id).media_type,'image');
+    const post = f.load(root + '/app/api/nook-posts/[id]/route.ts');
+    const history = f.load(root + '/app/api/nook-posts/[id]/history/route.ts');
+    const params = { params: Promise.resolve({ id }) };
+    const edit = fields => post.PATCH(f.request('/api/nook-posts/'+id,'PATCH',fields),params);
+    const revisions = () => history.GET(f.request('/api/nook-posts/'+id+'/history'),params);
+    assert.equal((await edit({ body:'Primeira legenda' })).status,200);
+    assert.equal((await edit({ pinned:true })).status,200);
+    assert.equal((await edit({ body:'Segunda legenda' })).status,200);
+    assert.deepEqual((await (await revisions()).json()).revisions.map(row => row.body),['Primeira legenda','']);
+    assert.equal((await post.DELETE()).status,405);
+    f.setToken(peer.hash);
+    assert.equal((await revisions()).status,200);
+    assert.equal((await edit({ body:'Edição de terceiro' })).status,404);
+    f.sqlite.prepare('UPDATE profiles SET is_private=1 WHERE id=?').run(f.profile);
+    assert.equal((await revisions()).status,404);
+    f.sqlite.prepare('INSERT INTO follows(follower_id,following_id) VALUES(?,?)').run(peer.profile,f.profile);
+    assert.equal((await revisions()).status,200);
+    f.sqlite.prepare("UPDATE nook_posts SET moderation_hidden_at='2026-12-01' WHERE id=?").run(id);
+    assert.equal((await revisions()).status,404);
+  } finally { f.sqlite.close(); }
 });

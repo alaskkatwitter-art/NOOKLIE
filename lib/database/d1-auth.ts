@@ -24,7 +24,7 @@ export function d1Auth(db: NooklieD1) {
       if (officialHash !== null) requireHash(officialHash);
       const account = db.prepare(`INSERT INTO auth_accounts (id, username, password_hash, recovery_key_hash)
         SELECT ?1, ?2, ?3, ?4
-        WHERE NOT EXISTS (SELECT 1 FROM profile_username_aliases WHERE username=?2)
+        WHERE NOT EXISTS (SELECT 1 FROM profiles WHERE lower(username)=?2)
         AND ((?2 <> 'nooklie' AND ?5 IS NULL) OR (?2 = 'nooklie' AND EXISTS (
           SELECT 1 FROM official_signup_tokens WHERE singleton = 1 AND used_at IS NULL AND token_hash = ?5
         )))

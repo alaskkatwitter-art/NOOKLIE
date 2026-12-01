@@ -1,9 +1,11 @@
-import { d1ShareableStory } from '@/lib/database/d1-feed';
+import { d1Feed, d1ShareableStory } from '@/lib/database/d1-feed';
 import { randomUUID } from 'node:crypto';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { normalizeHashtag } from '@/lib/social/feed-links';
 import { chatActor, chatDb, privateHeaders, sameOrigin, uuid } from '@/lib/chat/server';
+import { boundedFormData } from '@/lib/security/bounded-form-data';
+import { maxFeedUploadBytes } from '@/lib/social/attachments';
 import { isNewsArticle } from '@/lib/news/articles';
 import { AttachmentError, removeFeedAttachments, uploadFeedAttachments } from '@/lib/social/upload-attachments';
 
@@ -20,7 +22,8 @@ export async function POST(request: Request) {
       .bind(hash).first<{profile_id:string}>() : null;
     const actor = db ? session && { profileId: session.profile_id } : await chatActor();
     if (!actor) return respond({ error: 'Entre para publicar no feed.' }, 401);
-    const form = await request.formData();
+    const form = await boundedFormData(request, maxFeedUploadBytes + 64 * 1024);
+    if (!form) return respond({ error: 'Confira os anexos da publicação.' }, 400);
     const text = String(form.get('body') ?? '').trim();
     const origin = form.get('origin') ?? 'feed';
     if (origin !== 'feed' && origin !== 'mural') {
@@ -28,6 +31,14 @@ export async function POST(request: Request) {
     }
     const storyId = String(form.get('story_id') ?? '');
     const newsSlug = String(form.get('news_slug') ?? '');
+    const quoteId = String(form.get('quote_post_id') ?? '').toLowerCase();
+    if (quoteId && (!uuid.test(quoteId) || storyId || newsSlug || origin !== 'feed')) {
+      return respond({ error: 'Publicação original inválida.' }, 400);
+    }
+    if (quoteId && (!db || !hash)) return respond({ error: 'Nooklada com foto indisponível.' }, 503);
+    if (db && hash && quoteId && !await d1Feed(db).post(hash,quoteId)) {
+      return respond({ error: 'A publicação original está indisponível.' }, 404);
+    }
     if (text.length > 5000 || (storyId && !uuid.test(storyId)) ||
       (newsSlug && (!isNewsArticle(newsSlug) || storyId))) {
       return respond({ error: 'Confira o texto e o vínculo desta publicação.' }, 400);
@@ -38,12 +49,12 @@ export async function POST(request: Request) {
       if (!story.data) return respond({ error: 'A história escolhida está indisponível.' }, 404);
     }
     const files = form.getAll('files').filter((file): file is File => file instanceof File);
-    const attachments = await uploadFeedAttachments(files, actor.profileId, false, isolated);
+    const attachments = await uploadFeedAttachments(files, actor.profileId, Boolean(quoteId), isolated);
     uploaded = attachments.paths;
     if (db && hash) {
       const id = randomUUID();
       const tags = [...new Set((text.match(/#[\p{L}\p{N}_-]+/gu) ?? []).map(normalizeHashtag).filter(Boolean))];
-      const post = db.prepare(`INSERT INTO nook_posts(id,user_id,body,story_id,news_slug,publication_origin,hashtags)
+      const post = quoteId ? d1Feed(db).prepareQuote(hash,id,quoteId,text,tags,true) : db.prepare(`INSERT INTO nook_posts(id,user_id,body,story_id,news_slug,publication_origin,hashtags)
         SELECT ?2,a.profile_id,?3,?4,?5,?6,?7 FROM d1_social_actors a WHERE a.token_hash=?1 AND
         (?4 IS NULL OR EXISTS(${d1ShareableStory.replace('STORY_ID', '?4')}))`)
         .bind(hash,id,text,storyId || null,newsSlug || null,origin,JSON.stringify(tags));
@@ -53,7 +64,7 @@ export async function POST(request: Request) {
       if (result.some(item => !item.success)) throw Error('Unable to save feed attachments');
       if (!result[0].meta.changes) {
         await removeFeedAttachments(uploaded,isolated);
-        return respond({ error: 'A história escolhida está indisponível.' }, 404);
+        return respond({ error: quoteId ? 'A publicação original está indisponível.' : 'A história escolhida está indisponível.' }, 404);
       }
       uploaded = [];
       return respond({ post: { id } }, 201);
