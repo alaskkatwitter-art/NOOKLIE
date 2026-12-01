@@ -4,6 +4,7 @@ import { SetVideoAutoplay } from '@/components/VideoAutoplayPreference';
 import UiThemeControl from '@/components/UiThemeControl';
 import { HolidayLogo } from "@/components/HolidayArtwork";
 import AccountBadge from '@/components/AccountBadge';
+import { fetchAuthSummary } from '@/lib/auth/client-summary';
 import { contentMediaUrl } from "@/lib/security/content-media";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -137,10 +138,10 @@ export default function SiteNavigation() {
       if (authTransition) lastLoaded.current = 0;
       if (!authTransition && Date.now() - lastLoaded.current < 60000) return;
       try {
-        const response = await fetch("/api/auth/me?summary=1", {
-          cache: "no-store",
-          signal: controller.signal,
-        });
+        const response = pathname === '/feed'
+          ? await fetchAuthSummary()
+          : await fetch('/api/auth/me?summary=1', { cache: 'no-store', signal: controller.signal });
+        if (controller.signal.aborted) return;
         const data = await response.json();
         if (controller.signal.aborted) return;
         setUser(response.ok && data.authenticated ? data.user : null);
