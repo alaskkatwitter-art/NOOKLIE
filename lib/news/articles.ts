@@ -1,15 +1,20 @@
+export const decemberEditionSlug = 'novidades-de-dezembro';
 export const readingAndConnectionsEditionSlug = 'grifos-coautoria-e-novidades';
 export const entreNooksEditionSlug = 'entre-nooks';
 export const readingEditionSlug = 'leitura-natal-e-apoio';
 export const muralEditionSlug = 'mural-perfis-e-grupos';
 export const openingEditionSlug = 'abertura-novidades-e-moderacao';
 
-export const newsArticleSlugs = [readingAndConnectionsEditionSlug, entreNooksEditionSlug, readingEditionSlug, muralEditionSlug, openingEditionSlug, 'convites-e-vagas-moderacao', 'boas-vindas', 'originais', 'atualizacao-6-novembro-2026', 'doacoes-e-novidades', 'nooklie-de-volta'] as const;
+export const newsArticleSlugs = [decemberEditionSlug, readingAndConnectionsEditionSlug, entreNooksEditionSlug, readingEditionSlug, muralEditionSlug, openingEditionSlug, 'convites-e-vagas-moderacao', 'boas-vindas', 'originais', 'atualizacao-6-novembro-2026', 'doacoes-e-novidades', 'nooklie-de-volta'] as const;
 export function isNewsArticle(value: unknown): value is typeof newsArticleSlugs[number] {
   return typeof value === 'string' && (newsArticleSlugs as readonly string[]).includes(value);
 }
 
 export const newsArticles = {
+  [decemberEditionSlug]: {
+    title: 'Novidades de dezembro no Nooklie',
+    description: 'Já dá para editar posts com histórico, publicar edits e enquetes nos Stories, adicionar um segundo fandom e configurar novos atalhos no editor de capítulos.',
+  },
   [readingAndConnectionsEditionSlug]: {
     title: 'Grifos, coautoria e fanfics de presente',
     description: 'Marque seus trechos favoritos, vote no fim do capítulo e descubra o que mudou nas capas, nos stories e no feed.',
