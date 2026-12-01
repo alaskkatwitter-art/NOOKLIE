@@ -103,10 +103,8 @@ export default function LoginPage() {
         return;
       }
 
-      // Login realizado com sucesso:
-      // envia o usuário para a área personalizada de leitura.
-      router.replace(returnToReprimands ? reprimandPath : invitedBy ? `/convite/${invitedBy}?boasvindas=1` : "/inicio");
-      router.refresh();
+      // Load a new document so the app starts with the new session cookie.
+      window.location.replace(returnToReprimands ? reprimandPath : invitedBy ? `/convite/${invitedBy}?boasvindas=1` : "/inicio");
     } catch {
       setError("Não foi possível conectar ao Nooklie.");
     } finally {
