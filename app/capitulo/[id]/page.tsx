@@ -7,6 +7,7 @@ import ChapterBanner from '@/components/ChapterBanner';
 
 import AccountBadge from '@/components/AccountBadge';
 import Link from 'next/link';
+import { BookOpen, ChevronLeft, ChevronRight, List, Maximize2, Minimize2, X } from 'lucide-react';
 import { chapterKinds, type ChapterKind, type SeriesBook } from '@/lib/stories/metadata';
 import {contentMediaUrl} from '@/lib/security/content-media';
 import {
@@ -113,6 +114,7 @@ export default function CapituloPage() {
     useState<Chapter | null>(null);
 
   const [nextBook, setNextBook] = useState<SeriesBook | null>(null);
+  const [storyInfo, setStoryInfo] = useState<{ id: string; title: string } | null>(null);
   const [nextChapter, setNextChapter] =
     useState<Chapter | null>(null);
 
@@ -125,8 +127,7 @@ export default function CapituloPage() {
   const [stickers, setStickers] =
     useState<Sticker[]>([]);
 
-  const [showContents, setShowContents] =
-    useState(false);
+  const contentsDialog = useRef<HTMLDialogElement>(null);
 
   const [selectedText, setSelectedText] =
     useState('');
@@ -301,6 +302,9 @@ export default function CapituloPage() {
           await response.json();
 
         if (!cancelled) {
+          if (typeof data.story?.title === 'string') {
+            setStoryInfo({ id: storyId, title: data.story.title });
+          }
           const books: SeriesBook[] = data.story?.series_books ?? [];
           const current = books.findIndex(book => book.id === storyId);
           setNextBook(current >= 0 && data.story?.status === 'Concluída' ? books[current + 1] ?? null : null);
@@ -805,7 +809,7 @@ export default function CapituloPage() {
   function renderChapterBody() {
     if (!chapter?.body) {
       return (
-        <p className="text-gray-600">
+        <p className="chapter-reader-muted">
           Este capítulo ainda não possui
           conteúdo.
         </p>
@@ -823,13 +827,7 @@ export default function CapituloPage() {
     if (looksLikeHtml) {
       return (
         <div
-          className="
-            chapter-content
-            text-[18px]
-            leading-8
-            text-gray-200
-            font-serif
-          "
+          className="chapter-content"
           ref={element => { chapterBodyRef.current = element; }}
           dangerouslySetInnerHTML={{
             __html: body,
@@ -841,14 +839,7 @@ export default function CapituloPage() {
     return (
       <article
         ref={element => { chapterBodyRef.current = element; }}
-        className="
-          chapter-content
-          text-[18px]
-          leading-8
-          text-gray-200
-          font-serif
-          whitespace-pre-wrap
-        "
+        className="chapter-content whitespace-pre-wrap"
       >
         {body}
       </article>
@@ -921,200 +912,95 @@ export default function CapituloPage() {
   const _commentGroups =
     getCommentGroups();
 
+  const storyTitle = storyInfo && storyInfo.id === chapter.story_id ? storyInfo.title : undefined;
+
   return (
     <main className="chapter-reader-page min-h-screen">
-      <style>
-        {`
-          .chapter-content {
-            max-width: 100%;
-            overflow-wrap: anywhere;
-          }
-
-          .chapter-content p {
-            margin-bottom: 1.5rem;
-          }
-
-          .chapter-content h1,
-          .chapter-content h2,
-          .chapter-content h3 {
-            color: white;
-            font-family: inherit;
-            font-weight: 700;
-            line-height: 1.3;
-            margin-top: 2rem;
-            margin-bottom: 1rem;
-          }
-
-          .chapter-content h1 {
-            font-size: 2rem;
-          }
-
-          .chapter-content h2 {
-            font-size: 1.6rem;
-          }
-
-          .chapter-content h3 {
-            font-size: 1.3rem;
-          }
-
-          .chapter-content strong {
-            font-weight: 700;
-          }
-
-          .chapter-content em {
-            font-style: italic;
-          }
-
-          .chapter-content u {
-            text-decoration: underline;
-          }
-
-          .chapter-content blockquote {
-            margin: 1.5rem 0;
-            padding-left: 1rem;
-            border-left: 3px solid #ff4f9a;
-            color: #b5b5b5;
-            font-style: italic;
-          }
-
-          .chapter-content a {
-            color: #ff4f9a;
-            text-decoration: underline;
-          }
-
-          .chapter-content hr {
-            border: 0;
-            border-top: 1px solid rgba(255,255,255,0.12);
-            margin: 2rem 0;
-          }
-
-          .chapter-content img {
-            display: block;
-            width: auto;
-            max-width: min(100%, 560px);
-            max-height: 700px;
-            height: auto;
-            border-radius: 1rem;
-            margin: 1.5rem auto;
-            object-fit: contain;
-          }
-
-          .chapter-content figure {
-            margin: 1.5rem 0;
-          }
-
-          .chapter-content figcaption {
-            text-align: center;
-            color: #666;
-            font-size: 0.8rem;
-          }
-
-          .chapter-content ul {
-            list-style: disc;
-            padding-left: 1.5rem;
-            margin: 1rem 0;
-          }
-
-          .chapter-content ol {
-            list-style: decimal;
-            padding-left: 1.5rem;
-            margin: 1rem 0;
-          }
-
-          .chapter-content div[style*="text-align: center"] {
-            text-align: center;
-          }
-
-          .chapter-content div[style*="text-align: right"] {
-            text-align: right;
-          }
-
-          .chapter-content div[style*="text-align: left"] {
-            text-align: left;
-          }
-        `}
-      </style>
-
-      <div className="chapter-reading-shell py-5 sm:py-10" data-reading-width={wideReading ? 'wide' : 'standard'}>
-
-        {chapter.story_id && chapter.published && <ReadingProgressTracker chapterId={id} storyId={chapter.story_id} />}
+      <div className="reader-surface" data-reader-theme={reader.preferences.theme} data-reading-width={wideReading ? 'wide' : 'standard'} style={{
+        '--reader-font': readerFontFamily(reader.preferences),
+        '--reader-size': `${reader.preferences.fontSize / 16}rem`,
+        '--reader-line-height': reader.preferences.lineHeight,
+        '--reader-margin': `${reader.preferences.margin / 16}rem`,
+      } as CSSProperties}>
         <div className="chapter-reader-header">
-          {chapter.banner_url&&<ChapterBanner value={chapter.banner_url} className="mb-8 max-h-96 w-full rounded-3xl"/>}
-          <header className="chapter-heading mb-5 border-b border-ui-accent/15 pb-5 text-center">
-            <p className="text-sm text-ui-accent mb-2">
-              {chapter.entry_kind && chapter.entry_kind !== 'chapter' ? chapterKinds[chapter.entry_kind] : `Capítulo ${chapter.chapter_number}`}
-            </p>
+          {chapter.story_id && (
+            <Link href={`/historia/${chapter.story_id}`} className="chapter-story-link">
+              <BookOpen size={16} aria-hidden="true" />
+              <span>{storyTitle || 'Voltar à história'}</span>
+            </Link>
+          )}
 
-            <h1 className="text-3xl font-bold">
-              {chapter.title}
-            </h1>
-
-            {error && (
-              <p className="mt-4 text-sm text-red-400">
-                {error}
-              </p>
-            )}
+          <header className="chapter-heading">
+            <p>{chapter.entry_kind && chapter.entry_kind !== 'chapter' ? chapterKinds[chapter.entry_kind] : `Capítulo ${chapter.chapter_number}`}</p>
+            <h1>{chapter.title}</h1>
+            {error && <p role="alert" className="mt-4">{error}</p>}
           </header>
 
-          <SpotifyCard value={chapter.spotify_link} label="Trilha deste capítulo" />
-
-          <div className="mb-4 flex flex-wrap items-start gap-2">
-            <button type="button" className="nook-choice !min-h-11 !rounded-full !py-2" onClick={() => setShowContents(true)}>Sumário</button>
-            <button type="button" className="nook-choice !min-h-11 !rounded-full !py-2" aria-pressed={wideReading} onClick={() => {
+          <div className="chapter-reader-toolbar" role="group" aria-label="Controles de leitura">
+            <button type="button" className="chapter-reader-control" aria-haspopup="dialog" onClick={() => contentsDialog.current?.showModal()}>
+              <List size={17} aria-hidden="true" /> Sumário
+            </button>
+            <button type="button" className="chapter-reader-control" aria-pressed={wideReading} onClick={() => {
               setWideReading(!wideReading);
               try { localStorage.setItem('nooklie:reader:wide', wideReading ? '0' : '1'); } catch { /* Optional browser preference. */ }
-            }}>{wideReading ? 'Largura padrão' : 'Ampliar leitura'}</button>
+            }}>
+              {wideReading ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
+              Ampliar
+            </button>
             <ReaderSettings value={reader.preferences} onChange={reader.update} ready={reader.ready} status={reader.status} />
           </div>
         </div>
-        {/* CONTEÚDO */}
-        <section className="reader-surface" data-reader-theme={reader.preferences.theme} data-reading-width={wideReading ? 'wide' : 'standard'} aria-label="Texto do capítulo" style={{
-          '--reader-font': readerFontFamily(reader.preferences),
-          '--reader-size': `${reader.preferences.fontSize / 16}rem`,
-          '--reader-line-height': reader.preferences.lineHeight,
-          '--reader-margin': `${reader.preferences.margin / 16}rem`,
-        } as CSSProperties}>
+
+        {(chapter.banner_url || chapter.spotify_link) && (
+          <div className="chapter-reader-media">
+            {chapter.banner_url && <ChapterBanner value={chapter.banner_url} className="max-h-80 w-full rounded-xl" />}
+            <SpotifyCard value={chapter.spotify_link} label="Trilha deste capítulo" />
+          </div>
+        )}
+
+        <section className="chapter-reader-text" aria-label="Texto do capítulo">
           <InlineCommentMarkers comments={comments} onOpen={setActiveCommentGroup}>{renderChapterBody()}</InlineCommentMarkers>
         </section>
 
+        {sortedMedia.length > 0 && (
+          <section className="chapter-reader-media" aria-label="Imagens do capítulo">
+            {sortedMedia.map((item) => {
+              const url = getMediaUrl(item);
+
+              return url && (
+                <img key={item.id} src={contentMediaUrl(url)} alt="" className="mx-auto h-auto max-h-[600px] max-w-full rounded-xl object-contain" />
+              );
+            })}
+          </section>
+        )}
+      </div>
+
+      <div className="chapter-reader-footer">
+        {chapter.story_id && chapter.published && <ReadingProgressTracker chapterId={id} storyId={chapter.story_id} />}
         <ChapterHighlights key={id} chapterId={id} body={chapter.body || ''} bodyRef={chapterBodyRef}
           initial={readerData?.highlights ?? null} onComment={openSelectionComment} />
 
-        {/* MÍDIAS DO CAPÍTULO */}
-
-        {sortedMedia.length > 0 && (
-          <section className="mt-10 space-y-5">
-            {sortedMedia.map(
-              (item) => {
-                const url =
-                  getMediaUrl(item);
-
-                if (!url) {
-                  return null;
-                }
-
-                return (
-                  <div
-                    key={item.id}
-                    className="flex justify-center"
-                  >
-                    <img
-                      src={contentMediaUrl(url)}
-                      alt=""
-                      className="
-                        max-w-[560px]
-                        max-h-[600px]
-                        w-auto
-                        h-auto
-                        rounded-2xl
-                        object-contain
-                      "
-                    />
-                  </div>
-                );
-              }
+        {chapter.published && <ChapterPolls key={chapter.id} chapterId={chapter.id} initial={readerData?.polls ?? null} />}
+        {(previousChapter || nextChapter || (nextBook && chapter.published)) && (
+          <nav className="chapter-reader-navigation" aria-label="Navegação entre capítulos">
+            {previousChapter && (
+              <Link href={`/capitulo/${previousChapter.id}`} className="chapter-reader-step">
+                <ChevronLeft size={20} aria-hidden="true" />
+                <span><small>Capítulo anterior</small>{previousChapter.title || `Capítulo ${previousChapter.chapter_number}`}</span>
+              </Link>
             )}
-          </section>
+            {nextChapter ? (
+              <Link href={`/capitulo/${nextChapter.id}`} className="chapter-reader-step" data-next>
+                <span><small>Próximo capítulo</small>{nextChapter.title || `Capítulo ${nextChapter.chapter_number}`}</span>
+                <ChevronRight size={20} aria-hidden="true" />
+              </Link>
+            ) : nextBook && chapter.published && (
+              <Link href={`/historia/${nextBook.id}`} className="chapter-reader-step" data-next>
+                <span><small>Próximo livro</small>{nextBook.title}</span>
+                <ChevronRight size={20} aria-hidden="true" />
+              </Link>
+            )}
+          </nav>
         )}
 
         <ChapterEngagement chapterId={id} onLike={handleLike} liked={liked} likes={likes} liking={liking} onPosted={()=>{void fetch('/api/comments?chapter_id='+id,{cache:'no-store'}).then(r=>r.json()).then(d=>setComments(d.comments||[]));}}/>
@@ -1914,272 +1800,58 @@ export default function CapituloPage() {
           )}
         </section>
 
-        {/* NAVEGAÇÃO */}
-
-        {chapter.published && <ChapterPolls key={chapter.id} chapterId={chapter.id} initial={readerData?.polls ?? null} />}
-        <nav
-          className="
-            mt-14
-            pt-8
-            border-t
-            border-white/10
-            flex
-            items-center
-            justify-between
-            gap-4
-          "
-        >
-          {previousChapter ? (
-            <button
-              type="button"
-              onClick={() =>
-                router.push(
-                  '/capitulo/' +
-                    previousChapter.id
-                )
-              }
-              className="
-                flex-1
-                text-left
-                px-4
-                py-4
-                rounded-xl
-                bg-white/5
-                border
-                border-white/10
-                hover:border-ui-accent/50
-                transition
-              "
-            >
-              <span className="block text-xs text-gray-500 mb-1">
-                Capítulo anterior
-              </span>
-
-              <span className="text-sm font-semibold text-white">
-                ← Capítulo{' '}
-                {
-                  previousChapter.chapter_number
-                }
-              </span>
-            </button>
-          ) : (
-            <div className="flex-1" />
-          )}
-
-          {nextChapter ? (
-            <button
-              type="button"
-              onClick={() =>
-                router.push(
-                  '/capitulo/' +
-                    nextChapter.id
-                )
-              }
-              className="
-                flex-1
-                text-right
-                px-4
-                py-4
-                rounded-xl
-                bg-white/5
-                border
-                border-white/10
-                hover:border-ui-accent/50
-                transition
-              "
-            >
-              <span className="block text-xs text-gray-500 mb-1">
-                Próximo capítulo
-              </span>
-
-              <span className="text-sm font-semibold text-white">
-                Capítulo{' '}
-                {
-                  nextChapter.chapter_number
-                }{' '}
-                →
-              </span>
-            </button>
-          ) : (
-            nextBook && chapter.published ? (
-              <Link href={`/historia/${nextBook.id}`} className="nook-primary ml-auto text-right">Próximo livro · {nextBook.title} →</Link>
-            ) : <div className="flex-1" />
-          )}
-        </nav>
       </div>
 
-      {/* SUMÁRIO */}
-
-      {showContents && (
-        <div
-          className="
-            fixed
-            inset-0
-            z-50
-            bg-black/70
-          "
-          onClick={() =>
-            setShowContents(false)
-          }
-        >
-          <div
-            className="
-              absolute
-              right-0
-              top-0
-              h-full
-              w-full
-              max-w-md
-              bg-[#111111]
-              border-l
-              border-white/10
-              overflow-y-auto
-            "
-            onClick={(event) =>
-              event.stopPropagation()
-            }
-          >
-            <div
-              className="
-                sticky
-                top-0
-                bg-[#111111]
-                border-b
-                border-white/10
-                px-6
-                py-5
-                flex
-                items-center
-                justify-between
-              "
+      <dialog
+        ref={contentsDialog}
+        className="chapter-contents-dialog"
+        aria-labelledby="chapter-contents-title"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+      >
+        <div className="chapter-contents-panel">
+          <header className="chapter-contents-header">
+            <div>
+              <h2 id="chapter-contents-title" className="text-xl font-bold">Sumário</h2>
+              {storyTitle && <p className="mt-1 break-words text-sm text-[var(--ui-muted)]">{storyTitle}</p>}
+            </div>
+            <button
+              type="button"
+              onClick={() => contentsDialog.current?.close()}
+              aria-label="Fechar sumário"
+              className="grid size-11 shrink-0 place-items-center rounded-lg text-[var(--ui-muted)] hover:text-ui-accent"
             >
-              <div>
-                <p className="text-xs text-ui-accent uppercase tracking-wider">
-                  História
-                </p>
-
-                <h2 className="text-xl font-bold mt-1">
-                  Sumário
-                </h2>
-              </div>
-
-              <button
-                type="button"
-                onClick={() =>
-                  setShowContents(false)
-                }
-                className="
-                  text-gray-400
-                  hover:text-white
-                  text-2xl
-                "
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="p-4">
-              {chapters.length ===
-              0 ? (
-                <p className="text-gray-500 text-sm px-2 py-4">
-                  Nenhum capítulo encontrado.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {chapters.map(
-                    (item) => {
-                      const isCurrent =
-                        item.id ===
-                        chapter.id;
-
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => {
-                            setShowContents(
-                              false
-                            );
-
-                            if (
-                              !isCurrent
-                            ) {
-                              router.push(
-                                '/capitulo/' +
-                                  item.id
-                              );
-                            }
-                          }}
-                          className={`
-                            w-full
-                            text-left
-                            px-4
-                            py-4
-                            rounded-xl
-                            border
-                            transition
-                            ${
-                              isCurrent
-                                ? 'bg-ui-accent/10 border-ui-accent/50'
-                                : 'bg-white/5 border-white/10 hover:border-ui-accent/40'
-                            }
-                          `}
-                        >
-                          <div
-                            className="
-                              flex
-                              items-center
-                              gap-3
-                            "
-                          >
-                            <span
-                              className={`
-                                text-xs
-                                font-semibold
-                                ${
-                                  isCurrent
-                                    ? 'text-ui-accent'
-                                    : 'text-gray-500'
-                                }
-                              `}
-                            >
-                              {
-                                item.chapter_number
-                              }
-                            </span>
-
-                            <div className="min-w-0">
-                              <p
-                                className={`
-                                  font-semibold
-                                  truncate
-                                  ${
-                                    isCurrent
-                                      ? 'text-ui-accent'
-                                      : 'text-white'
-                                  }
-                                `}
-                              >
-                                {item.title}
-                              </p>
-
-                              {isCurrent && (
-                                <p className="text-xs text-gray-500 mt-1">
-                                  Você está aqui
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                        </button>
-                      );
-                    }
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
+              <X size={20} aria-hidden="true" />
+            </button>
+          </header>
+          {chapters.length === 0 ? (
+            <p className="p-5 text-sm text-[var(--ui-muted)]">Nenhum capítulo encontrado.</p>
+          ) : (
+            <ol className="space-y-2 p-4">
+              {chapters.map((item) => {
+                const isCurrent = item.id === chapter.id;
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      aria-current={isCurrent ? 'page' : undefined}
+                      onClick={() => {
+                        contentsDialog.current?.close();
+                        if (!isCurrent) router.push(`/capitulo/${item.id}`);
+                      }}
+                      className="chapter-contents-item"
+                    >
+                      <span aria-hidden="true">{item.chapter_number}</span>
+                      <span>{item.title}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
         </div>
-      )}
+      </dialog>
     </main>
   );
 }
