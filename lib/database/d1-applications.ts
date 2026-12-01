@@ -1,8 +1,9 @@
 import { agreementTitle, agreementVersion, agreementClauses } from '../team/agreement.ts';
 import type { NooklieD1 } from './d1';
 
-const permitted = (permission: string) => `(a.is_root OR EXISTS(SELECT 1 FROM d1_mod_grants g
-  WHERE g.token_hash=a.token_hash AND g.department_id=o.department_id AND g.code='${permission}'))`;
+import { recruitmentScopeSql } from './d1-recruitment.ts';
+
+const canManageRecruitment = recruitmentScopeSql('o.department_id');
 
 export async function d1ApplicationCards(db: NooklieD1, hash: string, opportunityId: string | null) {
   const result = await db.prepare(`SELECT x.*, g.accepted_at AS agreement_accepted_at, g.declined_at AS agreement_declined_at,
@@ -19,7 +20,7 @@ export async function d1ApplicationCards(db: NooklieD1, hash: string, opportunit
     LEFT JOIN application_interviews i ON i.application_id=x.id
     LEFT JOIN application_agreements g ON g.application_id=x.id
     JOIN d1_mod_actor a ON a.token_hash=?1 LEFT JOIN profiles p ON p.user_id=x.user_id
-    WHERE (?2 IS NULL OR o.id=?2) AND (${permitted('applications.view')} OR ${permitted('applications.review')})
+    WHERE (?2 IS NULL OR o.id=?2) AND ${canManageRecruitment}
     ORDER BY julianday(x.created_at) DESC,x.id LIMIT 300`)
     .bind(hash,opportunityId).all<Record<string,unknown> & {answers:string;applicant_json:string|null;opportunity_json:string;interview_json:string|null}>();
   if (!result.success) throw Error('Applications unavailable');
@@ -41,12 +42,14 @@ export async function d1ReviewApplication(db: NooklieD1, hash: string, id: strin
         'role_id',?5,'agreement_required',json(CASE WHEN ?3='approved' THEN 'true' ELSE 'false' END),
         'notes_changed',json(CASE WHEN x.internal_notes IS NOT ?4 THEN 'true' ELSE 'false' END))
     FROM applications x JOIN opportunities o ON o.id=x.opportunity_id JOIN d1_mod_actor a ON a.token_hash=?1
-    WHERE x.id=?2 AND x.status IN('submitted','in_review') AND ${permitted('applications.review')}
+    WHERE x.id=?2 AND x.status IN('submitted','in_review') AND ${canManageRecruitment}
       AND (?3<>'approved' OR (a.user_id<>x.user_id
         AND NOT EXISTS(SELECT 1 FROM application_interviews i WHERE i.application_id=x.id AND i.response IS NULL)
         AND (SELECT count(*) FROM applications applied WHERE applied.opportunity_id=o.id AND applied.status='approved')<o.openings
         AND EXISTS(SELECT 1 FROM departments d WHERE d.id=o.department_id AND d.status='active')
-        AND ${permitted('members.manage')} AND EXISTS(
+        AND (NOT EXISTS(SELECT 1 FROM departments d WHERE d.id=o.department_id AND d.slug='moderacao')
+          OR EXISTS(SELECT 1 FROM application_interviews i WHERE i.application_id=x.id AND i.phase>=5 AND i.submitted_at IS NOT NULL))
+        AND EXISTS(
         SELECT 1 FROM team_roles r WHERE r.id=?5 AND r.department_id=o.department_id AND r.status='active')))`)
     .bind(hash,id,status,notes,roleId,event);
   const update = db.prepare(`UPDATE applications SET status=?3,internal_notes=?4,
@@ -88,7 +91,8 @@ export async function d1InviteApplicationInterview(
       json_object('opportunity_id',o.id,'due_at',?4,'phase',?5)
     FROM applications x JOIN opportunities o ON o.id=x.opportunity_id JOIN d1_mod_actor a ON a.token_hash=?1
     WHERE x.id=?2 AND x.user_id<>a.user_id AND x.status IN ('submitted','in_review')
-      AND julianday(?4)>julianday('now') AND ${permitted('applications.review')}
+      AND julianday(?4)>julianday('now') AND ${canManageRecruitment}
+      AND (?5<=5 OR NOT EXISTS(SELECT 1 FROM departments d WHERE d.id=o.department_id AND d.slug='moderacao'))
       AND ?5=coalesce((SELECT i.phase + 1 FROM application_interviews i WHERE i.application_id=x.id),2)
       AND NOT EXISTS(SELECT 1 FROM application_interviews i WHERE i.application_id=x.id AND i.response IS NULL)`)
     .bind(hash,id,auditId,dueAt,phase);

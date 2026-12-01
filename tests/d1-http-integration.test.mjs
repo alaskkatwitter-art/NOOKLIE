@@ -1308,6 +1308,7 @@ test('D1 application review requires a private agreement before activating a rol
     assert.equal((await route.PATCH(request('PATCH'))).status,403);
     f.setToken(f.hash);
     f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES(?)').run(f.user);
+    f.sqlite.prepare("INSERT INTO recruitment_access(department_id,user_id) VALUES('team',?)").run(f.user);
     const listed = await (await route.GET(request('GET'))).json();
     assert.equal(listed.applications[0].applicant.username,'http_peer');
     assert.deepEqual(listed.applications[0].opportunity.questions,[]);
@@ -1609,6 +1610,8 @@ test('D1 admin management scopes all resources and audits department, role, oppo
     const {id:roleId}=await roleCreated.json();
     assert.equal((await method('PATCH',{...role,id:roleId,status:'active',name:'Cargo novo'})).status,200);
     assert.deepEqual((await get('roles'))[0].permission_codes,['members.view']);
+    assert.equal((await read('opportunities')).status,403);
+    f.sqlite.prepare('INSERT INTO recruitment_access(department_id,user_id) VALUES(?,?)').run(department,f.user);
     const job={resource:'opportunity',department_id:department,title:'Vaga',openings:1,status:'open',
       questions:[{id:'reason',prompt:'Motivo',required:true}],opens_at:'2000-01-01',closes_at:'2099-01-01'};
     assert.equal((await method('POST',{...job,openings:0})).status,400);
@@ -1623,6 +1626,7 @@ test('D1 admin management scopes all resources and audits department, role, oppo
     assert.equal((await get('members'))[0].profile.username,'http_peer');
     f.setToken(peer.hash);
     assert.equal((await get('members')).length,1);
+    assert.equal((await read('opportunities')).status,403);
     assert.equal((await read('audit')).status,403);
     assert.equal((await method('PATCH',{...dept,id:department,status:'archived'})).status,403);
     f.setToken(f.hash);
@@ -1644,7 +1648,7 @@ test('D1 admin access and post detail respect session and account permissions', 
     const request = f.request('/api/nook-posts/detail?id=' + id);
     assert.equal((await (await admin.GET()).json()).allowed, false);
     f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES (?)').run(f.user);
-    assert.deepEqual(await (await admin.GET()).json(), { allowed: true, moderation_allowed: true });
+    assert.deepEqual(await (await admin.GET()).json(), { allowed: true, moderation_allowed: true, workspace_allowed: false });
     const post = await detail.GET(request);
     assert.equal(post.status, 200);
     assert.equal((await post.json()).post.author.id, f.profile);
@@ -1910,7 +1914,7 @@ test('Reprimand HTTP flow validates permissions, stores private evidence, expire
     f.setToken(stranger.hash);
     assert.equal((await send(randomUUID())).status,403);
     f.setToken(secretary.hash);
-    assert.deepEqual(await (await access.GET()).json(),{allowed:false,moderation_allowed:true});
+    assert.deepEqual(await (await access.GET()).json(),{allowed:false,moderation_allowed:true,workspace_allowed:false});
     assert.equal((await send(randomUUID(),{level:'4',days:'3'},true)).status,403);
     assert.equal((await send(randomUUID(),{level:'5'})).status,403);
     assert.equal(count(),0);

@@ -33,8 +33,7 @@ export async function GET(request: NextRequest) {
       if (!actor) return staffPermissionErrorResponse(401);
       const hash = actor.sessionTokenHash;
       const permissions = d1Permissions(db);
-      if (!await permissions.hasPermission(hash,'applications.view') &&
-        !await permissions.hasPermission(hash,'applications.review')) return staffPermissionErrorResponse(403);
+      if (!await permissions.hasPermission(hash,'applications.view')) return staffPermissionErrorResponse(403);
       const opportunityId = new URL(request.url).searchParams.get('opportunity_id');
       if (opportunityId && !uuid.test(opportunityId)) {
         return NextResponse.json({error:'Vaga inválida.'},{status:400,headers:noStore});
@@ -123,8 +122,7 @@ export async function PATCH(request: NextRequest) {
       const permissions = d1Permissions(db);
       const department = application.department_id;
       const approving = body.status === 'approved';
-      if (!await permissions.hasPermission(hash,'applications.review',department) || (approving &&
-        (actor.userId===application.user_id || !await permissions.hasPermission(hash,'members.manage',department)))) {
+      if (!await permissions.hasPermission(hash,'applications.review',department) || (approving && actor.userId===application.user_id)) {
         return staffPermissionErrorResponse(403);
       }
       const notes = typeof body.internal_notes === 'string' ? body.internal_notes.trim() : '';
@@ -148,7 +146,7 @@ export async function PATCH(request: NextRequest) {
       }
       const updated = await d1ReviewApplication(db,hash,id,body.status,notes,approving ? body.role_id.toLowerCase() : null);
       return updated ? NextResponse.json({updated:true},{headers:noStore})
-        : NextResponse.json({ error: 'Confira o cargo, o limite de vagas e o envio da atividade pendente.' }, { status: 400, headers: noStore });
+        : NextResponse.json({ error: 'Confira o cargo, o limite de vagas e a conclusão das fases exigidas.' }, { status: 400, headers: noStore });
     }
     if (!staff) return staffPermissionErrorResponse(401);
     if (body.status === 'interview') return NextResponse.json({ error: 'Segunda fase indisponível.' }, { status: 503, headers: noStore });
