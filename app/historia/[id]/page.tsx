@@ -332,7 +332,6 @@ export default function HistoriaPage() {
 
               <Link href={`/nookview?story=${encodeURIComponent(story.id)}`} className="mt-4 inline-flex min-h-11 items-center border border-ui-accent/30 px-4 text-sm font-bold text-ui-accent">Avaliar e resenhar no Nookview</Link>
               {story.allows_download && publishedChapters.length > 0 && <BookDownloads id={story.id} />}
-              {currentUserId && story.allows_download && publishedChapters.length > 0 && <OfflineStoryButton key={story.id} id={story.id} />}
 
               {!!story.tags?.length && (
                 <ul aria-label="Tags da obra" className="mt-4 flex flex-wrap gap-2">
@@ -364,6 +363,16 @@ export default function HistoriaPage() {
                   <ShareStory storyId={story.id} />
                   {currentUserId && story.story_kind !== 'original' && <StoryConnections key={story.id} mode="gift" storyId={story.id} />}
                 </div>
+              )}
+
+              {currentUserId && publishedChapters.length > 0 && (
+                story.allows_download ? (
+                  <OfflineStoryButton key={story.id} id={story.id} />
+                ) : (
+                  <p className="mt-3 text-sm text-white/70">
+                    A leitura offline fica disponível quando a pessoa autora permite o download da obra.
+                  </p>
+                )
               )}
 
               {isOwner && (
