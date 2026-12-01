@@ -48,6 +48,12 @@ function NotificationsBackLink() {
   </Link>;
 }
 
+function closeDrawer(dialog: HTMLDialogElement | null) {
+  if (!dialog) return;
+  if (typeof dialog.close === 'function') dialog.close();
+  else dialog.removeAttribute('open');
+}
+
 type User = {
   username: string;
   display_name: string | null; verified?: boolean; is_official?: boolean;
@@ -129,7 +135,7 @@ export default function SiteNavigation() {
   const lastLoaded = useRef(0);
   useEffect(() => {
     profileMenu.current?.removeAttribute("open");
-    drawer.current?.close();
+    closeDrawer(drawer.current);
     const controller = new AbortController();
     async function load() {
       // This only retains navigation labels. Every protected endpoint still
@@ -243,7 +249,15 @@ export default function SiteNavigation() {
               type="button"
               className="shell-icon"
               aria-label="Abrir menu de navegação"
-              onClick={() => drawer.current?.showModal()}
+              onClick={() => {
+                const dialog = drawer.current;
+                if (!dialog) return;
+                if (typeof dialog.showModal === 'function') dialog.showModal();
+                else {
+                  dialog.setAttribute('open', '');
+                  dialog.querySelector('button')?.focus();
+                }
+              }}
             >
               <Menu size={22} />
             </button>
@@ -351,7 +365,10 @@ export default function SiteNavigation() {
         aria-labelledby="site-menu-title"
         className="site-drawer"
         onClick={(e) => {
-          if (e.target === e.currentTarget) drawer.current?.close();
+          if (e.target === e.currentTarget) closeDrawer(drawer.current);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && typeof e.currentTarget.close !== 'function') closeDrawer(e.currentTarget);
         }}
       >
         <div className="drawer-cover">
@@ -360,7 +377,7 @@ export default function SiteNavigation() {
             type="button"
             aria-label="Fechar menu"
             className="shell-icon"
-            onClick={() => drawer.current?.close()}
+            onClick={() => closeDrawer(drawer.current)}
           >
             <X size={20} />
           </button>
@@ -387,7 +404,7 @@ export default function SiteNavigation() {
           </span>
         </div>
         <nav aria-label="Mais áreas" className="drawer-links">
-          <DrawerGroup label="Feed e itens salvos" icon={MessageCircle} items={feedLinks} onNavigate={() => drawer.current?.close()} />
+          <DrawerGroup label="Feed e itens salvos" icon={MessageCircle} items={feedLinks} onNavigate={() => closeDrawer(drawer.current)} />
           {drawerLinks.map(([href, label, Icon]) => (
             <Link prefetch={false}
               href={href}
@@ -427,7 +444,7 @@ export default function SiteNavigation() {
             </span>
             Configurações
           </Link>
-          <DrawerGroup label="Ajuda e comunidade" icon={HeartHandshake} items={helpLinks} onNavigate={() => drawer.current?.close()} />
+          <DrawerGroup label="Ajuda e comunidade" icon={HeartHandshake} items={helpLinks} onNavigate={() => closeDrawer(drawer.current)} />
           {admin && (
             <Link prefetch={false} href="/admin">
               <span>
