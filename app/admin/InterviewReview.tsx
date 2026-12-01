@@ -7,6 +7,7 @@ type Props = {
   interview?: ApplicationInterview | null;
   department: string;
   canInvite: boolean;
+  totalPhases?: number;
   busy: boolean;
   onInvite: (prompt: string, dueAt: string, title: string, phase: number) => void;
 };
@@ -25,7 +26,7 @@ function PhaseDetails({ phase }: { phase: ApplicationPhase }) {
   </div>;
 }
 
-export default function InterviewReview({ interview, department, canInvite, busy, onInvite }: Props) {
+export default function InterviewReview({ interview, department, canInvite, totalPhases, busy, onInvite }: Props) {
   const models = interviewTemplates(department);
   const [title, setTitle] = useState(models[0].title);
   const [prompt, setPrompt] = useState(models[0].prompt);
@@ -48,7 +49,7 @@ export default function InterviewReview({ interview, department, canInvite, busy
   }
 
   return <section className="space-y-3 rounded-2xl border border-ui-accent/25 bg-ui-accent/5 p-4">
-    <h3 className="font-bold text-ui-accent">Fases da seleção</h3>
+    <h3 className="font-bold text-ui-accent">Fases da seleção{totalPhases ? ` · ${totalPhases} etapas` : ''}</h3>
     {interview && <>
       <h4 className="font-semibold">Fase {interview.phase} · {interview.title}</h4>
       <PhaseDetails phase={interview} />
@@ -60,7 +61,7 @@ export default function InterviewReview({ interview, department, canInvite, busy
         </section>)}
       </details>}
     </>}
-    {canInvite && (!interview || interview.submitted_at) && <details className="rounded-xl border border-[var(--ui-border)] p-3">
+    {canInvite && (!totalPhases || nextPhase <= totalPhases) && (!interview || interview.submitted_at) && <details className="rounded-xl border border-[var(--ui-border)] p-3">
       <summary className="cursor-pointer text-sm font-semibold">Preparar fase {nextPhase}</summary>
       <form className="mt-3 space-y-3" onSubmit={send}>
         <label className="block text-sm">Modelo de fase

@@ -1,3 +1,4 @@
+import { recruitmentDepartments } from '@/lib/database/d1-recruitment';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { getReprimandAccess } from '@/lib/database/d1-moderation-reprimands';
@@ -20,15 +21,16 @@ export async function GET() {
       const headers = { 'Cache-Control': 'no-store' };
       if (!hash) return NextResponse.json({ allowed: false }, { headers });
       const { hasPermission } = d1Permissions(db);
-      const [allowed, view, manage, reprimands, staff] = await Promise.all([
+      const [allowed, view, manage, reprimands, staff, recruitment] = await Promise.all([
         hasPermission(hash, 'admin.view'),
         hasPermission(hash, 'moderation.view'),
         hasPermission(hash, 'moderation.manage'),
         getReprimandAccess(db, hash),
         d1StaffContext(db, hash),
+        recruitmentDepartments(db, hash),
       ]);
       return NextResponse.json({
-        allowed,
+        allowed: allowed || recruitment.length > 0,
         moderation_allowed: view || manage || Boolean(reprimands?.max_level),
         workspace_allowed: await workspaceAccess(db, staff),
       }, { headers });

@@ -30,8 +30,9 @@ test('an interview invitation and response are private and respect the approval 
      sqlite.prepare('INSERT INTO profiles(id,user_id,username) VALUES(?,?,?)').run(id,id,id);
      sqlite.prepare("INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES(?,?,?,'2099-01-01')").run(id,id,hash);
    }
-   sqlite.exec(`INSERT INTO platform_admins(user_id) VALUES('admin');
+   sqlite.exec(`INSERT INTO platform_admins(user_id) VALUES('other');
      INSERT INTO departments(id,name,slug) VALUES('department','Editorial','equipe-editorial');
+     INSERT INTO recruitment_access(department_id,user_id) VALUES('department','admin');
      INSERT INTO team_roles(id,department_id,name) VALUES('role','department','Editor');
      INSERT INTO opportunities(id,department_id,title,openings,opens_at,closes_at,status)
        VALUES('vacancy','department','Editorial',1,'2020-01-01','2099-01-01','open');
@@ -67,6 +68,18 @@ test('an interview invitation and response are private and respect the approval 
    assert.equal(await respondToApplicationAgreement(db, token.candidate, 'one', '1.0', 'accept', false), false);
    assert.equal(await d1ReviewApplication(db, token.admin, 'two', 'approved', '', 'role'), true);
    assert.equal(sqlite.prepare("SELECT count(*) AS n FROM user_notifications WHERE user_id='candidate' AND notification_type='application_interview'").get().n, 2);
+   sqlite.exec(`UPDATE departments SET slug='moderacao' WHERE id='department';
+     INSERT INTO opportunities(id,department_id,title,opens_at,closes_at,status)
+       VALUES('moderation','department','Moderação','2020-01-01','2099-01-01','open');
+     INSERT INTO applications(id,opportunity_id,user_id) VALUES('three','moderation','candidate');`);
+   assert.equal(await d1ReviewApplication(db, token.admin, 'three', 'approved', '', 'role'), false);
+   for (const phase of [2, 3, 4, 5]) {
+     assert.equal(await d1InviteApplicationInterview(db, token.admin, 'three', prompt, due, '', 'Análise de caso', phase), true);
+     assert.equal(await d1ReviewApplication(db, token.admin, 'three', 'approved', '', 'role'), false);
+     assert.equal(await d1SubmitApplicationInterview(db, token.candidate, 'three', answer, phase), true);
+   }
+   assert.equal(await d1InviteApplicationInterview(db, token.admin, 'three', prompt, due, '', 'Fase extra', 6), false);
+   assert.equal(await d1ReviewApplication(db, token.admin, 'three', 'approved', '', 'role'), true);
    assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(), []);
  } finally { sqlite.close(); }
 });

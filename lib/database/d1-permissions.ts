@@ -1,4 +1,9 @@
+import { recruitmentScopeSql } from './d1-recruitment.ts';
 import type { NooklieD1 } from './d1';
+
+export function isRecruitmentPermission(permission: string) {
+  return ['applications.view', 'applications.review', 'opportunities.view', 'opportunities.manage'].includes(permission);
+}
 
 // Authoritative checks resolve the session every time; never trust a cached
 // isPlatformAdmin flag, username, verification badge or caller-supplied user ID.
@@ -6,6 +11,12 @@ export function d1Permissions(db: NooklieD1) {
   return {
     async hasPermission(tokenHash: string, permission: string, departmentId: string | null = null) {
       if (!/^[0-9a-f]{64}$/.test(tokenHash)) throw new Error('Invalid session hash');
+      if (isRecruitmentPermission(permission)) {
+        const row = await db.prepare(`SELECT 1 AS allowed FROM d1_mod_actor a
+          WHERE a.token_hash=?1 AND ${recruitmentScopeSql(departmentId === null ? undefined : '?2')}`)
+          .bind(tokenHash, ...(departmentId === null ? [] : [departmentId])).first<{allowed:number}>();
+        return row?.allowed === 1;
+      }
       const row=await db.prepare(`SELECT EXISTS (
         SELECT 1 FROM auth_sessions s JOIN auth_accounts a ON a.id=s.user_id
         WHERE s.token_hash=?1 AND a.account_status='active' AND julianday(s.expires_at)>julianday('now')

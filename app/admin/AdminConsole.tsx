@@ -107,14 +107,14 @@ export default function AdminConsole({
   isPlatformAdmin, canManageMembers, manageableDepartmentIds,
   canManageOpportunities, manageableOpportunityDepartmentIds,
   canViewUsers, canManageUsers, canViewModeration, canManageModeration, canViewOpportunities, canViewApplications, canReviewApplications,
-  reviewableDepartmentIds,
+  reviewableDepartmentIds, recruitmentScoped, recruitmentOnly,
 }: {
   isPlatformAdmin: boolean; canManageMembers: boolean; manageableDepartmentIds: string[];
   canManageOpportunities: boolean; manageableOpportunityDepartmentIds: string[];
   canViewUsers: boolean; canManageUsers: boolean; canViewModeration: boolean; canManageModeration: boolean; canViewOpportunities: boolean; canViewApplications: boolean; canReviewApplications: boolean;
-  reviewableDepartmentIds: string[];
+  reviewableDepartmentIds: string[]; recruitmentScoped: boolean; recruitmentOnly: boolean;
 }) {
-  const [tab, setTab] = useState<Tab>('overview');
+  const [tab, setTab] = useState<Tab>(recruitmentScoped && canViewOpportunities ? 'opportunities' : 'overview');
   const [stats, setStats] = useState<{ users: number | null; departments: number; roles: number; members: number } | null>(null);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
@@ -347,11 +347,11 @@ export default function AdminConsole({
   }
 
   function canManageOpportunitiesInDepartment(departmentId: string) {
-    return isPlatformAdmin || manageableOpportunityDepartmentIds.includes(departmentId);
+    return (!recruitmentScoped && isPlatformAdmin) || manageableOpportunityDepartmentIds.includes(departmentId);
   }
 
   function canReviewInDepartment(departmentId: string) {
-    return isPlatformAdmin || reviewableDepartmentIds.includes(departmentId);
+    return (!recruitmentScoped && isPlatformAdmin) || reviewableDepartmentIds.includes(departmentId);
   }
 
   function localDateValue(daysFromNow: number) {
@@ -392,7 +392,8 @@ export default function AdminConsole({
       };
       await request('/api/admin/manage', { method: editingOpportunity ? 'PATCH' : 'POST', body: JSON.stringify(body) });
       setMessage(editingOpportunity ? 'Vaga atualizada.' : 'Vaga criada.');
-      resetOpportunityForm(); setVacancyEditor(false); await loadOpportunities(); await loadOverview();
+      resetOpportunityForm(); setVacancyEditor(false); await loadOpportunities();
+      if (!recruitmentOnly) await loadOverview();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Falha ao salvar vaga.'); }
     finally { setBusy(false); }
   }
@@ -446,7 +447,8 @@ export default function AdminConsole({
         confirm: status === 'approved' || status === 'rejected',
       }) });
       setMessage(status === 'approved' ? 'Candidatura aprovada. O acordo foi enviado para assinatura.' : status === 'rejected' ? 'Candidatura recusada.' : status === 'interview' ? `Convite para a fase ${phase} enviado.` : 'Candidatura movida para análise.');
-      setSelectedApplication(null); await loadApplications(tab === 'opportunities' ? expandedVacancy : undefined); await loadOverview();
+      setSelectedApplication(null); await loadApplications(tab === 'opportunities' ? expandedVacancy : undefined);
+      if (!recruitmentOnly) await loadOverview();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Falha ao analisar candidatura.'); }
     finally { setBusy(false); }
   }
@@ -454,7 +456,9 @@ export default function AdminConsole({
   function renderApplication(item: AdminApplication) {
               const departmentId = item.opportunity?.department_id || '';
               const canReview = canReviewInDepartment(departmentId);
-              const canAppoint = canManageInDepartment(departmentId);
+              const canAppoint = recruitmentScoped ? canReview : canManageInDepartment(departmentId);
+              const totalPhases = recruitmentScoped && item.opportunity?.department_slug === 'moderacao' ? 5 : undefined;
+              const phasesComplete = !totalPhases || (item.interview?.phase ?? 0) >= totalPhases;
               const canDecide = canReview && ['submitted', 'in_review'].includes(item.status);
               const opened = selectedApplication?.id === item.id;
               const stage = applicationStage(item);
@@ -482,7 +486,7 @@ export default function AdminConsole({
                     <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-white/75">{item.answers[id]}</p>
                   </div>)}{!answers.length && <p className="mt-3 text-sm text-[var(--ui-muted)]">Nenhuma resposta registrada.</p>}</div></details>
                   <InterviewReview interview={item.interview} department={item.opportunity?.department_slug || ''}
-                    canInvite={canDecide && Boolean(item.opportunity?.department_slug)} busy={busy}
+                    canInvite={canDecide && Boolean(item.opportunity?.department_slug)} totalPhases={totalPhases} busy={busy}
                     onInvite={(prompt,due,title,phase) => void reviewApplication('interview',prompt,due,title,phase)} />
                   <label className="block text-xs font-semibold text-white/60">Observações internas<textarea maxLength={8000} rows={4} className={inputClass + ' mt-2'} value={internalNotes} onChange={(event) => setInternalNotes(event.target.value)} /></label>
                   {canDecide && <div className="space-y-3 border-t border-[var(--ui-border)] pt-4">
@@ -494,7 +498,7 @@ export default function AdminConsole({
                     </label>}
                     <div className="flex flex-wrap gap-2">
                       <button type="button" disabled={busy} className={secondaryButton} onClick={() => void reviewApplication('in_review')}>Salvar análise</button>
-                      {canAppoint && <button type="button" disabled={busy || !applicationRoleId || Boolean(item.interview && !item.interview.submitted_at)} className={primaryButton} onClick={() => void reviewApplication('approved')}>Aprovar e enviar acordo</button>}
+                      {canAppoint && <button type="button" disabled={busy || !applicationRoleId || !phasesComplete || Boolean(item.interview && !item.interview.submitted_at)} className={primaryButton} onClick={() => void reviewApplication('approved')}>Aprovar e enviar acordo</button>}
                       <button type="button" disabled={busy} className={secondaryButton} onClick={() => void reviewApplication('rejected')}>Recusar</button>
                     </div>
                   </div>}
@@ -519,6 +523,7 @@ export default function AdminConsole({
       .some(field => field?.toLocaleLowerCase('pt-BR').includes(normalizedQuery))));
 
   const visibleTabs = tabs.filter(([key]) =>
+    (!recruitmentOnly || key === 'opportunities' || key === 'applications') &&
     (key !== 'users' || canViewUsers) &&
     (key !== 'moderation' || canViewModeration) &&
     (key !== 'audit' || isPlatformAdmin) &&
@@ -793,7 +798,7 @@ export default function AdminConsole({
                   {(canViewApplications || canReviewInDepartment(item.department_id)) && (
                     <div className="mt-4">
                       <button type="button" disabled={busy} aria-expanded={expandedVacancy === item.id} className={secondaryButton} onClick={() => void toggleVacancyApplications(item.id)}>
-                        {expandedVacancy === item.id ? 'Ocultar candidaturas' : canManageInDepartment(item.department_id) && canReviewInDepartment(item.department_id) ? 'Ver candidaturas e nomear' : 'Ver candidaturas'}
+                        {expandedVacancy === item.id ? 'Ocultar candidaturas' : (recruitmentScoped || canManageInDepartment(item.department_id)) && canReviewInDepartment(item.department_id) ? 'Ver candidaturas e nomear' : 'Ver candidaturas'}
                       </button>
                       {expandedVacancy === item.id && <div className="mt-4 space-y-3">
                         {applications.filter(candidate => candidate.opportunity_id === item.id).map(renderApplication)}
