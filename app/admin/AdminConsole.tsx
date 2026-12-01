@@ -38,6 +38,8 @@ type Opportunity = {
 type AdminApplication = {
   id: string; opportunity_id: string; user_id: string; answers: Record<string, string>;
   status: 'submitted' | 'in_review' | 'approved' | 'rejected' | 'cancelled';
+  has_agreement?: number; agreement_role?: string | null; agreement_accepted_at?: string | null;
+  agreement_declined_at?: string | null; can_announce?: number;
   internal_notes: string; created_at: string; interview?: ApplicationInterview | null;
   applicant: { username: string; display_name: string | null; avatar_url: string | null } | null;
   opportunity: { id: string; department_id: string; title: string; questions: OpportunityQuestion[]; department_slug?: string } | null;
@@ -67,6 +69,9 @@ const applicationStates = {
   awaiting: 'Aguardando resposta',
   answered: 'Resposta recebida',
   expired: 'Prazo encerrado',
+  pending_agreement: 'Aguardando assinatura',
+  appointed: 'Cargo confirmado',
+  declined_agreement: 'Nomeação recusada',
   approved: 'Aprovadas',
   rejected: 'Recusadas',
   cancelled: 'Canceladas',
@@ -74,6 +79,9 @@ const applicationStates = {
 type ApplicationStage = keyof typeof applicationStates;
 
 function applicationStage(item: AdminApplication): ApplicationStage {
+  if (item.agreement_declined_at) return 'declined_agreement';
+  if (item.agreement_accepted_at) return 'appointed';
+  if (item.has_agreement) return 'pending_agreement';
   if (item.status !== 'in_review' || !item.interview) return item.status;
   if (item.interview.submitted_at) return 'answered';
   return Date.parse(item.interview.due_at) <= Date.now() ? 'expired' : 'awaiting';
@@ -421,14 +429,15 @@ export default function AdminConsole({
   function openApplication(item: AdminApplication) {
     setSelectedApplication(selectedApplication?.id === item.id ? null : item);
     setInternalNotes(item.internal_notes || '');
-    const matches=roles.filter(role=>role.status==='active'&&role.department_id===item.opportunity?.department_id);
-    setApplicationRoleId(matches.length===1?matches[0].id:'');
+    const matches = roles.filter(role => role.status === 'active' && role.department_id === item.opportunity?.department_id);
+    const matchingTitle = matches.find(role => role.name.toLocaleLowerCase('pt-BR') === item.opportunity?.title.toLocaleLowerCase('pt-BR'));
+    setApplicationRoleId(matchingTitle?.id ?? (matches.length === 1 ? matches[0].id : ''));
   }
 
   async function reviewApplication(status: 'in_review' | 'approved' | 'rejected' | 'interview', prompt?: string, dueAt?: string, title?: string, phase?: number) {
     if (!selectedApplication) return;
     if ((status === 'approved' || status === 'rejected') &&
-        !window.confirm(status === 'approved' ? 'Aprovar e nomear esta pessoa para o cargo selecionado?' : 'Recusar esta candidatura?')) return;
+        !window.confirm(status === 'approved' ? 'Aprovar e enviar o acordo do cargo selecionado?' : 'Recusar esta candidatura?')) return;
     setBusy(true); setError(''); setMessage('');
     try {
       await request('/api/admin/applications', { method: 'PATCH', body: JSON.stringify({
@@ -436,7 +445,7 @@ export default function AdminConsole({
         role_id: status === 'approved' ? applicationRoleId : null,
         confirm: status === 'approved' || status === 'rejected',
       }) });
-      setMessage(status === 'approved' ? 'Candidatura aprovada e nomeação registrada.' : status === 'rejected' ? 'Candidatura recusada.' : status === 'interview' ? `Convite para a fase ${phase} enviado.` : 'Candidatura movida para análise.');
+      setMessage(status === 'approved' ? 'Candidatura aprovada. O acordo foi enviado para assinatura.' : status === 'rejected' ? 'Candidatura recusada.' : status === 'interview' ? `Convite para a fase ${phase} enviado.` : 'Candidatura movida para análise.');
       setSelectedApplication(null); await loadApplications(tab === 'opportunities' ? expandedVacancy : undefined); await loadOverview();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Falha ao analisar candidatura.'); }
     finally { setBusy(false); }
@@ -485,11 +494,18 @@ export default function AdminConsole({
                     </label>}
                     <div className="flex flex-wrap gap-2">
                       <button type="button" disabled={busy} className={secondaryButton} onClick={() => void reviewApplication('in_review')}>Salvar análise</button>
-                      {canAppoint && <button type="button" disabled={busy || !applicationRoleId || Boolean(item.interview && !item.interview.submitted_at)} className={primaryButton} onClick={() => void reviewApplication('approved')}>Aprovar e nomear</button>}
+                      {canAppoint && <button type="button" disabled={busy || !applicationRoleId || Boolean(item.interview && !item.interview.submitted_at)} className={primaryButton} onClick={() => void reviewApplication('approved')}>Aprovar e enviar acordo</button>}
                       <button type="button" disabled={busy} className={secondaryButton} onClick={() => void reviewApplication('rejected')}>Recusar</button>
                     </div>
                   </div>}
-                  {!canDecide && <p className="text-xs text-white/35">Esta candidatura já recebeu uma decisão final ou foi cancelada.</p>}
+                  {!!item.has_agreement && <div className="rounded-xl border border-[var(--ui-border)] p-4 text-sm">
+                    <p className="font-bold">{item.agreement_role} · {applicationStates[stage]}</p>
+                    {item.agreement_accepted_at && <p className="mt-1 text-[var(--ui-muted)]">Acordo assinado em {dateLabel(item.agreement_accepted_at)}.</p>}
+                    {!!item.can_announce && isPlatformAdmin && <Link prefetch={false}
+                      href={`/equipe/central?area=jornal-nooklie&nomeacao=${item.id}#editor-de-trabalho`}
+                      className="mt-2 inline-block font-semibold text-ui-accent hover:underline">Preparar anúncio no Jornal</Link>}
+                  </div>}
+                  {!canDecide && !item.has_agreement && <p className="text-xs text-white/35">Esta candidatura já recebeu uma decisão final ou foi cancelada.</p>}
                 </div>}
               </article>;
             }
@@ -687,7 +703,7 @@ export default function AdminConsole({
               <h2 className="text-xl font-bold">{editingRole ? 'Editar cargo' : 'Novo cargo'}</h2>
               <label className="block text-xs text-white/55">Departamento<select className={inputClass + ' mt-1'} required value={roleDepartment} onChange={(event) => setRoleDepartment(event.target.value)}><option value="">Selecione</option>{departments.filter((item) => item.status === 'active').map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
               <label className="block text-xs text-white/55">Nome do cargo<input className={inputClass + ' mt-1'} required maxLength={80} value={roleName} onChange={(event) => setRoleName(event.target.value)} /></label>
-              <label className="block text-xs text-white/55">Descrição<textarea className={inputClass + ' mt-1'} rows={2} maxLength={1000} value={roleDescription} onChange={(event) => setRoleDescription(event.target.value)} /></label>
+              <label className="block text-xs text-white/55">Descrição pública e atribuições<textarea className={inputClass + ' mt-1'} rows={2} maxLength={1000} value={roleDescription} onChange={(event) => setRoleDescription(event.target.value)} /></label>
               <label className="block text-xs text-white/55">Texto do selo<input className={inputClass + ' mt-1'} maxLength={80} value={badgeTitle} onChange={(event) => setBadgeTitle(event.target.value)} placeholder="Moderador do Nooklie" /></label>
               <label className="block text-xs text-white/55">Descrição do selo<input className={inputClass + ' mt-1'} maxLength={120} value={badgeDescription} onChange={(event) => setBadgeDescription(event.target.value)} /></label>
               <fieldset className="rounded-xl border border-white/10 p-3">
@@ -740,7 +756,11 @@ export default function AdminConsole({
           <section className="space-y-5">
             <header className="flex flex-wrap items-end justify-between gap-4 rounded-3xl border border-ui-accent/20 bg-linear-to-br from-ui-accent/15 to-transparent p-5 sm:p-7">
               <div><Briefcase size={23} className="mb-2 text-ui-accent" aria-hidden /><h2 className="text-2xl font-bold">Vagas da equipe</h2>
-                <p className="mt-1 text-sm text-[var(--ui-muted)]">Organize as inscrições e acompanhe as candidaturas de cada vaga.</p></div>
+                <p className="mt-1 text-sm text-[var(--ui-muted)]">Organize as inscrições e acompanhe as candidaturas de cada vaga.</p>
+                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold text-ui-accent">
+                  <Link href="/oportunidades/cargos" className="hover:underline">Ver guia público de cargos</Link>
+                  {isPlatformAdmin && <Link href="/equipe/central?area=jornal-nooklie&modelo=cargos#editor-de-trabalho" className="hover:underline">Preparar matéria sobre os cargos</Link>}
+                </div></div>
               {canManageOpportunities && <button type="button" className="nook-primary" onClick={() => { resetOpportunityForm(); setVacancyEditor(true); }}><Plus size={17} aria-hidden /> Nova vaga</button>}
             </header>
             <div className={vacancyEditor ? 'grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(23rem,1fr)]' : 'grid gap-5'}>

@@ -2,6 +2,9 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { journalSlug, listWork, readWork, teamWorkspace, workPageSize, workPermissions } from '@/lib/database/d1-team-work';
 import { isWorkspaceOwner, workspaceMembers } from '@/lib/database/d1-team-access';
+import { uuid } from '@/lib/discovery/server';
+import { publicAppointmentForArticle } from '@/lib/database/d1-application-agreements';
+import { appointmentArticle, roleGuideArticle } from '@/lib/team/recruitment-news';
 import AccessPanel from './access-panel';
 import WorkBoard from './work-board';
 
@@ -10,11 +13,11 @@ export const dynamic = 'force-dynamic';
 export default async function TeamWorkspacePage({
   searchParams,
 }: {
-  searchParams: Promise<{ area?: string; item?: string; page?: string }>;
+  searchParams: Promise<{ area?: string; item?: string; page?: string; modelo?: string; nomeacao?: string }>;
 }) {
   const workspace = await teamWorkspace();
   if (!workspace) redirect('/equipe');
-  const { area, item, page: pageParam } = await searchParams;
+  const { area, item, page: pageParam, modelo, nomeacao } = await searchParams;
   const page = pageParam && /^[1-9][0-9]{0,5}$/.test(pageParam) ? Number(pageParam) : 1;
   const owner = isWorkspaceOwner(workspace.staff);
   const managing = owner && area === 'acessos';
@@ -28,6 +31,17 @@ export default async function TeamWorkspacePage({
       ])
     : [null, null, { review: false, publish: false }];
   if (rows && !rows.success) throw new Error('Unable to load team work');
+
+  const journal = department?.slug === journalSlug;
+  const appointment = owner && journal && !item && typeof nomeacao === 'string' && uuid.test(nomeacao)
+    ? await publicAppointmentForArticle(workspace.db, nomeacao.toLowerCase()) : null;
+  if (appointment && typeof nomeacao === 'string') {
+    const draft = await workspace.db.prepare('SELECT id FROM team_work_items WHERE announcement_application_id=?')
+      .bind(nomeacao.toLowerCase()).first<{ id: string }>();
+    if (draft) redirect(`/equipe/central?area=${journalSlug}&item=${draft.id}#editor-de-trabalho`);
+  }
+  const article = appointment ? appointmentArticle(appointment.username, appointment.role, appointment.department)
+    : journal && !item && modelo === 'cargos' ? roleGuideArticle : undefined;
 
   return (
     <main className="mx-auto min-h-screen max-w-6xl px-4 py-8 text-[var(--ui-text)] sm:px-8">
@@ -59,7 +73,7 @@ export default async function TeamWorkspacePage({
       ) : department ? (
         <WorkBoard key={department.id} department={department} items={rows?.results.slice(0, workPageSize) ?? []}
           selected={selected ?? undefined} page={page} hasNext={(rows?.results.length ?? 0) > workPageSize} actor={workspace.staff.userId} admin={workspace.staff.isPlatformAdmin}
-          review={permissions.review} publish={permissions.publish} journal={department.slug === journalSlug} />
+          review={permissions.review} publish={permissions.publish} journal={journal} article={article} appointmentId={appointment ? nomeacao : undefined} unavailableAppointment={Boolean(owner && journal && nomeacao && !appointment)} />
       ) : <p>Nenhum departamento ativo.</p>}
     </main>
   );

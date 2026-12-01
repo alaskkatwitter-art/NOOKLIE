@@ -1,6 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { BookOpen } from 'lucide-react';
+import AppointmentAgreement from './AppointmentAgreement';
+import type { CandidateAgreement } from '@/lib/team/agreement';
 import type { ApplicationInterview } from '@/lib/admin/interview';
 import { type FormEvent, useEffect, useState } from 'react';
 
@@ -13,6 +16,7 @@ type Opportunity = {
 type Application = {
   id: string; opportunity_id: string; status: string; created_at: string;
   answers: Record<string, string>;
+  agreement?: CandidateAgreement | null;
   interview?: ApplicationInterview | null;
   opportunity: { title: string; department: { name: string } | null } | null;
 };
@@ -135,6 +139,9 @@ export default function OpportunitiesPage() {
           <p className="text-xs font-black uppercase tracking-[0.2em] text-ui-accent">NOOKLIE • COMUNIDADE</p>
           <h1 className="mt-3 text-3xl font-black sm:text-5xl">Central de oportunidades</h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-white/55">Faça parte dos projetos, conte um pouco sobre você e acompanhe sua candidatura por aqui.</p>
+          <Link href="/oportunidades/cargos" className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl border border-ui-accent/30 px-4 text-sm font-bold text-ui-accent">
+            <BookOpen size={17} aria-hidden /> Guia de cargos
+          </Link>
         </header>
 
         {error && <p role="alert" className="mb-4 rounded-2xl border border-red-400/20 bg-red-400/5 p-4 text-sm text-red-200">{error}</p>}
@@ -172,8 +179,9 @@ export default function OpportunitiesPage() {
           <h2 className="text-xl font-bold sm:text-2xl">Minhas candidaturas</h2>
           <div className="mt-4 space-y-3">{applications.map((application) => <article key={application.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#191219] p-4">
             <div><p className="font-bold">{application.opportunity?.title || 'Oportunidade'}</p><p className="mt-1 text-xs text-white/40">{application.opportunity?.department?.name || 'Nooklie'} · enviada em {formatDate(application.created_at)}</p></div>
-            <div className="flex items-center gap-2"><span className="rounded-full border border-ui-accent/20 px-3 py-2 text-xs font-semibold text-ui-accent">{application.interview && application.status === 'in_review' ? 'Fase ' + application.interview.phase : statusLabel[application.status] || application.status}</span>
+            <div className="flex items-center gap-2"><span className="rounded-full border border-ui-accent/20 px-3 py-2 text-xs font-semibold text-ui-accent">{application.agreement?.accepted_at ? 'Cargo confirmado' : application.agreement?.declined_at ? 'Nomeação recusada' : application.agreement ? 'Aguardando assinatura' : application.interview && application.status === 'in_review' ? 'Fase ' + application.interview.phase : statusLabel[application.status] || application.status}</span>
               {['submitted', 'in_review'].includes(application.status) && <button disabled={busy} type="button" onClick={() => void cancel(application)} className="rounded-full border border-white/10 px-3 py-2 text-xs text-white/50 hover:text-white">Cancelar inscrição</button>}</div>
+            {application.agreement && <AppointmentAgreement id={application.id} agreement={application.agreement} refresh={load} />}
             {application.interview && <div className="w-full rounded-xl border border-ui-accent/20 bg-ui-accent/5 p-4">
               <h3 className="font-bold text-ui-accent">Fase {application.interview.phase} · {application.interview.title}</h3>
               <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-white/80">{application.interview.prompt}</p>

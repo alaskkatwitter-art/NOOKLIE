@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import type { TeamDepartment, WorkItem, WorkListItem, WorkStatus } from '@/lib/database/d1-team-work';
 
+import type { RecruitmentArticle } from '@/lib/team/recruitment-news';
+
 const labels: Record<WorkStatus, string> = {
   draft: 'Rascunho', review: 'Em revisão', approved: 'Aprovada', published: 'Publicada',
   todo: 'A fazer', doing: 'Em andamento', done: 'Concluída',
@@ -24,10 +26,11 @@ const tasks: Record<string, { name: string; hint: string }> = {
 };
 
 export default function WorkBoard({
-  department, items, selected, page, hasNext, actor, admin, journal, review, publish,
+  department, items, selected, page, hasNext, actor, admin, journal, review, publish, article, appointmentId, unavailableAppointment,
 }: {
   department: TeamDepartment; items: WorkListItem[]; selected?: WorkItem; page: number; hasNext: boolean; actor: string;
   admin: boolean; journal: boolean; review: boolean; publish: boolean;
+  article?: RecruitmentArticle; appointmentId?: string; unavailableAppointment: boolean;
 }) {
   const href = `?area=${encodeURIComponent(department.slug)}`;
   const listHref = page > 1 ? `${href}&page=${page}` : href;
@@ -60,15 +63,16 @@ export default function WorkBoard({
           </nav>
         )}
       </aside>
-      <WorkEditor key={selected ? `${selected.id}:${selected.revision}` : 'new'} item={selected} href={href}
+      <WorkEditor key={selected ? `${selected.id}:${selected.revision}` : article?.title ?? 'new'} item={selected} href={href}
         department={department.slug} actor={actor} admin={admin} journal={journal} review={review}
-        publish={publish} task={task} />
+        publish={publish} task={task} article={article} appointmentId={appointmentId} unavailableAppointment={unavailableAppointment} />
     </div>
   );
 }
 
-function WorkEditor({ item, href, department, actor, admin, journal, review, publish, task }: {
+function WorkEditor({ item, href, department, actor, admin, journal, review, publish, task, article, appointmentId, unavailableAppointment }: {
   item?: WorkItem; href: string; department: string; actor: string; admin: boolean; journal: boolean;
+  article?: RecruitmentArticle; appointmentId?: string; unavailableAppointment: boolean;
   review: boolean; publish: boolean; task: { name: string; hint: string };
 }) {
   const router = useRouter();
@@ -91,7 +95,7 @@ function WorkEditor({ item, href, department, actor, admin, journal, review, pub
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          department, action, id: item?.id, revision: item?.revision,
+          department, action, id: item?.id, revision: item?.revision, appointmentId,
           title: data.get('title'), summary: data.get('summary'), body: data.get('body'),
           status: data.get('status'), note: data.get('note'),
         }),
@@ -112,6 +116,7 @@ function WorkEditor({ item, href, department, actor, admin, journal, review, pub
       <div>
         <h2 className="text-xl font-bold">{item ? labels[item.status] : journal ? 'Nova matéria' : task.name}</h2>
         {!journal && !item && <p className="mt-1 text-sm text-[var(--ui-muted)]">{task.hint}</p>}
+        {unavailableAppointment && <p role="status" className="mt-2 text-sm text-[var(--ui-muted)]">O anúncio desta nomeação está indisponível.</p>}
         {item?.status === 'published' && <Link href={`/noticias/materia/${item.id}`} className="text-sm font-semibold text-ui-accent hover:underline">Ver no Jornal</Link>}
       </div>
       {item?.review_note && (
@@ -120,13 +125,13 @@ function WorkEditor({ item, href, department, actor, admin, journal, review, pub
         </div>
       )}
       <label className="block text-sm font-semibold">Título
-        <input className={field} name="title" defaultValue={item?.title} readOnly={!editable} maxLength={160} required />
+        <input className={field} name="title" defaultValue={item?.title ?? article?.title} readOnly={!editable} maxLength={160} required />
       </label>
       {journal && <label className="block text-sm font-semibold">Resumo
-        <textarea className={field} name="summary" defaultValue={item?.summary} readOnly={!editable} maxLength={350} rows={2} />
+        <textarea className={field} name="summary" defaultValue={item?.summary ?? article?.summary} readOnly={!editable} maxLength={350} rows={2} />
       </label>}
       <label className="block text-sm font-semibold">{journal ? 'Texto da matéria' : 'Descrição'}
-        <textarea className={field} name="body" defaultValue={item?.body} readOnly={!editable} maxLength={50000} rows={journal ? 14 : 6} />
+        <textarea className={field} name="body" defaultValue={item?.body ?? article?.body} readOnly={!editable} maxLength={50000} rows={journal ? 14 : 6} />
       </label>
       {!journal && item && <label className="block text-sm font-semibold">Etapa
         <select className={field} name="status" defaultValue={item.status}>

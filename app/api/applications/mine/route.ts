@@ -21,16 +21,19 @@ export async function GET() {
         CASE WHEN i.application_id IS NOT NULL THEN json_object('prompt',i.prompt,'due_at',i.due_at,
           'response',i.response,'submitted_at',i.submitted_at,
       'phase',i.phase,'title',i.title,'history',json(i.history)) END AS interview,
+        CASE WHEN g.application_id IS NOT NULL THEN json_object('document',json(g.document),
+          'accepted_at',g.accepted_at,'declined_at',g.declined_at,'allow_announcement',g.allow_announcement) END AS agreement,
         CASE WHEN o.id IS NULL THEN NULL ELSE json_object('id',o.id,'title',o.title,'department_id',o.department_id,
           'department',CASE WHEN d.id IS NOT NULL THEN json_object('id',d.id,'name',d.name) END) END AS opportunity
         FROM applications x JOIN d1_social_actors a ON a.user_id=x.user_id
+        LEFT JOIN application_agreements g ON g.application_id=x.id
         LEFT JOIN application_interviews i ON i.application_id=x.id
         LEFT JOIN opportunities o ON o.id=x.opportunity_id LEFT JOIN departments d ON d.id=o.department_id
         WHERE a.token_hash=? ORDER BY x.created_at DESC,x.id`).bind(user.sessionTokenHash)
-        .all<{answers:string;opportunity:string|null;interview:string|null}>();
+        .all<{answers:string;opportunity:string|null;interview:string|null;agreement:string|null}>();
       if (!result.success) throw Error('Unable to read applications');
       return NextResponse.json({applications:result.results.map(row=>({
-        ...row,answers:JSON.parse(row.answers),interview:row.interview ? JSON.parse(row.interview) : null,opportunity:row.opportunity ? JSON.parse(row.opportunity) : null,
+        ...row,agreement:row.agreement ? JSON.parse(row.agreement) : null,answers:JSON.parse(row.answers),interview:row.interview ? JSON.parse(row.interview) : null,opportunity:row.opportunity ? JSON.parse(row.opportunity) : null,
       }))},{headers:noStore});
     }
     const { data, error } = await supabase.from('applications')

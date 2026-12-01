@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { privateHeaders, sameOrigin, uuid } from '@/lib/chat/server';
+import { isWorkspaceOwner } from '@/lib/database/d1-team-access';
 import { journalSlug, readWork, teamWorkspace, workPermissions, type WorkStatus } from '@/lib/database/d1-team-work';
 
 function reply(data: object, status = 200) {
@@ -28,6 +29,21 @@ export async function POST(request: Request) {
   const { db, staff } = workspace;
   const journal = department.slug === journalSlug;
   if (input.action === 'create') {
+    if (input.appointmentId !== undefined) {
+      if (!journal || !isWorkspaceOwner(staff) || typeof input.appointmentId !== 'string' || !uuid.test(input.appointmentId)) {
+        return reply({ error: 'Anúncio indisponível.' }, 403);
+      }
+      const applicationId = input.appointmentId.toLowerCase();
+      const id = crypto.randomUUID();
+      const row = await db.prepare(`INSERT INTO team_work_items(id,department_id,author_id,title,summary,body,status,announcement_application_id)
+        SELECT ?1,?2,?3,?4,?5,?6,'draft',application_id FROM d1_public_appointment_announcements WHERE application_id=?7
+        ON CONFLICT DO NOTHING RETURNING id`).bind(id,department.id,staff.userId,title,summary,body,applicationId).first<{ id: string }>();
+      if (row) return reply(row, 201);
+      const existing = await db.prepare(`SELECT w.id FROM team_work_items w
+        JOIN d1_public_appointment_announcements a ON a.application_id=w.announcement_application_id
+        WHERE w.announcement_application_id=?`).bind(applicationId).first<{ id: string }>();
+      return existing ? reply(existing) : reply({ error: 'A autorização para este anúncio está indisponível.' }, 409);
+    }
     const id = crypto.randomUUID();
     const result = await db.prepare(`INSERT INTO team_work_items(id,department_id,author_id,title,summary,body,status)
       VALUES(?,?,?,?,?,?,?)`).bind(id, department.id, staff.userId, title, summary, body, journal ? 'draft' : 'todo').run();
@@ -73,12 +89,16 @@ export async function POST(request: Request) {
     SET title=?,summary=?,body=?,status=?,review_note=?,revision=revision+1,
       updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),
       published_at=CASE WHEN ?='published' AND published_at IS NULL THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE published_at END
-    WHERE id=? AND department_id=? AND revision=?`).bind(
+    WHERE id=? AND department_id=? AND revision=?
+      AND (?<>'publish' OR announcement_application_id IS NULL OR EXISTS(
+        SELECT 1 FROM d1_public_appointment_announcements a WHERE a.application_id=announcement_application_id))`).bind(
     editable ? title : item.title, editable ? summary : item.summary, editable ? body : item.body,
-    status, reviewNote, status, item.id, department.id, item.revision,
+    status, reviewNote, status, item.id, department.id, item.revision, input.action,
   ).run();
   if (!result.success) return reply({ error: 'Não foi possível salvar.' }, 500);
   return result.meta.changes === 1
     ? reply({ id: item.id })
-    : reply({ error: 'O item foi atualizado. Recarregue a página para ver a versão atual.' }, 409);
+    : reply({ error: input.action === 'publish'
+        ? 'Recarregue a matéria e confira se ainda há autorização para publicar o anúncio.'
+        : 'O item foi atualizado. Recarregue a página para ver a versão atual.' }, 409);
 }
