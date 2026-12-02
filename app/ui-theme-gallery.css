@@ -200,7 +200,7 @@
   --ui-text: #4b4458;
   --theme-accent: #f7b6c8;
   --theme-secondary: #b8e0d2;
-  --ui-accent: color-mix(in srgb, var(--theme-accent) 40%, var(--ui-text));
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 30%, var(--ui-text));
   --ui-accent-text: #ffffff;
   --theme-pattern: url('/temas/pastel-textura.jpg');
   --theme-pattern-size: 512px;
