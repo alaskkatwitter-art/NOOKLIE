@@ -900,7 +900,8 @@ test('D1 tags, discovery preferences and reposts preserve account and privacy co
     attach.run(clip,post,'clip.mp4','video',0);
     const reposts = route('nook-posts/reposts');
     const change = (method, comment) => f.request('/api/nook-posts/reposts', method, { post_id: post, comment });
-    assert.equal((await reposts.POST(change('POST'))).status, 200);
+    assert.equal((await reposts.POST(change('POST'))).status, 400);
+    f.sqlite.prepare('INSERT INTO nook_reposts(id,user_id,post_id) VALUES(?,?,?)').run(crypto.randomUUID(),f.profile,post);
     const response = await reposts.POST(change('POST', 'Comentário #Leitura'));
     assert.equal(response.status, 201);
     const { quote_id: quote } = await response.json();
@@ -2494,6 +2495,7 @@ test('D1 quoted photo posts keep prior text visible only to readers of the curre
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aB0UAAAAASUVORK5CYII=','base64');
     form.set('files',new File([png],'quote.png',{type:'image/png'}));
     form.set('quote_post_id',original);
+    form.set('body','Legenda original');
     const response = await attachments.POST(new Request('https://preview.invalid/api/nook-posts/attachments',{
       method:'POST', headers:{origin:'https://preview.invalid'}, body:form,
     }));
@@ -2509,7 +2511,7 @@ test('D1 quoted photo posts keep prior text visible only to readers of the curre
     assert.equal((await edit({ body:'Primeira legenda' })).status,200);
     assert.equal((await edit({ pinned:true })).status,200);
     assert.equal((await edit({ body:'Segunda legenda' })).status,200);
-    assert.deepEqual((await (await revisions()).json()).revisions.map(row => row.body),['Primeira legenda','']);
+    assert.deepEqual((await (await revisions()).json()).revisions.map(row => row.body),['Primeira legenda','Legenda original']);
     assert.equal((await post.DELETE()).status,405);
     f.setToken(peer.hash);
     assert.equal((await revisions()).status,200);
@@ -2563,4 +2565,104 @@ test('D1 editorial news can be shared and discussed once published', async () =>
   } finally {
     f.sqlite.close();
   }
+});
+
+test('D1 writing clubs require membership, support pins, and filter the normal feed', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const clubs = f.load(root + '/app/api/writing-clubs/route.ts');
+    const feed = f.load(root + '/app/api/feed/route.ts');
+    const send = payload => clubs.POST(f.request('/api/writing-clubs','POST',payload));
+    assert.equal((await send({ action:'create',name:'Clube de escrita' })).status,201);
+    const { clubs:[club] } = await (await clubs.GET(f.request('/api/writing-clubs'))).json();
+    assert.equal((await send({ action:'pin',club:club.id,pinned:true })).status,200);
+    const username = f.sqlite.prepare('SELECT username FROM profiles WHERE id=?').get(peer.profile).username;
+    assert.equal((await send({ action:'invite',club:club.id,username })).status,200);
+    const timeline = () => feed.GET(f.request('/api/feed?club='+club.id));
+    f.setToken(peer.hash);
+    assert.equal((await timeline()).status,403);
+    assert.equal((await send({ action:'accept',club:club.id })).status,200);
+    const post = '33000000-0000-4000-8000-000000000031';
+    f.sqlite.prepare('INSERT INTO nook_posts(id,user_id,body) VALUES(?,?,?)').run(post,f.profile,'Uma publicação do clube');
+    assert.deepEqual((await (await timeline()).json()).posts.map(item => item.id),[post]);
+    assert.equal((await send({ action:'leave',club:club.id })).status,200);
+    assert.equal((await timeline()).status,403);
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 direct writing challenges are private, monthly, and require recipient acceptance', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const route = f.load(root + '/app/api/writing-challenges/route.ts');
+    const username = f.sqlite.prepare('SELECT username FROM profiles WHERE id=?').get(peer.profile).username;
+    const send = payload => route.POST(f.request('/api/writing-challenges','POST',payload));
+    const invitation = { action:'invite',username,title:'Uma crônica',prompt:'Escreva sobre um dia de chuva.',genre:'chronicle',due:'2099-01-01T15:00' };
+    const invited = await send(invitation);
+    assert.equal(invited.status,201);
+    const { id } = await invited.json();
+    assert.equal((await send(invitation)).status,409);
+    assert.equal((await send({ action:'join',id })).status,409);
+    f.setToken(peer.hash);
+    const { challenges:[listed] } = await (await route.GET(f.request('/api/writing-challenges?id='+id))).json();
+    assert.equal(listed.incoming,1);
+    assert.equal((await send({ action:'join',id })).status,200);
+  } finally { f.sqlite.close(); }
+});
+
+test('Permanent bans block sessions, expose the email deadline, and finalize only unrevoked accounts', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const insert = f.sqlite.prepare(`INSERT INTO moderation_reprimands(id,target_user_id,created_by,rule,reason,status)
+      VALUES(?,?,?,'respect','Violação reiterada das regras','pending')`);
+    const ban = f.sqlite.prepare(`UPDATE moderation_reprimands SET level=5,status='applied',applied_at='2026-12-01T17:00:00.000Z',
+      applied_by=? WHERE id=?`);
+    insert.run('case-a',peer.user,f.user);
+    ban.run(f.user,'case-a');
+    const deadlines = f.sqlite.prepare('SELECT appeal_until,delete_at FROM moderation_reprimands WHERE id=?').get('case-a');
+    assert.equal(deadlines.appeal_until,'2026-12-02T17:00:00.000Z');
+    assert.equal(deadlines.delete_at,'2026-12-03T17:00:00.000Z');
+    assert.throws(() => f.sqlite.prepare("INSERT INTO moderation_reprimand_appeals(case_id,reason) VALUES('case-a','Uma manifestação do usuário')").run(),/requires email/);
+    assert.throws(() => f.sqlite.prepare('INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES(?,?,?,?)')
+      .run('blocked',peer.user,'e'.repeat(64),'2099-01-01'),/restricted/);
+    const { finalizePermanentBans } = await import('../cloudflare/d1-scheduled.mjs');
+    const deletion = () => f.sqlite.prepare('SELECT deleted_at FROM auth_accounts WHERE id=?').get(peer.user).deleted_at;
+    await finalizePermanentBans(f.db,Date.parse('2026-12-03T16:59:00.000Z'));
+    assert.equal(deletion(),null);
+    f.sqlite.prepare("UPDATE moderation_reprimands SET revoked_at='2026-12-02T12:00:00.000Z' WHERE id='case-a'").run();
+    await finalizePermanentBans(f.db,Date.parse('2026-12-03T17:00:00.000Z'));
+    assert.equal(deletion(),null);
+    insert.run('case-b',peer.user,f.user);
+    ban.run(f.user,'case-b');
+    await finalizePermanentBans(f.db,Date.parse('2026-12-03T17:00:00.000Z'));
+    assert.equal(deletion(),'2026-12-03T17:00:00.000Z');
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS count FROM auth_sessions WHERE user_id=?').get(peer.user).count,0);
+  } finally { f.sqlite.close(); }
+});
+
+test('Christmas draw is private per participant, excludes self and runs only once', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const id = '33000000-0000-4000-8000-000000000032';
+    f.sqlite.prepare(`INSERT INTO writing_challenges(id,owner_id,kind,title,prompt,genre,registration_until,due_at)
+      VALUES(?,?,'secret_santa','Amigo secreto','Escreva uma história.','free','2026-12-10T03:00:00.000Z','2026-12-24T03:00:00.000Z')`).run(id,f.profile);
+    const join = f.sqlite.prepare('INSERT INTO writing_challenge_entries(challenge_id,profile_id) VALUES(?,?)');
+    join.run(id,f.profile); join.run(id,peer.profile);
+    const { drawSecretSanta } = await import('../cloudflare/d1-scheduled.mjs');
+    await drawSecretSanta(f.db,Date.parse('2026-12-10T02:59:00.000Z'));
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS count FROM writing_challenge_draws').get().count,0);
+    await drawSecretSanta(f.db,Date.parse('2026-12-10T03:00:00.000Z'));
+    await drawSecretSanta(f.db,Date.parse('2026-12-10T03:01:00.000Z'));
+    const assignments = f.sqlite.prepare('SELECT profile_id,assigned_id FROM writing_challenge_entries WHERE challenge_id=?').all(id);
+    assert.equal(assignments.find(row => row.profile_id===f.profile).assigned_id,peer.profile);
+    assert.equal(assignments.find(row => row.profile_id===peer.profile).assigned_id,f.profile);
+    assert.equal(f.sqlite.prepare("SELECT count(*) AS count FROM user_notifications WHERE source_key=?").get('secret-santa-draw:'+id).count,2);
+    const route = f.load(root + '/app/api/writing-challenges/route.ts');
+    const { challenges:[visible] } = await (await route.GET(f.request('/api/writing-challenges?id='+id))).json();
+    assert.equal(visible.assigned,f.sqlite.prepare('SELECT username FROM profiles WHERE id=?').get(peer.profile).username);
+    assert.equal(Object.hasOwn(visible,'assignments'),false);
+  } finally { f.sqlite.close(); }
 });

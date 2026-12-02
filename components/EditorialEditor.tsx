@@ -18,10 +18,10 @@ const tools = [
 
 const toolStyle = 'inline-flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-lg px-2 text-sm hover:bg-ui-accent/10 aria-pressed:bg-ui-accent/15';
 const fieldStyle = 'min-w-0 rounded-lg border border-[var(--ui-border)] bg-[var(--ui-bg)] p-2';
-const maxLength = 50000;
 
-export default function EditorialEditor({ label, value, onChange, readOnly = false }: {
-  label: string; value: string; onChange: (text: string) => void; readOnly?: boolean;
+
+export default function EditorialEditor({ label, value, onChange, readOnly = false, maxLength = 50000 }: {
+  label: string; value: string; onChange: (text: string) => void; readOnly?: boolean; maxLength?: number;
 }) {
   const input = useRef<HTMLTextAreaElement>(null);
   const [preview, setPreview] = useState(readOnly);
@@ -31,6 +31,14 @@ export default function EditorialEditor({ label, value, onChange, readOnly = fal
   const [replacement, setReplacement] = useState('');
   const [status, setStatus] = useState('');
   const words = value.trim().match(/\S+/g)?.length ?? 0;
+  const headings = [...value.matchAll(/^#{2,3} (.+)$/gm)].slice(0,100);
+
+  function goToHeading(position: number, length: number) {
+    const element = input.current;
+    if (!element) return;
+    element.focus();
+    element.setSelectionRange(position, position + length);
+  }
 
   function nextMatch() {
     const element = input.current;
@@ -91,6 +99,15 @@ export default function EditorialEditor({ label, value, onChange, readOnly = fal
         </button>
       </div>
     </div>
+    {!preview && headings.length > 0 && <label className="flex items-center gap-2 border-b border-[var(--ui-border)] p-2 text-sm">
+      Estrutura
+      <select className={fieldStyle + ' max-w-full'} value="" onChange={event => {
+        const heading = headings[Number(event.target.value)];
+        if (heading && event.target.value) goToHeading(heading.index,heading[0].length);
+      }}><option value="">Ir para uma seção</option>
+        {headings.map((heading,index) => <option key={heading.index} value={index}>{heading[1]}</option>)}
+      </select>
+    </label>}
     {search && !preview && <div className="flex flex-wrap items-center gap-2 border-b border-[var(--ui-border)] p-2 text-sm">
       <input className={fieldStyle} aria-label="Localizar" placeholder="Localizar" value={query} onChange={event => setQuery(event.target.value)}
         onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); nextMatch(); } }} />

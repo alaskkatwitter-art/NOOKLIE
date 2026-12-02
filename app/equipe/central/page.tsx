@@ -63,6 +63,8 @@ export default async function TeamWorkspacePage({
             {entry.name}
           </Link>
         ))}
+        {(owner || workspace.departments.some(entry => entry.slug === 'eventos' || entry.slug === 'comunidade')) &&
+          <Link href="/desafios" className="rounded-full border border-[var(--ui-border)] px-4 py-2 text-sm font-semibold">Desafios de escrita</Link>}
         <Link href="/equipe/documentos" className="rounded-full border border-[var(--ui-border)] px-4 py-2 text-sm font-semibold">Regras, termos e guias</Link>
       </nav>
       {managing ? <AccessPanel initialMembers={await workspaceMembers(workspace.db)} /> : moderation ? (

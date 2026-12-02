@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { Archive, ArrowLeft, Cloud, Download, FileText, History, Plus } from 'lucide-react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { Archive, ArrowLeft, Cloud, Download, FileText, History, Plus, Upload } from 'lucide-react';
 import EditorialEditor from '@/components/EditorialEditor';
 import type { DocumentDraft, DocumentSummary, DocumentVersion, NookDocument } from '@/lib/database/d1-nookdocs';
 
@@ -35,6 +35,8 @@ export default function Studio({ name }: { name: string }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [autosave, setAutosave] = useState(true);
+  const saveInProgress = useRef(false);
   const dirty = Boolean(opened && draft &&
     (draft.title !== opened.title || draft.body !== opened.body || draft.notes !== opened.notes || draft.word_goal !== opened.word_goal));
 
@@ -80,9 +82,10 @@ export default function Studio({ name }: { name: string }) {
     }
   }
 
-  async function save(archived?: boolean) {
-    if (!opened || !draft || busy) return;
-    setBusy(true);
+  async function save(archived?: boolean, background = false) {
+    if (!opened || !draft || busy || saveInProgress.current) return;
+    saveInProgress.current = true;
+    if (!background) setBusy(true);
     setError('');
     try {
       const result = await call('', 'PATCH', {
@@ -93,36 +96,69 @@ export default function Studio({ name }: { name: string }) {
       }
       remember(result.document);
       setOpened(result.document);
-      setDraft(draftOf(result.document));
+      setDraft(current => current && (
+        current.title === draft.title && current.body === draft.body && current.notes === draft.notes && current.word_goal === draft.word_goal
+          ? draftOf(result.document) : current
+      ));
     } catch (failure) {
       setError((failure as Error).message);
     } finally {
+      saveInProgress.current = false;
       setBusy(false);
     }
   }
 
+  const saveInBackground = useEffectEvent(() => { void save(undefined,true); });
+  useEffect(() => {
+    if (!autosave || !dirty || busy || error || !draft?.title.trim() || opened?.archived) return;
+    const timer = window.setTimeout(() => saveInBackground(),1600);
+    return () => window.clearTimeout(timer);
+  },[autosave,dirty,busy,error,draft,opened]);
+
   function close() {
+    if (saveInProgress.current) return;
     if (dirty && !window.confirm('Voltar aos documentos e descartar as alterações desta sessão?')) return;
     setOpened(null);
     setDraft(null);
     setError('');
   }
 
-  function download() {
+  function download(format: 'md' | 'txt') {
     if (!draft) return;
     const link = document.createElement('a');
-    const url = URL.createObjectURL(new Blob([draft.body], { type: 'text/markdown;charset=utf-8' }));
+    const url = URL.createObjectURL(new Blob([draft.body], { type: format==='md' ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8' }));
     link.href = url;
-    link.download = (draft.title.replace(/[\\/:*?"<>|]/g, '').trim() || 'documento') + '.md';
+    link.download = (draft.title.replace(/[\\/:*?"<>|]/g, '').trim() || 'documento') + '.' + format;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function importText(file?: File) {
+    if (!file || !draft || opened?.archived) return;
+    if (file.size>200000 || !/\.(txt|md)$/i.test(file.name)) {
+      setError('Escolha um arquivo .txt ou .md com até 50.000 caracteres.');
+      return;
+    }
+    try {
+      const body = await file.text();
+      if (body.length>50000) throw Error('O texto ultrapassa 50.000 caracteres.');
+      setError('');
+      setDraft(current => current && { ...current, body });
+    } catch (failure) {
+      setError((failure as Error).message);
+    }
   }
 
   const words = draft?.body.trim().match(/\S+/g)?.length ?? 0;
   const visible = documents.filter(entry => Boolean(entry.archived) === archive &&
     entry.title.toLocaleLowerCase('pt-BR').includes(query.trim().toLocaleLowerCase('pt-BR')));
   return (
-    <main className="min-h-screen bg-[var(--ui-bg)] text-[var(--ui-text)]">
+    <main className="nookdocs-studio min-h-screen bg-[var(--ui-bg)] text-[var(--ui-text)]" onKeyDown={event => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='s' && opened) {
+        event.preventDefault();
+        if (dirty && draft?.title.trim() && !opened.archived) void save();
+      }
+    }}>
       <header className="border-b border-[var(--ui-border)] bg-[var(--ui-surface)]">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-8">
           <div className="flex items-center gap-3 text-xl font-bold tracking-tight">
@@ -139,7 +175,15 @@ export default function Studio({ name }: { name: string }) {
         {opened && draft ? <>
           <div className="mb-5 flex flex-wrap items-center gap-2">
             <button type="button" className={button} onClick={close} disabled={busy}><ArrowLeft size={16} />Documentos</button>
-            <button type="button" className={button} onClick={download}><Download size={16} />Exportar Markdown</button>
+            <button type="button" className={button} onClick={() => download('md')}><Download size={16} />Markdown</button>
+            <button type="button" className={button} onClick={() => download('txt')}><Download size={16} />Texto</button>
+            <label className={button + ' cursor-pointer'}><Upload size={16} />Importar
+              <input type="file" accept=".txt,.md" className="sr-only" disabled={busy || !!opened.archived} onChange={event => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (!draft.body.trim() || window.confirm('Substituir o manuscrito pelo texto importado?')) void importText(file);
+              }} />
+            </label>
             <button type="button" className={button} onClick={() => setHistory(!history)} aria-pressed={history}><History size={16} />Histórico</button>
             <button type="button" className={button} onClick={() => void save(!opened.archived)} disabled={busy || dirty}>
               <Archive size={16} />{opened.archived ? 'Desarquivar' : 'Arquivar'}
@@ -166,6 +210,9 @@ export default function Studio({ name }: { name: string }) {
                 onChange={body => setDraft(current => current && { ...current, body })} />
             </div>
             <aside className="grid gap-3 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-4">
+              <label className="flex items-center gap-2 text-sm font-semibold">
+                <input type="checkbox" checked={autosave} onChange={event => setAutosave(event.target.checked)} /> Salvar automaticamente
+              </label>
               <label className="grid gap-2 text-sm font-semibold">Meta de palavras
                 <input className={input} type="number" min={0} max={1000000} value={draft.word_goal} disabled={busy || !!opened.archived}
                   onChange={event => setDraft({ ...draft, word_goal: Math.max(0, Math.min(1000000, Math.trunc(Number(event.target.value)))) })} />

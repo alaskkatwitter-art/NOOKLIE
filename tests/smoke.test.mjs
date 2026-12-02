@@ -416,7 +416,7 @@ test('the home page responds successfully and identifies NOOKLIE', async () => {
   assert.match(await response.text(), /NOOKLIE/);
 });
 
-test('following timeline filters authors and reposters before pagination', async () => {
+test('following timeline filters authors and ignores simple reposts before pagination', async () => {
   const token = 'following-timeline-session';
   const id = n => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
   state.sessions.push({ user_id: userId, token_hash: hash(token), expires_at: new Date(Date.now() + 60_000).toISOString() });
@@ -431,7 +431,7 @@ test('following timeline filters authors and reposters before pagination', async
     assert.equal(response.status, 200);
     assert.match(response.headers.get('cache-control'), /private/);
     const data = await response.json();
-    assert.deepEqual(data.posts.map(p => [p.id, p.repost?.user_id || null]), [[id(1), 'followed-author'], [id(30), null]]);
+    assert.deepEqual(data.posts.map(p => [p.id, p.repost?.user_id || null]), [[id(30), null]]);
     assert.equal(data.next_cursor, null);
     assert.equal((await fetch(baseUrl + '/api/feed?scope=invalid', { headers })).status, 400);
   } finally {
