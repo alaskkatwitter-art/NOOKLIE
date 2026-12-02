@@ -900,15 +900,20 @@ test('D1 tags, discovery preferences and reposts preserve account and privacy co
     attach.run(clip,post,'clip.mp4','video',0);
     const reposts = route('nook-posts/reposts');
     const change = (method, comment) => f.request('/api/nook-posts/reposts', method, { post_id: post, comment });
-    assert.equal((await reposts.POST(change('POST'))).status, 400);
-    f.sqlite.prepare('INSERT INTO nook_reposts(id,user_id,post_id) VALUES(?,?,?)').run(crypto.randomUUID(),f.profile,post);
+    assert.equal((await reposts.POST(change('POST', '  '))).status, 400);
+    assert.equal((await reposts.POST(change('POST'))).status, 201);
+    assert.equal((await reposts.POST(change('POST'))).status, 201);
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS total FROM nook_reposts WHERE post_id=? AND user_id=?')
+      .get(post, f.profile).total, 1);
     const response = await reposts.POST(change('POST', 'Comentário #Leitura'));
     assert.equal(response.status, 201);
     const { quote_id: quote } = await response.json();
     const list = search => reposts.GET(f.request('/api/nook-posts/reposts?' + search));
     assert.equal((await (await list('post_id=' + post)).json()).nookled, true);
+    assert.deepEqual((await (await list('post_id=' + post + '&status=1')).json()), { nookled: true });
     const profilePosts = (await (await list('profile_id=' + f.profile)).json()).posts;
     assert.equal(profilePosts.find(item => item.id === quote).body, 'Comentário #Leitura');
+    assert.equal(profilePosts.find(item => item.id === post).repost.comment, null);
 
     const load = async (name, search) => (await route(name).GET(f.request('/api/' + name + '?' + search))).json();
     const tagged = await load('feed', 'tag=leitura');
@@ -2703,17 +2708,24 @@ test('NookDocs limits reads to the pilot and enforces ownership, share permissio
     f.setToken(ownerHash);
     const { document } = await (await route.POST(f.request('/api/nookdocs','POST'))).json();
     const read = () => route.GET(f.request('/api/nookdocs?id='+document.id));
-    const save = revision => route.PATCH(f.request('/api/nookdocs','PATCH',{
-      id:document.id,revision,title:'Primeiro manuscrito',body:'## Cena um\n\nUma história inédita.',notes:'Planejamento privado',word_goal:500,
+    const save = (revision, alignment) => route.PATCH(f.request('/api/nookdocs','PATCH',{
+      id:document.id,revision,title:'Primeiro manuscrito',body:'## Cena um\n\nUma história inédita.',notes:'Planejamento privado',word_goal:500,alignment,
     }));
     const grant = permission => sharing.POST(f.request('/api/nookdocs/sharing','POST',{ id:document.id,username:'docs_guest',permission }));
-    assert.equal((await save(document.revision)).status,200);
+    assert.equal(document.alignment,'left');
+    assert.equal((await save(document.revision,'center')).status,400);
+    assert.equal((await save(document.revision,'justify')).status,200);
+    const aligned = await (await read()).json();
+    assert.equal(aligned.document.alignment,'justify');
+    assert.equal(aligned.versions[0].alignment,'left');
     f.setToken(guestHash);
     assert.equal((await read()).status,404);
     f.setToken(ownerHash);
     assert.equal((await grant('read')).status,200);
     f.setToken(guestHash);
-    assert.equal((await (await read()).json()).document.access,'read');
+    const shared = (await (await read()).json()).document;
+    assert.equal(shared.access,'read');
+    assert.equal(shared.alignment,'justify');
     assert.equal((await save(document.revision+1)).status,403);
     f.setToken(ownerHash);
     assert.equal((await grant('edit')).status,200);

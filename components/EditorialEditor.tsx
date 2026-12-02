@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Bold, Eye, Heading2, Heading3, Italic, Link2, List, ListOrdered, Maximize2, Minus, Quote, Search, X } from 'lucide-react';
+import { AlignJustify, Bold, Eye, Heading2, Heading3, Italic, Link2, List, ListOrdered, Maximize2, Minus, Quote, Search, X } from 'lucide-react';
 import EditorialDocument from './EditorialDocument';
 
 const tools = [
@@ -20,8 +20,10 @@ const toolStyle = 'inline-flex min-h-10 min-w-10 items-center justify-center gap
 const fieldStyle = 'min-w-0 rounded-lg border border-[var(--ui-border)] bg-[var(--ui-bg)] p-2';
 
 
-export default function EditorialEditor({ label, value, onChange, readOnly = false, maxLength = 50000 }: {
+export default function EditorialEditor({ label, value, onChange, readOnly = false, maxLength = 50000,
+  expanded = false, alignment = 'left', onAlignmentChange }: {
   label: string; value: string; onChange: (text: string) => void; readOnly?: boolean; maxLength?: number;
+  expanded?: boolean; alignment?: 'left' | 'justify'; onAlignmentChange?: (value: 'left' | 'justify') => void;
 }) {
   const input = useRef<HTMLTextAreaElement>(null);
   const [preview, setPreview] = useState(readOnly);
@@ -80,23 +82,30 @@ export default function EditorialEditor({ label, value, onChange, readOnly = fal
   return <section aria-label={label} onKeyDown={event => { if (event.key === 'Escape' && focus) setFocus(false); }}
     className={focus
       ? 'fixed inset-0 z-[90] flex flex-col overflow-y-auto bg-[var(--ui-bg)] p-4 text-[var(--ui-text)] sm:p-8'
-      : 'overflow-hidden rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg)] text-[var(--ui-text)]'}>
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ui-border)] p-2">
-      <strong className="px-2 text-sm">{label}</strong>
-      <div className="flex flex-wrap items-center gap-1" aria-label="Ferramentas do editor" role="group">
+      : expanded
+        ? 'flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--ui-surface)] text-[var(--ui-text)]'
+        : 'overflow-hidden rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg)] text-[var(--ui-text)]'}>
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--ui-border)] p-2">
+      {!expanded && <strong className="px-2 text-sm">{label}</strong>}
+      <div className={expanded ? 'flex min-w-0 items-center gap-1 overflow-x-auto [&>button]:shrink-0' : 'flex flex-wrap items-center gap-1'} aria-label="Ferramentas do editor" role="group">
         {!readOnly && !preview && tools.map(tool => <button className={toolStyle} key={tool.label} type="button"
           title={tool.label} aria-label={tool.label} onMouseDown={event => event.preventDefault()} onClick={() => insert(tool)}>
           <tool.icon size={17} aria-hidden="true" />
         </button>)}
+        {!readOnly && onAlignmentChange && <button type="button" className={toolStyle} title="Justificar texto"
+          aria-label="Justificar texto" aria-pressed={alignment === 'justify'}
+          onClick={() => onAlignmentChange(alignment === 'justify' ? 'left' : 'justify')}>
+          <AlignJustify size={17} aria-hidden="true" />
+        </button>}
         {!preview && <button type="button" className={toolStyle} title="Localizar e substituir" aria-label="Localizar e substituir"
           aria-pressed={search} onClick={() => { setStatus(''); setSearch(!search); }}><Search size={17} aria-hidden="true" /></button>}
         <button type="button" className={toolStyle} aria-pressed={preview} onClick={() => setPreview(!preview)}>
           <Eye size={17} aria-hidden="true" />{preview ? 'Texto' : 'Prévia'}
         </button>
-        <button type="button" className={toolStyle} aria-label={focus ? 'Fechar modo foco' : 'Modo foco'}
+        {!expanded && <button type="button" className={toolStyle} aria-label={focus ? 'Fechar modo foco' : 'Modo foco'}
           title={focus ? 'Fechar modo foco' : 'Modo foco'} aria-pressed={focus} onClick={() => setFocus(!focus)}>
           {focus ? <X size={17} aria-hidden="true" /> : <Maximize2 size={17} aria-hidden="true" />}
-        </button>
+        </button>}
       </div>
     </div>
     {!preview && headings.length > 0 && <label className="flex items-center gap-2 border-b border-[var(--ui-border)] p-2 text-sm">
@@ -117,7 +126,9 @@ export default function EditorialEditor({ label, value, onChange, readOnly = fal
         <button className={toolStyle} type="button" onClick={replaceMatches} disabled={!query}>Substituir tudo</button></>}
       {status && <span role="status" className="text-[var(--ui-muted)]">{status}</span>}
     </div>}
-    {preview ? <div className="mx-auto min-h-72 w-full max-w-3xl flex-1 p-5 sm:p-8">{value
+    {preview ? <div style={{ textAlign: alignment }} className={expanded
+      ? 'min-h-0 w-full flex-1 overflow-y-auto px-4 py-5 sm:px-10 lg:px-16'
+      : 'mx-auto min-h-72 w-full max-w-3xl flex-1 p-5 sm:p-8'}>{value
       ? <EditorialDocument text={value} /> : <p className="text-[var(--ui-muted)]">O documento está vazio.</p>}</div>
       : <textarea ref={input} aria-label={label} value={value} readOnly={readOnly} maxLength={maxLength}
         onChange={event => onChange(event.target.value)}
@@ -128,7 +139,10 @@ export default function EditorialEditor({ label, value, onChange, readOnly = fal
           event.preventDefault();
           insert(tool);
         }}
-        className="block min-h-72 w-full flex-1 resize-y bg-transparent p-4 leading-7 sm:p-6" spellCheck />}
-    <p className="border-t border-[var(--ui-border)] p-2 text-xs text-[var(--ui-muted)]">{words.toLocaleString('pt-BR')} palavras · {value.length.toLocaleString('pt-BR')} caracteres</p>
+        style={{ textAlign: alignment }}
+        className={expanded
+          ? 'block min-h-0 w-full flex-1 resize-none bg-transparent px-4 py-5 text-base leading-8 outline-none sm:px-10 sm:text-lg lg:px-16'
+          : 'block min-h-72 w-full flex-1 resize-y bg-transparent p-4 leading-7 sm:p-6'} spellCheck />}
+    <p className="shrink-0 border-t border-[var(--ui-border)] px-4 py-2 text-xs text-[var(--ui-muted)]">{words.toLocaleString('pt-BR')} palavras · {value.length.toLocaleString('pt-BR')} caracteres</p>
   </section>;
 }

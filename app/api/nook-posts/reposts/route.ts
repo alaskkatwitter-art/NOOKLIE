@@ -32,12 +32,18 @@ export async function GET(request: Request) {
       (!post && !profile)
     )
       return new NextResponse(null, { status: 400 });
+    const statusOnly = post && !profile && params.get('status') === '1';
     if (db) {
       const hash = d1Actor?.hash ?? null;
       if ((post && !await d1Feed(db).post(hash, post.toLowerCase())) ||
           (profile && !(await d1FollowState(db, hash, profile.toLowerCase()))?.allowed)) {
         return new NextResponse(null, { status: 404 });
       }
+      const ownRepost = d1Actor && post
+        ? await db.prepare('SELECT id FROM nook_reposts WHERE post_id=? AND user_id=? AND comment IS NULL')
+          .bind(post.toLowerCase(), d1Actor.id).first<{ id: string }>()
+        : null;
+      if (statusOnly) return NextResponse.json({ nookled: Boolean(ownRepost) }, { headers: privateHeaders });
       const { posts } = await readD1Feed(db, hash, false, '', null, 100, {
         post: post?.toLowerCase() ?? null, profile: profile?.toLowerCase() ?? null,
       });
@@ -45,7 +51,7 @@ export async function GET(request: Request) {
       const entries = posts.flatMap(item => item.repost ? [item.repost] : []);
       return NextResponse.json({
         reposts: entries.map(({ id, author, comment }) => ({ id, author, comment })),
-        nookled: entries.some(item => item.user_id === d1Actor?.id),
+        nookled: Boolean(ownRepost),
       }, { headers: privateHeaders });
     }
     if (
@@ -58,6 +64,12 @@ export async function GET(request: Request) {
         )))
     )
       return new NextResponse(null, { status: 404 });
+    if (statusOnly) {
+      const own = actor ? await chatDb.from('nook_reposts').select('id')
+        .eq('post_id', post).eq('user_id', actor.profileId).is('comment', null).maybeSingle() : null;
+      if (own?.error) throw own.error;
+      return NextResponse.json({ nookled: Boolean(own?.data) }, { headers: privateHeaders });
+    }
     const entries = await visibleReposts(post, profile, actor?.profileId);
     if (profile) {
       const quotes = await chatDb.from('nook_posts').select('id')
@@ -89,7 +101,7 @@ export async function GET(request: Request) {
           author: r.author,
           comment: r.comment,
         })),
-        nookled: entries.some((r) => r.user_id === actor?.profileId),
+        nookled: entries.some((r) => r.user_id === actor?.profileId && r.comment === null),
       },
       { headers: privateHeaders },
     );
@@ -110,17 +122,18 @@ export async function POST(request: Request) {
     const raw = await request.text();
     if (raw.length > 12000) return new NextResponse(null, { status: 413 });
     const body = JSON.parse(raw);
+    if (!body || typeof body !== 'object') return new NextResponse(null, { status: 400 });
     const id = body.post_id;
-    const comment =
-      typeof body.comment === "string" ? body.comment.trim() : null;
-    if (
-      !uuid.test(id || "") ||
-      (!comment || comment.length > 5000)
-    )
+    const comment = typeof body.comment === 'string' ? body.comment.trim() : null;
+    if (typeof id !== 'string' || !uuid.test(id)) {
+      return new NextResponse(null, { status: 400 });
+    }
+    if (body.comment != null && (!comment || comment.length > 5000)) {
       return NextResponse.json(
         { error: "Escreva um comentário de até 5.000 caracteres." },
         { status: 400 },
       );
+    }
     if (db && d1Actor) {
       const feed = d1Feed(db);
       const target = id.toLowerCase();
@@ -133,6 +146,10 @@ export async function POST(request: Request) {
         return new NextResponse(null, { status: 429 });
       }
       const publicationId = crypto.randomUUID();
+      if (comment === null) {
+        await feed.repost(d1Actor.hash, publicationId, target);
+        return NextResponse.json({ saved: true, nookled: true }, { status: 201, headers: privateHeaders });
+      }
       const quote = await feed.createQuote(d1Actor.hash, publicationId, target, comment, extractHashtags(comment));
       if (!quote) return new NextResponse(null, { status: 404 });
       return NextResponse.json({ saved: true, quote_id: quote.id }, { status: 201, headers: privateHeaders });
@@ -147,6 +164,14 @@ export async function POST(request: Request) {
     });
     if (rate.error || !rate.data)
       return new NextResponse(null, { status: 429 });
+    if (comment === null) {
+      const { error } = await chatDb.from('nook_reposts').upsert(
+        { user_id: actor.profileId, post_id: id, comment: null },
+        { onConflict: 'user_id,post_id', ignoreDuplicates: true },
+      );
+      if (error) throw error;
+      return NextResponse.json({ saved: true, nookled: true }, { status: 201, headers: privateHeaders });
+    }
     const result = await chatDb.from('nook_posts')
       .insert({ user_id: actor.profileId, body: comment, quote_post_id: id })
       .select('id').single();

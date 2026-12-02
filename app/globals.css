@@ -2177,3 +2177,7 @@ body:has(.site-drawer[open]) {
   top: clamp(2px, 3%, 7px);
   bottom: auto;
 }
+
+body:has(.nookdocs-writing) {
+  overflow: hidden;
+}

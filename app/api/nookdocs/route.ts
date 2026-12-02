@@ -21,9 +21,9 @@ export async function GET(request: Request) {
     }
     if (!uuid.test(id)) return reply({ error: 'Documento indisponível.' }, 404);
     const [document, versions, members] = await Promise.all([
-      ctx.db.prepare(`SELECT d.id,d.title,d.body,d.notes,d.word_goal,d.revision,d.archived,d.updated_at,${accessExpression} AS access FROM nookdocs_documents d ${grantJoin} WHERE d.id=?2 AND ${permitted}`)
+      ctx.db.prepare(`SELECT d.id,d.title,d.body,d.notes,d.word_goal,d.alignment,d.revision,d.archived,d.updated_at,${accessExpression} AS access FROM nookdocs_documents d ${grantJoin} WHERE d.id=?2 AND ${permitted}`)
         .bind(ctx.actor.user_id,id).first<NookDocument>(),
-      ctx.db.prepare(`SELECT r.revision,r.title,r.body,r.notes,r.word_goal,r.saved_at
+      ctx.db.prepare(`SELECT r.revision,r.title,r.body,r.notes,r.word_goal,r.alignment,r.saved_at
         FROM nookdocs_revisions r JOIN nookdocs_documents d ON d.id=r.document_id
         ${grantJoin} WHERE r.document_id=?2 AND (d.owner_id=?1 OR (m.permission='edit' AND d.archived=0))
         ORDER BY r.revision DESC LIMIT 50`).bind(ctx.actor.user_id,id).all<DocumentVersion>(),
@@ -76,15 +76,16 @@ export async function PATCH(request: Request) {
       document = await ctx.db.prepare(`UPDATE nookdocs_documents SET archived=?4,revision=revision+1
         ${match} AND ${isOwner} RETURNING ${documentFields}`).bind(...bindings, Number(input.archived)).first<NookDocument>();
     } else {
-      const { title, body, notes, word_goal: goal } = input;
+      const { title, body, notes, word_goal: goal, alignment } = input;
       if (typeof title !== 'string' || !title.trim() || title.trim().length > 160 ||
           typeof body !== 'string' || body.length > 50000 || typeof notes !== 'string' || notes.length > 10000 ||
+          (alignment !== undefined && alignment !== 'left' && alignment !== 'justify') ||
           !Number.isSafeInteger(goal) || goal < 0 || goal > 1000000) return reply({ error: 'Confira os campos do documento.' }, 400);
-      document = await ctx.db.prepare(`UPDATE nookdocs_documents SET title=?4,body=?5,notes=?6,word_goal=?7,
+      document = await ctx.db.prepare(`UPDATE nookdocs_documents SET title=?4,body=?5,notes=?6,word_goal=?7,alignment=coalesce(?8,alignment),
         revision=revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
         ${match} AND archived=0 AND (${isOwner} OR EXISTS(SELECT 1 FROM nookdocs_shares
           WHERE document_id=?2 AND user_id=${account} AND permission='edit')) RETURNING ${documentFields}`)
-        .bind(...bindings, title.trim(), body, notes, goal).first<NookDocument>();
+        .bind(...bindings, title.trim(), body, notes, goal, alignment ?? null).first<NookDocument>();
     }
     return document ? reply({ document:{ ...document,access:access.access } }) : reply({ error: 'Documento indisponível ou atualizado em outra aba.' }, 409);
   } catch {
