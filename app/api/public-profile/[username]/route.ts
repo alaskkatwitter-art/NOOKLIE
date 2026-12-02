@@ -243,9 +243,7 @@ export async function GET(
           .from("nook_post_media")
           .select("*")
           .in("post_id", postIds)
-          .order("position", {
-            ascending: true,
-          });
+          .order("position").order("created_at").order("id");
 
         if (mediaError) {
           console.error(

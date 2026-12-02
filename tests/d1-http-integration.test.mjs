@@ -2289,6 +2289,24 @@ test('D1 chapter PUT publishes multiple images in their inline document order in
     assert.deepEqual(result.chapter.body.match(/data-media-id="[^"]+"/g),
       result.media.map(row => 'data-media-id="' + row.id + '"'));
     assert.equal(f.objects.size, 2);
+
+    const reordered = new FormData();
+    reordered.set('title', 'Capítulo com imagens');
+    reordered.set('body', result.chapter.body.replace(/<img\b[^>]+>/g, (() => {
+      const images = (result.chapter.body.match(/<img\b[^>]+>/g) ?? []).reverse();
+      return () => images.shift();
+    })()));
+    reordered.set('replace_media', '1');
+    result.media.forEach(row => reordered.append('existing_media_ids', row.id));
+    const saved = await route.PUT(new Request('https://preview.invalid' + path, {
+      method:'PUT', headers:{origin:'https://preview.invalid'}, body:reordered,
+    }), {params:Promise.resolve({id:chapter})});
+    assert.equal(saved.status, 200);
+    const read = await route.GET(f.request(path), {params:Promise.resolve({id:chapter})});
+    const chapterAfter = await read.json();
+    assert.deepEqual(chapterAfter.media.map(row => row.id), result.media.map(row => row.id).reverse());
+    assert.match(chapterAfter.chapter.body, /Antes.*Entre.*Fim/s);
+    assert.equal(f.objects.size, 2);
   } finally { f.sqlite.close(); }
 });
 
@@ -2739,5 +2757,35 @@ test('Moderation observations and suggestion votes stay restricted to the two st
     assert.equal((await send({ action:'vote',id:ticket,useful:true })).status,403);
     assert.equal(Object.hasOwn((await timeline()).find(item => item.id===post),'staff_observed'),false);
     assert.equal(f.sqlite.prepare("SELECT count(*) AS count FROM user_notifications WHERE user_id=?").get(peer.user).count,0);
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 post keeps the selected attachment order in storage, feed and detail', async () => {
+  const f = fixture();
+  try {
+    const route = f.load(root + '/app/api/nook-posts/attachments/route.ts');
+    const form = new FormData();
+    form.set('body','Imagens em sequência');
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aB0UAAAAASUVORK5CYII=','base64');
+    for (const number of [3,1,2]) {
+      form.append('files',new File([png,Uint8Array.of(number)],`imagem-${number}.png`,{type:'image/png'}));
+    }
+    const response = await route.POST(new Request('https://preview.invalid/api/nook-posts/attachments',{
+      method:'POST',headers:{origin:'https://preview.invalid'},body:form,
+    }));
+    assert.equal(response.status,201);
+    const { post:{id} } = await response.json();
+    const stored = f.sqlite.prepare('SELECT id,position,media_url FROM nook_post_media WHERE post_id=? ORDER BY position').all(id);
+    assert.deepEqual(stored.map(row => row.position),[0,1,2]);
+    const selected = stored.map(row => f.objects.get('nook-media/'+new URL(row.media_url,'https://preview.invalid').searchParams.get('path')).at(-1));
+    assert.deepEqual(selected,[3,1,2]);
+    f.sqlite.prepare("UPDATE nook_post_media SET created_at=CASE position WHEN 0 THEN '2030-01-01' ELSE '2025-01-01' END WHERE post_id=?").run(id);
+    for (const path of ['feed','nook-posts/detail?id='+id]) {
+      const name = path.split('?')[0];
+      const read = await f.load(root + '/app/api/' + name + '/route.ts').GET(f.request('/api/'+path));
+      assert.equal(read.status,200);
+      const result = await read.json();
+      assert.deepEqual((result.post ?? result.posts[0]).media.map(row => row.id),stored.map(row => row.id));
+    }
   } finally { f.sqlite.close(); }
 });

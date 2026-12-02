@@ -100,7 +100,7 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
       ) END AS quote_json,
       (SELECT json_group_array(json_object('id',m.id,'post_id',m.post_id,'media_url',m.media_url,
         'media_type',m.media_type,'created_at',m.created_at))
-        FROM (SELECT * FROM nook_post_media WHERE post_id = p.id ORDER BY created_at,id) m) AS media_json,
+        FROM (SELECT * FROM nook_post_media WHERE post_id = p.id ORDER BY position,created_at,id) m) AS media_json,
       (SELECT json_group_object(emoji,n)
        FROM (SELECT emoji,count(*) AS n FROM nook_post_reactions WHERE post_id = p.id GROUP BY emoji)) AS reactions_json,
       (SELECT json_group_array(emoji) FROM nook_post_reactions WHERE post_id = p.id AND user_id = v.profile_id) AS selected_json,
