@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
-import { Archive, ArrowLeft, Cloud, Download, FileText, History, Plus, Share2, Upload } from 'lucide-react';
+import { Archive, ArrowLeft, Cloud, Download, FileText, History, NotebookPen, Plus, Share2, Upload } from 'lucide-react';
 import EditorialEditor from '@/components/EditorialEditor';
 import type { DocumentDraft, DocumentMember, DocumentSummary, DocumentVersion, NookDocument } from '@/lib/database/d1-nookdocs';
 
@@ -20,8 +20,8 @@ async function call(path = '', method = 'GET', payload?: object, signal?: AbortS
   return data;
 }
 
-function draftOf({ title, body, notes, word_goal }: DocumentDraft): DocumentDraft {
-  return { title, body, notes, word_goal };
+function draftOf({ title, body, notes, word_goal, alignment }: DocumentDraft): DocumentDraft {
+  return { title, body, notes, word_goal, alignment };
 }
 
 export default function Studio({ name }: { name: string }) {
@@ -29,8 +29,7 @@ export default function Studio({ name }: { name: string }) {
   const [opened, setOpened] = useState<NookDocument | null>(null);
   const [draft, setDraft] = useState<DocumentDraft | null>(null);
   const [versions, setVersions] = useState<DocumentVersion[]>([]);
-  const [history, setHistory] = useState(false);
-  const [sharing, setSharing] = useState(false);
+  const [panel, setPanel] = useState<'history' | 'sharing' | 'notes' | null>(null);
   const [members, setMembers] = useState<DocumentMember[]>([]);
   const [archive, setArchive] = useState(false);
   const [query, setQuery] = useState('');
@@ -41,7 +40,8 @@ export default function Studio({ name }: { name: string }) {
   const saveInProgress = useRef(false);
   const writable = opened?.access !== 'read' && !opened?.archived;
   const dirty = Boolean(opened && draft &&
-    (draft.title !== opened.title || draft.body !== opened.body || draft.notes !== opened.notes || draft.word_goal !== opened.word_goal));
+    (draft.title !== opened.title || draft.body !== opened.body || draft.notes !== opened.notes || draft.word_goal !== opened.word_goal ||
+      draft.alignment !== opened.alignment));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -63,8 +63,7 @@ export default function Studio({ name }: { name: string }) {
     setOpened(document);
     setDraft(draftOf(document));
     setVersions(revisions);
-    setHistory(false);
-    setSharing(false);
+    setPanel(null);
     setMembers(collaborators);
   }
 
@@ -102,7 +101,8 @@ export default function Studio({ name }: { name: string }) {
       remember(result.document);
       setOpened(result.document);
       setDraft(current => current && (
-        current.title === draft.title && current.body === draft.body && current.notes === draft.notes && current.word_goal === draft.word_goal
+        current.title === draft.title && current.body === draft.body && current.notes === draft.notes && current.word_goal === draft.word_goal &&
+        current.alignment === draft.alignment
           ? draftOf(result.document) : current
       ));
     } catch (failure) {
@@ -177,14 +177,17 @@ export default function Studio({ name }: { name: string }) {
   const words = draft?.body.trim().match(/\S+/g)?.length ?? 0;
   const visible = documents.filter(entry => Boolean(entry.archived) === archive &&
     entry.title.toLocaleLowerCase('pt-BR').includes(query.trim().toLocaleLowerCase('pt-BR')));
+  const editing = Boolean(opened && draft);
   return (
-    <main className="nookdocs-studio min-h-screen bg-[var(--ui-bg)] text-[var(--ui-text)]" onKeyDown={event => {
+    <main className={editing
+      ? 'nookdocs-studio nookdocs-writing fixed inset-x-0 top-0 z-[100] flex h-dvh flex-col overflow-hidden bg-[var(--ui-bg)] text-[var(--ui-text)]'
+      : 'nookdocs-studio min-h-screen bg-[var(--ui-bg)] text-[var(--ui-text)]'} onKeyDown={event => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='s' && opened) {
         event.preventDefault();
         if (dirty && draft?.title.trim() && writable) void save();
       }
     }}>
-      <header className="border-b border-[var(--ui-border)] bg-[var(--ui-surface)]">
+      {!editing && <header className="border-b border-[var(--ui-border)] bg-[var(--ui-surface)]">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-8">
           <div className="flex items-center gap-3 text-xl font-bold tracking-tight">
             <span className="relative grid size-11 place-items-center rounded-lg bg-ui-accent/15 text-ui-accent" aria-hidden="true">
@@ -196,12 +199,24 @@ export default function Studio({ name }: { name: string }) {
             if (saveInProgress.current || (dirty && !window.confirm('Sair do editor e descartar as alterações desta sessão?'))) event.preventDefault();
           }}>Voltar ao Nooklie</Link>
         </div>
-      </header>
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-8">
+      </header>}
+      <div className={editing ? 'flex min-h-0 flex-1 flex-col' : 'mx-auto max-w-7xl px-4 py-10 sm:px-8'}>
         {error && <p role="alert" className="mb-5 rounded-lg border border-rose-500/55 p-3 text-sm">{error}</p>}
         {opened && draft ? <>
-          <div className="mb-5 flex flex-wrap items-center gap-2">
-            <button type="button" className={button} onClick={close} disabled={busy}><ArrowLeft size={16} />Documentos</button>
+          <header className="flex shrink-0 items-center gap-2 border-b border-[var(--ui-border)] bg-[var(--ui-surface)] p-2 sm:px-4">
+            <button type="button" className={button} aria-label="Voltar aos documentos" onClick={close} disabled={busy}>
+              <ArrowLeft size={18} aria-hidden="true" /><span className="hidden sm:inline">Documentos</span>
+            </button>
+            <input aria-label="Título do documento" value={draft.title} maxLength={160} disabled={busy || !writable}
+              onChange={event => setDraft(current => current && { ...current, title: event.target.value })}
+              className="min-w-0 flex-1 rounded-lg bg-transparent px-2 py-2 text-lg font-bold focus-visible:outline-ui-accent sm:text-xl" />
+            {writable && <button type="button" className={button} onClick={() => void save()} disabled={busy || !dirty || !draft.title.trim()}>
+              {busy ? 'Salvando…' : dirty ? 'Salvar' : 'Salvo'}
+            </button>}
+          </header>
+          <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-[var(--ui-border)] px-2 py-1.5 sm:px-4 [&>*]:shrink-0">
+            <button type="button" className={button} aria-pressed={panel === 'notes'}
+              onClick={() => setPanel(panel === 'notes' ? null : 'notes')}><NotebookPen size={16} />Notas e meta</button>
             <button type="button" className={button} onClick={() => download('md')}><Download size={16} />Markdown</button>
             <button type="button" className={button} onClick={() => download('txt')}><Download size={16} />Texto</button>
             {writable && <label className={button + ' cursor-pointer'}><Upload size={16} />Importar
@@ -211,17 +226,14 @@ export default function Studio({ name }: { name: string }) {
                 if (!draft.body.trim() || window.confirm('Substituir o manuscrito pelo texto importado?')) void importText(file);
               }} />
             </label>}
-            {opened.access!=='read' && <button type="button" className={button} onClick={() => setHistory(!history)} aria-pressed={history}><History size={16} />Histórico</button>}
-            {opened.access==='owner' && writable && <button type="button" className={button} onClick={() => setSharing(!sharing)} aria-pressed={sharing}>
+            {opened.access!=='read' && <button type="button" className={button} onClick={() => setPanel(panel === 'history' ? null : 'history')} aria-pressed={panel === 'history'}><History size={16} />Histórico</button>}
+            {opened.access==='owner' && writable && <button type="button" className={button} onClick={() => setPanel(panel === 'sharing' ? null : 'sharing')} aria-pressed={panel === 'sharing'}>
               <Share2 size={16} />Compartilhar</button>}
             {opened.access==='owner' && <button type="button" className={button} onClick={() => void save(!opened.archived)} disabled={busy || dirty}>
               <Archive size={16} />{opened.archived ? 'Desarquivar' : 'Arquivar'}
             </button>}
-            {writable && <button type="button" className="nook-primary ml-auto" onClick={() => void save()} disabled={busy || !dirty || !draft.title.trim() || !!opened.archived}>
-              {busy ? 'Salvando…' : dirty ? 'Salvar documento' : 'Salvo'}
-            </button>}
           </div>
-          {sharing && <section className="mb-5 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-4">
+          {panel === 'sharing' && <section className="max-h-[35dvh] shrink-0 overflow-y-auto border-b border-[var(--ui-border)] bg-[var(--ui-surface)] p-4">
             <h2 className="font-semibold">Pessoas com acesso</h2>
             <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={shareForm}>
               <label className="grid gap-1 text-sm">@ da pessoa<input className={input} name="username" maxLength={31} required /></label>
@@ -235,7 +247,7 @@ export default function Studio({ name }: { name: string }) {
               <button type="button" className={button} onClick={() => void share(member.username,'remove')}>Remover acesso</button>
             </li>)}</ul>
           </section>}
-          {history && <section className="mb-5 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-4">
+          {panel === 'history' && <section className="max-h-[35dvh] shrink-0 overflow-y-auto border-b border-[var(--ui-border)] bg-[var(--ui-surface)] p-4">
             <h2 className="font-semibold">Versões anteriores</h2>
             {versions.length ? <ul className="mt-2 grid gap-2">{versions.map(version => <li key={version.revision} className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ui-border)] py-2">
               <span>{version.title} · {new Date(version.saved_at).toLocaleString('pt-BR')}</span>
@@ -245,14 +257,7 @@ export default function Studio({ name }: { name: string }) {
               }}>Restaurar como rascunho</button>
             </li>)}</ul> : <p className="mt-2 text-sm text-[var(--ui-muted)]">As versões anteriores aparecem depois da primeira edição salva.</p>}
           </section>}
-          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
-            <div className="space-y-3">
-              <input aria-label="Título do documento" value={draft.title} maxLength={160} disabled={busy || !writable}
-                onChange={event => setDraft({ ...draft, title: event.target.value })} className={input + ' text-2xl font-bold'} />
-              <EditorialEditor key={opened.id} label="Manuscrito" value={draft.body} readOnly={busy || !writable}
-                onChange={body => setDraft(current => current && { ...current, body })} />
-            </div>
-            <aside className="grid gap-3 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-4">
+          {panel === 'notes' && <aside className="grid max-h-[35dvh] shrink-0 gap-3 overflow-y-auto border-b border-[var(--ui-border)] bg-[var(--ui-surface)] p-4">
               {writable && <label className="flex items-center gap-2 text-sm font-semibold">
                 <input type="checkbox" checked={autosave} onChange={event => setAutosave(event.target.checked)} /> Salvar automaticamente
               </label>}
@@ -263,11 +268,13 @@ export default function Studio({ name }: { name: string }) {
               {draft.word_goal > 0 && <><progress className="w-full accent-ui-action" aria-label="Progresso da meta"
                 value={Math.min(words, draft.word_goal)} max={draft.word_goal} /><p className="text-sm">{words} de {draft.word_goal} palavras</p></>}
               <label className="grid gap-2 text-sm font-semibold">Notas de planejamento
-                <textarea className={input} rows={11} maxLength={10000} value={draft.notes} disabled={busy || !writable}
+                <textarea className={input} rows={4} maxLength={10000} value={draft.notes} disabled={busy || !writable}
                   onChange={event => setDraft({ ...draft, notes: event.target.value })} placeholder="Personagens, pesquisa e ideias para a próxima cena" />
               </label>
-            </aside>
-          </div>
+          </aside>}
+          <EditorialEditor key={opened.id} label="Manuscrito" value={draft.body} readOnly={busy || !writable}
+            expanded alignment={draft.alignment} onAlignmentChange={alignment => setDraft(current => current && { ...current, alignment })}
+            onChange={body => setDraft(current => current && { ...current, body })} />
         </> : <>
           <div className="mb-10 flex flex-wrap items-end justify-between gap-5">
             <h1 className="max-w-2xl text-4xl font-bold leading-tight tracking-tight sm:text-5xl">Olá, {name}! Vamos escrever o que hoje?</h1>

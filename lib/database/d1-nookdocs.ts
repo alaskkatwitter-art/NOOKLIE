@@ -12,11 +12,11 @@ export const nookdocsTesters = [
 
 export type DocumentAccess = 'owner' | 'read' | 'edit';
 export type DocumentSummary = { id: string; title: string; updated_at: string; archived: number; access: DocumentAccess };
-export type DocumentDraft = { title: string; body: string; notes: string; word_goal: number };
+export type DocumentDraft = { title: string; body: string; notes: string; word_goal: number; alignment: 'left' | 'justify' };
 export type NookDocument = DocumentSummary & DocumentDraft & { revision: number };
 export type DocumentVersion = DocumentDraft & { revision: number; saved_at: string };
 export type DocumentMember = { username: string; permission: 'read' | 'edit' };
-export const documentFields = 'id,title,body,notes,word_goal,revision,archived,updated_at';
+export const documentFields = 'id,title,body,notes,word_goal,alignment,revision,archived,updated_at';
 
 export async function nookdocsActor() {
   const [hash, db] = await Promise.all([getSessionTokenHash(), Promise.resolve(getD1PreviewDatabase('auth'))]);

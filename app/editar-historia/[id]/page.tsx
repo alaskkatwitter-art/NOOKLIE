@@ -1,5 +1,6 @@
 'use client';
 
+import { AlignJustify } from 'lucide-react';
 import ChapterTextTools, { replaceTypedSymbol, type TextReplacement } from '@/components/ChapterTextTools';
 
 import StoryCoverFormatPicker from '@/components/StoryCoverFormatPicker';
@@ -1313,13 +1314,12 @@ export default function EditarHistoriaPage() {
       | 'left'
       | 'center'
       | 'right'
+      | 'justify'
   ) {
     restoreSelection();
 
     document.execCommand(
-      'justify' +
-        alignment.charAt(0).toUpperCase() +
-        alignment.slice(1),
+      alignment === 'justify' ? 'justifyFull' : 'justify' + alignment.charAt(0).toUpperCase() + alignment.slice(1),
       false
     );
 
@@ -3006,6 +3006,20 @@ export default function EditarHistoriaPage() {
                               <span className="text-lg">
                                 ≡
                               </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onMouseDown={event => {
+                                event.preventDefault();
+                                saveSelection();
+                              }}
+                              onClick={() => setAlignment('justify')}
+                              className="editor-toolbar-button"
+                              title="Justificar texto"
+                              aria-label="Justificar texto"
+                            >
+                              <AlignJustify size={18} aria-hidden="true" />
                             </button>
 
                             <span className="editor-toolbar-divider" />

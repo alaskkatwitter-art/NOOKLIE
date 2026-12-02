@@ -65,8 +65,10 @@ export default function Republicados({
     }
     void load();
     window.addEventListener("nooklie:reposts-changed", load);
+    window.addEventListener("nooklie:simple-reposts-changed", load);
     return () => {
       controller.abort();
+      window.removeEventListener("nooklie:simple-reposts-changed", load);
       window.removeEventListener("nooklie:reposts-changed", load);
     };
   }, [profileId, own, active]);
