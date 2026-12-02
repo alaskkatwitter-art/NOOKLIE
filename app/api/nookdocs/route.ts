@@ -1,6 +1,6 @@
 import { sameOrigin } from '@/lib/chat/server';
 import { uuid } from '@/lib/discovery/server';
-import { documentFields, nookdocsActor, type DocumentMember, type NookDocument, type DocumentSummary, type DocumentVersion } from '@/lib/database/d1-nookdocs';
+import { documentFields, nookdocsActor, type DocumentMember, type NookDocument, type DocumentCard, type DocumentVersion } from '@/lib/database/d1-nookdocs';
 
 const accessExpression = `CASE WHEN d.owner_id=?1 THEN 'owner' ELSE m.permission END`;
 const grantJoin = 'LEFT JOIN nookdocs_shares m ON m.document_id=d.id AND m.user_id=?1';
@@ -12,14 +12,20 @@ export async function GET(request: Request) {
   try {
     const ctx = await nookdocsActor();
     if (!ctx) return reply({ error: 'Acesso restrito ao teste do NookDocs.' }, 403);
-    const id = new URL(request.url).searchParams.get('id');
+    const params = new URL(request.url).searchParams;
+    const id = params.get('id');
     if (!id) {
-      const rows = await ctx.db.prepare(`SELECT d.id,d.title,d.archived,d.updated_at,${accessExpression} AS access FROM nookdocs_documents d
-        ${grantJoin} WHERE ${permitted} ORDER BY d.archived,d.updated_at DESC,d.id`).bind(ctx.actor.user_id).all<DocumentSummary>();
+      const rows = await ctx.db.prepare(`SELECT d.id,d.title,d.archived,d.updated_at,d.revision,substr(d.body,1,750) AS preview,${accessExpression} AS access FROM nookdocs_documents d
+        ${grantJoin} WHERE ${permitted} ORDER BY d.archived,d.updated_at DESC,d.id`).bind(ctx.actor.user_id).all<DocumentCard>();
       if (!rows.success) throw Error('Cannot read documents');
       return reply({ documents: rows.results });
     }
     if (!uuid.test(id)) return reply({ error: 'Documento indisponível.' }, 404);
+    if (params.get('offline') === '1') {
+      const document = await ctx.db.prepare('SELECT id,title,body,updated_at FROM nookdocs_documents WHERE id=? AND owner_id=?')
+        .bind(id, ctx.actor.user_id).first<Pick<NookDocument, 'id' | 'title' | 'body' | 'updated_at'>>();
+      return document ? reply({ document, accountId: ctx.actor.user_id }) : reply({ error: 'Apenas documentos próprios podem ser salvos offline.' }, 404);
+    }
     const [document, versions, members] = await Promise.all([
       ctx.db.prepare(`SELECT d.id,d.title,d.body,d.notes,d.word_goal,d.alignment,d.revision,d.archived,d.updated_at,${accessExpression} AS access FROM nookdocs_documents d ${grantJoin} WHERE d.id=?2 AND ${permitted}`)
         .bind(ctx.actor.user_id,id).first<NookDocument>(),

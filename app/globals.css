@@ -2178,6 +2178,11 @@ body:has(.site-drawer[open]) {
   bottom: auto;
 }
 
+body:has(.nookdocs-writing) :is(.site-shell, .site-navigation),
+body:has(.nookdocs-writing) > footer {
+  display: none;
+}
+
 body:has(.nookdocs-writing) {
   overflow: hidden;
 }

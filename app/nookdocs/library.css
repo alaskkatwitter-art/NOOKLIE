@@ -1,0 +1,89 @@
+.nookdocs-studio {
+  --docs-accent: #ffd2e6;
+  --docs-mark: #a34373;
+  --docs-ink: #38192a;
+  --docs-surface: color-mix(in srgb, var(--ui-surface) 85%, #ae618b 15%);
+  --docs-border: color-mix(in srgb, var(--ui-border) 84%, #a45a82 16%);
+}
+.nookdocs-studio :focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 3px; }
+.nookdocs-bar { background: var(--ui-surface); border-bottom: 1px solid var(--docs-border); }
+.nookdocs-bar-inner,
+.nookdocs-shelf { width: min(100%, 70rem); margin-inline: auto; padding-inline: clamp(.875rem, 3vw, 2rem); }
+.nookdocs-bar-inner { display: flex; align-items: center; gap: clamp(.3rem, 1.6vw, .85rem); min-height: 4.5rem; }
+.nookdocs-icon, .nookdocs-avatar { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; }
+.nookdocs-icon:hover { background: var(--docs-surface); }
+.nookdocs-brand { display: flex; flex: none; align-items: center; gap: .5rem; font-size: 1.18rem; font-weight: 800; }
+.nookdocs-mark { display: grid; flex: none; place-items: center; width: 2.55rem; aspect-ratio: 1; border-radius: .8rem; background: var(--docs-mark); color: #fff; }
+.nookdocs-mark svg { width: 80%; height: 80%; }
+.nookdocs-mark-small { width: clamp(1.75rem, 6vw, 2.25rem); border-radius: .55rem; }
+.nookdocs-search { display: flex; flex: 1; align-items: center; gap: .55rem; min-width: 0; padding-inline: .8rem; margin-inline: .2rem; border: 1px solid var(--docs-border); border-radius: 1.15rem; background: var(--ui-bg); }
+.nookdocs-search svg { flex: none; color: var(--ui-muted); }
+.nookdocs-search input { width: 100%; min-width: 0; height: 2.65rem; font-size: .92rem; outline: none; }
+.nookdocs-search:focus-within { border-color: var(--ui-accent); }
+.nookdocs-search input:focus-visible { outline: none; }
+.nookdocs-avatar { background: var(--docs-accent); color: var(--docs-ink); font-size: 1rem; font-weight: 800; }
+.nookdocs-shelf { padding-block: clamp(1rem, 4vw, 2.2rem) 10rem; }
+.nookdocs-shelf-heading { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: 1rem; }
+.nookdocs-shelf-heading h1 { font-size: clamp(1.35rem, 4vw, 2rem); font-weight: 800; letter-spacing: -.035em; }
+.nookdocs-offline-link { color: var(--ui-accent); font-size: .82rem; text-decoration: underline; text-underline-offset: 3px; }
+.nookdocs-controls, .nookdocs-order, .nookdocs-view { display: flex; align-items: center; }
+.nookdocs-controls { justify-content: space-between; gap: .4rem; padding-bottom: .8rem; margin-bottom: 1rem; border-bottom: 1px solid var(--docs-border); }
+.nookdocs-order { gap: .25rem; min-width: 0; }
+.nookdocs-order select, .nookdocs-settings select { padding: .45rem .25rem; border-radius: .4rem; background: var(--ui-bg); color: var(--ui-text); font-size: .9rem; }
+.nookdocs-order .nookdocs-icon { width: 2.25rem; height: 2.25rem; background: var(--docs-surface); }
+.nookdocs-view { gap: .2rem; padding: .18rem; border: 1px solid var(--docs-border); border-radius: .75rem; }
+.nookdocs-view .nookdocs-icon { width: 2.55rem; height: 2.35rem; border-radius: .55rem; }
+.nookdocs-view [aria-pressed="true"] { color: var(--docs-ink); background: var(--docs-accent); }
+.nookdocs-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.65rem, 2.5vw, 1.35rem); }
+.nookdocs-card { min-width: 0; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: clamp(.55rem, 2vw, 1rem); border: 1px solid var(--docs-border); border-radius: 1rem; background: var(--docs-surface); }
+.nookdocs-card-open { display: flex; min-width: 0; align-items: center; gap: .45rem; min-height: 2.75rem; text-align: left; border-radius: .35rem; }
+.nookdocs-card-open::after { content: ""; position: absolute; inset: 0; border-radius: 1rem; }
+.nookdocs-card:has(.nookdocs-card-open:hover) { border-color: var(--ui-accent); }
+.nookdocs-card-name { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; font-size: clamp(.85rem, 2.7vw, 1.06rem); line-height: 1.23; font-weight: 650; }
+.nookdocs-card-menu { position: relative; z-index: 1; }
+.nookdocs-card-menu[open] { z-index: 3; }
+.nookdocs-card-menu summary { display: grid; width: 2rem; height: 2.75rem; place-items: center; list-style: none; border-radius: .5rem; cursor: pointer; color: var(--ui-muted); }
+.nookdocs-card-menu summary::-webkit-details-marker { display: none; }
+.nookdocs-card-menu summary:hover { color: var(--ui-text); }
+.nookdocs-card-menu div { position: absolute; inset: 100% 0 auto auto; display: grid; width: max-content; max-width: 12.5rem; padding: .25rem; border: 1px solid var(--docs-border); border-radius: .65rem; background: var(--ui-surface); box-shadow: 0 .4rem 1.5rem #0004; font-size: .82rem; }
+.nookdocs-card-menu div > * { display: block; padding: .6rem .65rem; text-align: left; border-radius: .4rem; }
+.nookdocs-card-menu button:hover { background: var(--docs-surface); }
+.nookdocs-paper { position: relative; grid-column: 1 / -1; overflow: hidden; aspect-ratio: 1.65; margin-top: .6rem; padding: 8% 9%; border-radius: .43rem; color: #544854; background: #fffaf6; pointer-events: none; }
+.nookdocs-paper p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: clamp(.36rem, 1.25vw, .61rem)/1.45 Georgia, serif; }
+.nookdocs-saved { display: grid; place-items: center; position: absolute; right: .45rem; top: .45rem; height: 1.3rem; width: 1.3rem; color: white; background: #77405c; border-radius: 50%; }
+.nookdocs-card-info { grid-column: 1 / -1; display: flex; align-items: center; gap: .45rem; color: var(--ui-muted); font-size: .7rem; margin-top: .55rem; pointer-events: none; }
+.nookdocs-list { grid-template-columns: 1fr; }
+.nookdocs-list .nookdocs-paper { display: none; }
+.nookdocs-list .nookdocs-card-info { margin-top: 0; padding-inline-start: 2.7rem; }
+.nookdocs-empty { display: grid; justify-items: center; gap: .75rem; padding: 3.5rem 1rem; text-align: center; color: var(--ui-muted); }
+.nookdocs-feedback { margin-bottom: .8rem; padding: .65rem .85rem; border-radius: .6rem; background: var(--docs-surface); font-size: .9rem; }
+.nookdocs-create { position: fixed; z-index: 30; right: max(1rem, calc((100vw - 68rem) / 2)); bottom: calc(env(safe-area-inset-bottom, 0px) + 6rem); display: grid; width: 3.75rem; aspect-ratio: 1; place-items: center; border-radius: 1rem; background: var(--docs-accent); color: var(--docs-ink); box-shadow: 0 .3rem 1.25rem #0004; }
+.nookdocs-create:disabled, .nookdocs-card-open:disabled { opacity: .6; }
+.nookdocs-drawer { position: fixed; inset: 0 auto 0 0; margin: 0; width: min(86vw, 22rem); max-width: 100%; height: 100dvh; max-height: 100%; border: 0; border-radius: 0 1.3rem 1.3rem 0; color: var(--ui-text); background: var(--ui-surface); }
+.nookdocs-drawer::backdrop { background: #100a14a0; }
+.nookdocs-drawer-inner { min-height: 100%; padding: 1rem; display: flex; flex-direction: column; }
+.nookdocs-drawer-head { display: flex; align-items: center; gap: .65rem; font-size: 1.2rem; font-weight: 800; margin-bottom: 1.1rem; }
+.nookdocs-drawer-head button { margin-left: auto; }
+.nookdocs-drawer nav { display: grid; gap: .25rem; }
+.nookdocs-drawer nav > *, .nookdocs-return { display: flex; gap: .7rem; align-items: center; min-height: 2.75rem; padding: .65rem .7rem; border-radius: .65rem; text-align: left; font-weight: 600; font-size: .88rem; }
+.nookdocs-drawer nav > :hover, .nookdocs-drawer nav > [aria-current], .nookdocs-return:hover { background: var(--docs-surface); }
+.nookdocs-return { margin-top: auto; color: var(--ui-muted); }
+.nookdocs-settings { display: grid; gap: .85rem; max-width: 34rem; padding: 1rem; border: 1px solid var(--docs-border); border-radius: 1rem; background: var(--docs-surface); }
+.nookdocs-settings label { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.nookdocs-settings p { font-size: .83rem; color: var(--ui-muted); }
+@media (max-width: 480px) {
+  .nookdocs-brand > span:last-child { display: none; }
+  .nookdocs-bar-inner { padding-inline: .65rem; min-height: 4.2rem; }
+  .nookdocs-search input { font-size: .85rem; }
+}
+@media (min-width: 720px) {
+  .nookdocs-cards:not(.nookdocs-list) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1000px) {
+  .nookdocs-cards:not(.nookdocs-list) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.nookdocs-writing-options { position: relative; }
+.nookdocs-writing-options summary { cursor: pointer; list-style: none; }
+.nookdocs-writing-options summary::-webkit-details-marker { display: none; }
+.nookdocs-writing-menu { position: absolute; z-index: 5; inset: calc(100% + .4rem) 0 auto auto; width: max-content; max-height: 70dvh; overflow: auto; display: grid; gap: .35rem; padding: .5rem; border: 1px solid var(--docs-border); border-radius: .7rem; background: var(--ui-surface); box-shadow: 0 .4rem 1.5rem #0005; }
+.nookdocs-writing-menu > * { justify-content: flex-start; }

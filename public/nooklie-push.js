@@ -37,15 +37,21 @@ const offlinePage = '/leitura-offline.html';
 const offlineScript = '/leitura-offline.js';
 const offlineCache = 'nooklie-offline-shell-v1';
 const offlineLimit = 50;
+const docsPage = '/nookdocs-offline.html';
+const docsScript = '/nookdocs-offline.js';
+const docsStyles = '/nookdocs-offline.css';
 const storyId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 let sessionRevision = 0;
 
 function openOfflineDatabase() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('nooklie-offline-reading', 1);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore('shelf', { keyPath: 'id' });
-      request.result.createObjectStore('books', { keyPath: 'id' });
+    const request = indexedDB.open('nooklie-offline-reading', 2);
+    request.onupgradeneeded = event => {
+      if (event.oldVersion < 1) {
+        request.result.createObjectStore('shelf', { keyPath: 'id' });
+        request.result.createObjectStore('books', { keyPath: 'id' });
+      }
+      request.result.createObjectStore('documents', { keyPath: 'id' });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -56,11 +62,11 @@ async function offlineTransaction(mode, run) {
   const database = await openOfflineDatabase();
   try {
     return await new Promise((resolve, reject) => {
-      const transaction = database.transaction(['shelf', 'books'], mode);
+      const transaction = database.transaction(['shelf', 'books', 'documents'], mode);
       let result;
       transaction.oncomplete = () => resolve(result);
       transaction.onabort = () => reject(transaction.error);
-      run(transaction.objectStore('shelf'), transaction.objectStore('books'), value => { result = value; });
+      run(transaction.objectStore('shelf'), transaction.objectStore('books'), value => { result = value; }, transaction.objectStore('documents'));
     });
   } finally {
     database.close();
@@ -161,19 +167,61 @@ async function offlineCommand({ action, id, chapter }) {
   return { error: 'Ação indisponível.' };
 }
 
+async function docsCommand({ action, id, accountId }) {
+  if (!['list', 'save', 'remove', 'read'].includes(action) ||
+      (action !== 'list' && (typeof id !== 'string' || !storyId.test(id)))) return { error: 'Documento inválido.' };
+  let saved;
+  const revision = sessionRevision;
+  if (action === 'save') {
+    const response = await fetch('/api/nookdocs?' + new URLSearchParams({ id, offline: '1' }), {
+      cache: 'no-store', signal: AbortSignal.timeout(12000),
+    });
+    const result = await response.json();
+    if (!response.ok) return { error: result.error };
+    if (result.accountId !== accountId || result.document?.id !== id) return { error: 'Sua sessão mudou. Tente novamente.' };
+    const cache = await caches.open(offlineCache);
+    await cache.addAll([docsPage, docsScript, docsStyles]);
+    saved = { ...result.document, accountId };
+  }
+  return offlineTransaction(action === 'list' || action === 'read' ? 'readonly' : 'readwrite', (_shelf, _books, done, documents) => {
+    const request = documents.getAll();
+    request.onsuccess = () => {
+      if (revision !== sessionRevision) return done({ error: 'Sua sessão mudou. Tente novamente.' });
+      const entries = request.result.filter(entry => !accountId || entry.accountId === accountId);
+      if (action === 'read') return done({ document: entries.find(entry => entry.id === id) });
+      if (saved) {
+        if (!entries.some(entry => entry.id === id) && entries.length >= offlineLimit) {
+          return done({ error: 'Você chegou a 50 documentos offline. Remova uma cópia para salvar outra.' });
+        }
+        if (entries.length !== request.result.length) documents.clear();
+        documents.put(saved);
+      }
+      if (action === 'remove' && entries.some(entry => entry.id === id)) documents.delete(id);
+      const result = saved || action === 'remove' ? entries.filter(entry => entry.id !== id) : entries;
+      if (saved) result.push(saved);
+      done({ entries: result.map(({ id, title, updated_at }) => ({ id, title, updated_at })) });
+    };
+  });
+}
+
+self.addEventListener('install', event => {
+  event.waitUntil(self.skipWaiting());
+});
+
 self.addEventListener('activate', event => {
   event.waitUntil(self.clients.claim());
 });
 
 self.addEventListener('message', event => {
   const port = event.ports[0];
-  if (!port || event.data?.type !== 'nooklie-offline') return;
+  const docs = event.data?.type === 'nookdocs-offline';
+  if (!port || (!docs && event.data?.type !== 'nooklie-offline')) return;
   event.waitUntil((async () => {
     try {
-      port.postMessage(await offlineCommand(event.data));
+      port.postMessage(await (docs ? docsCommand(event.data) : offlineCommand(event.data)));
     } catch (error) {
       port.postMessage({ error: error?.name === 'QuotaExceededError'
-        ? 'Libere espaço no dispositivo para salvar esta história.'
+        ? 'Libere espaço no dispositivo para guardar uma cópia.'
         : 'Não foi possível concluir. Verifique a conexão e tente novamente.' });
     }
   })());
@@ -202,8 +250,10 @@ self.addEventListener('fetch', event => {
   }
 
   if (request.method !== 'GET') return;
-  if (pathname === offlinePage || pathname === offlineScript) {
+  if ([offlinePage, offlineScript, docsPage, docsScript, docsStyles].includes(pathname)) {
     event.respondWith(fetch(request).catch(async () => await caches.match(pathname, { cacheName: offlineCache }) || Response.error()));
+  } else if (request.mode === 'navigate' && /^\/nookdocs\/?$/.test(pathname)) {
+    event.respondWith(fetch(request).catch(async () => await caches.match(docsPage, { cacheName: offlineCache }) || Response.error()));
   } else if (request.mode === 'navigate' && (pathname === '/' || /^\/biblioteca\/?$/.test(pathname))) {
     event.respondWith(fetch(request).catch(async () => await caches.match(offlinePage, { cacheName: offlineCache }) || Response.error()));
   }

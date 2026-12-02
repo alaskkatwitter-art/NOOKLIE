@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NookDocs offline</title>
+  <link rel="stylesheet" href="/nookdocs-offline.css">
+  <script src="/nookdocs-offline.js" defer></script>
+</head>
+<body>
+  <header><a href="/nookdocs">NookDocs</a><span>Acesso offline</span></header>
+  <main>
+    <h1>Documentos offline</h1>
+    <p>Cópias de texto disponíveis para leitura neste dispositivo.</p>
+    <p id="status" role="status"></p>
+    <ul id="documents"></ul>
+    <article id="document" hidden>
+      <h2 id="title" tabindex="-1"></h2>
+      <p id="text"></p>
+    </article>
+  </main>
+</body>
+</html>

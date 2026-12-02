@@ -1,0 +1,10 @@
+:root { color-scheme: dark; background: #17121a; color: #fff2f8; font: 16px/1.6 system-ui, sans-serif; }
+body { margin: 0; }
+header { display: flex; justify-content: space-between; gap: 1rem; padding: 1rem max(1rem, calc((100vw - 54rem) / 2)); background: #271c29; }
+a { color: #ffd2e7; font-weight: 700; }
+main { max-width: 54rem; margin: auto; padding: 1rem; }
+ul { padding: 0; list-style: none; }
+li + li { margin-top: .5rem; }
+button { display: block; width: 100%; min-height: 44px; border: 1px solid #6e5268; border-radius: 12px; background: #2d2230; color: inherit; padding: .7rem 1rem; font: inherit; text-align: left; cursor: pointer; }
+article { margin-top: 1.5rem; overflow-wrap: anywhere; }
+#text { white-space: pre-wrap; }

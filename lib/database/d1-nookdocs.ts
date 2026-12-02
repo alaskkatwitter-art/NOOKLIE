@@ -12,6 +12,7 @@ export const nookdocsTesters = [
 
 export type DocumentAccess = 'owner' | 'read' | 'edit';
 export type DocumentSummary = { id: string; title: string; updated_at: string; archived: number; access: DocumentAccess };
+export type DocumentCard = DocumentSummary & { preview: string; revision: number };
 export type DocumentDraft = { title: string; body: string; notes: string; word_goal: number; alignment: 'left' | 'justify' };
 export type NookDocument = DocumentSummary & DocumentDraft & { revision: number };
 export type DocumentVersion = DocumentDraft & { revision: number; saved_at: string };

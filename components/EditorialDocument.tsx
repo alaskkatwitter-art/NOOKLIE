@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { nookdocsImage } from '@/lib/nookdocs-format';
 
 function inline(text: string) {
   const pattern = /(\*\*[^*\n]+\*\*|\*[^*\n]+\*|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\))/g;
@@ -11,7 +12,7 @@ function inline(text: string) {
   });
 }
 
-export default function EditorialDocument({ text }: { text: string }) {
+export default function EditorialDocument({ text, images = false }: { text: string; images?: boolean }) {
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
   const elements = [];
   let index = 0;
@@ -19,7 +20,12 @@ export default function EditorialDocument({ text }: { text: string }) {
     const line = lines[index];
     const key = index++;
     if (!line.trim()) continue;
-    if (line.startsWith('### ')) {
+    const image = images ? line.match(nookdocsImage) : null;
+    if (image) {
+      // Private manuscript images are served by a route that checks document access.
+      // eslint-disable-next-line @next/next/no-img-element
+      elements.push(<img key={key} src={image[2]} alt={image[1]} loading="lazy" className="max-h-[70vh] max-w-full rounded-lg object-contain" />);
+    } else if (line.startsWith('### ')) {
       elements.push(<h3 key={key} className="text-xl font-bold">{inline(line.slice(4))}</h3>);
     } else if (line.startsWith('## ')) {
       elements.push(<h2 key={key} className="text-2xl font-bold">{inline(line.slice(3))}</h2>);
@@ -38,7 +44,8 @@ export default function EditorialDocument({ text }: { text: string }) {
       </List>);
     } else {
       const paragraph = [line];
-      while (index < lines.length && lines[index].trim() && !/^(?:#{2,3} |> |- |\d+\. |---$)/.test(lines[index])) {
+      while (index < lines.length && lines[index].trim() && !/^(?:#{2,3} |> |- |\d+\. |---$)/.test(lines[index]) &&
+        !(images && nookdocsImage.test(lines[index]))) {
         paragraph.push(lines[index++]);
       }
       elements.push(<p key={key} className="whitespace-pre-wrap">{inline(paragraph.join('\n'))}</p>);

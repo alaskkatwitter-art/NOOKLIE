@@ -2703,11 +2703,19 @@ test('NookDocs limits reads to the pilot and enforces ownership, share permissio
     }
     const route = f.load(root + '/app/api/nookdocs/route.ts');
     const sharing = f.load(root + '/app/api/nookdocs/sharing/route.ts');
+    const images = f.load(root + '/app/api/nookdocs/images/[documentId]/[[...image]]/route.ts');
     const list = () => route.GET(f.request('/api/nookdocs'));
     assert.equal((await list()).status,403);
     f.setToken(ownerHash);
     const { document } = await (await route.POST(f.request('/api/nookdocs','POST'))).json();
     const read = () => route.GET(f.request('/api/nookdocs?id='+document.id));
+    const offline = () => route.GET(f.request('/api/nookdocs?id='+document.id+'&offline=1'));
+    const imageRoot = '/api/nookdocs/images/' + document.id;
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jHTUAAAAASUVORK5CYII=', 'base64');
+    const upload = (body = png, origin = 'https://preview.invalid') => images.POST(
+      new Request('https://preview.invalid'+imageRoot, { method:'POST', headers:{ origin, 'Content-Type':'image/png' }, body }),
+      { params:Promise.resolve({ documentId:document.id }) },
+    );
     const save = (revision, alignment) => route.PATCH(f.request('/api/nookdocs','PATCH',{
       id:document.id,revision,title:'Primeiro manuscrito',body:'## Cena um\n\nUma história inédita.',notes:'Planejamento privado',word_goal:500,alignment,
     }));
@@ -2718,24 +2726,48 @@ test('NookDocs limits reads to the pilot and enforces ownership, share permissio
     const aligned = await (await read()).json();
     assert.equal(aligned.document.alignment,'justify');
     assert.equal(aligned.versions[0].alignment,'left');
+    const [card] = (await (await list()).json()).documents;
+    assert.equal(card.preview,aligned.document.body);
+    assert.equal(card.revision,aligned.document.revision);
+    assert.deepEqual(await (await offline()).json(), {
+      accountId:ownerId,
+      document:{ id:document.id, title:aligned.document.title, body:aligned.document.body, updated_at:aligned.document.updated_at },
+    });
+    assert.equal((await upload(png,'https://foreign.invalid')).status,403);
+    assert.equal((await upload(Buffer.from('<svg>invalid</svg>'))).status,415);
+    const uploaded = await upload();
+    assert.equal(uploaded.status,201);
+    const { url } = await uploaded.json();
+    const fetchImage = () => images.GET(f.request(url), {
+      params:Promise.resolve({ documentId:document.id, image:[url.split('/').at(-1)] }),
+    });
+    const picture = await fetchImage();
+    assert.equal(picture.headers.get('Cache-Control'),'private, no-store');
+    assert.deepEqual(Buffer.from(await picture.arrayBuffer()),png);
     f.setToken(guestHash);
     assert.equal((await read()).status,404);
+    assert.equal((await fetchImage()).status,404);
     f.setToken(ownerHash);
     assert.equal((await grant('read')).status,200);
     f.setToken(guestHash);
     const shared = (await (await read()).json()).document;
     assert.equal(shared.access,'read');
     assert.equal(shared.alignment,'justify');
+    assert.equal((await offline()).status,404);
+    assert.equal((await fetchImage()).status,200);
+    assert.equal((await upload()).status,403);
     assert.equal((await save(document.revision+1)).status,403);
     f.setToken(ownerHash);
     assert.equal((await grant('edit')).status,200);
     f.setToken(guestHash);
+    assert.equal((await upload()).status,201);
     assert.equal((await save(document.revision)).status,409);
     assert.equal((await save(document.revision+1)).status,200);
     f.setToken(ownerHash);
     assert.equal((await grant('remove')).status,200);
     f.setToken(guestHash);
     assert.equal((await read()).status,404);
+    assert.equal((await fetchImage()).status,404);
   } finally { f.sqlite.close(); }
 });
 
