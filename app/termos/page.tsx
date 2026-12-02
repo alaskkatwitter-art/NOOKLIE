@@ -2,6 +2,7 @@ import Link from 'next/link';
 import EditorialDocument from '@/components/EditorialDocument';
 import { publicReaderDocument } from '@/lib/database/d1-reader-documents';
 import { publicTerms } from '@/lib/policies/public-terms';
+export const dynamic = 'force-dynamic';
 export const metadata = { title: "Termos de Uso | Nooklie" };
 export default async function Page() { const document = await publicReaderDocument('terms'); return <main className="info-page min-h-screen px-5 py-12 text-white"><article className="info-document mx-auto max-w-3xl"><p className="text-sm font-semibold uppercase tracking-widest text-ui-accent">Nooklie</p><h1 className="mt-4 text-4xl font-black">Termos de Uso</h1><p className="mt-5 text-lg leading-8 text-white/75">Estas condições explicam como usar o Nooklie e quais responsabilidades acompanham a participação na comunidade.</p><p className="mt-4 text-xs text-[var(--ui-muted)]">Atualizado em {document
   ? new Date(document.published_at).toLocaleDateString('pt-BR',{ dateStyle:'long',timeZone:'America/Sao_Paulo' })

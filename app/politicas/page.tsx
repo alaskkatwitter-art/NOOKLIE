@@ -4,6 +4,7 @@ import EditorialDocument from '@/components/EditorialDocument';
 import { publicReaderDocument } from '@/lib/database/d1-reader-documents';
 import { publicRules } from '@/lib/policies/public-rules';
 
+export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Políticas do Nooklie', description: 'Regras da comunidade, autoria, privacidade e identificação de inteligência artificial.' };
 
 export default async function PublicPoliciesPage() {

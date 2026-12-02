@@ -129,9 +129,13 @@ try {
           ctx.waitUntil((async () => {
             ${prepareD1Production ? 'if (await cutoverPaused(env.NOOKLIE_DB)) return;' : ''}
             try {
-              await publishScheduledChapters(env.NOOKLIE_DB, controller.scheduledTime);
-              await finalizePermanentBans(env.NOOKLIE_DB, controller.scheduledTime);
-              await drawSecretSanta(env.NOOKLIE_DB, controller.scheduledTime);
+              const jobs = await Promise.allSettled([
+                publishScheduledChapters(env.NOOKLIE_DB, controller.scheduledTime),
+                finalizePermanentBans(env.NOOKLIE_DB, controller.scheduledTime),
+                drawSecretSanta(env.NOOKLIE_DB, controller.scheduledTime),
+              ]);
+              const failures = jobs.filter(job => job.status === 'rejected').map(job => job.reason);
+              if (failures.length) throw new AggregateError(failures, 'Scheduled Nooklie jobs failed');
             } finally {
               await deliverBrowserPush(env.NOOKLIE_DB, env.NOOKLIE_WEB_PUSH_JWK);
             }

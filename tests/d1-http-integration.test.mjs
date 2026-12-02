@@ -2666,3 +2666,78 @@ test('Christmas draw is private per participant, excludes self and runs only onc
     assert.equal(Object.hasOwn(visible,'assignments'),false);
   } finally { f.sqlite.close(); }
 });
+
+test('NookDocs limits reads to the pilot and enforces ownership, share permissions and revisions', async () => {
+  const f = fixture();
+  try {
+    const { nookdocsTesters } = f.load(root + '/lib/database/d1-nookdocs.ts');
+    const [ownerId, guestId] = nookdocsTesters;
+    const ownerHash = 'b'.repeat(64), guestHash = 'c'.repeat(64);
+    for (const [id,username,hash] of [[ownerId,'docs_owner',ownerHash],[guestId,'docs_guest',guestHash]]) {
+      f.sqlite.prepare('INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,?,?,?)').run(id,username,'synthetic',username);
+      f.sqlite.prepare('INSERT INTO profiles(id,user_id,username) VALUES(?,?,?)').run(id,id,username);
+      f.sqlite.prepare('INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES(?,?,?,?)').run(username,id,hash,'2099-01-01');
+    }
+    const route = f.load(root + '/app/api/nookdocs/route.ts');
+    const sharing = f.load(root + '/app/api/nookdocs/sharing/route.ts');
+    const list = () => route.GET(f.request('/api/nookdocs'));
+    assert.equal((await list()).status,403);
+    f.setToken(ownerHash);
+    const { document } = await (await route.POST(f.request('/api/nookdocs','POST'))).json();
+    const read = () => route.GET(f.request('/api/nookdocs?id='+document.id));
+    const save = revision => route.PATCH(f.request('/api/nookdocs','PATCH',{
+      id:document.id,revision,title:'Primeiro manuscrito',body:'## Cena um\n\nUma história inédita.',notes:'Planejamento privado',word_goal:500,
+    }));
+    const grant = permission => sharing.POST(f.request('/api/nookdocs/sharing','POST',{ id:document.id,username:'docs_guest',permission }));
+    assert.equal((await save(document.revision)).status,200);
+    f.setToken(guestHash);
+    assert.equal((await read()).status,404);
+    f.setToken(ownerHash);
+    assert.equal((await grant('read')).status,200);
+    f.setToken(guestHash);
+    assert.equal((await (await read()).json()).document.access,'read');
+    assert.equal((await save(document.revision+1)).status,403);
+    f.setToken(ownerHash);
+    assert.equal((await grant('edit')).status,200);
+    f.setToken(guestHash);
+    assert.equal((await save(document.revision)).status,409);
+    assert.equal((await save(document.revision+1)).status,200);
+    f.setToken(ownerHash);
+    assert.equal((await grant('remove')).status,200);
+    f.setToken(guestHash);
+    assert.equal((await read()).status,404);
+  } finally { f.sqlite.close(); }
+});
+
+test('Moderation observations and suggestion votes stay restricted to the two staff roles', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    f.sqlite.exec(`INSERT INTO departments(id,name,slug) VALUES('test-mod','Moderação','moderacao');
+      INSERT INTO team_roles(id,department_id,name) VALUES('test-secretary','test-mod','Secretário da Comunidade')`);
+    f.sqlite.prepare('INSERT INTO team_memberships(id,user_id,department_id,role_id) VALUES(?,?,?,?)')
+      .run('test-membership',f.user,'test-mod','test-secretary');
+    const post = '33000000-0000-4000-8000-000000000041';
+    const ticket = '33000000-0000-4000-8000-000000000042';
+    const username = f.sqlite.prepare('SELECT username FROM profiles WHERE id=?').get(peer.profile).username;
+    f.sqlite.prepare('INSERT INTO nook_posts(id,user_id,body) VALUES(?,?,?)').run(post,peer.profile,'Uma publicação');
+    f.sqlite.prepare(`INSERT INTO support_tickets(id,reporter_id,department_id,category,subject,details)
+      VALUES(?,?,'test-mod','feedback','Sugestão','Uma sugestão para melhorar a plataforma.')`).run(ticket,peer.user);
+    const triage = f.load(root + '/app/api/moderation/triage/route.ts');
+    const feed = f.load(root + '/app/api/feed/route.ts');
+    const send = payload => triage.POST(f.request('/api/moderation/triage','POST',payload));
+    const list = () => triage.GET(f.request('/api/moderation/triage'));
+    const timeline = async () => (await (await feed.GET(f.request('/api/feed'))).json()).posts;
+    assert.equal((await send({ action:'watch',username,reason:'Contexto interno da ocorrência.' })).status,200);
+    assert.equal((await send({ action:'vote',id:ticket,useful:true })).status,200);
+    assert.equal((await send({ action:'vote',id:ticket,useful:false })).status,200);
+    const { suggestions:[suggestion] } = await (await list()).json();
+    assert.deepEqual([suggestion.useful,suggestion.not_useful,suggestion.vote],[0,1,0]);
+    assert.equal((await timeline()).find(item => item.id===post).staff_observed,true);
+    f.setToken(peer.hash);
+    assert.equal((await list()).status,403);
+    assert.equal((await send({ action:'vote',id:ticket,useful:true })).status,403);
+    assert.equal(Object.hasOwn((await timeline()).find(item => item.id===post),'staff_observed'),false);
+    assert.equal(f.sqlite.prepare("SELECT count(*) AS count FROM user_notifications WHERE user_id=?").get(peer.user).count,0);
+  } finally { f.sqlite.close(); }
+});

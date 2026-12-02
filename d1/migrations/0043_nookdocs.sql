@@ -30,3 +30,11 @@ BEGIN
   VALUES(OLD.id,OLD.revision,OLD.title,OLD.body,OLD.notes,OLD.word_goal,OLD.updated_at);
   DELETE FROM nookdocs_revisions WHERE document_id=OLD.id AND revision <= NEW.revision-51;
 END;
+
+CREATE TABLE nookdocs_shares (
+  document_id TEXT NOT NULL REFERENCES nookdocs_documents(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES auth_accounts(id) ON DELETE CASCADE,
+  permission TEXT NOT NULL CHECK(permission IN ('read','edit')),
+  PRIMARY KEY(document_id,user_id)
+) STRICT;
+CREATE INDEX nookdocs_shares_account ON nookdocs_shares(user_id,document_id);

@@ -11,6 +11,7 @@ import { notificationDestination } from '@/lib/notifications/presentation';
 type NotificationItem = {
   actor?: (AccountBadgeFlags & {username:string;display_name:string|null;avatar_url:string|null})|null;
   id: string;
+  notification_type?: string;
   title: string;
   body: string;
   href: string | null;
@@ -107,7 +108,7 @@ export default function NotificationsPage() {
     {!loading && !needsLogin && !error && visible.length===0 && <section className="mt-8 rounded-3xl border border-dashed border-ui-accent/25 p-8 text-center"><Bell className="mx-auto text-ui-accent" size={38}/><h2 className="mt-5 text-xl font-bold">{filter==='unread' && notifications.length ? 'Tudo em dia!' : 'Nenhuma notificação por enquanto'}</h2><p className="mx-auto mt-3 max-w-md text-sm leading-7 text-white/60">{filter==='unread' && notifications.length ? 'Você já leu todas as notificações desta lista.' : 'Quando houver uma atualização para sua conta, ela aparecerá aqui.'}</p><Link href="/inicio" className="discovery-secondary mt-6">Minhas leituras</Link></section>}
     {!loading && !needsLogin && visible.length > 0 && <div className="mt-5 divide-y divide-white/10">{visible.map(item => {
       const href=notificationDestination(item.href);
-      const severity = item.href === reprimandPath
+      const severity = item.notification_type==='moderation_warning' ? 2 : item.href === reprimandPath
         ? Object.values(reprimandLevels).indexOf(item.title as (typeof reprimandLevels)[keyof typeof reprimandLevels]) + 1 : 0;
       const warningStyle = ['', 'border-l-sky-500 bg-sky-500/10', 'border-l-amber-500 bg-amber-500/10',
         'border-l-orange-500 bg-orange-500/15', 'border-l-red-500 bg-red-500/15', 'border-l-rose-600 bg-rose-600/20'][severity];

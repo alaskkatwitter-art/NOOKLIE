@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { Archive, ArrowLeft, Cloud, Download, FileText, History, Plus, Upload } from 'lucide-react';
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
+import { Archive, ArrowLeft, Cloud, Download, FileText, History, Plus, Share2, Upload } from 'lucide-react';
 import EditorialEditor from '@/components/EditorialEditor';
-import type { DocumentDraft, DocumentSummary, DocumentVersion, NookDocument } from '@/lib/database/d1-nookdocs';
+import type { DocumentDraft, DocumentMember, DocumentSummary, DocumentVersion, NookDocument } from '@/lib/database/d1-nookdocs';
 
 const endpoint = '/api/nookdocs';
 const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[var(--ui-border)] px-3 text-sm font-semibold hover:bg-ui-accent/10 disabled:opacity-50';
@@ -30,6 +30,8 @@ export default function Studio({ name }: { name: string }) {
   const [draft, setDraft] = useState<DocumentDraft | null>(null);
   const [versions, setVersions] = useState<DocumentVersion[]>([]);
   const [history, setHistory] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [members, setMembers] = useState<DocumentMember[]>([]);
   const [archive, setArchive] = useState(false);
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
@@ -37,6 +39,7 @@ export default function Studio({ name }: { name: string }) {
   const [error, setError] = useState('');
   const [autosave, setAutosave] = useState(true);
   const saveInProgress = useRef(false);
+  const writable = opened?.access !== 'read' && !opened?.archived;
   const dirty = Boolean(opened && draft &&
     (draft.title !== opened.title || draft.body !== opened.body || draft.notes !== opened.notes || draft.word_goal !== opened.word_goal));
 
@@ -56,15 +59,17 @@ export default function Studio({ name }: { name: string }) {
     return () => window.removeEventListener('beforeunload', beforeUnload);
   }, [dirty]);
 
-  function show(document: NookDocument, revisions: DocumentVersion[] = []) {
+  function show(document: NookDocument, revisions: DocumentVersion[] = [], collaborators: DocumentMember[] = []) {
     setOpened(document);
     setDraft(draftOf(document));
     setVersions(revisions);
     setHistory(false);
+    setSharing(false);
+    setMembers(collaborators);
   }
 
-  function remember({ id, title, updated_at, archived }: NookDocument) {
-    setDocuments(current => [{ id, title, updated_at, archived }, ...current.filter(entry => entry.id !== id)]);
+  function remember({ id, title, updated_at, archived, access }: NookDocument) {
+    setDocuments(current => [{ id, title, updated_at, archived, access }, ...current.filter(entry => entry.id !== id)]);
   }
 
   async function open(id?: string) {
@@ -73,7 +78,7 @@ export default function Studio({ name }: { name: string }) {
     setError('');
     try {
       const result = id ? await call('?id=' + encodeURIComponent(id)) : await call('', 'POST');
-      show(result.document, result.versions);
+      show(result.document, result.versions, result.members);
       if (!id) remember(result.document);
     } catch (failure) {
       setError((failure as Error).message);
@@ -110,10 +115,10 @@ export default function Studio({ name }: { name: string }) {
 
   const saveInBackground = useEffectEvent(() => { void save(undefined,true); });
   useEffect(() => {
-    if (!autosave || !dirty || busy || error || !draft?.title.trim() || opened?.archived) return;
+    if (!autosave || !dirty || busy || error || !draft?.title.trim() || !writable) return;
     const timer = window.setTimeout(() => saveInBackground(),1600);
     return () => window.clearTimeout(timer);
-  },[autosave,dirty,busy,error,draft,opened]);
+  },[autosave,dirty,busy,error,draft,opened,writable]);
 
   function close() {
     if (saveInProgress.current) return;
@@ -134,7 +139,7 @@ export default function Studio({ name }: { name: string }) {
   }
 
   async function importText(file?: File) {
-    if (!file || !draft || opened?.archived) return;
+    if (!file || !draft || !writable) return;
     if (file.size>200000 || !/\.(txt|md)$/i.test(file.name)) {
       setError('Escolha um arquivo .txt ou .md com até 50.000 caracteres.');
       return;
@@ -149,6 +154,26 @@ export default function Studio({ name }: { name: string }) {
     }
   }
 
+  async function share(username: string, permission: string) {
+    if (!opened || opened.access!=='owner' || busy || !writable) return false;
+    setError('');
+    try {
+      const result = await call('/sharing','POST',{ id:opened.id,username,permission });
+      setMembers(result.members);
+      return true;
+    } catch (failure) {
+      setError((failure as Error).message);
+      return false;
+    }
+  }
+
+  async function shareForm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    if (await share(String(data.get('username') ?? ''),String(data.get('permission') ?? ''))) form.reset();
+  }
+
   const words = draft?.body.trim().match(/\S+/g)?.length ?? 0;
   const visible = documents.filter(entry => Boolean(entry.archived) === archive &&
     entry.title.toLocaleLowerCase('pt-BR').includes(query.trim().toLocaleLowerCase('pt-BR')));
@@ -156,7 +181,7 @@ export default function Studio({ name }: { name: string }) {
     <main className="nookdocs-studio min-h-screen bg-[var(--ui-bg)] text-[var(--ui-text)]" onKeyDown={event => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='s' && opened) {
         event.preventDefault();
-        if (dirty && draft?.title.trim() && !opened.archived) void save();
+        if (dirty && draft?.title.trim() && writable) void save();
       }
     }}>
       <header className="border-b border-[var(--ui-border)] bg-[var(--ui-surface)]">
@@ -167,7 +192,9 @@ export default function Studio({ name }: { name: string }) {
             </span>
             NookDocs
           </div>
-          <Link href="/escrever" className={button}>Voltar ao Nooklie</Link>
+          <Link href="/escrever" className={button} onClick={event => {
+            if (saveInProgress.current || (dirty && !window.confirm('Sair do editor e descartar as alterações desta sessão?'))) event.preventDefault();
+          }}>Voltar ao Nooklie</Link>
         </div>
       </header>
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-8">
@@ -177,26 +204,42 @@ export default function Studio({ name }: { name: string }) {
             <button type="button" className={button} onClick={close} disabled={busy}><ArrowLeft size={16} />Documentos</button>
             <button type="button" className={button} onClick={() => download('md')}><Download size={16} />Markdown</button>
             <button type="button" className={button} onClick={() => download('txt')}><Download size={16} />Texto</button>
-            <label className={button + ' cursor-pointer'}><Upload size={16} />Importar
-              <input type="file" accept=".txt,.md" className="sr-only" disabled={busy || !!opened.archived} onChange={event => {
+            {writable && <label className={button + ' cursor-pointer'}><Upload size={16} />Importar
+              <input type="file" accept=".txt,.md" className="sr-only" disabled={busy || !writable} onChange={event => {
                 const file = event.target.files?.[0];
                 event.target.value = '';
                 if (!draft.body.trim() || window.confirm('Substituir o manuscrito pelo texto importado?')) void importText(file);
               }} />
-            </label>
-            <button type="button" className={button} onClick={() => setHistory(!history)} aria-pressed={history}><History size={16} />Histórico</button>
-            <button type="button" className={button} onClick={() => void save(!opened.archived)} disabled={busy || dirty}>
+            </label>}
+            {opened.access!=='read' && <button type="button" className={button} onClick={() => setHistory(!history)} aria-pressed={history}><History size={16} />Histórico</button>}
+            {opened.access==='owner' && writable && <button type="button" className={button} onClick={() => setSharing(!sharing)} aria-pressed={sharing}>
+              <Share2 size={16} />Compartilhar</button>}
+            {opened.access==='owner' && <button type="button" className={button} onClick={() => void save(!opened.archived)} disabled={busy || dirty}>
               <Archive size={16} />{opened.archived ? 'Desarquivar' : 'Arquivar'}
-            </button>
-            <button type="button" className="nook-primary ml-auto" onClick={() => void save()} disabled={busy || !dirty || !draft.title.trim() || !!opened.archived}>
+            </button>}
+            {writable && <button type="button" className="nook-primary ml-auto" onClick={() => void save()} disabled={busy || !dirty || !draft.title.trim() || !!opened.archived}>
               {busy ? 'Salvando…' : dirty ? 'Salvar documento' : 'Salvo'}
-            </button>
+            </button>}
           </div>
+          {sharing && <section className="mb-5 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-4">
+            <h2 className="font-semibold">Pessoas com acesso</h2>
+            <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={shareForm}>
+              <label className="grid gap-1 text-sm">@ da pessoa<input className={input} name="username" maxLength={31} required /></label>
+              <label className="grid gap-1 text-sm">Permissão<select className={input} name="permission">
+                <option value="read">Leitura</option><option value="edit">Edição</option>
+              </select></label>
+              <button className={button}>Conceder acesso</button>
+            </form>
+            <ul className="mt-3 grid gap-2">{members.map(member => <li key={member.username} className="flex flex-wrap items-center gap-3">
+              <span>@{member.username} · {member.permission==='edit' ? 'Edição' : 'Leitura'}</span>
+              <button type="button" className={button} onClick={() => void share(member.username,'remove')}>Remover acesso</button>
+            </li>)}</ul>
+          </section>}
           {history && <section className="mb-5 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-4">
             <h2 className="font-semibold">Versões anteriores</h2>
             {versions.length ? <ul className="mt-2 grid gap-2">{versions.map(version => <li key={version.revision} className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ui-border)] py-2">
               <span>{version.title} · {new Date(version.saved_at).toLocaleString('pt-BR')}</span>
-              <button className={button} type="button" disabled={busy || !!opened.archived} onClick={() => {
+              <button className={button} type="button" disabled={busy || !writable} onClick={() => {
                 if (dirty && !window.confirm('Substituir a edição atual pela versão selecionada?')) return;
                 setDraft(draftOf(version));
               }}>Restaurar como rascunho</button>
@@ -204,23 +247,23 @@ export default function Studio({ name }: { name: string }) {
           </section>}
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
             <div className="space-y-3">
-              <input aria-label="Título do documento" value={draft.title} maxLength={160} disabled={busy || !!opened.archived}
+              <input aria-label="Título do documento" value={draft.title} maxLength={160} disabled={busy || !writable}
                 onChange={event => setDraft({ ...draft, title: event.target.value })} className={input + ' text-2xl font-bold'} />
-              <EditorialEditor key={opened.id} label="Manuscrito" value={draft.body} readOnly={busy || !!opened.archived}
+              <EditorialEditor key={opened.id} label="Manuscrito" value={draft.body} readOnly={busy || !writable}
                 onChange={body => setDraft(current => current && { ...current, body })} />
             </div>
             <aside className="grid gap-3 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-4">
-              <label className="flex items-center gap-2 text-sm font-semibold">
+              {writable && <label className="flex items-center gap-2 text-sm font-semibold">
                 <input type="checkbox" checked={autosave} onChange={event => setAutosave(event.target.checked)} /> Salvar automaticamente
-              </label>
+              </label>}
               <label className="grid gap-2 text-sm font-semibold">Meta de palavras
-                <input className={input} type="number" min={0} max={1000000} value={draft.word_goal} disabled={busy || !!opened.archived}
+                <input className={input} type="number" min={0} max={1000000} value={draft.word_goal} disabled={busy || !writable}
                   onChange={event => setDraft({ ...draft, word_goal: Math.max(0, Math.min(1000000, Math.trunc(Number(event.target.value)))) })} />
               </label>
               {draft.word_goal > 0 && <><progress className="w-full accent-ui-action" aria-label="Progresso da meta"
                 value={Math.min(words, draft.word_goal)} max={draft.word_goal} /><p className="text-sm">{words} de {draft.word_goal} palavras</p></>}
               <label className="grid gap-2 text-sm font-semibold">Notas de planejamento
-                <textarea className={input} rows={11} maxLength={10000} value={draft.notes} disabled={busy || !!opened.archived}
+                <textarea className={input} rows={11} maxLength={10000} value={draft.notes} disabled={busy || !writable}
                   onChange={event => setDraft({ ...draft, notes: event.target.value })} placeholder="Personagens, pesquisa e ideias para a próxima cena" />
               </label>
             </aside>
@@ -239,7 +282,7 @@ export default function Studio({ name }: { name: string }) {
               <button type="button" disabled={busy} onClick={() => void open(entry.id)}
                 className="flex min-h-24 w-full items-center gap-4 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-4 text-left hover:border-ui-accent">
                 <FileText className="shrink-0 text-ui-accent" size={24} aria-hidden="true" />
-                <span className="min-w-0 break-words"><strong className="block">{entry.title}</strong>
+                <span className="min-w-0 break-words"><strong className="block">{entry.title}</strong>{entry.access!=='owner' && <span className="mr-2 text-xs text-ui-accent">Compartilhado</span>}
                   <time className="text-sm text-[var(--ui-muted)]" dateTime={entry.updated_at}>{new Date(entry.updated_at).toLocaleDateString('pt-BR')}</time>
                 </span>
               </button>
