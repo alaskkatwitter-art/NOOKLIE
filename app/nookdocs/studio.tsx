@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
-import { Archive, ArrowLeft, Download, History, MoreVertical, NotebookPen, Share2, Upload } from 'lucide-react';
+import { Archive, ArrowLeft, Download, History, MessageSquare, MoreVertical, NotebookPen, Share2, Upload } from 'lucide-react';
 import EditorialEditor from '@/components/EditorialEditor';
 import type { DocumentCard, DocumentDraft, DocumentMember, DocumentVersion, NookDocument } from '@/lib/database/d1-nookdocs';
 import { writingFonts, type WritingFont } from '@/lib/nookdocs-format';
@@ -12,13 +12,17 @@ const endpoint = '/api/nookdocs';
 const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[var(--ui-border)] px-3 text-sm font-semibold hover:bg-ui-accent/10 disabled:opacity-50';
 const input = 'w-full rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] p-3';
 
+class NookDocsError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
 async function call(path = '', method = 'GET', payload?: object, signal?: AbortSignal) {
   const response = await fetch(endpoint + path, {
     method, cache: 'no-store', signal,
     ...(payload ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) } : {}),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw Error(data.error || 'O NookDocs está indisponível.');
+  if (!response.ok) throw new NookDocsError(data.error || 'O NookDocs está indisponível.', response.status);
   return data;
 }
 
@@ -39,13 +43,20 @@ function saveLocal(key: string, value: object) {
   catch { /* Preferences remain available for this session. */ }
 }
 
-export default function Studio({ name, accountId }: { name: string; accountId: string }) {
+type Annotation = { id: string; excerpt: string; body: string; username: string; created_at: string; revision: number; start_offset: number };
+
+export default function Studio({ name, accountId, initialDocument }: { name: string; accountId: string; initialDocument?: string }) {
   const storage = 'nookdocs:' + accountId;
   const [documents, setDocuments] = useState<DocumentCard[]>([]);
   const [opened, setOpened] = useState<NookDocument | null>(null);
   const [draft, setDraft] = useState<DocumentDraft | null>(null);
   const [versions, setVersions] = useState<DocumentVersion[]>([]);
-  const [panel, setPanel] = useState<'history' | 'sharing' | 'notes' | null>(null);
+  const [panel, setPanel] = useState<'history' | 'sharing' | 'notes' | 'comments' | null>(null);
+  const [annotations, setAnnotations] = useState<Annotation[]>([]);
+  const [excerpt, setExcerpt] = useState('');
+  const [excerptStart, setExcerptStart] = useState(0);
+  const [selectedExcerpt, setSelectedExcerpt] = useState<{start: number; end: number} | null>(null);
+  const [feedback, setFeedback] = useState('');
   const [members, setMembers] = useState<DocumentMember[]>([]);
   const [section, setSection] = useState<LibrarySection>('documents');
   const [copies, setCopies] = useState<OfflineDocument[]>([]);
@@ -58,6 +69,7 @@ export default function Studio({ name, accountId }: { name: string; accountId: s
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [conflict, setConflict] = useState(false);
   const saveInProgress = useRef(false);
   const writable = opened?.access !== 'read' && !opened?.archived;
   const dirty = Boolean(opened && draft &&
@@ -156,6 +168,11 @@ export default function Studio({ name, accountId }: { name: string; accountId: s
     setVersions(revisions);
     setPanel(null);
     setMembers(collaborators);
+    setAnnotations([]);
+    setExcerpt('');
+    setSelectedExcerpt(null);
+    setFeedback('');
+    setConflict(false);
   }
 
   function remember({ id, title, updated_at, archived, access, revision, body }: NookDocument) {
@@ -181,6 +198,51 @@ export default function Studio({ name, accountId }: { name: string; accountId: s
     }
   }
 
+  const openLinkedDocument = useEffectEvent((id: string) => { void open(id); });
+  useEffect(() => {
+    if (initialDocument) openLinkedDocument(initialDocument);
+  }, [initialDocument]);
+
+  const openedId = opened?.id;
+  useEffect(() => {
+    if (panel !== 'comments' || !openedId) return;
+    const controller = new AbortController();
+    void call('/comments?id=' + encodeURIComponent(openedId), 'GET', undefined, controller.signal)
+      .then(result => { if (!controller.signal.aborted) setAnnotations(result.comments); })
+      .catch(failure => { if (!controller.signal.aborted) setError(failure.message); });
+    return () => controller.abort();
+  }, [openedId, panel]);
+
+  function startComment(selection: string, start: number) {
+    if (!selection.trim() || selection.length > 500) {
+      setError('Selecione um trecho de até 500 caracteres para comentar.');
+      return;
+    }
+    setError('');
+    setExcerpt(selection);
+    setExcerptStart(Array.from((draft?.body ?? '').slice(0,start)).length);
+    setPanel('comments');
+  }
+
+  async function submitComment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!opened || !excerpt || busy || saveInProgress.current || dirty) return;
+    const form = event.currentTarget;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await call('/comments', 'POST', {
+        id: opened.id, revision: opened.revision, start: excerptStart, excerpt, body: new FormData(form).get('body'),
+      });
+      setAnnotations(current => [result.comment, ...current]);
+      setExcerpt('');
+    } catch (failure) {
+      setError((failure as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function save(archived?: boolean, background = false) {
     if (!opened || !draft || busy || saveInProgress.current) return false;
     saveInProgress.current = true;
@@ -195,6 +257,7 @@ export default function Studio({ name, accountId }: { name: string; accountId: s
       }
       remember(result.document);
       setOpened(result.document);
+      setConflict(false);
       setDraft(current => current && (
         current.title === draft.title && current.body === draft.body && current.notes === draft.notes && current.word_goal === draft.word_goal &&
         current.alignment === draft.alignment
@@ -202,6 +265,7 @@ export default function Studio({ name, accountId }: { name: string; accountId: s
       ));
       return true;
     } catch (failure) {
+      setConflict(failure instanceof NookDocsError && failure.status === 409);
       setError((failure as Error).message);
       return false;
     } finally {
@@ -226,6 +290,7 @@ export default function Studio({ name, accountId }: { name: string; accountId: s
     }
     setOpened(null);
     setDraft(null);
+    setConflict(false);
     setError('');
   }
 
@@ -261,6 +326,7 @@ export default function Studio({ name, accountId }: { name: string; accountId: s
     try {
       const result = await call('/sharing','POST',{ id:opened.id,username,permission });
       setMembers(result.members);
+      setFeedback(permission === 'remove' ? 'Acesso removido.' : 'Documento enviado para @' + username.replace(/^@/,'') + '.');
       return true;
     } catch (failure) {
       setError((failure as Error).message);
@@ -310,7 +376,16 @@ export default function Studio({ name, accountId }: { name: string; accountId: s
       }
     }}>
       {opened && draft ? <div className="flex min-h-0 flex-1 flex-col">
-        {error && <p role="alert" className="shrink-0 border-b border-rose-500/55 p-3 text-sm">{error}</p>}
+        {error && <div className="shrink-0 border-b border-[var(--ui-border)] p-3 text-sm">
+          <p role="alert">{error}</p>
+          {conflict && <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className={button} onClick={() => download('md')}>Baixar minha edição</button>
+            <button type="button" className={button} disabled={busy} onClick={() => {
+              if (dirty && !window.confirm('Abrir a versão atual e descartar as alterações que ainda estão nesta aba?')) return;
+              void open(opened.id);
+            }}>Abrir versão atual</button>
+          </div>}
+        </div>}
           <header className="flex shrink-0 items-center gap-2 border-b border-[var(--ui-border)] bg-[var(--ui-surface)] p-2 sm:px-4">
             <button type="button" className={button} aria-label="Voltar aos documentos" onClick={() => void close()} disabled={busy}>
               <ArrowLeft size={18} aria-hidden="true" /><span className="hidden sm:inline">Documentos</span>
@@ -320,6 +395,12 @@ export default function Studio({ name, accountId }: { name: string; accountId: s
               className="min-w-0 flex-1 rounded-lg bg-transparent px-2 py-2 text-lg font-bold focus-visible:outline-ui-accent sm:text-xl" />
             {writable && <button type="button" className={button} onClick={() => void save()} disabled={busy || !dirty || !draft.title.trim()}>
               {busy ? 'Salvando…' : dirty ? 'Salvar' : 'Salvo'}
+            </button>}
+            {!opened.archived && <button type="button" className={button} onClick={() => setPanel(panel === 'comments' ? null : 'comments')}
+              aria-label="Comentários por trecho" aria-pressed={panel === 'comments'}><MessageSquare size={17} /></button>}
+            {opened.access === 'owner' && writable && <button type="button" className={button} aria-pressed={panel === 'sharing'}
+              aria-label="Compartilhar ou enviar para revisão" onClick={() => setPanel(panel === 'sharing' ? null : 'sharing')}>
+              <Share2 size={16} /><span className="hidden sm:inline">Compartilhar</span>
             </button>}
             <details className="nookdocs-writing-options">
               <summary className={button} aria-label="Opções do documento"><MoreVertical size={19} /></summary>
@@ -338,8 +419,6 @@ export default function Studio({ name, accountId }: { name: string; accountId: s
                   }} />
                 </label>}
                 {opened.access!=='read' && <button type="button" className={button} onClick={() => setPanel(panel === 'history' ? null : 'history')} aria-pressed={panel === 'history'}><History size={16} />Histórico</button>}
-                {opened.access==='owner' && writable && <button type="button" className={button} onClick={() => setPanel(panel === 'sharing' ? null : 'sharing')} aria-pressed={panel === 'sharing'}>
-                  <Share2 size={16} />Compartilhar</button>}
                 {opened.access==='owner' && <button type="button" className={button} onClick={() => void save(!opened.archived)} disabled={busy || dirty}>
                   <Archive size={16} />{opened.archived ? 'Desarquivar' : 'Arquivar'}
                 </button>}
@@ -347,18 +426,49 @@ export default function Studio({ name, accountId }: { name: string; accountId: s
             </details>
           </header>
           {panel === 'sharing' && <section className="max-h-[35dvh] shrink-0 overflow-y-auto border-b border-[var(--ui-border)] bg-[var(--ui-surface)] p-4">
-            <h2 className="font-semibold">Pessoas com acesso</h2>
+            <h2 className="font-semibold">Compartilhar ou enviar para leitura beta</h2>
+            <p className="text-sm text-[var(--ui-muted)]">Com edição, a pessoa pode revisar o manuscrito e comentar trechos.</p>
+            {feedback && <p role="status" className="mt-2 text-sm">{feedback}</p>}
             <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={shareForm}>
               <label className="grid gap-1 text-sm">@ da pessoa<input className={input} name="username" maxLength={31} required /></label>
               <label className="grid gap-1 text-sm">Permissão<select className={input} name="permission">
-                <option value="read">Leitura</option><option value="edit">Edição</option>
+                <option value="edit">Revisão · editar e comentar</option><option value="read">Somente leitura</option>
               </select></label>
-              <button className={button}>Conceder acesso</button>
+              <button className={button}>Enviar documento</button>
+              <button type="button" className={button} onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(new URL('/nookdocs?documento=' + opened.id, location.origin).href);
+                  setFeedback('Link copiado. O documento abre para quem tem permissão.');
+                } catch { setError('Não foi possível copiar o link.'); }
+              }}>Copiar link</button>
             </form>
             <ul className="mt-3 grid gap-2">{members.map(member => <li key={member.username} className="flex flex-wrap items-center gap-3">
               <span>@{member.username} · {member.permission==='edit' ? 'Edição' : 'Leitura'}</span>
               <button type="button" className={button} onClick={() => void share(member.username,'remove')}>Remover acesso</button>
             </li>)}</ul>
+          </section>}
+          {panel === 'comments' && <section className="max-h-[37dvh] shrink-0 overflow-y-auto border-b border-[var(--ui-border)] bg-[var(--ui-surface)] p-4">
+            <h2 className="font-semibold">Comentários por trecho</h2>
+            {excerpt ? <form className="my-3 grid gap-2" onSubmit={submitComment}>
+              <blockquote className="border-l-2 border-ui-accent pl-3 text-sm break-words">{excerpt}</blockquote>
+              <textarea className={input} name="body" maxLength={2000} required aria-label="Comentário" rows={2} />
+              {dirty && <p className="text-sm">Salve o documento para enviar o comentário.</p>}
+              <div className="flex gap-2"><button className={button} disabled={busy || dirty}>Enviar comentário</button>
+                <button type="button" className={button} onClick={() => setExcerpt('')}>Cancelar</button></div>
+            </form> : writable && <p className="text-sm text-[var(--ui-muted)]">Selecione um trecho e toque em Comentar seleção.</p>}
+            {annotations.map(comment => <article className="mt-3 border-t border-[var(--ui-border)] pt-2" key={comment.id}>
+              <p className="text-xs text-[var(--ui-muted)]">@{comment.username} · versão {comment.revision}</p>
+              <blockquote className="mt-1 border-l-2 border-ui-accent pl-3 text-sm break-words">{comment.excerpt}</blockquote>
+              <p className="mt-1 whitespace-pre-wrap break-words text-sm">{comment.body}</p>
+              {writable && <button type="button" className="mt-1 text-sm text-ui-accent hover:underline" onClick={() => {
+                const originalStart = Array.from(draft.body).slice(0,comment.start_offset).join('').length;
+                const start = draft.body.slice(originalStart,originalStart + comment.excerpt.length) === comment.excerpt
+                  ? originalStart : draft.body.indexOf(comment.excerpt);
+                if (start < 0) { setError('O trecho foi alterado desde que o comentário foi feito.'); return; }
+                setError('');
+                setSelectedExcerpt({ start, end: start + comment.excerpt.length });
+              }}>Ir ao trecho</button>}
+            </article>)}
           </section>}
           {panel === 'history' && <section className="max-h-[35dvh] shrink-0 overflow-y-auto border-b border-[var(--ui-border)] bg-[var(--ui-surface)] p-4">
             <h2 className="font-semibold">Versões anteriores</h2>
@@ -387,7 +497,7 @@ export default function Studio({ name, accountId }: { name: string; accountId: s
           </aside>}
           <EditorialEditor key={opened.id} label="Manuscrito" value={draft.body} readOnly={busy || !writable}
             expanded alignment={draft.alignment} onAlignmentChange={alignment => setDraft(current => current && { ...current, alignment })}
-            font={font} onFontChange={font => prefer({ font })} uploadImage={writable ? uploadImage : undefined} showImages
+            font={font} onFontChange={font => prefer({ font })} uploadImage={writable ? uploadImage : undefined} showImages spelling selectedExcerpt={selectedExcerpt} onComment={writable ? startComment : undefined}
             onChange={body => setDraft(current => current && { ...current, body })} />
         </div> : <Library name={name} section={section} onSection={selectSection} query={query} onQuery={setQuery}
           sort={sort} onSort={sort => prefer({ sort })} reverse={reverse} onReverse={() => prefer({ reverse: !reverse })}

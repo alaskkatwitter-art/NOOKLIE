@@ -7,12 +7,14 @@ import { ArrowUpRight, BookOpen, CalendarDays, Clock, Feather, Heart, Mail, Mess
 import { NooklieCloud } from '@/components/NooklieCloud';
 import { contentMediaUrl } from '@/lib/security/content-media';
 import { monthlyWindow, noteMessage, roomLabels, thanksMessage, type Message, type Monthly, type Person, type Room, type RoomDetails, type RoomKind, type Story } from '@/lib/community/entre-nooks';
+import QuestionBoxes from './QuestionBoxes';
 import styles from './entre-nooks.module.css';
 import { cardStyles, renderShareCard, type CardStyle } from './share-card';
 
-type View = 'month' | 'week' | 'club' | 'sprint' | 'review' | 'notes' | 'common';
+type View = 'questions' | 'month' | 'week' | 'club' | 'sprint' | 'review' | 'notes' | 'common';
 const tabs = [
   { id:'month', name:'Meu mês', icon:CalendarDays },
+  { id:'questions', name:'Caixinhas de perguntas', icon:Mail },
   { id:'week', name:'Pergunta da semana', icon:MessageCircle },
   { id:'club', name:'Clubinhos', icon:BookOpen },
   { id:'sprint', name:'Escreva comigo', icon:Feather },
@@ -465,6 +467,11 @@ function Rooms({kind,initialRoom}: {kind:RoomKind;initialRoom:string|null}) {
   </>;
 }
 
+function QuestionStoryPicker({ id, onPick }: { id: string; onPick: (value: string) => void }) {
+  const [story, setStory] = useState<Story|null>(null);
+  return <StoryPicker story={id ? story : null} own onPick={value => { setStory(value); onPick(value?.id ?? ''); }} />;
+}
+
 export default function EntreNooks() {
   const params=useSearchParams();
   const [selected,setSelected]=useState<View>();
@@ -485,6 +492,8 @@ export default function EntreNooks() {
     </nav>
     <section className={styles.content} aria-label={tabs.find(tab=>tab.id===view)?.name}>
       {view==='month' && <MonthView />}
+      {view==='questions' && <QuestionBoxes key={params.get('caixinha') ?? 'mine'} active={params.get('caixinha')}
+        storyPicker={(id,onPick) => <QuestionStoryPicker id={id} onPick={onPick} />} />}
       {view==='week' && <Week />}
       {view==='notes' && <Notes />}
       {view==='common' && <Common />}

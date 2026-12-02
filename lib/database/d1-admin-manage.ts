@@ -1,9 +1,9 @@
 import type { D1Value, NooklieD1 } from './d1';
 import { d1Moderation } from './d1-moderation';
-import { recruitmentScopeSql } from './d1-recruitment';
+import { recruitmentScopeSql, recruitmentVisibilitySql } from './d1-recruitment';
 import { d1Permissions, isRecruitmentPermission } from './d1-permissions';
 
-const allowed = (permission:string, department?:string) => isRecruitmentPermission(permission) ? recruitmentScopeSql(department) : `(a.is_root OR EXISTS(
+const allowed = (permission:string, department?:string) => isRecruitmentPermission(permission) ? (permission.endsWith('.view') ? recruitmentVisibilitySql(department) : recruitmentScopeSql(department)) : `(a.is_root OR EXISTS(
   SELECT 1 FROM d1_mod_grants g WHERE g.token_hash=a.token_hash AND g.code='${permission}'
   ${department ? 'AND g.department_id='+department : ''}))`;
 const scoped = (permissions:string[], department:string) => '(' + permissions.map(p=>allowed(p,department)).join(' OR ') + ')';
@@ -59,7 +59,7 @@ export async function d1AdminResource(db:NooklieD1, hash:string, resource:string
     const result=await rows(`SELECT o.id,o.department_id,o.title,o.description,o.requirements,o.openings,o.questions,
       o.opens_at,o.closes_at,o.status,o.created_at,o.updated_at,d.name AS department_name
       FROM opportunities o JOIN departments d ON d.id=o.department_id CROSS JOIN ${actorSql}
-      AND ${recruitmentScopeSql('o.department_id')} ORDER BY julianday(o.created_at) DESC,o.id`,hash);
+      AND ${recruitmentVisibilitySql('o.department_id')} ORDER BY julianday(o.created_at) DESC,o.id`,hash);
     return {opportunities:result.map(({questions,department_name,...o})=>({...o,questions:JSON.parse(String(questions)),
       department:{id:o.department_id,name:department_name}}))};
   }
@@ -80,7 +80,7 @@ export async function d1AdminResource(db:NooklieD1, hash:string, resource:string
       'user_id',p.user_id,'username',p.username,'display_name',p.display_name) END AS actor_json
       FROM admin_audit_log b LEFT JOIN profiles p ON p.user_id=b.actor_user_id CROSS JOIN ${actorSql}
       AND ${allowed('audit.view')}
-      AND (b.subject_type NOT IN ('application','opportunity') OR ${recruitmentScopeSql(`(
+      AND (b.subject_type NOT IN ('application','opportunity') OR ${recruitmentVisibilitySql(`(
         SELECT o.department_id FROM opportunities o
         WHERE o.id=CASE b.subject_type WHEN 'opportunity' THEN b.subject_id
           ELSE (SELECT x.opportunity_id FROM applications x WHERE x.id=b.subject_id) END

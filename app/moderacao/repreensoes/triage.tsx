@@ -1,12 +1,13 @@
 'use client';
 
+import { Eye, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
 type Suggestion = { id: string; subject: string; details: string; useful: number; not_useful: number; vote: number | null };
 type Triage = { observed: { username: string; reason: string }[]; suggestions: Suggestion[]; hasMore: boolean };
 const endpoint = '/api/moderation/triage';
 
-export default function TriagePanel() {
+export default function TriagePanel({ initialUsername }: { initialUsername?: string } = {}) {
   const [data,setData] = useState<Triage>();
   const [page,setPage] = useState(1);
   const [busy,setBusy] = useState(false);
@@ -50,9 +51,9 @@ export default function TriagePanel() {
   return <section className="my-8 grid gap-4 lg:grid-cols-2">
     {(error || notice) && <p className="lg:col-span-2" role={error ? 'alert' : 'status'}>{error || notice}</p>}
     <div className="nook-card space-y-4">
-      <h2 className="text-lg font-bold">Perfis em observação</h2>
+      <h2 className="flex items-center gap-2 text-lg font-bold"><Eye size={20} aria-hidden="true" /> Perfis em observação</h2>
       <form className="grid gap-3" onSubmit={watch}>
-        <label className="nook-field">Conta<input name="username" className="nook-input" placeholder="@usuário" required maxLength={31} /></label>
+        <label className="nook-field">Conta<input name="username" defaultValue={initialUsername ? '@' + initialUsername : ''} className="nook-input" placeholder="@usuário" required maxLength={31} /></label>
         <label className="nook-field">Motivo interno<textarea name="reason" className="nook-input" required minLength={10} maxLength={1000} rows={3} /></label>
         <button className="nook-primary justify-self-start" disabled={busy}>Marcar para observação</button>
       </form>
@@ -67,15 +68,15 @@ export default function TriagePanel() {
     <div className="nook-card space-y-4">
       <h2 className="text-lg font-bold">Sugestões da Ouvidoria</h2>
       {data && !data.suggestions.length && <p className="nook-muted">Nenhuma sugestão nesta página.</p>}
-      {data?.suggestions.map(item => <details key={item.id} className="border-t border-[var(--ui-border)] pt-3">
-        <summary className="cursor-pointer font-semibold">{item.subject}</summary>
+      {data?.suggestions.map(item => <article key={item.id} className="border-t border-[var(--ui-border)] pt-3">
+        <h3 className="font-semibold">{item.subject}</h3>
         <p className="my-3 whitespace-pre-wrap break-words text-sm">{item.details}</p>
         <div className="flex flex-wrap gap-2">
-          {[true,false].map(useful => <button key={String(useful)} type="button" className="discovery-secondary aria-pressed:bg-ui-accent/20"
+          {[true,false].map(useful => <button key={String(useful)} type="button" className="discovery-secondary inline-flex items-center gap-2 aria-pressed:border-ui-accent aria-pressed:bg-ui-accent/20"
             aria-pressed={item.vote === Number(useful)} disabled={busy}
-            onClick={() => void send({ action:'vote',id:item.id,useful })}>{useful ? 'Útil' : 'Não é útil'} · {useful ? item.useful : item.not_useful}</button>)}
+            onClick={() => void send({ action:'vote',id:item.id,useful })}>{useful ? <ThumbsUp size={16} aria-hidden /> : <ThumbsDown size={16} aria-hidden />}{useful ? 'Útil' : 'Não é útil'} · {useful ? item.useful : item.not_useful}</button>)}
         </div>
-      </details>)}
+      </article>)}
       <div className="flex gap-3">
         {page>1 && <button type="button" className="discovery-secondary" disabled={busy} onClick={() => setPage(page-1)}>Anterior</button>}
         {data?.hasMore && <button type="button" className="discovery-secondary" disabled={busy} onClick={() => setPage(page+1)}>Próxima</button>}

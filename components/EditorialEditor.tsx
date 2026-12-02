@@ -1,9 +1,11 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { AlignJustify, Bold, Eye, Heading2, Heading3, ImagePlus, Italic, Link2, List, ListOrdered, Maximize2, Minus, Quote, Search, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { AlignJustify, SpellCheck, Bold, Eye, Heading2, Heading3, ImagePlus, Italic, Link2, List, ListOrdered, Maximize2, Minus, Quote, Search, X } from 'lucide-react';
 import EditorialDocument from './EditorialDocument';
 import { nookdocsImage, writingFonts, type WritingFont } from '@/lib/nookdocs-format';
+
+const NookDocsSpelling = lazy(() => import('./NookDocsSpelling'));
 
 const tools = [
   { label: 'Negrito', icon: Bold, before: '**', after: '**', sample: 'texto' },
@@ -22,14 +24,24 @@ const fieldStyle = 'min-w-0 rounded-lg border border-[var(--ui-border)] bg-[var(
 
 
 export default function EditorialEditor({ label, value, onChange, readOnly = false, maxLength = 50000,
-  expanded = false, alignment = 'left', onAlignmentChange, font, onFontChange, uploadImage, showImages = false }: {
+  expanded = false, alignment = 'left', onAlignmentChange, font, onFontChange, uploadImage, showImages = false, spelling = false, onComment, selectedExcerpt }: {
+  spelling?: boolean;
+  onComment?: (excerpt: string, start: number) => void;
+  selectedExcerpt?: { start: number; end: number } | null;
   label: string; value: string; onChange: (text: string) => void; readOnly?: boolean; maxLength?: number;
   font?: WritingFont; onFontChange?: (font: WritingFont) => void;
   uploadImage?: (file: File) => Promise<string>; showImages?: boolean;
   expanded?: boolean; alignment?: 'left' | 'justify'; onAlignmentChange?: (value: 'left' | 'justify') => void;
 }) {
   const input = useRef<HTMLTextAreaElement>(null);
+  const [spellOpen, setSpellOpen] = useState(false);
   const [preview, setPreview] = useState(readOnly);
+  useEffect(() => {
+    if (!selectedExcerpt || preview) return;
+    const field = input.current;
+    field?.focus();
+    field?.setSelectionRange(selectedExcerpt.start,selectedExcerpt.end);
+  }, [preview,selectedExcerpt]);
   const [focus, setFocus] = useState(false);
   const [search, setSearch] = useState(false);
   const [query, setQuery] = useState('');
@@ -179,6 +191,27 @@ export default function EditorialEditor({ label, value, onChange, readOnly = fal
         <button className={toolStyle} type="button" onClick={replaceMatches} disabled={!query}>Substituir tudo</button></>}
       {status && <span role="status" className="text-[var(--ui-muted)]">{status}</span>}
     </div>}
+    {spelling && !readOnly && !preview && <div className="flex flex-wrap border-b border-[var(--ui-border)]">
+      <button className={toolStyle} type="button" aria-pressed={spellOpen} onClick={() => setSpellOpen(current => !current)}>
+        <SpellCheck size={16} aria-hidden="true" /> Sugestões de correção
+      </button>
+    </div>}
+    {spelling && !readOnly && !preview && spellOpen && <Suspense fallback={<p className="p-3 text-sm">Abrindo corretor…</p>}>
+      <NookDocsSpelling value={value} onReplace={(start,word,replacement) => {
+        if (value.slice(start,start+word.length) !== word) return;
+        const next = value.slice(0,start) + replacement + value.slice(start+word.length);
+        if (next.length > maxLength) return;
+        onChange(next);
+        requestAnimationFrame(() => {
+          input.current?.focus();
+          input.current?.setSelectionRange(start,start+replacement.length);
+        });
+      }} />
+    </Suspense>}
+    {onComment && !preview && <button className={toolStyle + ' self-start'} type="button" onMouseDown={event => event.preventDefault()}
+      onClick={() => { const field = input.current; if (field) onComment(field.value.slice(field.selectionStart,field.selectionEnd),field.selectionStart); }}>
+      Comentar seleção
+    </button>}
     {preview ? <div style={{ textAlign: alignment, fontFamily: font ? writingFonts[font] : undefined }} className={expanded
       ? 'min-h-0 w-full flex-1 overflow-y-auto px-4 py-5 sm:px-10 lg:px-16'
       : 'mx-auto min-h-72 w-full max-w-3xl flex-1 p-5 sm:p-8'}>{value
@@ -195,7 +228,7 @@ export default function EditorialEditor({ label, value, onChange, readOnly = fal
         style={{ textAlign: alignment, fontFamily: font ? writingFonts[font] : undefined }}
         className={expanded
           ? 'block min-h-0 w-full flex-1 resize-none bg-transparent px-4 py-5 text-base leading-8 outline-none sm:px-10 sm:text-lg lg:px-16'
-          : 'block min-h-72 w-full flex-1 resize-y bg-transparent p-4 leading-7 sm:p-6'} spellCheck />}
+          : 'block min-h-72 w-full flex-1 resize-y bg-transparent p-4 leading-7 sm:p-6'} lang="pt-BR" spellCheck={!readOnly} />}
     <p className="shrink-0 border-t border-[var(--ui-border)] px-4 py-2 text-xs text-[var(--ui-muted)]">{words.toLocaleString('pt-BR')} palavras · {value.length.toLocaleString('pt-BR')} caracteres</p>
   </section>;
 }

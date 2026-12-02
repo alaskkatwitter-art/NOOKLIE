@@ -4,9 +4,9 @@
 }
 
 .reader-surface {
-  --reader-background: #130d16;
-  --reader-foreground: #f1e7ef;
-  --reader-link: #ffacd4;
+  --reader-background: color-mix(in srgb, var(--ui-surface) 87%, #000);
+  --reader-foreground: #f4edec;
+  --reader-link: color-mix(in srgb, var(--ui-accent) 65%, #fff);
   --reader-muted: color-mix(in srgb, var(--reader-foreground) 72%, var(--reader-background));
   --reader-rule: color-mix(in srgb, var(--reader-foreground) 18%, transparent);
   --reader-highlight: color-mix(in srgb, var(--reader-link) 10%, var(--reader-background));
@@ -25,16 +25,16 @@
 }
 
 .reader-surface[data-reader-theme="light"] {
-  --reader-background: #fffafd;
+  --reader-background: color-mix(in srgb, var(--ui-accent) 5%, #fff);
   --reader-foreground: #251b23;
-  --reader-link: #93174c;
+  --reader-link: color-mix(in srgb, var(--ui-accent) 60%, #23180e);
   color-scheme: light;
 }
 
 .reader-surface[data-reader-theme="sepia"] {
   --reader-background: #f4ead5;
   --reader-foreground: #352a20;
-  --reader-link: #812047;
+  --reader-link: color-mix(in srgb, var(--ui-accent) 50%, #24170d);
   color-scheme: light;
 }
 

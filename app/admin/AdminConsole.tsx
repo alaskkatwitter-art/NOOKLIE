@@ -105,12 +105,12 @@ function dateLabel(value: string | null) {
 }
 
 export default function AdminConsole({
-  isPlatformAdmin, canManageMembers, manageableDepartmentIds,
+  canPreviewAgreement, isPlatformAdmin, canManageMembers, manageableDepartmentIds,
   canManageOpportunities, manageableOpportunityDepartmentIds,
   canViewUsers, canManageUsers, canViewModeration, canManageModeration, canViewOpportunities, canViewApplications, canReviewApplications,
   reviewableDepartmentIds, recruitmentScoped, recruitmentOnly,
 }: {
-  isPlatformAdmin: boolean; canManageMembers: boolean; manageableDepartmentIds: string[];
+  canPreviewAgreement: boolean; isPlatformAdmin: boolean; canManageMembers: boolean; manageableDepartmentIds: string[];
   canManageOpportunities: boolean; manageableOpportunityDepartmentIds: string[];
   canViewUsers: boolean; canManageUsers: boolean; canViewModeration: boolean; canManageModeration: boolean; canViewOpportunities: boolean; canViewApplications: boolean; canReviewApplications: boolean;
   reviewableDepartmentIds: string[]; recruitmentScoped: boolean; recruitmentOnly: boolean;
@@ -765,6 +765,7 @@ export default function AdminConsole({
                 <p className="mt-1 text-sm text-[var(--ui-muted)]">Organize as inscrições e acompanhe as candidaturas de cada vaga.</p>
                 <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold text-ui-accent">
                   <Link href="/oportunidades/cargos" className="hover:underline">Ver guia público de cargos</Link>
+                  {canPreviewAgreement && <Link href="/admin/termo-de-nomeacao" className="hover:underline">Ver exemplo do acordo de nomeação</Link>}
                   {isPlatformAdmin && <Link href="/equipe/central?area=jornal-nooklie&modelo=cargos#editor-de-trabalho" className="hover:underline">Preparar matéria sobre os cargos</Link>}
                 </div></div>
               {canManageOpportunities && <button type="button" className="nook-primary" onClick={() => { resetOpportunityForm(); setVacancyEditor(true); }}><Plus size={17} aria-hidden /> Nova vaga</button>}

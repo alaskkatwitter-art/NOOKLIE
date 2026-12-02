@@ -1,4 +1,5 @@
 "use client";
+import TriagePanel from './repreensoes/triage';
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
@@ -35,17 +36,20 @@ const labels: Record<string, string> = {
 export default function ModerationWorkspace({
   canManage,
   canAccessReprimands,
+  canAccessTriage,
 }: {
   canManage: boolean;
   canAccessReprimands: boolean;
+  canAccessTriage: boolean;
 }) {
+  const [watchTarget, setWatchTarget] = useState<string>();
   const [tab, setTab] = useState("reports");
   const [tickets, setTickets] = useState<Ticket[]>([]),
     [chats, setChats] = useState<ChatReport[]>([]),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
-    if (tab === "reports") return;
+    if (tab === "reports" || tab === "triage") return;
     const r = await fetch(
       tab === "support" ? "/api/moderation/inbox" : "/api/chat/reports",
       { cache: "no-store" },
@@ -103,6 +107,7 @@ export default function ModerationWorkspace({
           ["reports", "Denúncias"],
           ["support", "Ouvidoria"],
           ["chat", "Chat"],
+          ...(canAccessTriage ? [["triage", "Sugestões e observação"]] : []),
         ].map(([id, label]) => (
           <button
             key={id}
@@ -120,10 +125,14 @@ export default function ModerationWorkspace({
           {error}
         </p>
       )}
-      {tab === "reports" ? (
-        <ModerationPanel canManage={canManage} />
+      {tab === "triage" && canAccessTriage ? <TriagePanel initialUsername={watchTarget} /> : tab === "reports" ? (
+        <ModerationPanel canManage={canManage} onObserve={canAccessTriage ? username => {
+          setWatchTarget(username);
+          setTab('triage');
+        } : undefined} />
       ) : tab === "support" ? (
         <section className="space-y-4">
+          {canAccessTriage && <button type="button" className="nook-primary" onClick={() => setTab('triage')}>Votar nas sugestões da Ouvidoria</button>}
           {!tickets.length && (
             <p className="nook-card nook-muted">Nenhum relato na ouvidoria.</p>
           )}
@@ -142,6 +151,10 @@ export default function ModerationWorkspace({
               {t.target && (
                 <p className="nook-muted mt-3">Perfil envolvido: @{t.target}</p>
               )}
+              {canAccessTriage && t.target && <button type="button" className="discovery-secondary" onClick={() => {
+                setWatchTarget(t.target?.replace(/^@/,''));
+                setTab('triage');
+              }}>Colocar {t.target.startsWith('@') ? t.target : '@' + t.target} em observação</button>}
               {canManage && (
                 <form
                   className="mt-5 space-y-4"
@@ -234,6 +247,10 @@ export default function ModerationWorkspace({
               )}
               {canManage && (
                 <div className="flex flex-wrap gap-3 mt-5">
+                  {canAccessTriage && r.target && <button type="button" className="discovery-secondary" onClick={() => {
+                    setWatchTarget(r.target?.username);
+                    setTab('triage');
+                  }}>Colocar @{r.target.username} em observação</button>}
                   {r.evidence && (
                     <WarningAction
                       sourceType="chat"

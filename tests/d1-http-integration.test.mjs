@@ -2690,11 +2690,11 @@ test('Christmas draw is private per participant, excludes self and runs only onc
   } finally { f.sqlite.close(); }
 });
 
-test('NookDocs limits reads to the pilot and enforces ownership, share permissions and revisions', async () => {
+test('NookDocs enforces private documents, collaboration, comment access, and revisions', async () => {
   const f = fixture();
   try {
-    const { nookdocsTesters } = f.load(root + '/lib/database/d1-nookdocs.ts');
-    const [ownerId, guestId] = nookdocsTesters;
+    const ownerId = '60000000-0000-4000-8000-000000000001';
+    const guestId = '60000000-0000-4000-8000-000000000002';
     const ownerHash = 'b'.repeat(64), guestHash = 'c'.repeat(64);
     for (const [id,username,hash] of [[ownerId,'docs_owner',ownerHash],[guestId,'docs_guest',guestHash]]) {
       f.sqlite.prepare('INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,?,?,?)').run(id,username,'synthetic',username);
@@ -2703,13 +2703,18 @@ test('NookDocs limits reads to the pilot and enforces ownership, share permissio
     }
     const route = f.load(root + '/app/api/nookdocs/route.ts');
     const sharing = f.load(root + '/app/api/nookdocs/sharing/route.ts');
+    const comments = f.load(root + '/app/api/nookdocs/comments/route.ts');
     const images = f.load(root + '/app/api/nookdocs/images/[documentId]/[[...image]]/route.ts');
     const list = () => route.GET(f.request('/api/nookdocs'));
-    assert.equal((await list()).status,403);
+    assert.deepEqual((await (await list()).json()).documents,[]);
     f.setToken(ownerHash);
     const { document } = await (await route.POST(f.request('/api/nookdocs','POST'))).json();
     const read = () => route.GET(f.request('/api/nookdocs?id='+document.id));
     const offline = () => route.GET(f.request('/api/nookdocs?id='+document.id+'&offline=1'));
+    const sendComment = (revision, excerpt = 'Uma história inédita.') => comments.POST(f.request('/api/nookdocs/comments','POST',{
+      id:document.id,revision,start:12,excerpt,body:'Sugiro desenvolver esta cena.',
+    }));
+    const listComments = async () => (await (await comments.GET(f.request('/api/nookdocs/comments?id='+document.id))).json()).comments;
     const imageRoot = '/api/nookdocs/images/' + document.id;
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jHTUAAAAASUVORK5CYII=', 'base64');
     const upload = (body = png, origin = 'https://preview.invalid') => images.POST(
@@ -2755,6 +2760,8 @@ test('NookDocs limits reads to the pilot and enforces ownership, share permissio
     assert.equal(shared.alignment,'justify');
     assert.equal((await offline()).status,404);
     assert.equal((await fetchImage()).status,200);
+    assert.equal((await sendComment(shared.revision)).status,409);
+    assert.equal(f.sqlite.prepare("SELECT count(*) AS count FROM user_notifications WHERE user_id=? AND notification_type='nookdocs_share'").get(guestId).count,1);
     assert.equal((await upload()).status,403);
     assert.equal((await save(document.revision+1)).status,403);
     f.setToken(ownerHash);
@@ -2763,9 +2770,15 @@ test('NookDocs limits reads to the pilot and enforces ownership, share permissio
     assert.equal((await upload()).status,201);
     assert.equal((await save(document.revision)).status,409);
     assert.equal((await save(document.revision+1)).status,200);
+    assert.equal((await sendComment(shared.revision)).status,409);
+    assert.equal((await sendComment(shared.revision+1,'Trecho inexistente')).status,409);
+    assert.equal((await sendComment(shared.revision+1)).status,201);
+    assert.equal((await listComments())[0].username,'docs_guest');
     f.setToken(ownerHash);
+    assert.equal((await listComments()).length,1);
     assert.equal((await grant('remove')).status,200);
     f.setToken(guestHash);
+    assert.deepEqual(await listComments(),[]);
     assert.equal((await read()).status,404);
     assert.equal((await fetchImage()).status,404);
   } finally { f.sqlite.close(); }
@@ -2831,5 +2844,58 @@ test('D1 post keeps the selected attachment order in storage, feed and detail', 
       const result = await read.json();
       assert.deepEqual((result.post ?? result.posts[0]).media.map(row => row.id),stored.map(row => row.id));
     }
+  } finally { f.sqlite.close(); }
+});
+
+test('Entre Nooks question boxes attach to a published story and keep the inbox private', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const story = '33000000-0000-4000-8000-000000000093';
+    const chapter = '33000000-0000-4000-8000-000000000094';
+    f.sqlite.prepare("INSERT INTO stories(id,author_id,title) VALUES(?,?,'História teste')").run(story,f.profile);
+    f.sqlite.prepare("INSERT INTO chapters(id,story_id,chapter_number,title,body,published) VALUES(?,?,1,'Cena','Texto',1)").run(chapter,story);
+    const route = f.load(root + '/app/api/entre-nooks/questions/route.ts');
+    const post = payload => route.POST(f.request('/api/entre-nooks/questions','POST',payload));
+    const get = query => route.GET(f.request('/api/entre-nooks/questions?' + query));
+    const created = await post({ action:'create',body:'Qual sua cena favorita?',story });
+    assert.equal(created.status,201);
+    const { id } = await created.json();
+    assert.equal((await (await get('story='+story)).json()).boxes[0].id,id);
+    assert.equal((await post({ action:'ask',id,body:'Pergunta do próprio autor' })).status,409);
+    f.setToken(peer.hash);
+    assert.equal((await post({ action:'create',body:'Minha caixinha',story })).status,409);
+    assert.equal((await post({ action:'ask',id,body:'Você pretende escrever uma continuação?' })).status,201);
+    assert.deepEqual((await (await get('id='+id)).json()).questions,[]);
+    assert.equal((await post({ action:'close',id,closed:true })).status,409);
+    f.setToken(f.hash);
+    assert.equal((await (await get('id='+id)).json()).questions[0].username,'http_peer');
+    assert.equal((await post({ action:'close',id,closed:true })).status,200);
+    assert.deepEqual((await (await get('story='+story)).json()).boxes,[]);
+    f.setToken(peer.hash);
+    assert.equal((await post({ action:'ask',id,body:'Ainda está aberta?' })).status,409);
+  } finally { f.sqlite.close(); }
+});
+
+test('Only the owner can view recruitment outside assigned departments without receiving write access', async () => {
+  const f = fixture();
+  try {
+    const owner = 'be272a49-1f7b-49ca-998f-d265029f4b34';
+    const ownerHash = 'd'.repeat(64);
+    const opportunity = '33000000-0000-4000-8000-000000000095';
+    f.sqlite.prepare("INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,'owner_test','synthetic','owner-recovery')").run(owner);
+    f.sqlite.prepare("INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES('owner_session',?,?,'2099-01-01')").run(owner,ownerHash);
+    f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES(?),(?)').run(owner,f.user);
+    f.sqlite.exec("INSERT INTO departments(id,name,slug) VALUES('test-hiring','Recrutamento','test-hiring')");
+    f.sqlite.prepare("INSERT INTO opportunities(id,department_id,title,created_by,opens_at,closes_at) VALUES(?,'test-hiring','Vaga',?,'2000-01-01','2099-01-01')").run(opportunity,f.user);
+    const permissions = f.load(root+'/lib/database/d1-permissions.ts').d1Permissions(f.db);
+    const admin = f.load(root+'/app/api/admin/manage/route.ts');
+    const read = () => admin.GET(f.request('/api/admin/manage?resource=opportunities'));
+    assert.equal(await permissions.hasPermission(f.hash,'opportunities.view','test-hiring'),false);
+    f.setToken(ownerHash);
+    assert.equal(await permissions.hasPermission(ownerHash,'applications.view','test-hiring'),true);
+    assert.equal(await permissions.hasPermission(ownerHash,'applications.review','test-hiring'),false);
+    assert.equal(await permissions.hasPermission(ownerHash,'opportunities.manage','test-hiring'),false);
+    assert.equal((await (await read()).json()).opportunities[0].id,opportunity);
   } finally { f.sqlite.close(); }
 });

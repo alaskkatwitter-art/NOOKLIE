@@ -1,8 +1,8 @@
 "use client";
 import { useId, useRef, useState } from "react";
 import { Repeat2, X } from "lucide-react";
-import { feedImageTypes, maxFeedUploadBytes } from '@/lib/social/attachments';
-import { optimizeJpegUpload } from '@/lib/media/optimize-jpeg-client';
+import { lazy, Suspense } from 'react';
+const NookPostComposer = lazy(() => import('./NookPostComposer'));
 export default function RepostActions({ postId }: { postId: string }) {
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -10,8 +10,6 @@ export default function RepostActions({ postId }: { postId: string }) {
   const [quoting, setQuoting] = useState(false);
   const [opened, setOpened] = useState(false);
   const [animate, setAnimate] = useState(false);
-  const [photo, setPhoto] = useState<File | null>(null);
-  const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -53,38 +51,6 @@ export default function RepostActions({ postId }: { postId: string }) {
     }
   }
 
-  async function save() {
-    setBusy(true);
-    setError("");
-    try {
-      const form = photo ? new FormData() : null;
-      if (form && photo) {
-        form.set('quote_post_id', postId);
-        form.set('body', text);
-        form.append('files', await optimizeJpegUpload(photo));
-      }
-      const r = form ? await fetch('/api/nook-posts/attachments', { method: 'POST', body: form }) :
-        await fetch("/api/nook-posts/reposts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          post_id: postId,
-          comment: text,
-        }),
-      });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw Error(data.error || "Não foi possível nooklar.");
-      setAnimate(true);
-      setText("");
-      setPhoto(null);
-      dialog.current?.close();
-      window.dispatchEvent(new Event("nooklie:reposts-changed"));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Tente novamente.");
-    } finally {
-      setBusy(false);
-    }
-  }
   return (
     <>
       <button
@@ -118,51 +84,25 @@ export default function RepostActions({ postId }: { postId: string }) {
             {error}
           </p>
         )}
-          {!quoting ? <div className="mt-4 grid gap-2">
+          <div className="mt-4 grid gap-2">
             <button type="button" className="nook-primary" disabled={busy || nookled === null} onClick={() => void toggleSimpleRepost()}>
               {nookled ? 'Desfazer RT simples' : 'Nooklar sem comentário'}
             </button>
-            <button type="button" className="nook-primary" disabled={busy} onClick={() => setQuoting(true)}>
+            <button type="button" className="nook-primary" disabled={busy} onClick={() => {
+              dialog.current?.close();
+              setQuoting(true);
+            }}>
               Nooklar com comentário
             </button>
-          </div> : <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void save();
-            }}
-            className="mt-4 space-y-4"
-          >
-            <textarea
-              aria-label="Seu comentário"
-              autoFocus
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              maxLength={5000}
-              rows={5}
-              className="w-full rounded-2xl border border-white/15 bg-black/20 p-4"
-              placeholder="Acrescente seu comentário…"
-            />
-            <label className="grid gap-1 text-sm text-ui-accent">Anexar foto
-              <input type="file" accept={feedImageTypes.join(',')} disabled={busy} onChange={event => {
-                const file = event.target.files?.[0];
-                event.target.value = '';
-                if (!file) return;
-                if (!feedImageTypes.includes(file.type) || file.size > maxFeedUploadBytes) {
-                  setError('Escolha uma foto JPG, PNG, WebP ou GIF de até 4 MB.');
-                } else {
-                  setError('');
-                  setPhoto(file);
-                }
-              }} />
-            </label>
-            {photo && <button type="button" disabled={busy} className="block break-all text-sm text-ui-accent"
-              onClick={() => setPhoto(null)}>{photo.name} · Remover</button>}
-            <button disabled={busy || !text.trim()} className="nook-primary">
-              {busy ? "Nooklando…" : "Nooklar com comentário"}
-            </button>
-          </form>}
+          </div>
         </>}
       </dialog>
+      {quoting && <Suspense fallback={null}>
+        <NookPostComposer open quotePostId={postId} onClose={() => setQuoting(false)} onPublished={() => {
+          setAnimate(true);
+          window.dispatchEvent(new Event('nooklie:reposts-changed'));
+        }} />
+      </Suspense>}
     </>
   );
 }

@@ -118,15 +118,16 @@ export function d1Feed(db: NooklieD1) {
   async unreact(hash:string,kind:'post'|'comment',target:string,emoji:string){session(hash);if(!['post','comment'].includes(kind))throw new Error('Invalid reaction');
    const table=kind==='post'?'nook_post_reactions':'nook_comment_reactions',column=kind==='post'?'post_id':'comment_id';
    return db.prepare(`DELETE FROM ${table} WHERE ${column}=?2 AND emoji=?3 AND user_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?1) RETURNING id`).bind(hash,target,emoji).first<{id:string}>();},
-  prepareQuote(hash: string, id: string, target: string, body: string, tags: string[], hasAttachment = false) {
+  prepareQuote(hash: string, id: string, target: string, body: string, tags: string[], hasAttachment = false, storyId: string | null = null, newsSlug: string | null = null) {
    session(hash);
    text(body,hasAttachment);
-   return db.prepare(context + ` INSERT INTO nook_posts(id,user_id,body,quote_post_id,hashtags)
-     SELECT ?2,v.profile_id,?4,p.id,?5 FROM visible p CROSS JOIN viewer v WHERE p.id=?3` + (hasAttachment ? '' : ' RETURNING id'))
-     .bind(hash,id,target,body.trim(),JSON.stringify(tags));
+   return db.prepare(context + ` INSERT INTO nook_posts(id,user_id,body,quote_post_id,hashtags,story_id,news_slug)
+     SELECT ?2,v.profile_id,?4,p.id,?5,?6,?7 FROM visible p CROSS JOIN viewer v JOIN d1_social_actors a ON a.profile_id=v.profile_id AND a.token_hash=?1 WHERE p.id=?3
+       AND (?6 IS NULL OR EXISTS(${d1ShareableStory.replace('STORY_ID', '?6')}))` + (hasAttachment ? '' : ' RETURNING id'))
+     .bind(hash,id,target,body.trim(),JSON.stringify(tags),storyId,newsSlug);
   },
-  async createQuote(hash: string, id: string, target: string, body: string, tags: string[]) {
-   return this.prepareQuote(hash,id,target,body,tags).first<{id:string}>();
+  async createQuote(hash: string, id: string, target: string, body: string, tags: string[], storyId: string | null = null, newsSlug: string | null = null) {
+   return this.prepareQuote(hash,id,target,body,tags,false,storyId,newsSlug).first<{id:string}>();
   },
   async postHistory(hash: string | null, id: string, before: number | null) {
    session(hash);

@@ -102,7 +102,7 @@ export default function ChapterHighlights({ chapterId, body, bodyRef, initial, o
   }
 
   return <>
-    <style>{'::highlight(nooklie-passage) { background-color: #ffe08b; color: #2c1830; }'}</style>
+    <style>{'::highlight(nooklie-passage) { background-color: var(--ui-action); color: var(--ui-on-action); }'}</style>
     {highlights.length > 0 && <details className="my-4 rounded-xl border border-[var(--ui-border)] p-4">
       <summary className="cursor-pointer font-semibold">Meus grifos · {highlights.length}</summary>
       <ul className="mt-2 space-y-2">{highlights.map(passage => <li key={passage.id} className="flex items-center justify-between gap-2">

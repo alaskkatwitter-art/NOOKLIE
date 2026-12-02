@@ -1,6 +1,7 @@
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { d1FollowActor, d1FollowState } from '@/lib/database/d1-follow-http';
 import { d1Auth } from '@/lib/database/d1-auth';
+import { isPublishedNewsReference } from '@/lib/database/d1-news-reference';
 import { d1Feed } from '@/lib/database/d1-feed';
 import { readD1Feed } from '@/lib/database/d1-feed-read';
 import { NextResponse } from "next/server";
@@ -134,6 +135,13 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
+    const storyId = body.story_id ?? null;
+    const newsSlug = body.news_slug ?? null;
+    if ((storyId !== null && (typeof storyId !== 'string' || !uuid.test(storyId))) ||
+        (newsSlug !== null && (typeof newsSlug !== 'string' || !await isPublishedNewsReference(db, newsSlug))) ||
+        ((storyId || newsSlug) && (!comment || !db)) || (storyId && newsSlug)) {
+      return NextResponse.json({ error: 'Confira a história ou matéria vinculada.' }, { status: 400 });
+    }
     if (db && d1Actor) {
       const feed = d1Feed(db);
       const target = id.toLowerCase();
@@ -150,7 +158,7 @@ export async function POST(request: Request) {
         await feed.repost(d1Actor.hash, publicationId, target);
         return NextResponse.json({ saved: true, nookled: true }, { status: 201, headers: privateHeaders });
       }
-      const quote = await feed.createQuote(d1Actor.hash, publicationId, target, comment, extractHashtags(comment));
+      const quote = await feed.createQuote(d1Actor.hash, publicationId, target, comment, extractHashtags(comment), storyId, newsSlug);
       if (!quote) return new NextResponse(null, { status: 404 });
       return NextResponse.json({ saved: true, quote_id: quote.id }, { status: 201, headers: privateHeaders });
     }

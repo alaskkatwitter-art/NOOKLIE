@@ -1,4 +1,4 @@
-import { recruitmentScopeSql } from './d1-recruitment.ts';
+import { recruitmentScopeSql, recruitmentVisibilitySql } from './d1-recruitment.ts';
 import type { NooklieD1 } from './d1';
 
 export function isRecruitmentPermission(permission: string) {
@@ -12,8 +12,9 @@ export function d1Permissions(db: NooklieD1) {
     async hasPermission(tokenHash: string, permission: string, departmentId: string | null = null) {
       if (!/^[0-9a-f]{64}$/.test(tokenHash)) throw new Error('Invalid session hash');
       if (isRecruitmentPermission(permission)) {
+        const scope = permission.endsWith('.view') ? recruitmentVisibilitySql : recruitmentScopeSql;
         const row = await db.prepare(`SELECT 1 AS allowed FROM d1_mod_actor a
-          WHERE a.token_hash=?1 AND ${recruitmentScopeSql(departmentId === null ? undefined : '?2')}`)
+          WHERE a.token_hash=?1 AND ${scope(departmentId === null ? undefined : '?2')}`)
           .bind(tokenHash, ...(departmentId === null ? [] : [departmentId])).first<{allowed:number}>();
         return row?.allowed === 1;
       }

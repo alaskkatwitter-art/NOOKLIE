@@ -59,6 +59,11 @@ type StoryChapter = {
 };
 
 type Story = {
+  views_count?: number;
+  readers_count?: number;
+  likes?: number;
+  chapter_votes_count?: number;
+  engagement?: { returning_readers: number; chapter_voters: number; chapter_comments: number; commenters: number };
   spotify_link?: SpotifyLink | null;
   publication?: StoryPublication;
   release_at?: string | null;
@@ -252,6 +257,8 @@ export default function EditarHistoriaPage() {
 
   const id = String(params.id);
 
+  const [copyingToDocs, setCopyingToDocs] = useState(false);
+
   const replacementRules = useRef<TextReplacement[]>([]);
   const updateReplacementRules = useCallback((rules: TextReplacement[]) => {
     replacementRules.current = rules;
@@ -410,6 +417,25 @@ export default function EditarHistoriaPage() {
     setChapterBody(value);
 
     return value;
+  }
+
+  async function copyChapterToNookDocs() {
+    if (!chapter || !editorRef.current || copyingToDocs) return;
+    setCopyingToDocs(true);
+    setError('');
+    try {
+      const response = await fetch('/api/nookdocs', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: chapter.title.trim().slice(0,160) || 'Capítulo sem título', body: editorRef.current.innerText }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error);
+      router.push('/nookdocs?documento=' + encodeURIComponent(result.document.id));
+    } catch (failure) {
+      setError((failure as Error).message);
+    } finally {
+      setCopyingToDocs(false);
+    }
   }
 
   useEffect(() => {
@@ -2417,6 +2443,28 @@ export default function EditarHistoriaPage() {
                 </p>
               </div>
 
+              {story.engagement && <details className="mb-5 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-4">
+                <summary className="cursor-pointer font-semibold">Desempenho da obra</summary>
+                <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {[
+                    ['Visitas registradas', story.views_count ?? 0],
+                    ['Leitores únicos', story.readers_count ?? 0],
+                    ['Leitores que voltaram', story.engagement.returning_readers],
+                    ['Curtidas na obra', story.likes ?? 0],
+                    ['Votos nos capítulos', story.chapter_votes_count ?? 0],
+                    ['Pessoas que votaram', story.engagement.chapter_voters],
+                    ['Comentários nos capítulos', story.engagement.chapter_comments],
+                    ['Pessoas que comentaram', story.engagement.commenters],
+                  ].map(([label,value]) => <div className="border border-[var(--ui-border)] p-3" key={label}>
+                    <dt className="text-sm text-[var(--ui-muted)]">{label}</dt>
+                    <dd className="text-xl font-bold">{value.toLocaleString('pt-BR')}</dd>
+                  </div>)}
+                </dl>
+                <p className="mt-3 font-semibold">Taxa de retorno · {story.readers_count
+                  ? new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 }).format(story.engagement.returning_readers / story.readers_count)
+                  : 'Sem leituras registradas'}</p>
+                <p className="text-sm text-[var(--ui-muted)]">Proporção de leitores únicos que leram em mais de um dia.</p>
+              </details>}
               <StoryConnections key={story.id} mode="invite" storyId={story.id} />
               <StoryPlanner storyId={story.id} />
               <StoryPublicationControls storyId={story.id} publication={story.publication ?? 'draft'}
@@ -2793,6 +2841,11 @@ export default function EditarHistoriaPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      <button type="button" className="rounded-xl border border-[var(--ui-border)] px-4 py-2.5 text-sm text-ui-accent"
+                        disabled={copyingToDocs || savingChapter} onClick={() => void copyChapterToNookDocs()}
+                        title="Cria um documento independente com o texto do capítulo">
+                        {copyingToDocs ? 'Copiando…' : 'Copiar texto para NookDocs'}
+                      </button>
                       <button
                         type="button"
                         onClick={() =>

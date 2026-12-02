@@ -32,11 +32,11 @@ export async function POST(request: Request) {
     const storyId = String(form.get('story_id') ?? '');
     const newsSlug = String(form.get('news_slug') ?? '');
     const quoteId = String(form.get('quote_post_id') ?? '').toLowerCase();
-    if (quoteId && (!uuid.test(quoteId) || storyId || newsSlug || origin !== 'feed')) {
+    if (quoteId && (!uuid.test(quoteId) || origin !== 'feed')) {
       return respond({ error: 'Publicação original inválida.' }, 400);
     }
     if (quoteId && !text) return respond({ error: 'Escreva um comentário para nooklar.' }, 400);
-    if (quoteId && (!db || !hash)) return respond({ error: 'Nooklada com foto indisponível.' }, 503);
+    if (quoteId && (!db || !hash)) return respond({ error: 'Nooklada com mídia indisponível.' }, 503);
     if (db && hash && quoteId && !await d1Feed(db).post(hash,quoteId)) {
       return respond({ error: 'A publicação original está indisponível.' }, 404);
     }
@@ -50,12 +50,12 @@ export async function POST(request: Request) {
       if (!story.data) return respond({ error: 'A história escolhida está indisponível.' }, 404);
     }
     const files = form.getAll('files').filter((file): file is File => file instanceof File);
-    const attachments = await uploadFeedAttachments(files, actor.profileId, Boolean(quoteId), isolated);
+    const attachments = await uploadFeedAttachments(files, actor.profileId, false, isolated);
     uploaded = attachments.paths;
     if (db && hash) {
       const id = randomUUID();
       const tags = [...new Set((text.match(/#[\p{L}\p{N}_-]+/gu) ?? []).map(normalizeHashtag).filter(Boolean))];
-      const post = quoteId ? d1Feed(db).prepareQuote(hash,id,quoteId,text,tags,true) : db.prepare(`INSERT INTO nook_posts(id,user_id,body,story_id,news_slug,publication_origin,hashtags)
+      const post = quoteId ? d1Feed(db).prepareQuote(hash,id,quoteId,text,tags,true,storyId || null,newsSlug || null) : db.prepare(`INSERT INTO nook_posts(id,user_id,body,story_id,news_slug,publication_origin,hashtags)
         SELECT ?2,a.profile_id,?3,?4,?5,?6,?7 FROM d1_social_actors a WHERE a.token_hash=?1 AND
         (?4 IS NULL OR EXISTS(${d1ShareableStory.replace('STORY_ID', '?4')}))`)
         .bind(hash,id,text,storyId || null,newsSlug || null,origin,JSON.stringify(tags));

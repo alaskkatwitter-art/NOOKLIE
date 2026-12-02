@@ -1,7 +1,7 @@
 import { agreementTitle, agreementVersion, agreementClauses } from '../team/agreement.ts';
 import type { NooklieD1 } from './d1';
 
-import { recruitmentScopeSql } from './d1-recruitment.ts';
+import { recruitmentScopeSql, recruitmentVisibilitySql } from './d1-recruitment.ts';
 
 const canManageRecruitment = recruitmentScopeSql('o.department_id');
 
@@ -20,7 +20,7 @@ export async function d1ApplicationCards(db: NooklieD1, hash: string, opportunit
     LEFT JOIN application_interviews i ON i.application_id=x.id
     LEFT JOIN application_agreements g ON g.application_id=x.id
     JOIN d1_mod_actor a ON a.token_hash=?1 LEFT JOIN profiles p ON p.user_id=x.user_id
-    WHERE (?2 IS NULL OR o.id=?2) AND ${canManageRecruitment}
+    WHERE (?2 IS NULL OR o.id=?2) AND ${recruitmentVisibilitySql('o.department_id')}
     ORDER BY julianday(x.created_at) DESC,x.id LIMIT 300`)
     .bind(hash,opportunityId).all<Record<string,unknown> & {answers:string;applicant_json:string|null;opportunity_json:string;interview_json:string|null}>();
   if (!result.success) throw Error('Applications unavailable');

@@ -1,4 +1,5 @@
 "use client";
+import { StoryQuestionBoxes } from '@/app/entre-nooks/QuestionBoxes';
 import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import { NooklieCloud } from "@/components/NooklieCloud";
 
@@ -35,6 +36,7 @@ type Tag = {
 
 type Chapter = {
   entry_kind?: ChapterKind;
+  votes_count?: number;
   id: string;
   story_id: string;
   chapter_number: number;
@@ -66,6 +68,7 @@ type Story = {
   allows_download?: boolean;
   tags: Tag[];
   chapters: Chapter[];
+  chapter_votes_count?: number;
   views_count?: number;
   readers_count?: number;
   likes: number;
@@ -390,6 +393,7 @@ export default function HistoriaPage() {
           </div>
         </div>
 
+        <StoryQuestionBoxes storyId={story.id} />
         <section aria-labelledby="sumario-obra" className="mt-9 sm:mt-12">
           <div className="mb-6 flex items-end justify-between gap-4">
             <div>
@@ -403,7 +407,7 @@ export default function HistoriaPage() {
             </div>
 
             <span className="text-sm text-white/30">
-              {chapterCount}
+              {chapterCount} capítulos{story.chapter_votes_count != null && ' · ' + formatCount.format(story.chapter_votes_count) + ' votos nos capítulos'}
             </span>
           </div>
 
@@ -461,6 +465,9 @@ export default function HistoriaPage() {
                       <h3 className="truncate font-medium text-white/80 transition group-hover:text-ui-accent">
                         {chapter.title}
                       </h3>
+                      {chapter.votes_count != null && <p className="mt-1 text-xs text-[var(--ui-muted)]">
+                        {formatCount.format(chapter.votes_count)} {chapter.votes_count === 1 ? 'voto' : 'votos'}
+                      </p>}
                     </div>
                   </div>
 

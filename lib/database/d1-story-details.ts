@@ -19,14 +19,15 @@ export async function d1StoryDetails(db:NooklieD1, hash:string|null, id:string, 
   if (!row) return null;
   const {title,description,cover_url,cover_orientation}=row;
   if (summary) return {story:{id,title,description,cover_url,cover_orientation}};
-  const [author, chapterRows, tags, likes, series, stats, coauthors] = await Promise.all([
+  const [author, chapterRows, tags, likes, series, stats, coauthors, engagement] = await Promise.all([
     db.prepare('SELECT id,username,display_name,avatar_url,display_verified AS verified,is_official FROM d1_profiles_with_badges WHERE id=?')
       .bind(String(row.author_id)).first<{verified:number;is_official:number}>(),
     db.prepare(`SELECT c.id,c.story_id,c.chapter_number,c.entry_kind,c.title,c.body,c.published,c.publication_status,
-      c.original_published_at,c.republished_at,c.created_at,c.updated_at,sc.scheduled_for
+      c.original_published_at,c.republished_at,c.created_at,c.updated_at,sc.scheduled_for,
+      (SELECT count(*) FROM chapter_likes l WHERE l.chapter_id=c.id) AS votes_count
       FROM chapters c LEFT JOIN scheduled_chapters sc ON sc.chapter_id=c.id AND ?2=1
       WHERE c.story_id=?1 AND (?2=1 OR c.published=1) ORDER BY c.chapter_number,c.id`)
-      .bind(id,Number(Boolean(row.is_owner))).all<{published:number|null;scheduled_for:string|null}>(),
+      .bind(id,Number(Boolean(row.is_owner))).all<{published:number|null;scheduled_for:string|null;votes_count:number}>(),
     db.prepare(`SELECT t.id,t.name,t.slug,tc.name AS category,tc.slug AS category_slug FROM story_tags st
       JOIN tags t ON t.id=st.tag_id LEFT JOIN tag_categories tc ON tc.id=t.category_id WHERE st.story_id=?
       ORDER BY t.name,t.id`).bind(id).all<{name:string;category_slug:string|null}>(),
@@ -45,6 +46,20 @@ export async function d1StoryDetails(db:NooklieD1, hash:string|null, id:string, 
           (b.blocker_id=p.id AND b.blocked_id IN (?3,(SELECT profile_id FROM viewer))) OR
           (b.blocked_id=p.id AND b.blocker_id IN (?3,(SELECT profile_id FROM viewer))))
       ORDER BY p.username`).bind(hash,id,String(row.author_id)).all(),
+    row.is_owner ? db.prepare(`WITH reading AS (
+      SELECT reader_id,count(*) AS days FROM story_daily_engagement
+      WHERE story_id=?1 AND reader_id<>?2 AND read=1 GROUP BY reader_id
+    ), published_chapters AS (
+      SELECT id FROM chapters WHERE story_id=?1 AND published=1
+    )
+    SELECT (SELECT count(*) FROM reading WHERE days>1) AS returning_readers,
+      (SELECT count(DISTINCT l.user_id) FROM chapter_likes l JOIN published_chapters c ON c.id=l.chapter_id
+        WHERE l.user_id<>?2) AS chapter_voters,
+      (SELECT count(*) FROM comments m JOIN published_chapters c ON c.id=m.chapter_id) AS chapter_comments,
+      (SELECT count(DISTINCT m.user_id) FROM comments m JOIN published_chapters c ON c.id=m.chapter_id
+        WHERE m.user_id<>?2) AS commenters`).bind(id,String(row.author_id)).first<{
+          returning_readers:number; chapter_voters:number; chapter_comments:number; commenters:number;
+        }>() : null,
   ]);
   if (!chapterRows.success || !tags.success || !coauthors.success || (series && !series.success)) throw Error('Story details unavailable');
   // Recheck after loading chapter content in case access or the release changed.
@@ -58,7 +73,9 @@ export async function d1StoryDetails(db:NooklieD1, hash:string|null, id:string, 
     fandom:row.fandom || tags.results.filter(t=>t.category_slug==='fandom').map(t=>t.name).join(', '),
     publication:storyPublication(row.release_at as string|null,chapters.some(c=>c.published)),
     series_books:series?.results ?? [],author:author ? {...author,verified:Boolean(author.verified),is_official:Boolean(author.is_official)} : null,
-    coauthors:coauthors.results,tags:tags.results,chapters,...stats,likes:likes?.likes ?? 0,liked:Boolean(likes?.liked),
+    coauthors:coauthors.results,tags:tags.results,chapters,...stats,
+    chapter_votes_count:chapters.reduce((total,chapter)=>total+(chapter.published ? chapter.votes_count : 0),0),
+    ...(engagement ? {engagement} : {}),likes:likes?.likes ?? 0,liked:Boolean(likes?.liked),
   },chapters};
 }
 

@@ -72,6 +72,7 @@ const drawerLinks = [
   ["/chat", "Mensagens", MessageCircle],
   ["/minhas-historias", "Minhas histórias e planejamento", NotebookPen],
   ["/conexoes", "Conexões e convites", Users],
+  ["/nookdocs", "NookDocs", NotebookPen],
   ["/entre-nooks", "Entre Nooks", HeartHandshake],
   ["/nookview", "Nookview", Sparkles],
   ["/designers-e-servicos", "Designers e serviços", Briefcase],

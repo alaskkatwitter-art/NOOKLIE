@@ -1,5 +1,16 @@
 import type { NooklieD1 } from './d1';
 
+const ownerId = 'be272a49-1f7b-49ca-998f-d265029f4b34';
+
+export function recruitmentVisibilitySql(department?: string) {
+  return `(a.is_root=1 AND a.user_id='${ownerId}' OR ${recruitmentScopeSql(department)})`;
+}
+
+export async function canSeeAllRecruitment(db: NooklieD1, hash: string) {
+  return Boolean(await db.prepare('SELECT 1 FROM d1_mod_actor WHERE token_hash=? AND is_root=1 AND user_id=?')
+    .bind(hash, ownerId).first());
+}
+
 export function recruitmentScopeSql(department?: string) {
   return `EXISTS(SELECT 1 FROM recruitment_access grant_row
     JOIN departments recruitment_department ON recruitment_department.id=grant_row.department_id

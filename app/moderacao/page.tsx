@@ -10,10 +10,12 @@ export default async function Page() {
   const db = getD1PreviewDatabase('auth');
   const hash = db ? await getSessionTokenHash() : null;
   const reprimands = db && hash ? await getReprimandAccess(db, hash) : null;
+  const triage = db && hash ? await db.prepare('SELECT 1 FROM d1_community_triage_staff WHERE token_hash=?').bind(hash).first() : null;
   const staff = await moderationStaff();
-  if (!staff) redirect(reprimands?.max_level ? "/moderacao/repreensoes" : "/login");
+  if (!staff) redirect((reprimands?.max_level || triage) ? "/moderacao/repreensoes" : "/login");
   return (
     <ModerationWorkspace
+      canAccessTriage={Boolean(triage)}
       canAccessReprimands={Boolean(reprimands?.max_level)}
       canManage={
         staff.isPlatformAdmin ||

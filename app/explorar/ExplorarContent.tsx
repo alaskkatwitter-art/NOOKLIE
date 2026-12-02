@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 import { storyFormats, storyKinds } from '@/lib/stories/metadata';
 import TagFilters from './TagFilters';
 import FeaturedStories from './FeaturedStories';
+import StoryShelves from './StoryShelves';
 
 type ExploreUser = {
   id: string;
@@ -549,6 +550,7 @@ export default function ExplorarContent() {
           <FeaturedStories stories={results.stories.slice(0, 7)} />
         )}
 
+        {!filterQuery && <StoryShelves />}
         <TagFilters currentUser={currentUser} />
 
         <section className="relative pb-14">
@@ -697,17 +699,17 @@ export default function ExplorarContent() {
                       </span>
                     </div>
 
-                    <div className="grid gap-4 md:grid-cols-2">
+                    <div className="grid grid-cols-2 gap-3 md:gap-4">
                       {results.stories.map(
                         (story) => (
                           <article
                             key={story.id}
                             className="group overflow-hidden rounded-2xl border border-white/10 bg-[#171018] transition hover:-translate-y-0.5 hover:border-ui-accent/30"
                           >
-                            <div className="flex items-start gap-3 p-3 sm:gap-4 sm:p-4">
+                            <div className="flex flex-col items-stretch gap-3 p-2 md:flex-row md:items-start md:gap-4 md:p-4">
                               <Link
                                 href={`/historia/${story.id}`}
-                                data-cover-orientation={story.cover_orientation} className="relative h-36 w-24 shrink-0 overflow-hidden rounded-2xl bg-[#21151e] sm:h-44 sm:w-28"
+                                data-cover-orientation={story.cover_orientation} className="relative aspect-[2/3] w-full shrink-0 overflow-hidden rounded-xl bg-[var(--ui-surface-raised)] md:w-28"
                               >
                                 {story.cover_url ? (
                                   <img
@@ -717,7 +719,7 @@ export default function ExplorarContent() {
                                     className="h-full w-full object-contain transition duration-500 sm:group-hover:scale-105"
                                   />
                                 ) : (
-                                  <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#4d203c] to-[#1a1016]">
+                                  <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[var(--ui-surface-raised)] to-[var(--ui-surface)]">
                                     <CloudLogo small />
                                   </div>
                                 )}

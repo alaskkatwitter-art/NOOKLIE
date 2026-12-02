@@ -11,7 +11,7 @@ const reply = (body: object, status = 200) => Response.json(body, { status, head
 export async function GET(request: Request) {
   try {
     const ctx = await nookdocsActor();
-    if (!ctx) return reply({ error: 'Acesso restrito ao teste do NookDocs.' }, 403);
+    if (!ctx) return reply({ error: 'Entre na sua conta para usar o NookDocs.' }, 401);
     const params = new URL(request.url).searchParams;
     const id = params.get('id');
     if (!id) {
@@ -50,10 +50,15 @@ export async function POST(request: Request) {
   if (!sameOrigin(request)) return reply({ error: 'Origem não permitida.' }, 403);
   try {
     const ctx = await nookdocsActor();
-    if (!ctx) return reply({ error: 'Acesso restrito ao teste do NookDocs.' }, 403);
-    const document = await ctx.db.prepare(`INSERT INTO nookdocs_documents(id,owner_id,title)
-      SELECT ?2,user_id,'Documento sem título' FROM d1_social_actors WHERE token_hash=?1
-      RETURNING ${documentFields}`).bind(ctx.hash, crypto.randomUUID()).first<NookDocument>();
+    if (!ctx) return reply({ error: 'Entre na sua conta para usar o NookDocs.' }, 401);
+    const input = await request.json().catch(() => null);
+    const title = input?.title ?? 'Documento sem título';
+    const body = input?.body ?? '';
+    if (typeof title !== 'string' || !title.trim() || title.trim().length > 160 ||
+        typeof body !== 'string' || body.length > 50000) return reply({ error: 'Confira o título e o texto do documento.' }, 400);
+    const document = await ctx.db.prepare(`INSERT INTO nookdocs_documents(id,owner_id,title,body)
+      SELECT ?2,user_id,?3,?4 FROM d1_social_actors WHERE token_hash=?1
+      RETURNING ${documentFields}`).bind(ctx.hash, crypto.randomUUID(), title.trim(), body).first<NookDocument>();
     return document ? reply({ document:{ ...document,access:'owner' } }, 201) : reply({ error: 'Sessão encerrada.' }, 401);
   } catch {
     return reply({ error: 'Não foi possível criar o documento.' }, 503);
@@ -64,7 +69,7 @@ export async function PATCH(request: Request) {
   if (!sameOrigin(request)) return reply({ error: 'Origem não permitida.' }, 403);
   try {
     const ctx = await nookdocsActor();
-    if (!ctx) return reply({ error: 'Acesso restrito ao teste do NookDocs.' }, 403);
+    if (!ctx) return reply({ error: 'Entre na sua conta para usar o NookDocs.' }, 401);
     const input = await request.json().catch(() => null);
     if (!input || typeof input.id !== 'string' || !uuid.test(input.id) ||
         !Number.isSafeInteger(input.revision) || input.revision < 1) {

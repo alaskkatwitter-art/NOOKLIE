@@ -1,5 +1,6 @@
 'use client';
 
+import AgreementPreview from './AgreementPreview';
 import { useState } from 'react';
 import type { CandidateAgreement } from '@/lib/team/agreement';
 
@@ -43,11 +44,7 @@ export default function AppointmentAgreement({ id, agreement, refresh }: {
     {accepted_at && <p className="text-sm text-white/75">Aceite em {new Date(accepted_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} (horário de Brasília).</p>}
     <details open={pending} className="rounded-lg border border-white/15 p-3">
       <summary className="cursor-pointer text-sm font-semibold">Acordo da equipe · versão {document.version}</summary>
-      <div className="mt-3 space-y-3 text-sm leading-6 text-white/80">
-        <h4 className="font-bold">{document.title}</h4>
-        <p className="whitespace-pre-wrap break-words"><strong className="block">Atribuições do cargo</strong>{document.duties}</p>
-        {document.clauses.map(clause => <div key={clause.title}><h5 className="font-bold">{clause.title}</h5><p>{clause.text}</p></div>)}
-      </div>
+      <div className="mt-3"><AgreementPreview document={document} /></div>
     </details>
     <a className="inline-block text-sm font-semibold text-ui-accent underline" href={`/api/applications/agreement?id=${id}`}>Baixar uma cópia do acordo</a>
     {!!agreement.allow_announcement && <button type="button" disabled={busy}

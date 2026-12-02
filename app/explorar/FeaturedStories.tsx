@@ -84,7 +84,7 @@ export default function FeaturedStories({ stories }: { stories: ExploreStory[] }
     <section
       aria-labelledby="explore-featured-title"
       aria-roledescription="carrossel"
-      className="mb-10 overflow-hidden rounded-[2rem] border border-ui-accent/15 bg-[radial-gradient(ellipse_at_top,#45253c,#1a121d_70%)] [container-type:inline-size]"
+      className="mb-10 overflow-hidden rounded-[2rem] border border-ui-accent/15 bg-[radial-gradient(ellipse_at_top,var(--ui-surface-raised),var(--ui-surface)_70%)] [container-type:inline-size]"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}

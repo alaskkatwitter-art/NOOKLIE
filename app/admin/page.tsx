@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import AdminConsole from './AdminConsole';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
-import { recruitmentDepartments } from '@/lib/database/d1-recruitment';
+import { canSeeAllRecruitment, recruitmentDepartments } from '@/lib/database/d1-recruitment';
 import { getStaffContext, hasStaffPermission } from '@/lib/admin/authorization';
 
 export const dynamic = 'force-dynamic';
@@ -11,9 +11,10 @@ export default async function AdminPage() {
   if (!staff) redirect('/login');
 
   const db = getD1PreviewDatabase('auth');
-  const [canViewAdmin, recruitment] = await Promise.all([
+  const [canViewAdmin, recruitment, ownerRecruitment] = await Promise.all([
     hasStaffPermission(staff, 'admin.view'),
     db ? recruitmentDepartments(db, staff.sessionTokenHash) : Promise.resolve(null),
+    db ? canSeeAllRecruitment(db, staff.sessionTokenHash) : Promise.resolve(false),
   ]);
   if (!canViewAdmin && !recruitment?.length) redirect('/');
 
@@ -29,6 +30,7 @@ export default async function AdminPage() {
 
   return (
     <AdminConsole
+      canPreviewAgreement={ownerRecruitment}
       isPlatformAdmin={staff.isPlatformAdmin}
       recruitmentScoped={recruitment !== null}
       recruitmentOnly={!canViewAdmin}
@@ -40,8 +42,8 @@ export default async function AdminPage() {
       canManageUsers={staff.isPlatformAdmin || await hasStaffPermission(staff, 'users.manage')}
       canViewModeration={staff.isPlatformAdmin || await hasStaffPermission(staff, 'moderation.view') || await hasStaffPermission(staff, 'moderation.manage')}
       canManageModeration={staff.isPlatformAdmin || await hasStaffPermission(staff, 'moderation.manage')}
-      canViewOpportunities={recruitment === null ? staff.isPlatformAdmin || await hasStaffPermission(staff, 'opportunities.view') : recruitment.length > 0}
-      canViewApplications={recruitment === null ? staff.isPlatformAdmin || await hasStaffPermission(staff, 'applications.view') : recruitment.length > 0}
+      canViewOpportunities={ownerRecruitment || (recruitment === null ? staff.isPlatformAdmin || await hasStaffPermission(staff, 'opportunities.view') : recruitment.length > 0)}
+      canViewApplications={ownerRecruitment || (recruitment === null ? staff.isPlatformAdmin || await hasStaffPermission(staff, 'applications.view') : recruitment.length > 0)}
       canReviewApplications={recruitment === null ? staff.isPlatformAdmin || reviewableDepartmentIds.length > 0 : recruitment.length > 0}
       reviewableDepartmentIds={reviewableDepartmentIds}
     />

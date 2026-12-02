@@ -25,6 +25,7 @@ type Props = {
   initialStoryId?: string;
   sharedStory?: boolean;
   initialBody?: string;
+  quotePostId?: string;
   author?: { avatar_url?: string | null; username?: string } | null;
   onClose: () => void;
   onPublished?: () => void;
@@ -44,6 +45,7 @@ export default function NookPostComposer({
   initialStoryId = '',
   sharedStory = false,
   initialBody = '',
+  quotePostId,
   author,
 }: Props) {
   const titleId = useId();
@@ -98,8 +100,9 @@ export default function NookPostComposer({
   const [error, setError] = useState('');
 
   const canPublish = useMemo(() => {
+    if (quotePostId) return body.trim().length > 0;
     return body.trim().length > 0 || mediaFiles.length > 0 || !!newsSlug || !!storyId;
-  }, [body, mediaFiles, newsSlug, storyId]);
+  }, [body, mediaFiles, newsSlug, storyId, quotePostId]);
 
   const needsStories = open && !sharedStory && (linkPicker === 'story' || Boolean(storyId));
   useEffect(() => {
@@ -282,7 +285,7 @@ export default function NookPostComposer({
     setError('');
 
     try {
-      const fields = { origin, body: body.trim(), story_id: storyId || null, news_slug: newsSlug || null };
+      const fields = { origin, body: body.trim(), story_id: storyId || null, news_slug: newsSlug || null, quote_post_id: quotePostId };
       const form = new FormData();
       for (const [key, value] of Object.entries(fields)) {
         if (value) form.set(key, value);
@@ -290,10 +293,10 @@ export default function NookPostComposer({
       for (const file of mediaFiles) form.append('files', await optimizeJpegUpload(file));
       const response = mediaFiles.length
         ? await fetch('/api/nook-posts/attachments', { method: 'POST', body: form })
-        : await fetch('/api/nook-posts', {
+        : await fetch(quotePostId ? '/api/nook-posts/reposts' : '/api/nook-posts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(fields),
+          body: JSON.stringify(quotePostId ? { ...fields, post_id: quotePostId, comment: fields.body } : fields),
         });
       const data = await response.json().catch(() => null);
       if (response.status === 401) {
@@ -340,7 +343,7 @@ export default function NookPostComposer({
           <button type="button" onClick={handleClose} disabled={publishing} className="nook-composer-tool" aria-label="Fechar">
             <X size={24} aria-hidden="true" />
           </button>
-          <h2 id={titleId} className="text-sm font-bold sm:text-base">{origin === 'mural' ? 'Nooklar no mural' : 'Nooklar no feed'}</h2>
+          <h2 id={titleId} className="text-sm font-bold sm:text-base">{quotePostId ? 'Nooklar com comentário' : origin === 'mural' ? 'Nooklar no mural' : 'Nooklar no feed'}</h2>
           <button type="button" onClick={handlePublish} disabled={!canPublish || publishing} className="nook-composer-publish">
             {publishing ? 'Publicando…' : 'Publicar'}
           </button>
@@ -368,7 +371,7 @@ export default function NookPostComposer({
                 }
               }}
               aria-label="Texto do aviso ou publicação"
-              placeholder={origin === 'mural' ? 'Publique alguma coisa no seu mural…' : 'O que está acontecendo?'}
+              placeholder={quotePostId ? 'Acrescente seu comentário…' : origin === 'mural' ? 'Publique alguma coisa no seu mural…' : 'O que está acontecendo?'}
               rows={5}
               className="nook-composer-text"
             />
@@ -423,6 +426,8 @@ export default function NookPostComposer({
               </div>
             )}
 
+            {quotePostId && <a href={'/feed?post=' + encodeURIComponent(quotePostId)} target="_blank" rel="noreferrer"
+              className="block rounded-lg border border-[var(--ui-border)] p-3 text-sm font-semibold text-ui-accent">Ver publicação original</a>}
             <div id={attachmentId}>
               {(linkPicker === 'news' || newsSlug) && (
                 <div className="mt-3">

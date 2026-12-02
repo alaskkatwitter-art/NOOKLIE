@@ -37,7 +37,7 @@ async function api(url: string, options?: RequestInit) {
   return data;
 }
 
-export default function ModerationPanel({ canManage }: { canManage: boolean }) {
+export default function ModerationPanel({ canManage, onObserve }: { canManage: boolean; onObserve?: (username: string) => void }) {
   const [reports, setReports] = useState<Report[]>([]);
   const [filter, setFilter] = useState("open");
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -202,6 +202,8 @@ export default function ModerationPanel({ canManage }: { canManage: boolean }) {
             )}
             {canManage && (
               <div className="mt-5 space-y-4">
+                {onObserve && report.target && <button type="button" className="discovery-secondary"
+                  onClick={() => report.target && onObserve(report.target.username)}>Colocar @{report.target.username} em observação</button>}
                 <WarningAction
                   sourceType="report"
                   sourceId={report.id}
