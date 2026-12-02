@@ -61,14 +61,25 @@ export function d1Auth(db: NooklieD1) {
           AND julianday(s.expires_at) > julianday('now')`)
         .bind(tokenHash).first<{ user_id: string; expires_at: string }>();
     },
-    async createSession(id: string, userId: string, tokenHash: string, expiresAt: string) {
+    async createSession(id: string, userId: string, tokenHash: string, expiresAt: string, expectedPasswordHash?: string) {
       requireHash(tokenHash);
       if (!Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.now()) {
         throw new Error('Invalid session expiry');
       }
-      const result = await db.prepare(`INSERT INTO auth_sessions (id, user_id, token_hash, expires_at)
-        VALUES (?, ?, ?, ?)`).bind(id, userId, tokenHash, expiresAt).run();
-      if (!result.success) throw new Error('Unable to create session');
+      const result = expectedPasswordHash === undefined
+        ? await db.prepare('INSERT INTO auth_sessions (id, user_id, token_hash, expires_at) VALUES (?, ?, ?, ?)')
+          .bind(id, userId, tokenHash, expiresAt).run()
+        : await db.prepare(`INSERT INTO auth_sessions (id, user_id, token_hash, expires_at)
+          SELECT ?1, id, ?3, ?4 FROM auth_accounts WHERE id=?2 AND password_hash=?5`)
+          .bind(id, userId, tokenHash, expiresAt, expectedPasswordHash).run();
+      if (!result.success || result.meta.changes !== 1) throw new Error('Unable to create session');
+    },
+    async changePassword(tokenHash: string, expectedPasswordHash: string, newPasswordHash: string) {
+      requireHash(tokenHash);
+      const changed = await db.prepare(`UPDATE auth_accounts SET password_hash=?3
+        WHERE password_hash=?2 AND id=(SELECT user_id FROM d1_social_actors WHERE token_hash=?1)
+        RETURNING id`).bind(tokenHash, expectedPasswordHash, newPasswordHash).first<{ id: string }>();
+      return Boolean(changed);
     },
     async revokeSession(tokenHash: string) {
       requireHash(tokenHash);

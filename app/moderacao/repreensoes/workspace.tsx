@@ -44,7 +44,7 @@ function MeasureFields({ maxLevel }: { maxLevel: number }) {
       <select name="days" className="nook-input">{suspensionDays.map(days => <option key={days} value={days}>{days} dias</option>)}</select>
     </label>}
     {level === 3 && <p className="nook-muted self-end pb-2">Bloqueia comentários, publicações no feed e mensagens por 24 horas.</p>}
-    {level === 5 && <p className="nook-muted self-end pb-2">Encerra as sessões e bloqueia o acesso até eventual revisão.</p>}
+    {level === 5 && <p className="nook-muted self-end pb-2">Encerra as sessões imediatamente. A pessoa tem 24 horas para se manifestar por e-mail. A conta é excluída em 48 horas se a medida continuar válida.</p>}
   </div>;
 }
 
@@ -68,6 +68,8 @@ function CaseCard({ item, maxLevel, canReview, busy, onDecision }: {
       <p className="whitespace-pre-wrap break-words text-white/80">{item.reason}</p>
       <p className="nook-muted">Registrada por @{item.created_by}{item.applied_by ? ' · Aplicada por @' + item.applied_by : ''}</p>
       {item.prior_applied > 0 && <p className="nook-muted">Medidas anteriores no momento do registro · {item.prior_applied}</p>}
+      {item.appeal_until && !item.revoked_at && <p className="nook-muted">Manifestação por e-mail até {moderationDate(item.appeal_until)} · Referência {item.id}</p>}
+      {item.delete_at && !item.revoked_at && <p className="nook-muted">Exclusão programada para {moderationDate(item.delete_at)}</p>}
       {item.expires_at && <p className="nook-muted">Término previsto · {moderationDate(item.expires_at)}</p>}
       {(item.evidence_links.length > 0 || item.evidence_files.length > 0) && <ul aria-label="Evidências" className="flex flex-wrap gap-2">
         {item.evidence_links.map((url, index) => <li key={url}><a className="discovery-secondary" href={url} target="_blank" rel="noopener noreferrer">Link {index+1}</a></li>)}

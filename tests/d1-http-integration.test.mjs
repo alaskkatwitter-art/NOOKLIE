@@ -900,7 +900,8 @@ test('D1 tags, discovery preferences and reposts preserve account and privacy co
     attach.run(clip,post,'clip.mp4','video',0);
     const reposts = route('nook-posts/reposts');
     const change = (method, comment) => f.request('/api/nook-posts/reposts', method, { post_id: post, comment });
-    assert.equal((await reposts.POST(change('POST'))).status, 200);
+    assert.equal((await reposts.POST(change('POST'))).status, 400);
+    f.sqlite.prepare('INSERT INTO nook_reposts(id,user_id,post_id) VALUES(?,?,?)').run(crypto.randomUUID(),f.profile,post);
     const response = await reposts.POST(change('POST', 'Comentário #Leitura'));
     assert.equal(response.status, 201);
     const { quote_id: quote } = await response.json();
@@ -2288,6 +2289,24 @@ test('D1 chapter PUT publishes multiple images in their inline document order in
     assert.deepEqual(result.chapter.body.match(/data-media-id="[^"]+"/g),
       result.media.map(row => 'data-media-id="' + row.id + '"'));
     assert.equal(f.objects.size, 2);
+
+    const reordered = new FormData();
+    reordered.set('title', 'Capítulo com imagens');
+    reordered.set('body', result.chapter.body.replace(/<img\b[^>]+>/g, (() => {
+      const images = (result.chapter.body.match(/<img\b[^>]+>/g) ?? []).reverse();
+      return () => images.shift();
+    })()));
+    reordered.set('replace_media', '1');
+    result.media.forEach(row => reordered.append('existing_media_ids', row.id));
+    const saved = await route.PUT(new Request('https://preview.invalid' + path, {
+      method:'PUT', headers:{origin:'https://preview.invalid'}, body:reordered,
+    }), {params:Promise.resolve({id:chapter})});
+    assert.equal(saved.status, 200);
+    const read = await route.GET(f.request(path), {params:Promise.resolve({id:chapter})});
+    const chapterAfter = await read.json();
+    assert.deepEqual(chapterAfter.media.map(row => row.id), result.media.map(row => row.id).reverse());
+    assert.match(chapterAfter.chapter.body, /Antes.*Entre.*Fim/s);
+    assert.equal(f.objects.size, 2);
   } finally { f.sqlite.close(); }
 });
 
@@ -2494,6 +2513,7 @@ test('D1 quoted photo posts keep prior text visible only to readers of the curre
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aB0UAAAAASUVORK5CYII=','base64');
     form.set('files',new File([png],'quote.png',{type:'image/png'}));
     form.set('quote_post_id',original);
+    form.set('body','Legenda original');
     const response = await attachments.POST(new Request('https://preview.invalid/api/nook-posts/attachments',{
       method:'POST', headers:{origin:'https://preview.invalid'}, body:form,
     }));
@@ -2509,7 +2529,7 @@ test('D1 quoted photo posts keep prior text visible only to readers of the curre
     assert.equal((await edit({ body:'Primeira legenda' })).status,200);
     assert.equal((await edit({ pinned:true })).status,200);
     assert.equal((await edit({ body:'Segunda legenda' })).status,200);
-    assert.deepEqual((await (await revisions()).json()).revisions.map(row => row.body),['Primeira legenda','']);
+    assert.deepEqual((await (await revisions()).json()).revisions.map(row => row.body),['Primeira legenda','Legenda original']);
     assert.equal((await post.DELETE()).status,405);
     f.setToken(peer.hash);
     assert.equal((await revisions()).status,200);
@@ -2563,4 +2583,209 @@ test('D1 editorial news can be shared and discussed once published', async () =>
   } finally {
     f.sqlite.close();
   }
+});
+
+test('D1 writing clubs require membership, support pins, and filter the normal feed', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const clubs = f.load(root + '/app/api/writing-clubs/route.ts');
+    const feed = f.load(root + '/app/api/feed/route.ts');
+    const send = payload => clubs.POST(f.request('/api/writing-clubs','POST',payload));
+    assert.equal((await send({ action:'create',name:'Clube de escrita' })).status,201);
+    const { clubs:[club] } = await (await clubs.GET(f.request('/api/writing-clubs'))).json();
+    assert.equal((await send({ action:'pin',club:club.id,pinned:true })).status,200);
+    const username = f.sqlite.prepare('SELECT username FROM profiles WHERE id=?').get(peer.profile).username;
+    assert.equal((await send({ action:'invite',club:club.id,username })).status,200);
+    const timeline = () => feed.GET(f.request('/api/feed?club='+club.id));
+    f.setToken(peer.hash);
+    assert.equal((await timeline()).status,403);
+    assert.equal((await send({ action:'accept',club:club.id })).status,200);
+    const post = '33000000-0000-4000-8000-000000000031';
+    f.sqlite.prepare('INSERT INTO nook_posts(id,user_id,body) VALUES(?,?,?)').run(post,f.profile,'Uma publicação do clube');
+    assert.deepEqual((await (await timeline()).json()).posts.map(item => item.id),[post]);
+    assert.equal((await send({ action:'leave',club:club.id })).status,200);
+    assert.equal((await timeline()).status,403);
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 direct writing challenges are private, monthly, and require recipient acceptance', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const route = f.load(root + '/app/api/writing-challenges/route.ts');
+    const username = f.sqlite.prepare('SELECT username FROM profiles WHERE id=?').get(peer.profile).username;
+    const send = payload => route.POST(f.request('/api/writing-challenges','POST',payload));
+    const invitation = { action:'invite',username,title:'Uma crônica',prompt:'Escreva sobre um dia de chuva.',genre:'chronicle',due:'2099-01-01T15:00' };
+    const invited = await send(invitation);
+    assert.equal(invited.status,201);
+    const { id } = await invited.json();
+    assert.equal((await send(invitation)).status,409);
+    assert.equal((await send({ action:'join',id })).status,409);
+    f.setToken(peer.hash);
+    const { challenges:[listed] } = await (await route.GET(f.request('/api/writing-challenges?id='+id))).json();
+    assert.equal(listed.incoming,1);
+    assert.equal((await send({ action:'join',id })).status,200);
+  } finally { f.sqlite.close(); }
+});
+
+test('Permanent bans block sessions, expose the email deadline, and finalize only unrevoked accounts', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const insert = f.sqlite.prepare(`INSERT INTO moderation_reprimands(id,target_user_id,created_by,rule,reason,status)
+      VALUES(?,?,?,'respect','Violação reiterada das regras','pending')`);
+    const ban = f.sqlite.prepare(`UPDATE moderation_reprimands SET level=5,status='applied',applied_at='2026-12-01T17:00:00.000Z',
+      applied_by=? WHERE id=?`);
+    insert.run('case-a',peer.user,f.user);
+    ban.run(f.user,'case-a');
+    const deadlines = f.sqlite.prepare('SELECT appeal_until,delete_at FROM moderation_reprimands WHERE id=?').get('case-a');
+    assert.equal(deadlines.appeal_until,'2026-12-02T17:00:00.000Z');
+    assert.equal(deadlines.delete_at,'2026-12-03T17:00:00.000Z');
+    assert.throws(() => f.sqlite.prepare("INSERT INTO moderation_reprimand_appeals(case_id,reason) VALUES('case-a','Uma manifestação do usuário')").run(),/requires email/);
+    assert.throws(() => f.sqlite.prepare('INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES(?,?,?,?)')
+      .run('blocked',peer.user,'e'.repeat(64),'2099-01-01'),/restricted/);
+    const { finalizePermanentBans } = await import('../cloudflare/d1-scheduled.mjs');
+    const deletion = () => f.sqlite.prepare('SELECT deleted_at FROM auth_accounts WHERE id=?').get(peer.user).deleted_at;
+    await finalizePermanentBans(f.db,Date.parse('2026-12-03T16:59:00.000Z'));
+    assert.equal(deletion(),null);
+    f.sqlite.prepare("UPDATE moderation_reprimands SET revoked_at='2026-12-02T12:00:00.000Z' WHERE id='case-a'").run();
+    await finalizePermanentBans(f.db,Date.parse('2026-12-03T17:00:00.000Z'));
+    assert.equal(deletion(),null);
+    insert.run('case-b',peer.user,f.user);
+    ban.run(f.user,'case-b');
+    await finalizePermanentBans(f.db,Date.parse('2026-12-03T17:00:00.000Z'));
+    assert.equal(deletion(),'2026-12-03T17:00:00.000Z');
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS count FROM auth_sessions WHERE user_id=?').get(peer.user).count,0);
+  } finally { f.sqlite.close(); }
+});
+
+test('Christmas draw is private per participant, excludes self and runs only once', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const id = '33000000-0000-4000-8000-000000000032';
+    f.sqlite.prepare(`INSERT INTO writing_challenges(id,owner_id,kind,title,prompt,genre,registration_until,due_at)
+      VALUES(?,?,'secret_santa','Amigo secreto','Escreva uma história.','free','2026-12-10T03:00:00.000Z','2026-12-24T03:00:00.000Z')`).run(id,f.profile);
+    const join = f.sqlite.prepare('INSERT INTO writing_challenge_entries(challenge_id,profile_id) VALUES(?,?)');
+    join.run(id,f.profile); join.run(id,peer.profile);
+    const { drawSecretSanta } = await import('../cloudflare/d1-scheduled.mjs');
+    await drawSecretSanta(f.db,Date.parse('2026-12-10T02:59:00.000Z'));
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS count FROM writing_challenge_draws').get().count,0);
+    await drawSecretSanta(f.db,Date.parse('2026-12-10T03:00:00.000Z'));
+    await drawSecretSanta(f.db,Date.parse('2026-12-10T03:01:00.000Z'));
+    const assignments = f.sqlite.prepare('SELECT profile_id,assigned_id FROM writing_challenge_entries WHERE challenge_id=?').all(id);
+    assert.equal(assignments.find(row => row.profile_id===f.profile).assigned_id,peer.profile);
+    assert.equal(assignments.find(row => row.profile_id===peer.profile).assigned_id,f.profile);
+    assert.equal(f.sqlite.prepare("SELECT count(*) AS count FROM user_notifications WHERE source_key=?").get('secret-santa-draw:'+id).count,2);
+    const route = f.load(root + '/app/api/writing-challenges/route.ts');
+    const { challenges:[visible] } = await (await route.GET(f.request('/api/writing-challenges?id='+id))).json();
+    assert.equal(visible.assigned,f.sqlite.prepare('SELECT username FROM profiles WHERE id=?').get(peer.profile).username);
+    assert.equal(Object.hasOwn(visible,'assignments'),false);
+  } finally { f.sqlite.close(); }
+});
+
+test('NookDocs limits reads to the pilot and enforces ownership, share permissions and revisions', async () => {
+  const f = fixture();
+  try {
+    const { nookdocsTesters } = f.load(root + '/lib/database/d1-nookdocs.ts');
+    const [ownerId, guestId] = nookdocsTesters;
+    const ownerHash = 'b'.repeat(64), guestHash = 'c'.repeat(64);
+    for (const [id,username,hash] of [[ownerId,'docs_owner',ownerHash],[guestId,'docs_guest',guestHash]]) {
+      f.sqlite.prepare('INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,?,?,?)').run(id,username,'synthetic',username);
+      f.sqlite.prepare('INSERT INTO profiles(id,user_id,username) VALUES(?,?,?)').run(id,id,username);
+      f.sqlite.prepare('INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES(?,?,?,?)').run(username,id,hash,'2099-01-01');
+    }
+    const route = f.load(root + '/app/api/nookdocs/route.ts');
+    const sharing = f.load(root + '/app/api/nookdocs/sharing/route.ts');
+    const list = () => route.GET(f.request('/api/nookdocs'));
+    assert.equal((await list()).status,403);
+    f.setToken(ownerHash);
+    const { document } = await (await route.POST(f.request('/api/nookdocs','POST'))).json();
+    const read = () => route.GET(f.request('/api/nookdocs?id='+document.id));
+    const save = revision => route.PATCH(f.request('/api/nookdocs','PATCH',{
+      id:document.id,revision,title:'Primeiro manuscrito',body:'## Cena um\n\nUma história inédita.',notes:'Planejamento privado',word_goal:500,
+    }));
+    const grant = permission => sharing.POST(f.request('/api/nookdocs/sharing','POST',{ id:document.id,username:'docs_guest',permission }));
+    assert.equal((await save(document.revision)).status,200);
+    f.setToken(guestHash);
+    assert.equal((await read()).status,404);
+    f.setToken(ownerHash);
+    assert.equal((await grant('read')).status,200);
+    f.setToken(guestHash);
+    assert.equal((await (await read()).json()).document.access,'read');
+    assert.equal((await save(document.revision+1)).status,403);
+    f.setToken(ownerHash);
+    assert.equal((await grant('edit')).status,200);
+    f.setToken(guestHash);
+    assert.equal((await save(document.revision)).status,409);
+    assert.equal((await save(document.revision+1)).status,200);
+    f.setToken(ownerHash);
+    assert.equal((await grant('remove')).status,200);
+    f.setToken(guestHash);
+    assert.equal((await read()).status,404);
+  } finally { f.sqlite.close(); }
+});
+
+test('Moderation observations and suggestion votes stay restricted to the two staff roles', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    f.sqlite.exec(`INSERT INTO departments(id,name,slug) VALUES('test-mod','Moderação','moderacao');
+      INSERT INTO team_roles(id,department_id,name) VALUES('test-secretary','test-mod','Secretário da Comunidade')`);
+    f.sqlite.prepare('INSERT INTO team_memberships(id,user_id,department_id,role_id) VALUES(?,?,?,?)')
+      .run('test-membership',f.user,'test-mod','test-secretary');
+    const post = '33000000-0000-4000-8000-000000000041';
+    const ticket = '33000000-0000-4000-8000-000000000042';
+    const username = f.sqlite.prepare('SELECT username FROM profiles WHERE id=?').get(peer.profile).username;
+    f.sqlite.prepare('INSERT INTO nook_posts(id,user_id,body) VALUES(?,?,?)').run(post,peer.profile,'Uma publicação');
+    f.sqlite.prepare(`INSERT INTO support_tickets(id,reporter_id,department_id,category,subject,details)
+      VALUES(?,?,'test-mod','feedback','Sugestão','Uma sugestão para melhorar a plataforma.')`).run(ticket,peer.user);
+    const triage = f.load(root + '/app/api/moderation/triage/route.ts');
+    const feed = f.load(root + '/app/api/feed/route.ts');
+    const send = payload => triage.POST(f.request('/api/moderation/triage','POST',payload));
+    const list = () => triage.GET(f.request('/api/moderation/triage'));
+    const timeline = async () => (await (await feed.GET(f.request('/api/feed'))).json()).posts;
+    assert.equal((await send({ action:'watch',username,reason:'Contexto interno da ocorrência.' })).status,200);
+    assert.equal((await send({ action:'vote',id:ticket,useful:true })).status,200);
+    assert.equal((await send({ action:'vote',id:ticket,useful:false })).status,200);
+    const { suggestions:[suggestion] } = await (await list()).json();
+    assert.deepEqual([suggestion.useful,suggestion.not_useful,suggestion.vote],[0,1,0]);
+    assert.equal((await timeline()).find(item => item.id===post).staff_observed,true);
+    f.setToken(peer.hash);
+    assert.equal((await list()).status,403);
+    assert.equal((await send({ action:'vote',id:ticket,useful:true })).status,403);
+    assert.equal(Object.hasOwn((await timeline()).find(item => item.id===post),'staff_observed'),false);
+    assert.equal(f.sqlite.prepare("SELECT count(*) AS count FROM user_notifications WHERE user_id=?").get(peer.user).count,0);
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 post keeps the selected attachment order in storage, feed and detail', async () => {
+  const f = fixture();
+  try {
+    const route = f.load(root + '/app/api/nook-posts/attachments/route.ts');
+    const form = new FormData();
+    form.set('body','Imagens em sequência');
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aB0UAAAAASUVORK5CYII=','base64');
+    for (const number of [3,1,2]) {
+      form.append('files',new File([png,Uint8Array.of(number)],`imagem-${number}.png`,{type:'image/png'}));
+    }
+    const response = await route.POST(new Request('https://preview.invalid/api/nook-posts/attachments',{
+      method:'POST',headers:{origin:'https://preview.invalid'},body:form,
+    }));
+    assert.equal(response.status,201);
+    const { post:{id} } = await response.json();
+    const stored = f.sqlite.prepare('SELECT id,position,media_url FROM nook_post_media WHERE post_id=? ORDER BY position').all(id);
+    assert.deepEqual(stored.map(row => row.position),[0,1,2]);
+    const selected = stored.map(row => f.objects.get('nook-media/'+new URL(row.media_url,'https://preview.invalid').searchParams.get('path')).at(-1));
+    assert.deepEqual(selected,[3,1,2]);
+    f.sqlite.prepare("UPDATE nook_post_media SET created_at=CASE position WHEN 0 THEN '2030-01-01' ELSE '2025-01-01' END WHERE post_id=?").run(id);
+    for (const path of ['feed','nook-posts/detail?id='+id]) {
+      const name = path.split('?')[0];
+      const read = await f.load(root + '/app/api/' + name + '/route.ts').GET(f.request('/api/'+path));
+      assert.equal(read.status,200);
+      const result = await read.json();
+      assert.deepEqual((result.post ?? result.posts[0]).media.map(row => row.id),stored.map(row => row.id));
+    }
+  } finally { f.sqlite.close(); }
 });

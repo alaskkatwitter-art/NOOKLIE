@@ -1,62 +1,29 @@
 "use client";
-import AccountBadge from '@/components/AccountBadge';
 import { useId, useRef, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, MessageSquare, Repeat2 as CloudUpload, Users, X } from "lucide-react";
+import { Repeat2, X } from "lucide-react";
 import { feedImageTypes, maxFeedUploadBytes } from '@/lib/social/attachments';
 import { optimizeJpegUpload } from '@/lib/media/optimize-jpeg-client';
-import { contentMediaUrl } from "@/lib/security/content-media";
-type Person = {
-  id: string;
-  username: string;
-  display_name: string | null; verified?: boolean; is_official?: boolean;
-  avatar_url: string | null;
-};
 export default function RepostActions({ postId }: { postId: string }) {
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [opened, setOpened] = useState(false);
   const [animate, setAnimate] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
-  const [count, setCount] = useState(0);
-  const [mode, setMode] = useState<"menu" | "quote" | "people">("menu"),
-    [text, setText] = useState(""),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [done, setDone] = useState(false),
-    [people, setPeople] = useState<
-      { id: string; author: Person; comment: string | null }[]
-    >([]);
-  async function load() {
-    try {
-      setBusy(true);
-      const r = await fetch(
-        "/api/nook-posts/reposts?post_id=" + encodeURIComponent(postId),
-        { cache: "no-store" },
-      );
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw Error(data.error || "Não foi possível carregar.");
-      setPeople(data.reposts);
-      setCount(data.reposts.length);
-      setDone(data.nookled);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Tente novamente.");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
   function open() {
-    setMode("menu");
     setOpened(true);
     setError("");
     dialog.current?.showModal();
-    void load();
   }
-  async function save(remove = false) {
+
+  async function save() {
     setBusy(true);
     setError("");
     try {
-      const form = !remove && mode === 'quote' && photo ? new FormData() : null;
+      const form = photo ? new FormData() : null;
       if (form && photo) {
         form.set('quote_post_id', postId);
         form.set('body', text);
@@ -64,20 +31,16 @@ export default function RepostActions({ postId }: { postId: string }) {
       }
       const r = form ? await fetch('/api/nook-posts/attachments', { method: 'POST', body: form }) :
         await fetch("/api/nook-posts/reposts", {
-        method: remove ? "DELETE" : "POST",
+        method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           post_id: postId,
-          ...(mode === "quote" ? { comment: text } : {}),
+          comment: text,
         }),
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) throw Error(data.error || "Não foi possível nooklar.");
-      if (mode !== "quote") {
-        setDone(!remove);
-        setCount(current => Math.max(0, current + (remove ? -1 : 1)));
-      }
-      setAnimate(!remove);
+      setAnimate(true);
       setText("");
       setPhoto(null);
       dialog.current?.close();
@@ -92,15 +55,13 @@ export default function RepostActions({ postId }: { postId: string }) {
     <>
       <button
         type="button"
-        aria-label="Nooklar publicação"
-        aria-pressed={done}
+        aria-label="Nooklar com comentário"
         data-action-pop={animate || undefined}
         onAnimationEnd={() => setAnimate(false)}
         onClick={open}
-        className={`flex min-h-11 min-w-14 items-center justify-center gap-1 rounded-xl px-2 hover:bg-white/5 ${done ? "text-ui-accent" : "text-white/50"}`}
+        className="flex min-h-11 min-w-14 items-center justify-center rounded-xl px-2 text-[var(--ui-muted)] hover:bg-white/5"
       >
-        <CloudUpload size={21} />
-        <span className="text-xs">{count || ""}</span>
+        <Repeat2 size={21} aria-hidden="true" />
       </button>
       <dialog
         ref={dialog}
@@ -113,14 +74,7 @@ export default function RepostActions({ postId }: { postId: string }) {
       >
         {opened && <>
         <header className="flex items-center gap-3 border-b border-[var(--ui-border)] pb-3">
-          {mode === "menu" ? <span className="grid size-10 place-items-center rounded-full bg-ui-accent/15 text-[var(--ui-accent)]">
-            <CloudUpload size={20} aria-hidden="true" />
-          </span> : <button type="button" onClick={() => setMode("menu")} aria-label="Voltar às opções" className="nook-composer-tool">
-            <ArrowLeft size={20} aria-hidden="true" />
-          </button>}
-          <h2 id={titleId} className="min-w-0 flex-1 text-base font-bold">
-            {mode === "quote" ? "Nooklar com comentário" : mode === "people" ? "Quem nooklou" : "Nooklar publicação"}
-          </h2>
+          <h2 id={titleId} className="min-w-0 flex-1 text-base font-bold">Nooklar com comentário</h2>
           <button type="button" onClick={() => dialog.current?.close()} aria-label="Fechar" className="nook-composer-tool">
             <X size={20} aria-hidden="true" />
           </button>
@@ -130,37 +84,6 @@ export default function RepostActions({ postId }: { postId: string }) {
             {error}
           </p>
         )}
-        {mode === "menu" && (
-          <div className="mt-4 grid gap-2">
-            <button
-              disabled={busy}
-              onClick={() => void save(done)}
-              className="nook-choice"
-            >
-              <CloudUpload size={20} />
-              {done ? "Desfazer nooklada" : "Nooklar"}
-            </button>
-              <button
-                disabled={busy}
-                onClick={() => setMode("quote")}
-                className="nook-choice"
-              >
-                <MessageSquare size={19} aria-hidden="true" /> Nooklar com comentário
-              </button>
-            <button
-              disabled={busy}
-              onClick={() => setMode("people")}
-              className="nook-choice"
-            >
-              <Users size={19} aria-hidden="true" /> Ver quem nooklou ({people.length})
-            </button>
-            <p className="px-3 pt-2 text-xs leading-6 text-white/50">
-              Seus republicados aparecem na aba Republicados do perfil. Você
-              pode deixá-los privados.
-            </p>
-          </div>
-        )}
-        {mode === "quote" && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -193,53 +116,10 @@ export default function RepostActions({ postId }: { postId: string }) {
             </label>
             {photo && <button type="button" disabled={busy} className="block break-all text-sm text-ui-accent"
               onClick={() => setPhoto(null)}>{photo.name} · Remover</button>}
-            <button disabled={busy || (!text.trim() && !photo)} className="nook-primary">
+            <button disabled={busy || !text.trim()} className="nook-primary">
               {busy ? "Nooklando…" : "Nooklar com comentário"}
             </button>
           </form>
-        )}
-        {mode === "people" && (
-          <div className="mt-4 space-y-3">
-            {!people.length && (
-              <p className="text-sm text-white/60">
-                Nenhuma nooklada visível por enquanto.
-              </p>
-            )}
-            {people.map((p) => (
-              <div key={p.id}>
-                <Link
-                  href={"/perfil/" + encodeURIComponent(p.author.username)}
-                  className="flex items-center gap-3 rounded-xl p-2 hover:bg-white/5"
-                >
-                  {p.author.avatar_url ? (
-                    <img
-                      src={contentMediaUrl(p.author.avatar_url)}
-                      alt=""
-                      className="h-10 w-10 rounded-full object-cover"
-                    />
-                  ) : (
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ui-accent/20">
-                      {p.author.username[0]}
-                    </span>
-                  )}
-                  <span>
-                    <strong className="block text-sm">
-                      {p.author.display_name || p.author.username}<AccountBadge account={p.author} />
-                    </strong>
-                    <span className="text-xs text-white/50">
-                      @{p.author.username}
-                    </span>
-                  </span>
-                </Link>
-                {p.comment && (
-                  <p className="ml-14 whitespace-pre-wrap break-words text-sm text-white/70">
-                    {p.comment}
-                  </p>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
         </>}
       </dialog>
     </>

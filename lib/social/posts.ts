@@ -47,7 +47,7 @@ async function readVisiblePosts(ids: string[], viewer: string | null, preview = 
       .from("nook_post_media")
       .select("id,post_id,media_url,media_type,created_at")
       .in("post_id", postIds)
-      .order("created_at"),
+      .order("position").order("created_at").order("id"),
     preview ? Promise.resolve({ data: [], error: null }) : chatDb
       .from("nook_post_reactions")
       .select("post_id,user_id,emoji")

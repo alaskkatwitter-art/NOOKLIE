@@ -164,11 +164,48 @@ function MonthView() {
   return <>
     <div className={styles.sectionTop}><Heading title="Meu mês no Nooklie">Reveja suas leituras, seus capítulos publicados e quem passou pelo seu cantinho.</Heading>
       <label>Mês da retrospectiva<input type="month" value={month} min="2026-01" max={current} onChange={event=>setMonth(event.target.value || current)} /></label></div>
-    {data ? <MonthCards data={data} monthName={monthName} key={month} /> : <Loading error={error} />}
+    {data ? <MonthCards data={data} monthName={monthName} month={month} key={month} /> : <Loading error={error} />}
   </>;
 }
 
-function MonthCards({data, monthName}: {data:Monthly;monthName:string}) {
+function WritingGoals({ goal, month }: { goal: NonNullable<Monthly['writingGoal']>; month: string }) {
+  const [saved, setSaved] = useState(goal);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    const wordsGoal = Number(values.get('wordsGoal'));
+    const storiesGoal = Number(values.get('storiesGoal'));
+    const wordsWritten = Number(values.get('wordsWritten'));
+    setBusy(true); setMessage(''); setError('');
+    try {
+      await request(api, { action:'writingGoal', month, wordsGoal, storiesGoal, wordsWritten });
+      setSaved({ ...saved, words_goal:wordsGoal, stories_goal:storiesGoal, words_written:wordsWritten });
+      setMessage('Metas salvas.');
+    } catch (failure) {
+      setError((failure as Error).message);
+    } finally { setBusy(false); }
+  }
+  return <article className={styles.tile}>
+    <h3>Metas de escrita</h3>
+    <p>Registre quantas palavras escreveu neste mês. As histórias publicadas são contadas pelo Nooklie.</p>
+    {saved.words_goal > 0 && <p>Palavras escritas · {saved.words_written} de {saved.words_goal}<br />
+      <progress className="w-full accent-ui-action" aria-label="Meta de palavras" value={Math.min(saved.words_written,saved.words_goal)} max={saved.words_goal} /></p>}
+    {saved.stories_goal > 0 && <p>Histórias publicadas · {saved.stories_published} de {saved.stories_goal}<br />
+      <progress className="w-full accent-ui-action" aria-label="Meta de histórias" value={Math.min(saved.stories_published,saved.stories_goal)} max={saved.stories_goal} /></p>}
+    <form className={styles.form} onSubmit={save}>
+      <label>Meta de palavras<input type="number" name="wordsGoal" min={0} max={1000000} defaultValue={goal.words_goal} required /></label>
+      <label>Palavras escritas<input type="number" name="wordsWritten" min={0} max={1000000} defaultValue={goal.words_written} required /></label>
+      <label>Meta de histórias publicadas<input type="number" name="storiesGoal" min={0} max={1000} defaultValue={goal.stories_goal} required /></label>
+      <button className={styles.primary} disabled={busy}>{busy ? 'Salvando…' : 'Salvar metas'}</button>
+      {message && <p role="status">{message}</p>}{error && <p role="alert">{error}</p>}
+    </form>
+  </article>;
+}
+
+function MonthCards({data, monthName, month}: {data:Monthly;monthName:string;month:string}) {
   const [removed,setRemoved]=useState<string[]>([]);
   const [thanks,setThanks]=useState<Monthly['thanks'][number]>();
   const people = data.circle.filter(person => !removed.includes(person.id));
@@ -177,6 +214,7 @@ function MonthCards({data, monthName}: {data:Monthly;monthName:string}) {
     [data.stats.favorites,'Capítulos favoritados'],[data.stats.chapters,'Capítulos publicados'],
   ] as const;
   return <div className={styles.monthGrid}>
+    {data.writingGoal && <WritingGoals goal={data.writingGoal} month={month} />}
     <article className={styles.tile}>
       <span className={styles.tileIcon}><Sparkles size={22} /></span><h3>Retrospectiva do mês</h3>
       <dl className={styles.stats}>{stats.map(([value,label]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
@@ -437,7 +475,8 @@ export default function EntreNooks() {
       <div className={styles.heroCopy}>
         <span className={styles.kicker}>Comunidade Nooklie</span>
         <h1>Entre<br /><em>Nooks.</em></h1>
-        <p>Um cantinho para conhecer quem lê com você, trocar histórias e escrever em companhia.</p>
+        <p>Troque histórias e escreva em companhia.</p>
+        <Link href="/desafios" className={styles.secondary}>Desafios de escrita</Link>
       </div>
       <div className={styles.sky} aria-hidden><div className={styles.halo} /><NooklieCloud className={styles.heroCloud} size="100%" /><span className={styles.sparkOne}>✦</span><span className={styles.sparkTwo}>✧</span><span className={styles.sparkThree}>✦</span></div>
     </header>

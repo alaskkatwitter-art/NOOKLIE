@@ -1584,6 +1584,51 @@ export default function EditarHistoriaPage() {
     return result;
   }
 
+  // The gallery mirrors the order of the images in the chapter. Older
+  // attachments without an inline marker follow the stored attachment order.
+  const inlineMediaOrder = new Map(Array.from(
+    new Set(Array.from(chapterBody.matchAll(/data-(?:pending-)?media-id="([^"]+)"/g), match => match[1])),
+    (id, position) => [id, position],
+  ));
+  const orderedChapterMedia = [...chapterMedia].sort((left, right) =>
+    (inlineMediaOrder.get(left.id) ?? Infinity) - (inlineMediaOrder.get(right.id) ?? Infinity) || 0);
+
+  function canMoveChapterMedia(index: number, offset: -1 | 1) {
+    const item = orderedChapterMedia[index];
+    const other = orderedChapterMedia[index + offset];
+    return !savingChapter && !loadingChapter && !previewMode && Boolean(item && other &&
+      inlineMediaOrder.has(item.id) === inlineMediaOrder.has(other.id));
+  }
+
+  function moveChapterMedia(index: number, offset: -1 | 1) {
+    if (!canMoveChapterMedia(index, offset)) return;
+    const item = orderedChapterMedia[index];
+    const other = orderedChapterMedia[index + offset];
+    if (inlineMediaOrder.has(item.id)) {
+      const editor = editorRef.current;
+      if (!editor) return;
+      const selector = (id: string) => `[data-media-id="${CSS.escape(id)}"], [data-pending-media-id="${CSS.escape(id)}"]`;
+      const first = editor.querySelector(selector(item.id));
+      const second = editor.querySelector(selector(other.id));
+      if (!first || !second || first.contains(second) || second.contains(first)) return;
+      const marker = document.createComment('');
+      first.replaceWith(marker);
+      second.replaceWith(first);
+      marker.replaceWith(second);
+      savedSelectionRef.current = null;
+      syncEditorBody();
+      return;
+    }
+    setChapterMedia(current => {
+      const ordered = [...current];
+      const first = ordered.findIndex(media => media.id === item.id);
+      const second = ordered.findIndex(media => media.id === other.id);
+      if (first === -1 || second === -1) return current;
+      [ordered[first], ordered[second]] = [ordered[second], ordered[first]];
+      return ordered;
+    });
+  }
+
   function removeMedia(
     mediaId: string
   ) {
@@ -1710,7 +1755,7 @@ export default function EditarHistoriaPage() {
       if (alt) marker.setAttribute('data-media-alt', alt);
       marker.replaceChildren();
     }
-    const existing = chapterMedia.filter(media => media.existing);
+    const existing = orderedChapterMedia.filter(media => media.existing);
     if (markerIds.length !== pending.length) {
       setError('Uma imagem perdeu a seleção original. Remova o marcador e selecione o arquivo novamente.');
       return;
@@ -3208,8 +3253,8 @@ export default function EditarHistoriaPage() {
                       </div>
 
                       <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                        {chapterMedia.map(
-                          (media) => (
+                        {orderedChapterMedia.map(
+                          (media, index) => (
                             <div
                               key={
                                 media.id
@@ -3242,13 +3287,18 @@ export default function EditarHistoriaPage() {
                               </button>
 
                               <div className="border-t border-white/10 px-3 py-2 text-[10px] uppercase tracking-wide text-gray-600">
-                                {media.type ===
-                                'gif'
-                                  ? 'GIF'
-                                  : 'IMAGEM'}
-
-                                {!media.existing &&
-                                  ' · NÃO SALVA'}
+                                <div className="flex items-center justify-between gap-2">
+                                  <span>{index + 1} · {media.type === 'gif' ? 'GIF' : 'Imagem'}</span>
+                                  <div className="flex gap-1 text-[var(--ui-text)]">
+                                    <button type="button" className="grid size-9 place-items-center rounded border border-[var(--ui-border)] disabled:opacity-30"
+                                      aria-label={`Mover mídia ${index + 1} para antes`} disabled={!canMoveChapterMedia(index, -1)}
+                                      onClick={() => moveChapterMedia(index, -1)}>←</button>
+                                    <button type="button" className="grid size-9 place-items-center rounded border border-[var(--ui-border)] disabled:opacity-30"
+                                      aria-label={`Mover mídia ${index + 1} para depois`} disabled={!canMoveChapterMedia(index, 1)}
+                                      onClick={() => moveChapterMedia(index, 1)}>→</button>
+                                  </div>
+                                </div>
+                                {!media.existing && <span>Não salva</span>}
                               </div>
                             </div>
                           )

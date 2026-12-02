@@ -108,6 +108,7 @@ type Post = {
   has_revisions?: number | boolean;
   quote?: QuotedPost | null;
   repost?: {id:string;comment:string|null;created_at:string;author:Profile};
+  staff_observed?: boolean;
   id: string;
   user_id: string;
   body: string | null;
@@ -1758,9 +1759,9 @@ const FeedPost = memo(function FeedPost({
                         )}`
                       : '#'
                   }
-                  className="block truncate text-xs text-ui-accent/80 transition hover:text-ui-accent"
+                  className={`block truncate text-xs transition ${post.staff_observed ? 'font-bold text-red-500' : 'text-ui-accent/80 hover:text-ui-accent'}`}
                 >
-                  @{post.author?.username || 'usuario'}
+                  {post.staff_observed && <span title="Conta em observação pela moderação" aria-label="Conta em observação">! </span>}@{post.author?.username || 'usuario'}
                 </Link>
                 {post.author?.pronouns && <p className="break-words text-xs text-white/65">{post.author.pronouns}</p>}
               </div>
@@ -2662,6 +2663,15 @@ export default function FeedPage() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [feedScope, setFeedScope] = useState<'all' | 'following'>('all');
+  const [activeClub, setActiveClub] = useState<string | null>(null);
+  const [pinnedClubs, setPinnedClubs] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch('/api/writing-clubs?pinned=1',{ cache:'no-store',signal:controller.signal })
+      .then(async response => { if (response.ok && !controller.signal.aborted) setPinnedClubs((await response.json()).clubs); })
+      .catch(() => {});
+    return () => controller.abort();
+  },[]);
   const restorePages = useRef(1);
   const [quoteBody, setQuoteBody] = useState('');
   useEffect(() => {
@@ -2701,6 +2711,8 @@ export default function FeedPage() {
       restorePages.current = Math.max(1, Number(feedHistory.pages) || 1);
       if (feedHistory.scope === 'following') setFeedScope('following');
     }
+    const club = url.searchParams.get('clube');
+    if (club && /^[0-9a-f-]{36}$/i.test(club)) setActiveClub(club);
     setActiveTag(tag);
     const post = url.searchParams.get('post') || url.hash.match(/^#post-(.+)$/)?.[1];
     if (post) void open(post);
@@ -2971,7 +2983,13 @@ export default function FeedPage() {
   ======================================================= */
 
   function switchFeedScope(scope: 'all' | 'following') {
-    if (scope === feedScope) return;
+    if (scope === feedScope && !activeClub) return;
+    if (activeClub) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('clube');
+      window.history.replaceState(window.history.state,'',url);
+      setActiveClub(null);
+    }
     restorePages.current = 1;
     window.history.replaceState({ ...window.history.state, nookFeed: { tag: activeTag, scope, pages: 1 } }, '');
     setFeedScope(scope);
@@ -2991,7 +3009,8 @@ export default function FeedPage() {
     try {
       const params = new URLSearchParams();
       if (activeTag) params.set('tag', activeTag);
-      if (feedScope === 'following') params.set('scope', 'following');
+      if (activeClub) params.set('club',activeClub);
+      else if (feedScope === 'following') params.set('scope', 'following');
       let cursor = before;
       const total = before || showRefresh ? 1 : restorePages.current;
       const incoming: Post[] = [];
@@ -3045,7 +3064,7 @@ export default function FeedPage() {
         setLoadingOlder(false);
       }
     }
-  }, [feedScope, activeTag]);
+  }, [feedScope, activeTag, activeClub]);
 
   /* =======================================================
      STORIES
@@ -3236,7 +3255,9 @@ export default function FeedPage() {
           onOpen={setActiveStory}
           onCreateStory={() => setStoryComposerOpen(true)}
         />
-        <nav className="feed-timeline-tabs" aria-label="Explorar publicações"><button type="button" aria-pressed={feedScope === 'all'} onClick={() => switchFeedScope('all')}>Feed</button><button type="button" aria-pressed={feedScope === 'following'} onClick={() => switchFeedScope('following')}>Seguindo</button><Link prefetch={false} href="/explorar">Descobrir</Link></nav>
+        <nav className="feed-timeline-tabs" aria-label="Explorar publicações"><button type="button" aria-pressed={!activeClub && feedScope === 'all'} onClick={() => switchFeedScope('all')}>Feed</button><button type="button" aria-pressed={!activeClub && feedScope === 'following'} onClick={() => switchFeedScope('following')}>Seguindo</button><Link prefetch={false} href="/explorar">Descobrir</Link>
+          {pinnedClubs.map(club => <a key={club.id} href={`/feed?clube=${club.id}`} aria-current={activeClub===club.id ? 'page' : undefined}>{club.name}</a>)}
+          <Link prefetch={false} href="/clubes">Clubes</Link></nav>
         {activeTag && <Link href="/feed" className="my-3 inline-flex rounded-full border border-ui-accent/30 px-3 py-2 text-sm text-ui-accent">#{activeTag} · Limpar filtro</Link>}
           <div>
 

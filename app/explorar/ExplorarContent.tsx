@@ -397,8 +397,8 @@ export default function ExplorarContent() {
   }
 
   return (
-    <main data-scroll-pending={loadingResults ? '' : undefined} className="min-h-screen overflow-x-hidden bg-[#100b12] text-white">
-      <header className="sticky top-0 z-50 border-b border-white/10 bg-[#100b12]/95 backdrop-blur-xl">
+    <main data-scroll-pending={loadingResults ? '' : undefined} className="min-h-screen overflow-x-hidden bg-[var(--ui-bg)] text-[var(--ui-text)]">
+      <header className="sticky top-0 z-50 border-b border-white/10 bg-[var(--ui-surface)] backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center gap-6 px-5 py-4">
           <Link
             href="/"
@@ -511,7 +511,7 @@ export default function ExplorarContent() {
 
         <div className="pointer-events-none absolute -right-40 top-20 h-[32rem] w-[32rem] rounded-full bg-ui-accent/10 blur-3xl" />
 
-        <section className="relative py-16 md:py-20">
+        <section className="relative py-10 md:py-14">
           <p className="text-sm font-semibold uppercase tracking-[0.25em] text-ui-accent">
             Descobrir
           </p>

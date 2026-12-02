@@ -34,7 +34,9 @@ export async function GET(request: Request) {
     const view = p.get('view');
     if (view === 'month') {
       const month = monthlyWindow(p.get('month'));
-      return month ? respond(await hub.monthly(month)) : fail('Mês inválido.');
+      if (!month) return fail('Mês inválido.');
+      const [summary, writingGoal] = await Promise.all([hub.monthly(month),hub.writingGoal(month)]);
+      return respond({ ...summary, writingGoal });
     }
     if (view === 'week') return respond(await hub.week());
     if (view === 'common') return respond({ people: await hub.common() });
@@ -66,6 +68,14 @@ export async function POST(request: Request) {
     const raw = await request.text();
     const data = raw.length <= 4096 ? JSON.parse(raw || '{}') : {};
     if (!data || typeof data !== 'object') return fail('Pedido inválido.');
+    if (data.action === 'writingGoal') {
+      const month = typeof data.month === 'string' && monthlyWindow(data.month);
+      const { wordsGoal, wordsWritten, storiesGoal } = data;
+      if (!month || ![wordsGoal,wordsWritten,storiesGoal].every(value => Number.isSafeInteger(value) && value >= 0)
+        || wordsGoal > 1000000 || wordsWritten > 1000000 || storiesGoal > 1000) return fail('Confira a meta e o mês.');
+      return await hub.saveWritingGoal(month.key,wordsGoal,wordsWritten,storiesGoal)
+        ? respond({ ok: true }) : fail('Não foi possível salvar a meta.',409);
+    }
     if (data.action === 'create' && isKind(data.kind)) {
       const title = typeof data.title === 'string' ? data.title.trim() : '';
       const body = typeof data.body === 'string' ? data.body.trim() : '';

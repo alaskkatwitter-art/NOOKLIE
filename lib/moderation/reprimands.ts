@@ -18,6 +18,7 @@ export const reprimandRules = {
 } as const;
 
 export const suspensionDays = [3, 7, 15, 30] as const;
+export const permanentBanAppealEmail = 'appnookie@gmail.com';
 export const reprimandPath = '/minhas-repreensoes';
 export const reprimandId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 export const reprimandUsername = /^[a-z0-9_]{3,30}$/;
@@ -34,6 +35,8 @@ export type PersonalReprimand = {
   applied_at: string;
   expires_at: string | null;
   revoked_at: string | null;
+  appeal_until?: string | null;
+  delete_at?: string | null;
   active: number;
   appeal_status: 'pending' | 'upheld' | 'revoked' | null;
   decision_reason: string | null;

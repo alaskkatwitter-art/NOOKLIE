@@ -1,5 +1,7 @@
 'use client';
 
+import PasswordChange from './PasswordChange';
+
 
 import { NooklieCloud } from "@/components/NooklieCloud";
 import { SetVideoAutoplay } from '@/components/VideoAutoplayPreference';
@@ -534,6 +536,7 @@ export default function ConfiguracoesPage() {
               <h2 className="font-bold">Idade e mood</h2>
               <AccountPreferences />
             </section>
+            <PasswordChange />
             <AccountDeletion />
           </div>
         </section>

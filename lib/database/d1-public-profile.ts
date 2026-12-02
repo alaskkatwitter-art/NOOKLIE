@@ -48,7 +48,7 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
       EXISTS(SELECT 1 FROM nook_post_revisions history WHERE history.post_id=n.id) AS has_revisions,
       (SELECT json_group_array(json_object('id',m.id,'post_id',m.post_id,'media_url',m.media_url,
         'media_type',m.media_type,'position',m.position,'created_at',m.created_at))
-        FROM (SELECT * FROM nook_post_media WHERE post_id=n.id ORDER BY position,id LIMIT 4) m) AS media
+        FROM (SELECT * FROM nook_post_media WHERE post_id=n.id ORDER BY position,created_at,id LIMIT 4) m) AS media
       FROM nook_posts n WHERE n.user_id=? AND n.moderation_hidden_at IS NULL AND n.quote_post_id IS NULL
       ORDER BY n.pinned DESC,julianday(n.created_at) DESC,n.id`).bind(row.id)
       .all<Record<string,unknown> & {pinned:number;media:string}>(),

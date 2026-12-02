@@ -2,10 +2,10 @@ import { getSessionTokenHash } from '@/lib/auth/session';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { readD1Feed } from '@/lib/database/d1-feed-read';
 import { normalizeHashtag } from '@/lib/social/feed-links';
-import { visiblePosts, visibleReposts } from '@/lib/social/posts';
+import { visiblePosts } from '@/lib/social/posts';
 import { hiddenFeedProfiles } from '@/lib/moderation/feed-controls';
 import { currentViewerProfileId, getPublicProfileIds } from '@/lib/moderation/content-visibility';
-import { chatDb } from '@/lib/chat/server';
+import { chatDb, uuid } from '@/lib/chat/server';
 import { NextResponse } from 'next/server';
 
 const PAGE_SIZE = 20;
@@ -22,6 +22,8 @@ export async function GET(request: Request) {
 
     const params = new URL(request.url).searchParams;
     const scope = params.get('scope');
+    const club = params.get('club');
+    if (club && (!db || !uuid.test(club))) return NextResponse.json({ error: 'Clube indisponível.' }, { status: 404, headers });
     if (scope && scope !== 'following') return NextResponse.json({ error: 'Filtro inválido.' }, { status: 400, headers });
     const rawTag = params.get('tag');
     const tag = rawTag ? normalizeHashtag(rawTag) : '';
@@ -34,8 +36,12 @@ export async function GET(request: Request) {
     const beforeKey = cursor ? cursor[2] + ':' + cursor[3] : '';
 
     if (db && hash) {
+      if (club && !await db.prepare(`SELECT 1 FROM writing_club_members
+        WHERE club_id=? AND profile_id=? AND status='active'`).bind(club, viewer).first()) {
+        return NextResponse.json({ error: 'O feed deste clube é restrito a participantes.' }, { status: 403, headers });
+      }
       const feed = await readD1Feed(db, hash, scope === 'following', tag,
-        cursor ? { time: beforeTime, key: beforeKey } : null, PAGE_SIZE);
+        cursor ? { time: beforeTime, key: beforeKey } : null, PAGE_SIZE, undefined, undefined, undefined, club ?? undefined);
       return NextResponse.json(feed, { headers });
     }
     const follows = scope === 'following' ? await chatDb.from('follows').select('following_id').eq('follower_id', viewer) : null;
@@ -54,16 +60,9 @@ export async function GET(request: Request) {
     const candidates = result.data || [];
     const authors = await getPublicProfileIds(chatDb, candidates.map(post => post.user_id), viewer);
     const originals = candidates.filter(post => authors.has(post.user_id) && !hidden.has(post.user_id));
-    const originalIds = new Set(originals.map(post => post.id));
-    const reposts = originals.length ? await visibleReposts(undefined, undefined, viewer) : [];
-    const timeline = [
-      ...originals.filter(post => scope !== 'following' || followed.has(post.user_id)).map(post => ({
-        postId: post.id, key: 'post:' + post.id, time: Date.parse(post.created_at), repost: null,
-      })),
-      ...reposts.filter(repost => originalIds.has(repost.post_id) && !hidden.has(repost.user_id) && (scope !== 'following' || followed.has(repost.user_id))).map(repost => ({
-        postId: repost.post_id, key: 'repost:' + repost.id, time: Date.parse(repost.created_at), repost,
-      })),
-    ].filter(entry => entry.time < beforeTime || (entry.time === beforeTime && entry.key < beforeKey))
+    const timeline = originals.filter(post => scope !== 'following' || followed.has(post.user_id))
+      .map(post => ({ postId: post.id, key: 'post:' + post.id, time: Date.parse(post.created_at) }))
+      .filter(entry => entry.time < beforeTime || (entry.time === beforeTime && entry.key < beforeKey))
       .sort((a, b) => b.time - a.time || (a.key === b.key ? 0 : a.key > b.key ? -1 : 1));
 
     const page = timeline.slice(0, PAGE_SIZE);
@@ -74,7 +73,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       posts: page.flatMap(entry => {
         const post = byId.get(entry.postId);
-        return post ? [entry.repost ? { ...post, repost: entry.repost } : post] : [];
+        return post ? [post] : [];
       }),
       next_cursor,
     }, { headers });

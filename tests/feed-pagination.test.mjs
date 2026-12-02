@@ -64,14 +64,15 @@ test('feed enriches one page at a time and paginates tied timestamps without gap
   assert.match(response.headers.get('cache-control'), /private, no-store/);
   const first = await response.json();
   assert.equal(first.posts.length, 20);
-  assert.equal(first.posts[0].repost.id, id(25));
+  assert.equal(first.posts[0].id, id(23));
+  assert.ok(first.posts.every(post => !post.repost));
   assert.ok(first.next_cursor);
 
   const second = await (await get('?before=' + encodeURIComponent(first.next_cursor))).json();
   assert.equal(second.next_cursor, null);
-  assert.deepEqual([...first.posts, ...second.posts].map(post => post.repost?.id || post.id),
-    [id(25), ...Array.from({ length: 24 }, (_, index) => id(23 - index))]);
-  assert.deepEqual(enrichments().map(ids => ids.length), [20, 5]);
+  assert.deepEqual([...first.posts, ...second.posts].map(post => post.id),
+    Array.from({ length: 24 }, (_, index) => id(23 - index)));
+  assert.deepEqual(enrichments().map(ids => ids.length), [20, 4]);
 });
 
 test('feed rejects malformed cursors and requires a signed-in reader', async () => {

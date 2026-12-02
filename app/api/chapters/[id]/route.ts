@@ -1052,13 +1052,11 @@ export async function PUT(
     /*
      * IDs existentes que continuarão no capítulo.
      */
-    const keptExistingMedia =
-      currentMediaList.filter(
-        (item) =>
-          existingMediaIds.includes(
-            item.id
-          )
-      );
+    const currentById = new Map(currentMediaList.map(item => [item.id, item]));
+    const keptExistingMedia = [...new Set(existingMediaIds)].flatMap(mediaId => {
+      const media = currentById.get(mediaId);
+      return media ? [media] : [];
+    });
 
     const totalMedia =
       keptExistingMedia.length +

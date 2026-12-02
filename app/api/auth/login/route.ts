@@ -87,7 +87,7 @@ export async function POST(request: Request) {
     const restrictedResponse = async () => {
       const cases = await reprimands?.blockingReprimands(account.id);
       return cases?.length ? NextResponse.json({
-        error: 'Seu acesso está suspenso pela moderação.',
+        error: cases.some(item => item.appeal_until) ? 'Sua conta foi banida permanentemente.' : 'Seu acesso está suspenso pela moderação.',
         reprimands: cases,
       }, { status: 403, headers: noStoreHeaders() }) : null;
     };
@@ -113,7 +113,7 @@ export async function POST(request: Request) {
     const expiresAt = new Date(Date.now() + SESSION_SECONDS * 1000).toISOString();
     if (auth) {
       try {
-        await auth.createSession(crypto.randomUUID(), account.id, tokenHash, expiresAt);
+        await auth.createSession(crypto.randomUUID(), account.id, tokenHash, expiresAt, account.password_hash);
       } catch (error) {
         const restriction = await restrictedResponse();
         if (restriction) return restriction;

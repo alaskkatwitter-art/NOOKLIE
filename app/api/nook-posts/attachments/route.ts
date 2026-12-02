@@ -35,6 +35,7 @@ export async function POST(request: Request) {
     if (quoteId && (!uuid.test(quoteId) || storyId || newsSlug || origin !== 'feed')) {
       return respond({ error: 'Publicação original inválida.' }, 400);
     }
+    if (quoteId && !text) return respond({ error: 'Escreva um comentário para nooklar.' }, 400);
     if (quoteId && (!db || !hash)) return respond({ error: 'Nooklada com foto indisponível.' }, 503);
     if (db && hash && quoteId && !await d1Feed(db).post(hash,quoteId)) {
       return respond({ error: 'A publicação original está indisponível.' }, 404);
@@ -58,8 +59,8 @@ export async function POST(request: Request) {
         SELECT ?2,a.profile_id,?3,?4,?5,?6,?7 FROM d1_social_actors a WHERE a.token_hash=?1 AND
         (?4 IS NULL OR EXISTS(${d1ShareableStory.replace('STORY_ID', '?4')}))`)
         .bind(hash,id,text,storyId || null,newsSlug || null,origin,JSON.stringify(tags));
-      const media = attachments.media.map(item => db.prepare(`INSERT INTO nook_post_media(id,post_id,media_url,media_type)
-        SELECT ?2,id,?3,?4 FROM nook_posts WHERE id=?1`).bind(id,randomUUID(),item.media_url,item.media_type));
+      const media = attachments.media.map((item, position) => db.prepare(`INSERT INTO nook_post_media(id,post_id,media_url,media_type,position)
+        SELECT ?2,id,?3,?4,?5 FROM nook_posts WHERE id=?1`).bind(id,randomUUID(),item.media_url,item.media_type,position));
       const result = await db.batch([post,...media]);
       if (result.some(item => !item.success)) throw Error('Unable to save feed attachments');
       if (!result[0].meta.changes) {

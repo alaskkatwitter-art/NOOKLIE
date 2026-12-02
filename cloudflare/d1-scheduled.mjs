@@ -41,3 +41,55 @@ export async function publishScheduledChapters(db, scheduledTime) {
   if (result.some(statement => !statement.success)) throw Error('Scheduled chapter publication failed');
   return result[0].meta.changes;
 }
+
+export async function finalizePermanentBans(db, scheduledTime) {
+  const now = new Date(scheduledTime).toISOString();
+  const result = await db.prepare(`UPDATE auth_accounts
+    SET account_status='suspended',
+      password_hash='deleted:' || lower(hex(randomblob(32))),
+      recovery_key_hash='deleted:' || lower(hex(randomblob(32))),
+      deleted_at=?1
+    WHERE deleted_at IS NULL AND id IN (
+      SELECT c.target_user_id FROM moderation_reprimands c
+      JOIN auth_accounts target ON target.id=c.target_user_id AND target.deleted_at IS NULL
+      JOIN profiles p ON p.user_id=target.id AND p.is_official=0
+      WHERE c.status='applied' AND c.level=5 AND c.revoked_at IS NULL
+        AND c.delete_at<=?1 AND NOT EXISTS (SELECT 1 FROM platform_admins a WHERE a.user_id=target.id)
+      ORDER BY c.delete_at,c.id LIMIT 100
+    )`).bind(now).run();
+  if (!result.success) throw Error('Scheduled account deletion failed');
+}
+
+function randomIndex(length) {
+  const maximum = Math.floor(2 ** 32 / length) * length;
+  const bytes = new Uint32Array(1);
+  do crypto.getRandomValues(bytes); while (bytes[0] >= maximum);
+  return bytes[0] % length;
+}
+
+export async function drawSecretSanta(db, scheduledTime) {
+  const now = new Date(scheduledTime).toISOString();
+  const due = await db.prepare(`SELECT id FROM writing_challenges
+    WHERE kind='secret_santa' AND draw_status='pending' AND registration_until<=?1
+    ORDER BY registration_until,id LIMIT 30`).bind(now).all();
+  if (!due.success) throw Error('Cannot read pending Christmas draws');
+  for (const event of due.results) {
+    const members = await db.prepare(`SELECT e.profile_id FROM writing_challenge_entries e
+      JOIN profiles p ON p.id=e.profile_id JOIN auth_accounts a ON a.id=p.user_id
+      WHERE e.challenge_id=? AND a.account_status='active' AND p.moderation_hidden_at IS NULL`)
+      .bind(event.id).all();
+    if (!members.success) throw Error('Cannot read Christmas participants');
+    const profiles = members.results.map(row => row.profile_id);
+    for (let index=profiles.length-1; index>0; index--) {
+      const next = randomIndex(index+1);
+      [profiles[index],profiles[next]] = [profiles[next],profiles[index]];
+    }
+    const assignments = profiles.length>1
+      ? Object.fromEntries(profiles.map((profile,index) => [profile,profiles[(index+1)%profiles.length]]))
+      : {};
+    const applied = await db.prepare(`INSERT INTO writing_challenge_draws(challenge_id,assignments,drawn_at)
+      SELECT id,?2,?3 FROM writing_challenges WHERE id=?1 AND draw_status='pending'
+      ON CONFLICT(challenge_id) DO NOTHING`).bind(event.id,JSON.stringify(assignments),now).run();
+    if (!applied.success) throw Error('Cannot apply Christmas draw');
+  }
+}

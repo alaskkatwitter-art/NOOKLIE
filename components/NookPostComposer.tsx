@@ -263,6 +263,18 @@ export default function NookPostComposer({
     );
   }
 
+  function moveMedia(index: number, offset: -1 | 1) {
+    const destination = index + offset;
+    if (publishing || destination < 0 || destination >= mediaFiles.length) return;
+    function swap<T,>(items: T[]) {
+      const ordered = [...items];
+      [ordered[index], ordered[destination]] = [ordered[destination], ordered[index]];
+      return ordered;
+    }
+    setMediaFiles(swap);
+    setMediaPreviews(swap);
+  }
+
   async function handlePublish() {
     if (!canPublish || publishing) return;
 
@@ -386,6 +398,16 @@ export default function NookPostComposer({
                       className="h-full w-full object-cover"
                     />
                     )}
+
+                    <div className="absolute bottom-2 left-2 flex items-center gap-1 rounded-lg bg-black/75 px-1 text-white">
+                      <span className="px-1 text-xs" aria-label={`Posição ${index + 1}`}>{index + 1}</span>
+                      <button type="button" className="grid size-9 place-items-center disabled:opacity-35"
+                        aria-label={`Mover anexo ${index + 1} para antes`} disabled={publishing || index === 0}
+                        onClick={() => moveMedia(index, -1)}>←</button>
+                      <button type="button" className="grid size-9 place-items-center disabled:opacity-35"
+                        aria-label={`Mover anexo ${index + 1} para depois`} disabled={publishing || index === mediaFiles.length - 1}
+                        onClick={() => moveMedia(index, 1)}>→</button>
+                    </div>
 
                     <button
                       type="button"

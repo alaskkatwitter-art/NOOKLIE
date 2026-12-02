@@ -28,6 +28,7 @@ export type ChapterUpdate = {
 };
 export type CirclePerson = Person & { reason: string };
 export type Monthly = {
+  writingGoal?: { words_goal: number; words_written: number; stories_goal: number; stories_published: number };
   stats: { stories: number; days: number; favorites: number; chapters: number };
   updates: ChapterUpdate[];
   circle: CirclePerson[];

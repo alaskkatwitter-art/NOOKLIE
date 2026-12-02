@@ -129,9 +129,7 @@ export async function GET() {
           created_at
         `)
         .in('post_id', postIds)
-        .order('created_at', {
-          ascending: true,
-        });
+        .order('position').order('created_at').order('id');
 
     if (mediaError) {
       console.error(

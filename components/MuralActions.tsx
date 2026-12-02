@@ -62,7 +62,10 @@ export default function MuralActions({ postId, visitor = false, initiallyOpen = 
     return () => controller.abort();
   }, [loadComments, open]);
   useEffect(() => {
-    if (initiallyOpen) actions.current?.scrollIntoView({ block: 'center' });
+    if (initiallyOpen) {
+      setOpen(true);
+      actions.current?.scrollIntoView({ block: 'center' });
+    }
   }, [initiallyOpen]);
   useEffect(() => {
     if (visitor) return;

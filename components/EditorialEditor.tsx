@@ -1,0 +1,134 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import { Bold, Eye, Heading2, Heading3, Italic, Link2, List, ListOrdered, Maximize2, Minus, Quote, Search, X } from 'lucide-react';
+import EditorialDocument from './EditorialDocument';
+
+const tools = [
+  { label: 'Negrito', icon: Bold, before: '**', after: '**', sample: 'texto' },
+  { label: 'Itálico', icon: Italic, before: '*', after: '*', sample: 'texto' },
+  { label: 'Título de seção', icon: Heading2, before: '## ', sample: 'Título', block: true },
+  { label: 'Subtítulo', icon: Heading3, before: '### ', sample: 'Subtítulo', block: true },
+  { label: 'Lista', icon: List, before: '- ', sample: 'Item', block: true },
+  { label: 'Lista numerada', icon: ListOrdered, before: '1. ', sample: 'Item', block: true },
+  { label: 'Citação', icon: Quote, before: '> ', sample: 'Citação', block: true },
+  { label: 'Link', icon: Link2, before: '[', after: '](https://)', sample: 'Texto do link' },
+  { label: 'Separador', icon: Minus, before: '---', sample: '', block: true },
+];
+
+const toolStyle = 'inline-flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-lg px-2 text-sm hover:bg-ui-accent/10 aria-pressed:bg-ui-accent/15';
+const fieldStyle = 'min-w-0 rounded-lg border border-[var(--ui-border)] bg-[var(--ui-bg)] p-2';
+
+
+export default function EditorialEditor({ label, value, onChange, readOnly = false, maxLength = 50000 }: {
+  label: string; value: string; onChange: (text: string) => void; readOnly?: boolean; maxLength?: number;
+}) {
+  const input = useRef<HTMLTextAreaElement>(null);
+  const [preview, setPreview] = useState(readOnly);
+  const [focus, setFocus] = useState(false);
+  const [search, setSearch] = useState(false);
+  const [query, setQuery] = useState('');
+  const [replacement, setReplacement] = useState('');
+  const [status, setStatus] = useState('');
+  const words = value.trim().match(/\S+/g)?.length ?? 0;
+  const headings = [...value.matchAll(/^#{2,3} (.+)$/gm)].slice(0,100);
+
+  function goToHeading(position: number, length: number) {
+    const element = input.current;
+    if (!element) return;
+    element.focus();
+    element.setSelectionRange(position, position + length);
+  }
+
+  function nextMatch() {
+    const element = input.current;
+    if (!element || !query) return;
+    const start = value.indexOf(query, element.selectionEnd);
+    const position = start < 0 ? value.indexOf(query) : start;
+    setStatus(position === -1 ? 'Nenhuma ocorrência.' : 'Ocorrência selecionada.');
+    if (position !== -1) {
+      element.focus();
+      element.setSelectionRange(position, position + query.length);
+    }
+  }
+
+  function replaceMatches() {
+    if (!query) return;
+    const chunks = value.split(query);
+    if (chunks.length === 1) { setStatus('Nenhuma ocorrência.'); return; }
+    const next = chunks.join(replacement);
+    if (next.length > maxLength) { setStatus('O resultado ultrapassa o limite do documento.'); return; }
+    onChange(next);
+    setStatus(`${chunks.length - 1} ocorrência(s) substituída(s).`);
+  }
+
+  function insert(tool: typeof tools[number]) {
+    const element = input.current;
+    if (!element) return;
+    const { selectionStart: start, selectionEnd: end } = element;
+    const leading = tool.block && start > 0 && value[start - 1] !== '\n' ? '\n' : '';
+    const trailing = tool.block && value[end] !== '\n' ? '\n' : '';
+    const content = value.slice(start, end) || tool.sample;
+    const prefix = leading + tool.before;
+    const next = value.slice(0, start) + prefix + content + (tool.after ?? '') + trailing + value.slice(end);
+    if (next.length > maxLength) return;
+    onChange(next);
+    element.focus();
+    requestAnimationFrame(() => element.setSelectionRange(start + prefix.length, start + prefix.length + content.length));
+  }
+
+  return <section aria-label={label} onKeyDown={event => { if (event.key === 'Escape' && focus) setFocus(false); }}
+    className={focus
+      ? 'fixed inset-0 z-[90] flex flex-col overflow-y-auto bg-[var(--ui-bg)] p-4 text-[var(--ui-text)] sm:p-8'
+      : 'overflow-hidden rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg)] text-[var(--ui-text)]'}>
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ui-border)] p-2">
+      <strong className="px-2 text-sm">{label}</strong>
+      <div className="flex flex-wrap items-center gap-1" aria-label="Ferramentas do editor" role="group">
+        {!readOnly && !preview && tools.map(tool => <button className={toolStyle} key={tool.label} type="button"
+          title={tool.label} aria-label={tool.label} onMouseDown={event => event.preventDefault()} onClick={() => insert(tool)}>
+          <tool.icon size={17} aria-hidden="true" />
+        </button>)}
+        {!preview && <button type="button" className={toolStyle} title="Localizar e substituir" aria-label="Localizar e substituir"
+          aria-pressed={search} onClick={() => { setStatus(''); setSearch(!search); }}><Search size={17} aria-hidden="true" /></button>}
+        <button type="button" className={toolStyle} aria-pressed={preview} onClick={() => setPreview(!preview)}>
+          <Eye size={17} aria-hidden="true" />{preview ? 'Texto' : 'Prévia'}
+        </button>
+        <button type="button" className={toolStyle} aria-label={focus ? 'Fechar modo foco' : 'Modo foco'}
+          title={focus ? 'Fechar modo foco' : 'Modo foco'} aria-pressed={focus} onClick={() => setFocus(!focus)}>
+          {focus ? <X size={17} aria-hidden="true" /> : <Maximize2 size={17} aria-hidden="true" />}
+        </button>
+      </div>
+    </div>
+    {!preview && headings.length > 0 && <label className="flex items-center gap-2 border-b border-[var(--ui-border)] p-2 text-sm">
+      Estrutura
+      <select className={fieldStyle + ' max-w-full'} value="" onChange={event => {
+        const heading = headings[Number(event.target.value)];
+        if (heading && event.target.value) goToHeading(heading.index,heading[0].length);
+      }}><option value="">Ir para uma seção</option>
+        {headings.map((heading,index) => <option key={heading.index} value={index}>{heading[1]}</option>)}
+      </select>
+    </label>}
+    {search && !preview && <div className="flex flex-wrap items-center gap-2 border-b border-[var(--ui-border)] p-2 text-sm">
+      <input className={fieldStyle} aria-label="Localizar" placeholder="Localizar" value={query} onChange={event => setQuery(event.target.value)}
+        onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); nextMatch(); } }} />
+      <button className={toolStyle} type="button" onClick={nextMatch} disabled={!query}>Próxima ocorrência</button>
+      {!readOnly && <><input className={fieldStyle} aria-label="Substituir por" placeholder="Substituir por" value={replacement}
+        onChange={event => setReplacement(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }} />
+        <button className={toolStyle} type="button" onClick={replaceMatches} disabled={!query}>Substituir tudo</button></>}
+      {status && <span role="status" className="text-[var(--ui-muted)]">{status}</span>}
+    </div>}
+    {preview ? <div className="mx-auto min-h-72 w-full max-w-3xl flex-1 p-5 sm:p-8">{value
+      ? <EditorialDocument text={value} /> : <p className="text-[var(--ui-muted)]">O documento está vazio.</p>}</div>
+      : <textarea ref={input} aria-label={label} value={value} readOnly={readOnly} maxLength={maxLength}
+        onChange={event => onChange(event.target.value)}
+        onKeyDown={event => {
+          if (readOnly || !(event.metaKey || event.ctrlKey)) return;
+          const tool = ({ b: tools[0], i: tools[1] })[event.key.toLowerCase()];
+          if (!tool) return;
+          event.preventDefault();
+          insert(tool);
+        }}
+        className="block min-h-72 w-full flex-1 resize-y bg-transparent p-4 leading-7 sm:p-6" spellCheck />}
+    <p className="border-t border-[var(--ui-border)] p-2 text-xs text-[var(--ui-muted)]">{words.toLocaleString('pt-BR')} palavras · {value.length.toLocaleString('pt-BR')} caracteres</p>
+  </section>;
+}

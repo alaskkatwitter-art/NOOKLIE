@@ -3,6 +3,7 @@
 import { Briefcase, ChevronDown, Plus, Search, Users } from 'lucide-react';
 import OpportunityQuestions, { type OpportunityQuestion } from './OpportunityQuestions';
 import DonationSupporters from './DonationSupporters';
+import DonationMonth from './DonationMonth';
 import {contentMediaUrl} from '@/lib/security/content-media';
 import Link from 'next/link';
 import InterviewReview from './InterviewReview';
@@ -586,7 +587,7 @@ export default function AdminConsole({
           {isPlatformAdmin && <span className="rounded-full border border-ui-accent/30 bg-ui-accent/10 px-3 py-2 text-xs font-bold text-ui-accent">Administração principal</span>}
         </div>
 
-        {isPlatformAdmin && <DonationSupporters />}
+        {isPlatformAdmin && <><DonationMonth /><DonationSupporters /></>}
         <nav aria-label="Seções administrativas" className="mb-6 flex gap-2 overflow-x-auto pb-2">
           {visibleTabs.map(([key, label]) => (
             <button key={key} type="button" aria-pressed={tab === key} onClick={() => { if (tab !== key) { setSelectedApplication(null); setExpandedVacancy(''); setLoading(true); setTab(key); } setError(''); setMessage(''); }}

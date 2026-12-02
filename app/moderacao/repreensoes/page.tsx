@@ -5,6 +5,7 @@ import { getSessionTokenHash } from '@/lib/auth/session';
 import { getReprimandAccess } from '@/lib/database/d1-moderation-reprimands';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import ReprimandWorkspace from './workspace';
+import TriagePanel from './triage';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,6 +16,7 @@ export default async function Page() {
   const access = db ? await getReprimandAccess(db, hash) : null;
   if (!access?.max_level) redirect('/inicio');
 
+  const triage = await db?.prepare('SELECT 1 FROM d1_community_triage_staff WHERE token_hash=?').bind(hash).first();
   return <main className="nook-page">
     {access.max_level === 5 && <Link href="/moderacao" className="inline-flex items-center gap-2 text-sm text-ui-accent">
       <ArrowLeft size={16} aria-hidden="true" /> Central de moderação
@@ -23,6 +25,7 @@ export default async function Page() {
     <p className="nook-muted mt-2 mb-6">{access.max_level === 3
       ? 'Você pode aplicar os níveis 1 a 3 e encaminhar ocorrências graves aos moderadores.'
       : 'Registre medidas, acompanhe ocorrências e consulte o histórico disciplinar.'}</p>
+    {Boolean(triage) && <TriagePanel />}
     <ReprimandWorkspace maxLevel={access.max_level} />
   </main>;
 }

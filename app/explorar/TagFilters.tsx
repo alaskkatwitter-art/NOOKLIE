@@ -29,7 +29,7 @@ const ratings = [
 ];
 
 function filterClass() {
-  return 'rounded-xl border border-white/10 bg-[#100b12] px-3 py-2.5 text-sm text-white outline-none transition focus:border-ui-accent/50';
+  return 'rounded-xl border border-white/10 bg-[var(--ui-bg)] px-3 py-2.5 text-sm text-white outline-none transition focus:border-ui-accent/50';
 }
 
 export default function TagFilters({ currentUser }: Props) {
@@ -199,8 +199,29 @@ export default function TagFilters({ currentUser }: Props) {
     ...excluded.map((slug) => ({ slug, mode: 'excludeTag' as const })),
   ];
 
+  const shelves = [
+    { title: 'Gêneros', matches: /gênero|genero|genre/i },
+    { title: 'Fandoms', matches: /fandom/i },
+    { title: 'Personagens', matches: /personagem|personagens|character/i },
+  ];
   return (
-    <section className="relative mb-10 rounded-3xl border border-white/10 bg-[#191219]/90 p-5 shadow-xl md:p-7">
+    <>
+    {!loadingCatalog && <div className="mb-8 grid gap-5">{shelves.map(shelf => {
+      const category = categories.find(item => shelf.matches.test(item.slug + ' ' + item.name));
+      const entries = catalog.filter(item => item.category?.id === category?.id && item.category).slice(0,12);
+      return <section key={shelf.title} className="min-w-0">
+        <h2 className="mb-2 text-lg font-bold">{shelf.title}</h2>
+        <div role="group" aria-label={shelf.title} className="flex snap-x gap-2 overflow-x-auto pb-2">
+          {entries.map(item => <button key={item.id} type="button" aria-pressed={included.includes(item.slug)}
+            onClick={() => setTagFilter(item.slug,'includeTag')}
+            className="min-h-11 shrink-0 snap-start rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] px-4 text-sm font-semibold hover:border-ui-accent aria-pressed:bg-ui-action aria-pressed:text-ui-on-action">{item.name}</button>)}
+          {category && <button type="button" className="min-h-11 shrink-0 snap-start px-3 text-sm font-semibold text-ui-accent"
+            onClick={() => {setCategoryFilter(category.slug); document.getElementById('filtros-explorar')?.scrollIntoView({block:'start'});}}>Ver catálogo</button>}
+          {!category && <p className="text-sm text-[var(--ui-muted)]">Ainda sem tags nesta categoria.</p>}
+        </div>
+      </section>;
+    })}</div>}
+    <section id="filtros-explorar" className="relative mb-10 scroll-mt-24 rounded-3xl border border-white/10 bg-[var(--ui-surface)] p-5 shadow-xl md:p-7">
       <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ui-accent">Busca avançada</p>
@@ -293,7 +314,7 @@ export default function TagFilters({ currentUser }: Props) {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/5 bg-[#100b12]/70 p-4">
+        <div className="rounded-2xl border border-white/5 bg-[var(--ui-bg)]/70 p-4">
           <h3 className="text-sm font-bold">Adicionar uma tag ao catálogo</h3>
           <p className="mt-1 text-xs leading-5 text-white/40">Tags novas ficam disponíveis imediatamente para toda a comunidade.</p>
           <form onSubmit={createTag} className="mt-3 space-y-2.5">
@@ -328,5 +349,6 @@ export default function TagFilters({ currentUser }: Props) {
         </div>
       )}
     </section>
+    </>
   );
 }
