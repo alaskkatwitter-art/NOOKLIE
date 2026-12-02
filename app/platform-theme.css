@@ -518,7 +518,3 @@ body img[data-cover-orientation="landscape"] {
 
 body:has(.nookdocs-studio) :is(.site-shell,.site-navigation) {display:none;}
 body:has(.nookdocs-studio) > footer {display:none;}
-:root[data-ui-theme] main.nookdocs-studio {
-  background:repeating-linear-gradient(0deg,transparent 0 31px,
-    color-mix(in srgb,var(--ui-border) 37%,transparent) 31px 32px),var(--ui-bg) !important;
-}
