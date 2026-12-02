@@ -2784,7 +2784,7 @@ test('NookDocs enforces private documents, collaboration, comment access, and re
   } finally { f.sqlite.close(); }
 });
 
-test('Moderation observations and suggestion votes stay restricted to the two staff roles', async () => {
+test('Moderation observations and suggestion votes enforce staff permissions', async () => {
   const f = fixture();
   try {
     const peer = addMigrationPeer(f);
@@ -2891,8 +2891,12 @@ test('Only the owner can view recruitment outside assigned departments without r
     const permissions = f.load(root+'/lib/database/d1-permissions.ts').d1Permissions(f.db);
     const admin = f.load(root+'/app/api/admin/manage/route.ts');
     const read = () => admin.GET(f.request('/api/admin/manage?resource=opportunities'));
+    const triage = f.load(root+'/app/api/moderation/triage/route.ts');
+    const readTriage = () => triage.GET(f.request('/api/moderation/triage'));
+    assert.equal((await readTriage()).status,403);
     assert.equal(await permissions.hasPermission(f.hash,'opportunities.view','test-hiring'),false);
     f.setToken(ownerHash);
+    assert.equal((await readTriage()).status,200);
     assert.equal(await permissions.hasPermission(ownerHash,'applications.view','test-hiring'),true);
     assert.equal(await permissions.hasPermission(ownerHash,'applications.review','test-hiring'),false);
     assert.equal(await permissions.hasPermission(ownerHash,'opportunities.manage','test-hiring'),false);
