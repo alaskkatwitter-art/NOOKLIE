@@ -116,7 +116,7 @@
   --theme-secondary: #7f8fd6;
   --ui-accent: var(--theme-accent);
   --ui-accent-text: #000000;
-  --theme-pattern: url('/temas/minha-lua-textura.svg');
+  --theme-pattern: url('/temas/minha-lua-textura.jpg');
   --theme-pattern-size: 512px;
 }
 
@@ -129,8 +129,8 @@
   --theme-secondary: #8fa88f;
   --ui-accent: color-mix(in srgb, var(--theme-accent) 55%, var(--ui-text));
   --ui-accent-text: #000000;
-  --theme-pattern: url('/temas/crepusculo-textura.svg');
-  --theme-rain: url('/temas/crepusculo-chuva.svg');
+  --theme-pattern: url('/temas/crepusculo-textura.jpg');
+  --theme-rain: url('/temas/crepusculo-chuva.png');
   --interface-action: #b23a43;
   --interface-on-action: #ffffff;
   --theme-pattern-size: 512px;
@@ -156,6 +156,162 @@
   --ui-accent: color-mix(in srgb, var(--theme-accent) 80%, var(--ui-text));
   --ui-accent-text: #ffffff;
   --theme-pattern: url('/temas/rosa-boneca-padrao.svg');
+}
+
+:root[data-ui-preset="papel-amassado"] {
+  --ui-bg: #f1ece1;
+  --ui-surface: #fbf8f1;
+  --ui-text: #3a3329;
+  --theme-accent: #b9ad98;
+  --theme-secondary: #ffffff;
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 40%, var(--ui-text));
+  --ui-accent-text: #ffffff;
+  --theme-pattern: url('/temas/papel-amassado-textura.jpg');
+  --theme-pattern-size: 512px;
+}
+
+:root[data-ui-preset="pagina-de-livro"] {
+  --ui-bg: #f2e3bf;
+  --ui-surface: #fbf3dc;
+  --ui-text: #3b2c1a;
+  --theme-accent: #c9b184;
+  --theme-secondary: #8a6a3b;
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 40%, var(--ui-text));
+  --ui-accent-text: #ffffff;
+  --theme-pattern: url('/temas/pagina-de-livro-textura.jpg');
+  --theme-pattern-size: 512px;
+}
+
+:root[data-ui-preset="lilas"] {
+  --ui-bg: #f2eafc;
+  --ui-surface: #ffffff;
+  --ui-text: #2f2145;
+  --theme-accent: #a884e0;
+  --theme-secondary: #d9c5f5;
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 40%, var(--ui-text));
+  --ui-accent-text: #ffffff;
+  --theme-pattern: url('/temas/lilas-textura.jpg');
+  --theme-pattern-size: 512px;
+}
+
+:root[data-ui-preset="pastel"] {
+  --ui-bg: #fff9f3;
+  --ui-surface: #ffffff;
+  --ui-text: #4b4458;
+  --theme-accent: #f7b6c8;
+  --theme-secondary: #b8e0d2;
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 40%, var(--ui-text));
+  --ui-accent-text: #ffffff;
+  --theme-pattern: url('/temas/pastel-textura.jpg');
+  --theme-pattern-size: 512px;
+}
+
+:root[data-ui-preset="orgulho"] {
+  --ui-bg: #171011;
+  --ui-surface: #272122;
+  --ui-text: #f4eff6;
+  --theme-accent: #ff8c00;
+  --theme-secondary: #732982;
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 60%, var(--ui-text));
+  --ui-accent-text: #000000;
+  --theme-pattern: url('/temas/orgulho-textura.jpg');
+  --theme-pattern-size: 512px;
+}
+
+:root[data-ui-preset="lesbica"] {
+  --ui-bg: #261a1d;
+  --ui-surface: #352a2d;
+  --ui-text: #f4eff6;
+  --theme-accent: #ff9a56;
+  --theme-secondary: #d362a4;
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 60%, var(--ui-text));
+  --ui-accent-text: #000000;
+  --theme-pattern: url('/temas/lesbica-textura.jpg');
+  --theme-pattern-size: 512px;
+}
+
+:root[data-ui-preset="gay"] {
+  --ui-bg: #192024;
+  --ui-surface: #293033;
+  --ui-text: #f4eff6;
+  --theme-accent: #26ceaa;
+  --theme-secondary: #7bade2;
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 60%, var(--ui-text));
+  --ui-accent-text: #000000;
+  --theme-pattern: url('/temas/gay-textura.jpg');
+  --theme-pattern-size: 512px;
+}
+
+:root[data-ui-preset="bissexual"] {
+  --ui-bg: #200d1e;
+  --ui-surface: #301e2e;
+  --ui-text: #f4eff6;
+  --theme-accent: #d60270;
+  --theme-secondary: #9b4f96;
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 60%, var(--ui-text));
+  --ui-accent-text: #000000;
+  --theme-pattern: url('/temas/bissexual-textura.jpg');
+  --theme-pattern-size: 512px;
+}
+
+:root[data-ui-preset="trans"] {
+  --ui-bg: #1e242c;
+  --ui-surface: #2e333b;
+  --ui-text: #f4eff6;
+  --theme-accent: #f5a9b8;
+  --theme-secondary: #5bcefa;
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 60%, var(--ui-text));
+  --ui-accent-text: #000000;
+  --theme-pattern: url('/temas/trans-textura.jpg');
+  --theme-pattern-size: 512px;
+}
+
+:root[data-ui-preset="pansexual"] {
+  --ui-bg: #281716;
+  --ui-surface: #372726;
+  --ui-text: #f4eff6;
+  --theme-accent: #ff218c;
+  --theme-secondary: #21b1ff;
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 60%, var(--ui-text));
+  --ui-accent-text: #000000;
+  --theme-pattern: url('/temas/pansexual-textura.jpg');
+  --theme-pattern-size: 512px;
+}
+
+:root[data-ui-preset="assexual"] {
+  --ui-bg: #1b191f;
+  --ui-surface: #2b292f;
+  --ui-text: #f4eff6;
+  --theme-accent: #b05cb0;
+  --theme-secondary: #a3a3a3;
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 60%, var(--ui-text));
+  --ui-accent-text: #000000;
+  --theme-pattern: url('/temas/assexual-textura.jpg');
+  --theme-pattern-size: 512px;
+}
+
+:root[data-ui-preset="nao-binario"] {
+  --ui-bg: #221c1e;
+  --ui-surface: #312c2e;
+  --ui-text: #f4eff6;
+  --theme-accent: #fcf434;
+  --theme-secondary: #9c59d1;
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 60%, var(--ui-text));
+  --ui-accent-text: #000000;
+  --theme-pattern: url('/temas/nao-binario-textura.jpg');
+  --theme-pattern-size: 512px;
+}
+
+:root[data-ui-preset="intersexo"] {
+  --ui-bg: #201518;
+  --ui-surface: #302528;
+  --ui-text: #f4eff6;
+  --theme-accent: #ffd800;
+  --theme-secondary: #7902aa;
+  --ui-accent: color-mix(in srgb, var(--theme-accent) 60%, var(--ui-text));
+  --ui-accent-text: #000000;
+  --theme-pattern: url('/temas/intersexo-textura.jpg');
+  --theme-pattern-size: 512px;
 }
 
 :root[data-ui-preset] {

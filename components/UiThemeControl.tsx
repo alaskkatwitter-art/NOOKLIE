@@ -55,13 +55,17 @@ export default function UiThemeControl() {
           <ChevronDown size={16} aria-hidden="true" />
         </summary>
         <div className="ui-theme-gallery-grid">
-          {decorativeUiThemes.map(({ id, name }) => (
-            <button key={id} type="button" aria-pressed={theme === id} onClick={() => selectTheme(id)}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/temas/${id}-banner.svg`} alt="" width={1200} height={480} loading="lazy" decoding="async" />
-              <span>{name}{theme === id && <Check size={14} aria-hidden="true" />}</span>
-            </button>
-          ))}
+          {decorativeUiThemes.map(option => {
+            const { id, name } = option;
+            const extension = 'bannerExtension' in option ? option.bannerExtension : 'svg';
+            return (
+              <button key={id} type="button" aria-pressed={theme === id} onClick={() => selectTheme(id)}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/temas/${id}-banner.${extension}`} alt="" width={1200} height={480} loading="lazy" decoding="async" />
+                <span>{name}{theme === id && <Check size={14} aria-hidden="true" />}</span>
+              </button>
+            );
+          })}
         </div>
       </details>
     </fieldset>
