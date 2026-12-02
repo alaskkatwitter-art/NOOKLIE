@@ -1,0 +1,205 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { Archive, ArrowLeft, Cloud, Download, FileText, History, Plus } from 'lucide-react';
+import EditorialEditor from '@/components/EditorialEditor';
+import type { DocumentDraft, DocumentSummary, DocumentVersion, NookDocument } from '@/lib/database/d1-nookdocs';
+
+const endpoint = '/api/nookdocs';
+const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[var(--ui-border)] px-3 text-sm font-semibold hover:bg-ui-accent/10 disabled:opacity-50';
+const input = 'w-full rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] p-3';
+
+async function call(path = '', method = 'GET', payload?: object, signal?: AbortSignal) {
+  const response = await fetch(endpoint + path, {
+    method, cache: 'no-store', signal,
+    ...(payload ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) } : {}),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw Error(data.error || 'O NookDocs está indisponível.');
+  return data;
+}
+
+function draftOf({ title, body, notes, word_goal }: DocumentDraft): DocumentDraft {
+  return { title, body, notes, word_goal };
+}
+
+export default function Studio({ name }: { name: string }) {
+  const [documents, setDocuments] = useState<DocumentSummary[]>([]);
+  const [opened, setOpened] = useState<NookDocument | null>(null);
+  const [draft, setDraft] = useState<DocumentDraft | null>(null);
+  const [versions, setVersions] = useState<DocumentVersion[]>([]);
+  const [history, setHistory] = useState(false);
+  const [archive, setArchive] = useState(false);
+  const [query, setQuery] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const dirty = Boolean(opened && draft &&
+    (draft.title !== opened.title || draft.body !== opened.body || draft.notes !== opened.notes || draft.word_goal !== opened.word_goal));
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void call('', 'GET', undefined, controller.signal)
+      .then(result => setDocuments(result.documents))
+      .catch(failure => { if (!controller.signal.aborted) setError(failure.message); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!dirty) return;
+    function beforeUnload(event: BeforeUnloadEvent) { event.preventDefault(); }
+    window.addEventListener('beforeunload', beforeUnload);
+    return () => window.removeEventListener('beforeunload', beforeUnload);
+  }, [dirty]);
+
+  function show(document: NookDocument, revisions: DocumentVersion[] = []) {
+    setOpened(document);
+    setDraft(draftOf(document));
+    setVersions(revisions);
+    setHistory(false);
+  }
+
+  function remember({ id, title, updated_at, archived }: NookDocument) {
+    setDocuments(current => [{ id, title, updated_at, archived }, ...current.filter(entry => entry.id !== id)]);
+  }
+
+  async function open(id?: string) {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const result = id ? await call('?id=' + encodeURIComponent(id)) : await call('', 'POST');
+      show(result.document, result.versions);
+      if (!id) remember(result.document);
+    } catch (failure) {
+      setError((failure as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function save(archived?: boolean) {
+    if (!opened || !draft || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await call('', 'PATCH', {
+        id: opened.id, revision: opened.revision, ...(archived === undefined ? draft : { archived }),
+      });
+      if (archived === undefined && dirty) {
+        setVersions(current => [{ ...draftOf(opened), revision: opened.revision, saved_at: opened.updated_at }, ...current].slice(0, 50));
+      }
+      remember(result.document);
+      setOpened(result.document);
+      setDraft(draftOf(result.document));
+    } catch (failure) {
+      setError((failure as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function close() {
+    if (dirty && !window.confirm('Voltar aos documentos e descartar as alterações desta sessão?')) return;
+    setOpened(null);
+    setDraft(null);
+    setError('');
+  }
+
+  function download() {
+    if (!draft) return;
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(new Blob([draft.body], { type: 'text/markdown;charset=utf-8' }));
+    link.href = url;
+    link.download = (draft.title.replace(/[\\/:*?"<>|]/g, '').trim() || 'documento') + '.md';
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  const words = draft?.body.trim().match(/\S+/g)?.length ?? 0;
+  const visible = documents.filter(entry => Boolean(entry.archived) === archive &&
+    entry.title.toLocaleLowerCase('pt-BR').includes(query.trim().toLocaleLowerCase('pt-BR')));
+  return (
+    <main className="min-h-screen bg-[var(--ui-bg)] text-[var(--ui-text)]">
+      <header className="border-b border-[var(--ui-border)] bg-[var(--ui-surface)]">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-8">
+          <div className="flex items-center gap-3 text-xl font-bold tracking-tight">
+            <span className="relative grid size-11 place-items-center rounded-lg bg-ui-accent/15 text-ui-accent" aria-hidden="true">
+              <Cloud size={36} className="absolute" /><FileText size={17} className="translate-y-1 bg-[var(--ui-surface)]" />
+            </span>
+            NookDocs
+          </div>
+          <Link href="/escrever" className={button}>Voltar ao Nooklie</Link>
+        </div>
+      </header>
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-8">
+        {error && <p role="alert" className="mb-5 rounded-lg border border-rose-500/55 p-3 text-sm">{error}</p>}
+        {opened && draft ? <>
+          <div className="mb-5 flex flex-wrap items-center gap-2">
+            <button type="button" className={button} onClick={close} disabled={busy}><ArrowLeft size={16} />Documentos</button>
+            <button type="button" className={button} onClick={download}><Download size={16} />Exportar Markdown</button>
+            <button type="button" className={button} onClick={() => setHistory(!history)} aria-pressed={history}><History size={16} />Histórico</button>
+            <button type="button" className={button} onClick={() => void save(!opened.archived)} disabled={busy || dirty}>
+              <Archive size={16} />{opened.archived ? 'Desarquivar' : 'Arquivar'}
+            </button>
+            <button type="button" className="nook-primary ml-auto" onClick={() => void save()} disabled={busy || !dirty || !draft.title.trim() || !!opened.archived}>
+              {busy ? 'Salvando…' : dirty ? 'Salvar documento' : 'Salvo'}
+            </button>
+          </div>
+          {history && <section className="mb-5 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-4">
+            <h2 className="font-semibold">Versões anteriores</h2>
+            {versions.length ? <ul className="mt-2 grid gap-2">{versions.map(version => <li key={version.revision} className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ui-border)] py-2">
+              <span>{version.title} · {new Date(version.saved_at).toLocaleString('pt-BR')}</span>
+              <button className={button} type="button" disabled={busy || !!opened.archived} onClick={() => {
+                if (dirty && !window.confirm('Substituir a edição atual pela versão selecionada?')) return;
+                setDraft(draftOf(version));
+              }}>Restaurar como rascunho</button>
+            </li>)}</ul> : <p className="mt-2 text-sm text-[var(--ui-muted)]">As versões anteriores aparecem depois da primeira edição salva.</p>}
+          </section>}
+          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
+            <div className="space-y-3">
+              <input aria-label="Título do documento" value={draft.title} maxLength={160} disabled={busy || !!opened.archived}
+                onChange={event => setDraft({ ...draft, title: event.target.value })} className={input + ' text-2xl font-bold'} />
+              <EditorialEditor key={opened.id} label="Manuscrito" value={draft.body} readOnly={busy || !!opened.archived}
+                onChange={body => setDraft(current => current && { ...current, body })} />
+            </div>
+            <aside className="grid gap-3 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-4">
+              <label className="grid gap-2 text-sm font-semibold">Meta de palavras
+                <input className={input} type="number" min={0} max={1000000} value={draft.word_goal} disabled={busy || !!opened.archived}
+                  onChange={event => setDraft({ ...draft, word_goal: Math.max(0, Math.min(1000000, Math.trunc(Number(event.target.value)))) })} />
+              </label>
+              {draft.word_goal > 0 && <><progress className="w-full accent-ui-action" aria-label="Progresso da meta"
+                value={Math.min(words, draft.word_goal)} max={draft.word_goal} /><p className="text-sm">{words} de {draft.word_goal} palavras</p></>}
+              <label className="grid gap-2 text-sm font-semibold">Notas de planejamento
+                <textarea className={input} rows={11} maxLength={10000} value={draft.notes} disabled={busy || !!opened.archived}
+                  onChange={event => setDraft({ ...draft, notes: event.target.value })} placeholder="Personagens, pesquisa e ideias para a próxima cena" />
+              </label>
+            </aside>
+          </div>
+        </> : <>
+          <div className="mb-10 flex flex-wrap items-end justify-between gap-5">
+            <h1 className="max-w-2xl text-4xl font-bold leading-tight tracking-tight sm:text-5xl">Olá, {name}! Vamos escrever o que hoje?</h1>
+            <button type="button" className="nook-primary inline-flex items-center gap-2" disabled={busy} onClick={() => void open()}><Plus size={17} />Novo documento</button>
+          </div>
+          <div className="mb-5 flex flex-wrap gap-3">
+            <input className={input + ' max-w-sm'} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar por título" aria-label="Buscar por título" />
+            <button type="button" className={button} aria-pressed={archive} onClick={() => setArchive(!archive)}>{archive ? 'Mostrar ativos' : 'Mostrar arquivados'}</button>
+          </div>
+          {loading ? <p role="status">Carregando documentos…</p> : visible.length ? <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {visible.map(entry => <li key={entry.id}>
+              <button type="button" disabled={busy} onClick={() => void open(entry.id)}
+                className="flex min-h-24 w-full items-center gap-4 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-4 text-left hover:border-ui-accent">
+                <FileText className="shrink-0 text-ui-accent" size={24} aria-hidden="true" />
+                <span className="min-w-0 break-words"><strong className="block">{entry.title}</strong>
+                  <time className="text-sm text-[var(--ui-muted)]" dateTime={entry.updated_at}>{new Date(entry.updated_at).toLocaleDateString('pt-BR')}</time>
+                </span>
+              </button>
+            </li>)}
+          </ul> : <p className="text-sm text-[var(--ui-muted)]">{query ? 'Nenhum documento corresponde à busca.' : archive ? 'Nenhum documento arquivado.' : 'Seus documentos vão aparecer aqui.'}</p>}
+        </>}
+      </div>
+    </main>
+  );
+}

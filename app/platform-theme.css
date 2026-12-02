@@ -68,7 +68,7 @@ body > footer { background:var(--ui-bg); color:var(--ui-muted); border-color:var
 .profile-username { margin-top:2px; }
 .profile-reference .profile-stat-strip { margin-top:12px; }
 .profile-reference .profile-stat-strip > :nth-child(2),.profile-reference .profile-stat-strip > :nth-child(3) { order:0; }
-.profile-reference-tabs > div { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.profile-reference-tabs > div { grid-template-columns:repeat(5,minmax(0,1fr)); }
 .profile-reference-tabs button { min-height:54px; border-radius:8px 8px 0 0; gap:4px; }
 .profile-story-card { border-radius:8px; }
 .profile-story-card > div { padding:12px; gap:12px; }

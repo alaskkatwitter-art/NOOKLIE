@@ -1,397 +1,86 @@
 'use client';
 
-
-import { NooklieCloud } from "@/components/NooklieCloud";
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 
-type Club = {
-  id: string;
-  name: string;
-  description: string;
-  members: number;
-  category: string;
-};
+type Club = { id: string; name: string; description: string; status: 'invited' | 'active'; pinned: number; owner: number; members: number };
+const endpoint = '/api/writing-clubs';
 
-function CloudIcon() {
-  return (
-    <NooklieCloud width="28" height="28" />
-  );
-}
-
-function ArrowLeftIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-      <path
-        d="M19 12H5M11 18L5 12L11 6"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function UsersIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-      <path
-        d="M16 21V19C16 16.7909 14.2091 15 12 15H6C3.79086 15 2 16.7909 2 19V21"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-      <circle
-        cx="9"
-        cy="7"
-        r="4"
-        stroke="currentColor"
-        strokeWidth="1.8"
-      />
-      <path
-        d="M22 21V19C22 17.1362 20.7252 15.57 19 15.126"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-      <path
-        d="M16 3.12891C17.7252 3.57093 19 5.1362 19 7.00001C19 8.86382 17.7252 10.4291 16 10.8711"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function PlusIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <path
-        d="M12 5V19M5 12H19"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function UsersGroupIcon() {
-  return (
-    <svg width="42" height="42" viewBox="0 0 24 24" fill="none">
-      <circle
-        cx="9"
-        cy="8"
-        r="3"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      />
-      <circle
-        cx="17"
-        cy="9"
-        r="2.5"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M3.5 19C3.5 15.9624 5.96243 13.5 9 13.5C12.0376 13.5 14.5 15.9624 14.5 19"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-      <path
-        d="M14.5 14.5C15.2 14.0833 16.0266 13.85 17 13.85C19.4853 13.85 21.5 15.8647 21.5 18.35"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-export default function ClubesPage() {
-  const [loading, setLoading] = useState(true);
-  const [clubs, setClubs] = useState<Club[]>([]);
-  const [modalOpen, setModalOpen] = useState(false);
-
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [category, setCategory] = useState('');
-
+export default function WritingClubs() {
+  const [clubs,setClubs] = useState<Club[]>([]);
+  const [error,setError] = useState('');
+  const [notice,setNotice] = useState('');
+  const [busy,setBusy] = useState(false);
+  const [loading,setLoading] = useState(true);
+  async function load(signal?: AbortSignal) {
+    const response = await fetch(endpoint,{ cache:'no-store',signal });
+    if (!response.ok) throw Error((await response.json()).error);
+    const data = await response.json();
+    if (!signal?.aborted) setClubs(data.clubs);
+  }
   useEffect(() => {
-    checkAuth();
-  }, []);
-
-  async function checkAuth() {
+    const controller = new AbortController();
+    void load(controller.signal).catch(failure => { if (!controller.signal.aborted) setError(failure.message); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  },[]);
+  async function send(payload: object, message: string) {
+    if (busy) return false;
+    setBusy(true); setError(''); setNotice('');
     try {
-      const response = await fetch('/api/auth/me', {
-        cache: 'no-store',
-      });
-
-      const data = await response.json();
-
-      if (!response.ok || !data.authenticated) {
-        window.location.href = '/login';
-        return;
-      }
-
-      /*
-       * A estrutura dos clubes fica pronta aqui.
-       * A persistência no Supabase será adicionada quando
-       * criarmos as tabelas e APIs próprias dos clubes.
-       */
-      setClubs([]);
-    } catch (error) {
-      console.error('Erro ao carregar clubes:', error);
-    } finally {
-      setLoading(false);
-    }
+      const response = await fetch(endpoint,{ method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload) });
+      if (!response.ok) throw Error((await response.json()).error);
+      await load();
+      setNotice(message);
+      return true;
+    } catch (failure) {
+      setError((failure as Error).message);
+      return false;
+    } finally { setBusy(false); }
   }
-
-  function createClub() {
-    const cleanName = name.trim();
-
-    if (!cleanName) return;
-
-    const newClub: Club = {
-      id: `club-${Date.now()}`,
-      name: cleanName,
-      description:
-        description.trim() ||
-        'Um espaço para leitores e escritores compartilharem ideias.',
-      members: 1,
-      category: category.trim() || 'Geral',
-    };
-
-    setClubs((current) => [newClub, ...current]);
-
-    setName('');
-    setDescription('');
-    setCategory('');
-    setModalOpen(false);
+  async function submit(event: FormEvent<HTMLFormElement>, club?: string) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const ok = club
+      ? await send({ action:'invite',club,username:fields.get('username') },'Convite disponível em Clubes de escrita para a pessoa convidada.')
+      : await send({ action:'create',name:fields.get('name'),description:fields.get('description') },'Clube criado.');
+    if (ok) form.reset();
   }
-
-  return (
-    <main className="min-h-screen overflow-x-hidden bg-[#080609] text-white">
-      <header className="border-b border-white/8 bg-[#0c090d]/95">
-        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-5">
-          <Link
-            href="/feed"
-            className="flex items-center gap-3 transition hover:opacity-80"
-          >
-            <span className="text-ui-accent">
-              <CloudIcon />
-            </span>
-
-            <span className="text-xl font-black tracking-tight">
-              nooklie
-            </span>
-          </Link>
-
-
-        </div>
-      </header>
-
-      <div className="relative mx-auto max-w-7xl px-5 py-10 md:py-14">
-        <div className="pointer-events-none absolute -left-40 top-0 h-[32rem] w-[32rem] rounded-full bg-ui-accent/10 blur-3xl" />
-
-        <div className="pointer-events-none absolute -right-40 top-32 h-[30rem] w-[30rem] rounded-full bg-ui-accent/8 blur-3xl" />
-
-        <section className="relative">
-          <div className="mb-10 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <div className="mb-4 flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-ui-accent/10 text-ui-accent">
-                  <UsersIcon />
-                </div>
-
-                <div>
-                  <h1 className="text-3xl font-black tracking-tight md:text-4xl">
-                    Clubes de fic
-                  </h1>
-
-                  <p className="mt-1 text-sm text-white/45">
-                    Encontre pessoas que gostam das mesmas histórias que você.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setModalOpen(true)}
-              className="flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-ui-action to-ui-action-end px-5 py-3 text-sm font-bold text-ui-on-action transition hover:scale-[1.02]"
-            >
-              <PlusIcon />
-              Criar clube
-            </button>
+  return <main className="nook-page">
+    <h1>Clubes de escrita</h1>
+    <p className="nook-muted mt-2">Reúna as pessoas do seu clube e fixe o grupo no Feed.</p>
+    {(error || notice) && <p className="my-4" role={error ? 'alert' : 'status'}>{error || notice}</p>}
+    <div className="mt-6 grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <form className="nook-card grid gap-3" onSubmit={event => void submit(event)}>
+        <h2 className="text-lg font-bold">Criar clube</h2>
+        <label className="nook-field">Nome<input name="name" className="nook-input" required maxLength={60} /></label>
+        <label className="nook-field">Descrição<textarea name="description" className="nook-input" rows={4} maxLength={500} /></label>
+        <button className="nook-primary justify-self-start" disabled={busy || loading}>Criar clube</button>
+      </form>
+      <section className="space-y-4">
+        {loading && <p role="status">Carregando clubes…</p>}
+        {!loading && !clubs.length && <p className="nook-muted">Seus clubes e convites aparecem aqui.</p>}
+        {clubs.map(club => <article className="nook-card space-y-3" key={club.id}>
+          <h2 className="text-lg font-bold">{club.name}</h2>
+          {club.description && <p className="whitespace-pre-wrap break-words">{club.description}</p>}
+          <p className="nook-muted">{club.members} {club.members === 1 ? 'participante' : 'participantes'}</p>
+          <div className="flex flex-wrap gap-2">
+            {club.status === 'invited' ? <button type="button" className="nook-primary" disabled={busy}
+              onClick={() => void send({ action:'accept',club:club.id },'Convite aceito.')}>Aceitar convite</button> : <>
+              <Link href={`/feed?clube=${club.id}`} className="discovery-secondary">Abrir feed do clube</Link>
+              <button type="button" className="discovery-secondary" aria-pressed={Boolean(club.pinned)} disabled={busy}
+                onClick={() => void send({ action:'pin',club:club.id,pinned:!club.pinned },club.pinned ? 'Clube desafixado.' : 'Clube fixado no Feed.')}>{club.pinned ? 'Desafixar' : 'Fixar no Feed'}</button>
+            </>}
+            {!club.owner && <button type="button" className="discovery-secondary" disabled={busy}
+              onClick={() => void send({ action:'leave',club:club.id },club.status === 'invited' ? 'Convite recusado.' : 'Você saiu do clube.')}>{club.status === 'invited' ? 'Recusar convite' : 'Sair do clube'}</button>}
           </div>
-
-          {loading ? (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {[1, 2, 3].map((item) => (
-                <div
-                  key={item}
-                  className="h-64 animate-pulse rounded-3xl border border-white/8 bg-white/[0.035]"
-                />
-              ))}
-            </div>
-          ) : clubs.length === 0 ? (
-            <div className="flex min-h-[430px] flex-col items-center justify-center rounded-[2rem] border border-white/8 bg-white/[0.025] px-6 text-center">
-              <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-[2rem] bg-ui-accent/8 text-ui-accent">
-                <UsersGroupIcon />
-              </div>
-
-              <h2 className="text-2xl font-black">
-                Nenhum clube por enquanto
-              </h2>
-
-              <p className="mt-3 max-w-md text-sm leading-6 text-white/45">
-                Crie um clube para reunir leitores e escritores em torno de
-                uma obra, fandom, gênero ou interesse em comum.
-              </p>
-
-              <button
-                type="button"
-                onClick={() => setModalOpen(true)}
-                className="mt-7 flex items-center gap-2 rounded-full border border-ui-accent/30 bg-ui-accent/10 px-6 py-3 text-sm font-bold text-ui-accent transition hover:bg-ui-accent/15"
-              >
-                <PlusIcon />
-                Criar primeiro clube
-              </button>
-            </div>
-          ) : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {clubs.map((club) => (
-                <div
-                  key={club.id}
-                  className="group rounded-3xl border border-white/8 bg-white/[0.035] p-6 transition hover:-translate-y-1 hover:border-ui-accent/30 hover:bg-white/[0.05]"
-                >
-                  <div className="mb-5 flex items-start justify-between gap-4">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-ui-accent/10 text-ui-accent">
-                      <UsersIcon />
-                    </div>
-
-                    <span className="rounded-full bg-white/5 px-3 py-1 text-[11px] font-semibold text-white/40">
-                      {club.category}
-                    </span>
-                  </div>
-
-                  <h2 className="text-xl font-bold">
-                    {club.name}
-                  </h2>
-
-                  <p className="mt-3 line-clamp-3 text-sm leading-6 text-white/45">
-                    {club.description}
-                  </p>
-
-                  <div className="mt-6 flex items-center justify-between border-t border-white/8 pt-5">
-                    <span className="flex items-center gap-2 text-xs text-white/35">
-                      <UsersIcon />
-                      {club.members}{' '}
-                      {club.members === 1 ? 'membro' : 'membros'}
-                    </span>
-
-                    <button
-                      type="button"
-                      className="text-xs font-bold text-ui-accent transition group-hover:translate-x-1"
-                    >
-                      Entrar →
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
-
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-5 backdrop-blur-sm">
-          <div
-            className="absolute inset-0"
-            onClick={() => setModalOpen(false)}
-          />
-
-          <div className="relative w-full max-w-lg rounded-[2rem] border border-white/10 bg-[#100c11] p-6 shadow-2xl md:p-8">
-            <div className="mb-7">
-              <h2 className="text-2xl font-black">
-                Criar clube
-              </h2>
-
-              <p className="mt-2 text-sm leading-6 text-white/40">
-                Crie um espaço para reunir pessoas interessadas no mesmo
-                universo ou assunto.
-              </p>
-            </div>
-
-            <div className="space-y-5">
-              <div>
-                <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-white/40">
-                  Nome
-                </label>
-
-                <input
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  placeholder="Ex.: Clube dos fãs de HOTD"
-                  className="h-12 w-full rounded-2xl border border-white/8 bg-white/[0.035] px-4 text-sm text-white outline-none placeholder:text-white/20 focus:border-ui-accent/40"
-                />
-              </div>
-
-              <div>
-                <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-white/40">
-                  Categoria
-                </label>
-
-                <input
-                  value={category}
-                  onChange={(event) => setCategory(event.target.value)}
-                  placeholder="Ex.: Fandom, Romance, Fantasia..."
-                  className="h-12 w-full rounded-2xl border border-white/8 bg-white/[0.035] px-4 text-sm text-white outline-none placeholder:text-white/20 focus:border-ui-accent/40"
-                />
-              </div>
-
-              <div>
-                <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-white/40">
-                  Descrição
-                </label>
-
-                <textarea
-                  value={description}
-                  onChange={(event) =>
-                    setDescription(event.target.value)
-                  }
-                  placeholder="Sobre o que é esse clube?"
-                  rows={4}
-                  className="w-full resize-none rounded-2xl border border-white/8 bg-white/[0.035] px-4 py-3 text-sm leading-6 text-white outline-none placeholder:text-white/20 focus:border-ui-accent/40"
-                />
-              </div>
-            </div>
-
-            <div className="mt-7 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-full border border-white/10 px-5 py-3 text-sm font-semibold text-white/60 transition hover:bg-white/5 hover:text-white"
-              >
-                Cancelar
-              </button>
-
-              <button
-                type="button"
-                onClick={createClub}
-                disabled={!name.trim()}
-                className="rounded-full bg-gradient-to-r from-ui-action to-ui-action-end px-6 py-3 text-sm font-bold text-ui-on-action transition hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-30"
-              >
-                Criar clube
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </main>
-  );
+          {Boolean(club.owner) && <form className="flex flex-wrap items-end gap-2" onSubmit={event => void submit(event,club.id)}>
+            <label className="nook-field">Convidar participante<input name="username" className="nook-input" placeholder="@usuário" required maxLength={31} /></label>
+            <button className="nook-primary" disabled={busy}>Convidar</button>
+          </form>}
+        </article>)}
+      </section>
+    </div>
+  </main>;
 }

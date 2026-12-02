@@ -15,12 +15,12 @@ type FeedRow = {
   news_slug: string | null; pinned: number; created_at: string; updated_at: string;
   author_json: string; media_json: string; reactions_json: string; selected_json: string;
   repost_json: string | null; quote_json: string | null; quote_post_id: string | null; comments_count: number; saved: number;
-  event_time: number; event_key: string; has_revisions: number;
+  event_time: number; event_key: string; has_revisions: number; staff_observed: number;
 };
 
 export async function readD1Feed(db: NooklieD1, hash: string | null, following: boolean, tag: string,
   cursor: { time: number; key: string } | null, pageSize: number,
-  reposts?: { post: string | null; profile: string | null }, postId?: string, ownProfileId?: string) {
+  reposts?: { post: string | null; profile: string | null }, postId?: string, ownProfileId?: string, clubId?: string) {
   const cursorType = cursor?.key.startsWith('repost:') ? 'repost' : 'post';
   const cursorId = cursor?.key.split(':')[1];
   const postTime = "CAST(round(unixepoch(p.created_at, 'subsec') * 1000) AS INTEGER)";
@@ -40,8 +40,13 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
   const ownerFilter = ownProfileId ? 'AND p.quote_post_id IS NULL AND p.user_id = ' + bind(ownProfileId) : '';
   const repostTarget = reposts?.post ? 'AND r.post_id = ' + bind(reposts.post) : '';
   const profile = reposts?.profile ? bind(reposts.profile) : null;
-  function follows(alias: 'p' | 'r') {
-    return following ? `AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = v.profile_id AND f.following_id = ${alias}.user_id)` : '';
+  const club = clubId ? bind(clubId) : null;
+  const clubFilter = club ? `AND EXISTS (SELECT 1 FROM writing_club_members own
+    JOIN writing_club_members member ON member.club_id=own.club_id AND member.status='active'
+    WHERE own.club_id=${club} AND own.profile_id=v.profile_id AND own.status='active'
+      AND member.profile_id=p.user_id)` : '';
+  function follows() {
+    return following ? `AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = v.profile_id AND f.following_id = p.user_id)` : '';
   }
   const result = await db.prepare(`
     WITH viewer AS (SELECT (SELECT profile_id FROM d1_social_actors WHERE token_hash = ?1) AS profile_id),
@@ -61,24 +66,26 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
         AND (p.quote_post_id IS NULL OR a.reposts_private = 0 OR a.id = v.profile_id)
         AND (${postTime}, p.id) < (?2, ?3)
         ${reposts?.post ? 'AND 0' : ''} ${profile ? 'AND p.quote_post_id IS NOT NULL AND p.user_id = ' + profile : ''}
-        ${tagFilter} ${postFilter} ${ownerFilter} ${follows('p')}
+        ${tagFilter} ${postFilter} ${ownerFilter} ${follows()} ${clubFilter}
       ORDER BY event_time DESC, p.id DESC LIMIT ?5
     ), recent_reposts AS (
       SELECT r.post_id, 'repost:' || r.id AS event_key, ${repostTime} AS event_time, r.id AS repost_id
       FROM nook_reposts r CROSS JOIN viewer v JOIN nook_posts p ON p.id = r.post_id
       JOIN authors a ON a.id = p.user_id JOIN authors rep ON rep.id = r.user_id
-      WHERE r.comment IS NULL AND p.moderation_hidden_at IS NULL
+      WHERE ${reposts ? 'r.comment IS NULL' : '0'} AND p.moderation_hidden_at IS NULL
         AND (p.quote_post_id IS NULL OR a.reposts_private = 0 OR a.id = v.profile_id)
         AND (rep.reposts_private = 0 OR rep.id = v.profile_id)
         AND (${repostTime}, r.id) < (?2, ?4)
-        ${postId || ownProfileId ? 'AND 0' : ''} ${profile ? 'AND r.user_id = ' + profile : ''}
-        ${tagFilter} ${repostTarget} ${follows('r')}
+        ${profile ? 'AND r.user_id = ' + profile : ''}
+        ${tagFilter} ${repostTarget}
       ORDER BY event_time DESC, r.id DESC LIMIT ?5
     ), page AS (
       SELECT * FROM recent_posts UNION ALL SELECT * FROM recent_reposts
       ORDER BY event_time DESC, event_key DESC LIMIT ?5
     )
     SELECT p.id,p.user_id,p.body,p.image_url,p.story_id,p.news_slug,p.pinned,p.created_at,p.updated_at,
+      (EXISTS(SELECT 1 FROM d1_community_triage_staff WHERE token_hash=?1)
+        AND EXISTS(SELECT 1 FROM moderation_watchlist WHERE profile_id=p.user_id)) AS staff_observed,
       EXISTS(SELECT 1 FROM nook_post_revisions history WHERE history.post_id=p.id) AS has_revisions,
       t.event_time,t.event_key,p.quote_post_id,${authorJson('a')} AS author_json,
       CASE WHEN r.id IS NOT NULL THEN json_object('id', r.id, 'user_id', r.user_id, 'post_id', r.post_id,
@@ -114,11 +121,12 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
   const last = page.at(-1);
   return {
     posts: page.map(({ author_json, media_json, reactions_json, selected_json, repost_json, quote_json, quote_post_id,
-      event_time, event_key, pinned, saved, ...post }) => ({
+      event_time, event_key, pinned, saved, staff_observed, ...post }) => ({
       ...post, pinned: Boolean(pinned), saved: Boolean(saved), author: JSON.parse(author_json),
       media: JSON.parse(media_json), reaction_counts: JSON.parse(reactions_json), user_reactions: JSON.parse(selected_json),
       ...(quote_post_id ? { quote: quote_json ? quotedPostExcerpt(JSON.parse(quote_json)) : null } : {}),
       ...(repost_json ? { repost: JSON.parse(repost_json) } : {}),
+      ...(staff_observed ? { staff_observed: true } : {}),
     })),
     next_cursor: result.results.length > pageSize && last ? last.event_time + ':' + last.event_key : null,
   };

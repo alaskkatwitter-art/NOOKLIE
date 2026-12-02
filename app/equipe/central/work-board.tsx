@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import EditorialEditor from '@/components/EditorialEditor';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import type { TeamDepartment, WorkItem, WorkListItem, WorkStatus } from '@/lib/database/d1-team-work';
@@ -78,6 +79,7 @@ function WorkEditor({ item, href, department, actor, admin, journal, review, pub
   const router = useRouter();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [body, setBody] = useState(item?.body ?? article?.body ?? '');
   const editingDraft = item?.status === 'draft' && (item.author_id === actor || admin);
   const reviewing = item?.status === 'review' && review;
   const publishing = item?.status === 'approved' && publish;
@@ -96,7 +98,7 @@ function WorkEditor({ item, href, department, actor, admin, journal, review, pub
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           department, action, id: item?.id, revision: item?.revision, appointmentId,
-          title: data.get('title'), summary: data.get('summary'), body: data.get('body'),
+          title: data.get('title'), summary: data.get('summary'), body,
           status: data.get('status'), note: data.get('note'),
         }),
       });
@@ -130,9 +132,8 @@ function WorkEditor({ item, href, department, actor, admin, journal, review, pub
       {journal && <label className="block text-sm font-semibold">Resumo
         <textarea className={field} name="summary" defaultValue={item?.summary ?? article?.summary} readOnly={!editable} maxLength={350} rows={2} />
       </label>}
-      <label className="block text-sm font-semibold">{journal ? 'Texto da matéria' : 'Descrição'}
-        <textarea className={field} name="body" defaultValue={item?.body ?? article?.body} readOnly={!editable} maxLength={50000} rows={journal ? 14 : 6} />
-      </label>
+      <EditorialEditor label={journal ? 'Texto da matéria' : 'Descrição'} value={body}
+        onChange={setBody} readOnly={!editable || busy} />
       {!journal && item && <label className="block text-sm font-semibold">Etapa
         <select className={field} name="status" defaultValue={item.status}>
           {(['todo', 'doing', 'done'] as const).map(status => <option key={status} value={status}>{labels[status]}</option>)}

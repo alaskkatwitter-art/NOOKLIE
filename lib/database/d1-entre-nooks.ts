@@ -48,6 +48,28 @@ export function entreNooks(db: NooklieD1, hash: string) {
   }
 
   return {
+    async writingGoal(period: NonNullable<ReturnType<typeof monthlyWindow>>) {
+      const [goal] = await rows<{ words_goal: number; words_written: number; stories_goal: number; stories_published: number }>(`WITH ${viewer}
+        SELECT coalesce(g.words_goal,0) AS words_goal,coalesce(g.words_written,0) AS words_written,
+          coalesce(g.stories_goal,0) AS stories_goal,
+          (SELECT count(*) FROM released_stories s WHERE s.author_id=v.profile_id AND
+            (SELECT min(julianday(coalesce(c.original_published_at,c.created_at))) FROM chapters c
+             WHERE c.story_id=s.id AND c.published=1) >= julianday(?3) AND
+            (SELECT min(julianday(coalesce(c.original_published_at,c.created_at))) FROM chapters c
+             WHERE c.story_id=s.id AND c.published=1) < julianday(?4)) AS stories_published
+        FROM viewer v LEFT JOIN monthly_writing_goals g ON g.user_id=v.user_id AND g.month=?2`,
+        period.key, period.start, period.end);
+      return goal;
+    },
+    async saveWritingGoal(month: string, wordsGoal: number, wordsWritten: number, storiesGoal: number) {
+      const result = await db.prepare(`WITH ${viewer}
+        INSERT INTO monthly_writing_goals(user_id,month,words_goal,words_written,stories_goal)
+        SELECT user_id,?2,?3,?4,?5 FROM viewer WHERE 1
+        ON CONFLICT(user_id,month) DO UPDATE SET words_goal=excluded.words_goal,
+          words_written=excluded.words_written,stories_goal=excluded.stories_goal`)
+        .bind(hash,month,wordsGoal,wordsWritten,storiesGoal).run();
+      return result.success && result.meta.changes === 1;
+    },
     async monthly(period: NonNullable<ReturnType<typeof monthlyWindow>>) {
       const [stats, updates, circle, thanks] = await Promise.all([
         rows<{stories:number;days:number;favorites:number;chapters:number}>(`${visible}

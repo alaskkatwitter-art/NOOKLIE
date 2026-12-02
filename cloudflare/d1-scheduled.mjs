@@ -41,3 +41,21 @@ export async function publishScheduledChapters(db, scheduledTime) {
   if (result.some(statement => !statement.success)) throw Error('Scheduled chapter publication failed');
   return result[0].meta.changes;
 }
+
+export async function finalizePermanentBans(db, scheduledTime) {
+  const now = new Date(scheduledTime).toISOString();
+  const result = await db.prepare(`UPDATE auth_accounts
+    SET account_status='suspended',
+      password_hash='deleted:' || lower(hex(randomblob(32))),
+      recovery_key_hash='deleted:' || lower(hex(randomblob(32))),
+      deleted_at=?1
+    WHERE deleted_at IS NULL AND id IN (
+      SELECT c.target_user_id FROM moderation_reprimands c
+      JOIN auth_accounts target ON target.id=c.target_user_id AND target.deleted_at IS NULL
+      JOIN profiles p ON p.user_id=target.id AND p.is_official=0
+      WHERE c.status='applied' AND c.level=5 AND c.revoked_at IS NULL
+        AND c.delete_at<=?1 AND NOT EXISTS (SELECT 1 FROM platform_admins a WHERE a.user_id=target.id)
+      ORDER BY c.delete_at,c.id LIMIT 100
+    )`).bind(now).run();
+  if (!result.success) throw Error('Scheduled account deletion failed');
+}

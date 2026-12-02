@@ -110,7 +110,7 @@ try {
     writeFileSync(join(directory, 'bundle/d1-preview-entry.js'), `
       import worker from './index.js';
       import { reprimandGate } from './reprimand-gate.mjs';
-      import { publishScheduledChapters } from './d1-scheduled.mjs';
+      import { publishScheduledChapters, finalizePermanentBans } from './d1-scheduled.mjs';
       import { deliverBrowserPush } from './d1-browser-push.mjs';
       import { pushAsset } from './push-public-assets.mjs';
       ${prepareD1Production ? "import { cutoverFetch, cutoverPaused } from './d1-cutover-gate.mjs';" : ''}
@@ -130,6 +130,7 @@ try {
             ${prepareD1Production ? 'if (await cutoverPaused(env.NOOKLIE_DB)) return;' : ''}
             try {
               await publishScheduledChapters(env.NOOKLIE_DB, controller.scheduledTime);
+              await finalizePermanentBans(env.NOOKLIE_DB, controller.scheduledTime);
             } finally {
               await deliverBrowserPush(env.NOOKLIE_DB, env.NOOKLIE_WEB_PUSH_JWK);
             }

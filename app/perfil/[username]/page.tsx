@@ -20,7 +20,7 @@ import type { ProfileAvatarPosition, ProfileHeaderLayout } from '@/lib/profile/a
 import Republicados from '@/components/Republicados';
 import {contentMediaUrl} from '@/lib/security/content-media';
 import MuralActions from '@/components/MuralActions';
-import {Pin,BookOpen,MessageCircle,Image as ImageIcon,Layers,Info,FileText} from 'lucide-react';
+import {Pin,BookOpen,MessageCircle,Image as ImageIcon,Layers,Info,FileText,Repeat2} from 'lucide-react';
 import MessageProfileButton from '@/components/MessageProfileButton';
 import LinkedNewsCard from '@/components/LinkedNewsCard';
 import LinkedStoryCard from '@/components/LinkedStoryCard';
@@ -160,9 +160,10 @@ type Tab =
   | 'stories'
   | 'nook'
   | 'lists'
+  | 'reposts'
   | 'about';
 
-const TAB_ORDER: Tab[] = ['stories', 'nook', 'lists', 'about'];
+const TAB_ORDER: Tab[] = ['stories', 'nook', 'lists', 'reposts', 'about'];
 
 function formatDate(
   value: string
@@ -390,7 +391,6 @@ export default function PublicProfilePage() {
     useState<Story[]>([]);
 
   const [composerOpen, setComposerOpen] = useState(false);
-  const [repostsOpen, setRepostsOpen] = useState(false);
   const [posts, setPosts] =
     useState<NookPost[]>([]);
   const [highlightedMessage, setHighlightedMessage] = useState('');
@@ -1048,6 +1048,7 @@ export default function PublicProfilePage() {
                   nook: 'Mural',
                   lists:
                     'Listas',
+                  reposts: 'Republicados',
                   about: 'Sobre',
                 };
 
@@ -1068,7 +1069,7 @@ export default function PublicProfilePage() {
                         : 'profile-themed-text text-white/45 hover:bg-white/5 hover:text-white'
                     }`}
                   >
-                    {tab === 'nook' ? <FileText size={21}/> : tab === 'stories' ? <BookOpen size={21}/> : tab === 'lists' ? <Layers size={21}/> : <Info size={21}/>}
+                    {tab === 'nook' ? <FileText size={21}/> : tab === 'stories' ? <BookOpen size={21}/> : tab === 'lists' ? <Layers size={21}/> : tab === 'reposts' ? <Repeat2 size={21}/> : <Info size={21}/>}
                     <span>{labels[tab]}</span>
                   </button>
                 );
@@ -1175,12 +1176,20 @@ export default function PublicProfilePage() {
                 <div className="mx-auto w-full max-w-2xl space-y-4">
                   {wallEntries.filter((post, index) => index < visiblePostCount || post.id === highlightedMessage).map(post => {
                     const author = post.author ?? user;
+                    const detailHref = '/feed?post=' + encodeURIComponent(post.id);
                     return (
                       <article
                         key={
                           post.id
                         }
-                        className="profile-themed-surface overflow-hidden rounded-3xl border border-white/10 bg-[#151015]"
+                        className="profile-themed-surface cursor-pointer overflow-hidden rounded-3xl border border-white/10 bg-[#151015]"
+                        onClick={event => {
+                          if (event.defaultPrevented || !(event.target instanceof Element) ||
+                              event.target.closest('a, button, input, textarea, label, select, video, [role="button"], [data-mural-actions]') ||
+                              window.getSelection()?.toString()) return;
+                          if (post.visitor) setHighlightedMessage(post.id);
+                          else router.push(detailHref);
+                        }}
                       >
                         <div className="p-5 sm:p-6">
                           <div className="flex items-center gap-3">
@@ -1295,7 +1304,12 @@ export default function PublicProfilePage() {
                               {post.pinned ? 'Desafixar do mural' : 'Fixar no mural'}
                             </button>
                           </div>}
+                          <div data-mural-actions>
+                            {!post.visitor && <Link href={detailHref} className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-ui-accent">
+                              Abrir publicação
+                            </Link>}
                           <MuralActions postId={post.id} visitor={post.visitor} initiallyOpen={highlightedMessage === post.id} />
+                          </div>
                         </div>
                       </article>
                     );
@@ -1349,7 +1363,8 @@ export default function PublicProfilePage() {
               )}
             </section>)}
 
-            <section hidden={activeTab !== 'about'} className="profile-tab-panel w-full shrink-0 px-0.5"><div className="profile-about profile-themed-surface"><h2>Sobre {getDisplayName(user)}</h2><p>{user.bio || 'Este usuário ainda não adicionou uma bio.'}</p>{user.staff_badges?.map((badge, index) => <p key={index}><strong>{badge.title}</strong> · {badge.description}</p>)}</div><details className="profile-secondary-section" onToggle={event => setRepostsOpen(event.currentTarget.open)}><summary>Republicados</summary>{repostsOpen && <Republicados profileId={user.id} own={isSelf} active={activeTab === 'about'}/>}</details></section>
+            {activeTab === 'reposts' && <section className="profile-tab-panel w-full shrink-0 px-0.5"><Republicados profileId={user.id} own={isSelf} /></section>}
+            <section hidden={activeTab !== 'about'} className="profile-tab-panel w-full shrink-0 px-0.5"><div className="profile-about profile-themed-surface"><h2>Sobre {getDisplayName(user)}</h2><p>{user.bio || 'Este usuário ainda não adicionou uma bio.'}</p>{user.staff_badges?.map((badge, index) => <p key={index}><strong>{badge.title}</strong> · {badge.description}</p>)}</div></section>
           </div>
         </div>
         </>}

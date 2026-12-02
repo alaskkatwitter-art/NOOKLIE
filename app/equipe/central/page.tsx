@@ -63,6 +63,7 @@ export default async function TeamWorkspacePage({
             {entry.name}
           </Link>
         ))}
+        <Link href="/equipe/documentos" className="rounded-full border border-[var(--ui-border)] px-4 py-2 text-sm font-semibold">Regras, termos e guias</Link>
       </nav>
       {managing ? <AccessPanel initialMembers={await workspaceMembers(workspace.db)} /> : moderation ? (
         <section className="rounded-2xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-6">

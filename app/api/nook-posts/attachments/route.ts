@@ -35,6 +35,7 @@ export async function POST(request: Request) {
     if (quoteId && (!uuid.test(quoteId) || storyId || newsSlug || origin !== 'feed')) {
       return respond({ error: 'Publicação original inválida.' }, 400);
     }
+    if (quoteId && !text) return respond({ error: 'Escreva um comentário para nooklar.' }, 400);
     if (quoteId && (!db || !hash)) return respond({ error: 'Nooklada com foto indisponível.' }, 503);
     if (db && hash && quoteId && !await d1Feed(db).post(hash,quoteId)) {
       return respond({ error: 'A publicação original está indisponível.' }, 404);

@@ -115,10 +115,10 @@ export async function POST(request: Request) {
       typeof body.comment === "string" ? body.comment.trim() : null;
     if (
       !uuid.test(id || "") ||
-      (comment !== null && (!comment || comment.length > 5000))
+      (!comment || comment.length > 5000)
     )
       return NextResponse.json(
-        { error: "Escreva até 5000 caracteres." },
+        { error: "Escreva um comentário de até 5.000 caracteres." },
         { status: 400 },
       );
     if (db && d1Actor) {
@@ -133,13 +133,9 @@ export async function POST(request: Request) {
         return new NextResponse(null, { status: 429 });
       }
       const publicationId = crypto.randomUUID();
-      if (comment !== null) {
-        const quote = await feed.createQuote(d1Actor.hash, publicationId, target, comment, extractHashtags(comment));
-        if (!quote) return new NextResponse(null, { status: 404 });
-        return NextResponse.json({ saved: true, quote_id: quote.id }, { status: 201, headers: privateHeaders });
-      }
-      await feed.repost(d1Actor.hash, publicationId, target);
-      return NextResponse.json({ saved: true }, { headers: privateHeaders });
+      const quote = await feed.createQuote(d1Actor.hash, publicationId, target, comment, extractHashtags(comment));
+      if (!quote) return new NextResponse(null, { status: 404 });
+      return NextResponse.json({ saved: true, quote_id: quote.id }, { status: 201, headers: privateHeaders });
     }
     if (!actor) return new NextResponse(null, { status: 401 });
     if (!(await isPublicPostVisible(chatDb, id)))
@@ -151,25 +147,11 @@ export async function POST(request: Request) {
     });
     if (rate.error || !rate.data)
       return new NextResponse(null, { status: 429 });
-    if (comment !== null) {
-      const result = await chatDb.from('nook_posts')
-        .insert({ user_id: actor.profileId, body: comment, quote_post_id: id })
-        .select('id').single();
-      if (result.error) throw result.error;
-      return NextResponse.json({ saved: true, quote_id: result.data.id }, { status: 201, headers: privateHeaders });
-    }
-    const { error } = await chatDb
-      .from("nook_reposts")
-      .upsert(
-        { user_id: actor.profileId, post_id: id, comment },
-        { onConflict: "user_id,post_id", ignoreDuplicates: true },
-      );
-    if (error) throw error;
-    const converted = await chatDb.from('nook_reposts')
-      .update({ id: crypto.randomUUID(), comment: null, created_at: new Date().toISOString() })
-      .eq('user_id', actor.profileId).eq('post_id', id).not('comment', 'is', null);
-    if (converted.error) throw converted.error;
-    return NextResponse.json({ saved: true }, { headers: privateHeaders });
+    const result = await chatDb.from('nook_posts')
+      .insert({ user_id: actor.profileId, body: comment, quote_post_id: id })
+      .select('id').single();
+    if (result.error) throw result.error;
+    return NextResponse.json({ saved: true, quote_id: result.data.id }, { status: 201, headers: privateHeaders });
   } catch {
     return NextResponse.json(
       { error: "Não foi possível nooklar." },

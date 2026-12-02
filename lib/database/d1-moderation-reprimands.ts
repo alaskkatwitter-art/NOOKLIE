@@ -53,7 +53,7 @@ type ReprimandDecision = { level?: number; days?: number; reason?: string };
 const staffAccess = `EXISTS (
   SELECT 1 FROM d1_moderation_reprimand_access a WHERE a.token_hash=?1 AND a.max_level>=3
 )`;
-const caseDetails = `c.id,c.level,c.rule,c.reason,c.applied_at,c.expires_at,c.revoked_at,
+const caseDetails = `c.id,c.level,c.rule,c.reason,c.applied_at,c.expires_at,c.revoked_at,c.appeal_until,c.delete_at,
   EXISTS (SELECT 1 FROM d1_active_reprimand_restrictions r WHERE r.id=c.id) AS active,
   v.status AS appeal_status,v.decision_reason`;
 
@@ -144,6 +144,7 @@ export function d1Reprimands(db: NooklieD1) {
       return db.prepare(`INSERT INTO moderation_reprimand_appeals(case_id,reason)
         SELECT c.id,?2 FROM moderation_reprimands c
         WHERE c.id=?1 AND c.status='applied' AND c.level>=2 AND c.revoked_at IS NULL
+        AND (c.level<>5 OR c.appeal_until IS NULL)
         AND c.target_user_id=(${session
           ? 'SELECT user_id FROM d1_mod_actor WHERE token_hash=?3'
           : 'SELECT id FROM auth_accounts WHERE id=?3 AND password_hash=?4'})
