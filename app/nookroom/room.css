@@ -46,7 +46,10 @@
 .nr-mission > p { font-size: .88rem; }
 .nr-mission > p:first-of-type { flex: 1; }
 .nr-progress { display: flex; align-items: center; gap: .5rem; margin: .85rem 0 .25rem; font-size: .78rem; white-space: nowrap; }
-.nr-progress progress { flex: 1; width: 0; height: .45rem; accent-color: var(--ui-accent); }
+.nr-progress progress { appearance: none; flex: 1; width: 0; height: .45rem; border: 0; border-radius: 1rem; background: var(--ui-border); overflow: hidden; }
+.nr-progress progress::-webkit-progress-bar { background: var(--ui-border); }
+.nr-progress progress::-webkit-progress-value { background: var(--ui-accent); border-radius: 1rem; }
+.nr-progress progress::-moz-progress-bar { background: var(--ui-accent); border-radius: 1rem; }
 .nr-mission .nr-reward { color: var(--ui-text); display: flex; gap: .4rem; align-items: center; margin: .45rem 0 .8rem; }
 .nr-invite-field { margin-top: .5rem; font-size: .77rem; color: var(--ui-muted); }
 .nr-invite-field input { display: block; width: 100%; margin-top: .2rem; padding: .4rem; background: var(--ui-surface-raised); color: var(--ui-text); border: 1px solid var(--ui-border); border-radius: .35rem; }
