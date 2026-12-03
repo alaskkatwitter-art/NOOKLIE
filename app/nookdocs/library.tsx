@@ -101,6 +101,9 @@ export default function Library(props: Props) {
           <Link prefetch={false} href="/minhas-historias" onClick={() => drawer.current?.close()}>
             <NotebookPen size={20} />Planejamento das obras
           </Link>
+          <Link prefetch={false} href="/labs/nookstudio" onClick={() => drawer.current?.close()}>
+            <NotebookPen size={20} />NookStudio
+          </Link>
           {sections.slice(2).map(([id, label, Icon]) => <button key={id} type="button"
             aria-current={props.section === id ? 'page' : undefined} onClick={() => choose(id)}><Icon size={20} />{label}</button>)}
         </nav>

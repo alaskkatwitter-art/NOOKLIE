@@ -36,7 +36,7 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
   const user = {...publicCard,verified:Boolean(verified),is_official:Boolean(is_official),is_private:Boolean(is_private),donation_supporter:Boolean(donation_supporter)};
   const is_self = row.id===viewer;
   if (!allowed) return {user,is_self,restricted:true,stories:[],posts:[],reading_lists:[],fic_clubs:[]};
-  const [stories,posts,lists,clubs,badges,theme,wall_messages] = await Promise.all([
+  const [stories,posts,lists,clubs,badges,theme,wall_messages,appearance] = await Promise.all([
     db.prepare(`SELECT s.* FROM released_stories s JOIN profiles p ON p.id=s.author_id
       JOIN auth_accounts a ON a.id=p.user_id WHERE (s.author_id=?1 OR EXISTS(
         SELECT 1 FROM story_coauthors c WHERE c.story_id=s.id AND c.profile_id=?1 AND c.accepted=1
@@ -72,6 +72,14 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
       .bind(user_id).all<{title:string;description:string}>(),
     db.prepare('SELECT active FROM profile_themes WHERE user_id=?').bind(user_id).first<{active:string|null}>(),
     readWallMessages(db, row.id, viewer),
+    db.prepare(`SELECT cp.frame,cp.background FROM nooklie_collection_profile cp
+      JOIN nooklie_experiment_choices c ON c.user_id=cp.user_id AND c.experiment='collection'
+      JOIN nooklie_experiment_releases e ON e.experiment=c.experiment
+      WHERE cp.user_id=?1 AND (e.released=1 OR (?2=1 AND (
+        EXISTS(SELECT 1 FROM platform_admins WHERE user_id=cp.user_id)
+        OR EXISTS(SELECT 1 FROM team_memberships m JOIN team_roles r ON r.id=m.role_id AND r.department_id=m.department_id
+          JOIN departments d ON d.id=m.department_id WHERE m.user_id=cp.user_id AND m.status='active'
+          AND r.status='active' AND d.status='active'))))`).bind(user_id,Number(is_self)).first<{frame:number;background:number}>(),
   ]);
   if ([stories,posts,lists,clubs,badges].some(result=>!result.success)) throw Error('Profile unavailable');
   return {
@@ -81,7 +89,7 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
       avatar_animation:avatar_animation ? JSON.parse(avatar_animation) : null,
       cover_animation:cover_animation ? JSON.parse(cover_animation) : null,
       moderation_hidden_at, pinned_story_id:stories.results.some(s=>s.id===pinned_story_id) ? pinned_story_id : null,
-      staff_badges:badges.results},
+      staff_badges:badges.results, collection_frame:Boolean(appearance?.frame), collection_background:Boolean(appearance?.background)},
     theme:parseProfileTheme(theme?.active ? JSON.parse(theme.active) : null),
     stories:stories.results.map(story=>({...story,
       work_has_ai:Boolean(story.work_has_ai),cover_has_ai:Boolean(story.cover_has_ai),

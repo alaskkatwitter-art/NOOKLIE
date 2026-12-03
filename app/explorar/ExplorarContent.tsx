@@ -523,6 +523,9 @@ export default function ExplorarContent() {
               história.
             </span>
           </h1>
+          <Link href="/labs/historias-escondidas" prefetch={false} className="mt-3 inline-flex min-h-11 items-center text-ui-accent hover:underline">
+            Histórias Escondidas
+          </Link>
 
           <p className="mt-5 max-w-2xl text-base leading-7 text-white/50 md:text-lg">
             Explore histórias, autores e novos universos para acompanhar.

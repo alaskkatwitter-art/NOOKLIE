@@ -483,7 +483,10 @@ export default function EntreNooks() {
         <span className={styles.kicker}>Comunidade Nooklie</span>
         <h1>Entre<br /><em>Nooks.</em></h1>
         <p>Troque histórias e escreva em companhia.</p>
-        <Link href="/desafios" className={styles.secondary}>Desafios de escrita</Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/desafios" className={styles.secondary}>Desafios de escrita</Link>
+          <Link href="/labs/correio" className={styles.secondary}>Correio Literário</Link>
+        </div>
       </div>
       <div className={styles.sky} aria-hidden><div className={styles.halo} /><NooklieCloud className={styles.heroCloud} size="100%" /><span className={styles.sparkOne}>✦</span><span className={styles.sparkTwo}>✧</span><span className={styles.sparkThree}>✦</span></div>
     </header>

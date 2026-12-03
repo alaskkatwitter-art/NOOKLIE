@@ -49,6 +49,8 @@ type User = {
   bio: string | null;
   pronouns?: string | null;
   avatar_url: string | null;
+  collection_frame?: boolean;
+  collection_background?: boolean;
   cover_url: string | null;
   avatar_animation?: ProfileAnimation | null;
   cover_animation?: ProfileAnimation | null;
@@ -922,13 +924,14 @@ export default function PublicProfilePage() {
         <section
           className="profile-reference-header"
           data-profile-layout={user.header_layout ?? 'classic'}
+          data-collection-background={user.collection_background || undefined}
           data-avatar-position={user.avatar_position ?? 'left'}
         >
           <ProfileBanner cover={user.cover_url} animation={user.cover_animation} />
 
           <div className="profile-header-details relative px-5 pb-5 sm:px-8">
             <div className="profile-header-row--visitor -mt-14 flex items-end justify-between gap-2 sm:gap-4">
-              <div className="profile-header-avatar shrink-0">
+              <div className="profile-header-avatar shrink-0" data-collection-frame={user.collection_frame || undefined}>
                 {user.avatar_animation ? (
                   <AnimatedProfileImage poster={user.avatar_url} animation={user.avatar_animation} kind="avatar" alt={getDisplayName(user)}
                     className="size-24 rounded-full border-4 border-[#151015] bg-[#211a21] shadow-xl sm:size-32" />

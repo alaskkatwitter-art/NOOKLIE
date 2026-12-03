@@ -518,3 +518,12 @@ body img[data-cover-orientation="landscape"] {
 
 body:has(.nookdocs-studio) :is(.site-shell,.site-navigation) {display:none;}
 body:has(.nookdocs-studio) > footer {display:none;}
+
+.profile-header-avatar[data-collection-frame] > :first-child {
+  outline: 3px double var(--profile-theme-accent, var(--ui-accent));
+  outline-offset: 3px;
+}
+.profile-reference-header[data-collection-background] .profile-header-details {
+  background-image: radial-gradient(ellipse at 12% 88%, var(--ui-glow), transparent 55%),
+    repeating-linear-gradient(135deg, transparent 0 20px, var(--ui-glow) 21px, transparent 22px 33px);
+}

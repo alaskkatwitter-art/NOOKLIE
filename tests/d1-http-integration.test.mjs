@@ -2903,3 +2903,148 @@ test('Only the owner can view recruitment outside assigned departments without r
     assert.equal((await (await read()).json()).opportunities[0].id,opportunity);
   } finally { f.sqlite.close(); }
 });
+
+test('Nooklie Labs restricts pilot access and suggestions are curated before voting', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES(?)').run(peer.user);
+    const labs = f.load(root + '/app/api/labs/route.ts');
+    const read = async query => (await labs.GET(f.request('/api/labs?' + query))).json();
+    const post = (action, fields = {}, origin) => labs.POST(f.request('/api/labs','POST',{action,...fields},origin));
+    assert.deepEqual((await read('view=state')).experiments.map(row => row.experiment), ['hidden']);
+    assert.equal((await post('choose',{experiment:'studio',enabled:true})).status,403);
+    assert.equal((await post('choose',{experiment:'hidden',enabled:true},'https://other.invalid')).status,403);
+    assert.equal((await post('choose',{experiment:'hidden',enabled:true})).status,200);
+    assert.equal((await post('feedback',{experiment:'hidden',rating:4,body:'Gostei das indicações.'})).status,200);
+    assert.equal((await post('suggest',{title:'Ideia editorial',body:'Uma proposta de exemplo para leitores.'})).status,200);
+    assert.deepEqual((await read('view=suggestions')).suggestions,[]);
+    const [idea] = (await read('view=suggestions&scope=mine')).suggestions;
+    assert.equal(idea.status,'pending');
+    assert.equal((await post('vote',{id:idea.id,enabled:true})).status,404);
+    assert.equal((await post('classify',{id:idea.id,status:'planned'})).status,403);
+    f.setToken(peer.hash);
+    assert.equal((await read('view=state')).experiments.length,4);
+    assert.equal((await read('view=feedback')).reviews[0].rating,4);
+    assert.equal((await read('view=suggestions&scope=queue')).suggestions[0].id,idea.id);
+    assert.equal((await post('classify',{id:idea.id,status:'planned'})).status,200);
+    assert.equal((await post('release',{experiment:'collection',enabled:true})).status,200);
+    f.setToken(f.hash);
+    for (let i=0; i<2; i++) assert.equal((await post('vote',{id:idea.id,enabled:true})).status,200);
+    assert.equal((await read('view=suggestions')).suggestions[0].votes,1);
+    assert.equal((await post('vote',{id:idea.id,enabled:false})).status,200);
+    assert.equal((await read('view=suggestions')).suggestions[0].votes,0);
+    assert.equal((await post('choose',{experiment:'collection',enabled:true})).status,200);
+    assert.deepEqual((await read('view=collection')).owned.sort(),['ring','rose']);
+    assert.equal((await post('appearance',{kind:'frame',enabled:true})).status,200);
+    assert.equal((await read('view=collection')).frame,true);
+    assert.equal((await post('appearance',{kind:'background',enabled:true})).status,403);
+    f.setToken(null);
+    assert.equal((await labs.GET(f.request('/api/labs'))).status,401);
+  } finally {
+    f.sqlite.close();
+  }
+});
+
+test('Histórias Escondidas honors publication, public profiles, age rating and AI preferences', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const labs = f.load(root + '/app/api/labs/route.ts');
+    const get = () => labs.GET(f.request('/api/labs?view=hidden'));
+    const create = (title,rating,ai) => {
+      const story = crypto.randomUUID();
+      f.sqlite.prepare("INSERT INTO stories(id,author_id,title,rating,work_has_ai,story_kind) VALUES(?,?,?,?,?,'fanfic')")
+        .run(story,peer.profile,title,rating,ai);
+      f.sqlite.prepare("INSERT INTO chapters(id,story_id,chapter_number,title,body,published) VALUES(?,?,1,'Capítulo','Texto',1)")
+        .run(crypto.randomUUID(),story);
+      return story;
+    };
+    const expected = create('A public story','Livre',0);
+    create('Adult story','18',0);
+    create('AI fanfiction','Livre',1);
+    f.sqlite.prepare('INSERT INTO reader_ai_filters(user_id) VALUES(?)').run(f.user);
+    assert.equal((await get()).status,403);
+    await labs.POST(f.request('/api/labs','POST',{action:'choose',experiment:'hidden',enabled:true}));
+    assert.deepEqual((await (await get()).json()).stories.map(story => story.id),[expected]);
+    f.sqlite.prepare('UPDATE profiles SET is_private=1 WHERE id=?').run(peer.profile);
+    assert.deepEqual((await (await get()).json()).stories,[]);
+  } finally {
+    f.sqlite.close();
+  }
+});
+
+test('NookStudio preserves document ownership, revision conflicts and acyclic family relationships', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES(?),(?)').run(f.user,peer.user);
+    const labs = f.load(root + '/app/api/labs/route.ts');
+    const post = (data) => labs.POST(f.request('/api/labs','POST',data));
+    const document = crypto.randomUUID();
+    f.sqlite.prepare("INSERT INTO nookdocs_documents(id,owner_id,title) VALUES(?,?,'My story')").run(document,f.user);
+    await post({action:'choose',experiment:'studio',enabled:true});
+    const put = (fields) => post({action:'card',document,revision:0,body:'',...fields});
+    const get = () => labs.GET(f.request('/api/labs?view=studio&document=' + document));
+    assert.equal((await put({kind:'character',title:'Ana'})).status,200);
+    assert.equal((await put({kind:'character',title:'Bia'})).status,200);
+    const [ana,bia] = (await (await get()).json()).cards;
+    assert.equal((await put({kind:'event',title:'Começo',date:'2026-02-31'})).status,400);
+    const relation = {kind:'relationship',title:'Mãe de',relation:'parent',source:ana.id,target:bia.id};
+    assert.equal((await put(relation)).status,200);
+    assert.equal((await put({...relation,source:bia.id,target:ana.id})).status,409);
+    assert.equal((await put({...relation})).status,409);
+    assert.equal((await put({kind:'character',id:ana.id,revision:1,title:'Ana editada'})).status,200);
+    assert.equal((await put({kind:'character',id:ana.id,revision:1,title:'Ana desatualizada'})).status,409);
+    f.setToken(peer.hash);
+    await post({action:'choose',experiment:'studio',enabled:true});
+    assert.equal((await get()).status,404);
+    assert.equal((await put({kind:'event',title:'Forbidden'})).status,409);
+    f.setToken(f.hash);
+    assert.equal((await post({action:'removeCard',document,id:ana.id,revision:2})).status,200);
+    assert.deepEqual((await (await get()).json()).cards.map(card => card.title),['Bia']);
+  } finally {
+    f.sqlite.close();
+  }
+});
+
+test('Correio Literário uses accepted unblocked chats, recipient consent and unlocked decorations', async () => {
+  const f = fixture();
+  const oldKey = process.env.CHAT_ENCRYPTION_KEY_V2;
+  process.env.CHAT_ENCRYPTION_KEY_V2 = 'e'.repeat(64);
+  try {
+    const peer = addMigrationPeer(f);
+    f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES(?),(?)').run(f.user,peer.user);
+    const labs = f.load(root + '/app/api/labs/route.ts');
+    const post = (data) => labs.POST(f.request('/api/labs','POST',data));
+    const list = async () => (await labs.GET(f.request('/api/labs?view=letters'))).json();
+    const thread = crypto.randomUUID();
+    f.sqlite.prepare("INSERT INTO chat_threads(id,initiator_id,recipient_id,status) VALUES(?,?,?,'accepted')")
+      .run(thread,f.profile,peer.profile);
+    await post({action:'choose',experiment:'letters',enabled:true});
+    const letter = {action:'letter',thread,paper:'linen',seal:'cloud',envelope:'classic',body:'Uma carta privada de teste.'};
+    assert.equal((await post(letter)).status,409);
+    f.setToken(peer.hash);
+    await post({action:'choose',experiment:'letters',enabled:true});
+    assert.equal((await post({action:'receive',enabled:true})).status,200);
+    f.setToken(f.hash);
+    assert.deepEqual((await list()).recipients.map(item => item.id),[thread]);
+    assert.equal((await post({...letter,envelope:'star'})).status,409);
+    assert.equal((await post(letter)).status,200);
+    assert.ok((await list()).owned.includes('star'));
+    assert.ok(!f.sqlite.prepare('SELECT body_cipher FROM chat_messages').get().body_cipher.includes(letter.body));
+    f.setToken(peer.hash);
+    const received = (await list()).letters;
+    assert.equal(received[0].body,letter.body);
+    assert.equal(received[0].outgoing,0);
+    assert.equal(f.sqlite.prepare("SELECT count(*) AS n FROM user_notifications WHERE notification_type='literary_letter'").get().n,1);
+    f.sqlite.prepare('INSERT INTO chat_blocks(blocker_id,blocked_id) VALUES(?,?)').run(peer.profile,f.profile);
+    assert.deepEqual((await list()).letters,[]);
+    f.setToken(f.hash);
+    assert.equal((await post(letter)).status,409);
+  } finally {
+    if (oldKey === undefined) delete process.env.CHAT_ENCRYPTION_KEY_V2;
+    else process.env.CHAT_ENCRYPTION_KEY_V2 = oldKey;
+    f.sqlite.close();
+  }
+});
