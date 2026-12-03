@@ -5,6 +5,7 @@ import { NooklieCloud } from "@/components/NooklieCloud";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { nookroomLoginDestination } from "@/lib/community/nookroom";
 import AuthorInvitation from "@/components/AuthorInvitation";
 import PersonalReprimands from "@/components/PersonalReprimands";
 import { reprimandPath, type PersonalReprimand } from "@/lib/moderation/reprimands";
@@ -12,18 +13,24 @@ import { reprimandPath, type PersonalReprimand } from "@/lib/moderation/repriman
 export default function LoginPage() {
   const router = useRouter();
   const [invitedBy, setInvitedBy] = useState("");
+  const [roomDestination, setRoomDestination] = useState<string | null>(null);
   const [returnToReprimands, setReturnToReprimands] = useState(false);
   const [restrictedCases, setRestrictedCases] = useState<PersonalReprimand[]>([]);
+  const [mode, setMode] = useState<"login" | "signup" | "recover">("signup");
+
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
     const author = query.get("convite") || "";
-    if (query.has("repreensoes")) { setMode("login"); setReturnToReprimands(true); }
-    if (/^[a-z0-9_]{3,30}$/.test(author)) setInvitedBy(author);
+    const destination = nookroomLoginDestination(query.get("next"));
+    const reprimands = query.has("repreensoes");
+    const timer = window.setTimeout(() => {
+      if (destination) setRoomDestination(destination);
+      if (reprimands) setReturnToReprimands(true);
+      if (destination || reprimands) setMode("login");
+      if (/^[a-z0-9_]{3,30}$/.test(author)) setInvitedBy(author);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
-
-  const [mode, setMode] = useState<"login" | "signup" | "recover">(
-    "signup"
-  );
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -104,7 +111,8 @@ export default function LoginPage() {
       }
 
       // Load a new document so the app starts with the new session cookie.
-      window.location.replace(returnToReprimands ? reprimandPath : invitedBy ? `/convite/${invitedBy}?boasvindas=1` : "/inicio");
+      const destination = invitedBy ? `/convite/${invitedBy}?boasvindas=1` : roomDestination ?? "/inicio";
+      window.location.replace(returnToReprimands ? reprimandPath : destination);
     } catch {
       setError("Não foi possível conectar ao Nooklie.");
     } finally {
