@@ -9,6 +9,9 @@
         android:theme="@style/NooklieTheme"
         android:usesCleartextTraffic="false">
         <activity
+            android:name="app.nooklie.reader.PlatformActivity"
+            android:exported="false" />
+        <activity
             android:name="app.nooklie.reader.ReaderActivity"
             android:exported="true">
             <intent-filter>

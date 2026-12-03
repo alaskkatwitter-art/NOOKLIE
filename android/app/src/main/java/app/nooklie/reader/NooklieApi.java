@@ -1,5 +1,7 @@
 package app.nooklie.reader;
 
+import android.webkit.CookieManager;
+
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -26,6 +28,10 @@ final class NooklieApi {
         return get("/api/explore?page=" + page + "&q=" + URLEncoder.encode(query, "UTF-8"));
     }
 
+    JSONObject library() throws IOException, JSONException {
+        return get("/api/library");
+    }
+
     JSONObject story(String id) throws IOException, JSONException {
         return get("/api/stories/" + checkedId(id));
     }
@@ -47,6 +53,8 @@ final class NooklieApi {
             connection.setInstanceFollowRedirects(false);
             connection.setUseCaches(false);
             connection.setRequestProperty("Accept", "application/json");
+            String cookies = CookieManager.getInstance().getCookie(ORIGIN + path);
+            if (cookies != null && !cookies.isEmpty()) connection.setRequestProperty("Cookie", cookies);
             int status = connection.getResponseCode();
             if (status != 200) throw new ApiError(status);
             try (InputStream input = connection.getInputStream();

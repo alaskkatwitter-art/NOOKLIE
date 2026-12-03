@@ -1,14 +1,12 @@
 package app.nooklie.reader;
 
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.Html;
@@ -28,7 +26,6 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -63,6 +60,8 @@ public final class ReaderActivity extends Activity {
     private String chapterId;
     private JSONObject storyResponse;
     private int readerSize = 19;
+    private boolean libraryMode;
+    private boolean refreshLibraryOnResume;
 
     @Override
     public void onCreate(Bundle state) {
@@ -70,18 +69,30 @@ public final class ReaderActivity extends Activity {
         readerSize = getPreferences(MODE_PRIVATE).getInt("readerSize", 19);
         if (state != null) {
             query = state.getString("query", "");
+            libraryMode = state.getBoolean("library");
             String savedStory = state.getString("story");
             if (NooklieApi.validId(savedStory)) {
                 openStory(savedStory, state.getString("chapter"));
                 return;
             }
         }
-        loadCatalog(true);
+        if (libraryMode) showLibrary();
+        else loadCatalog(true);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (refreshLibraryOnResume) {
+            refreshLibraryOnResume = false;
+            if (libraryMode && storyId == null) showLibrary();
+        }
     }
 
     @Override
     protected void onSaveInstanceState(Bundle state) {
         state.putString("query", query);
+        state.putBoolean("library", libraryMode);
         state.putString("story", storyId);
         state.putString("chapter", chapterId);
         super.onSaveInstanceState(state);
@@ -102,6 +113,11 @@ public final class ReaderActivity extends Activity {
         } else if (storyId != null) {
             storyId = null;
             storyResponse = null;
+            if (libraryMode) showLibrary();
+            else if (stories.isEmpty()) loadCatalog(true);
+            else renderCatalog(null, false, catalogOffset);
+        } else if (libraryMode) {
+            libraryMode = false;
             if (stories.isEmpty()) loadCatalog(true);
             else renderCatalog(null, false, catalogOffset);
         } else {
@@ -169,6 +185,10 @@ public final class ReaderActivity extends Activity {
         TextView brand = text("Nooklie", 18, PINK);
         brand.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         content.addView(brand);
+        LinearLayout navigation = new LinearLayout(this);
+        navigation.addView(button("Biblioteca", this::showLibrary));
+        navigation.addView(button("Meu Nooklie", () -> openPlatform(null)));
+        content.addView(navigation);
         heading("Explorar histórias", 32);
         LinearLayout searchRow = new LinearLayout(this);
         searchRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -189,7 +209,7 @@ public final class ReaderActivity extends Activity {
             return true;
         });
         content.addView(searchRow);
-        for (JSONObject row : stories.values()) addStoryCard(row);
+        for (JSONObject row : stories.values()) addStoryCard(row, row.optString("id"), null);
         if (loading) {
             paragraph("Carregando histórias…", MUTED);
         } else if (error != null) {
@@ -210,8 +230,43 @@ public final class ReaderActivity extends Activity {
         loadCatalog(true);
     }
 
-    private void addStoryCard(JSONObject row) {
-        String title = value(row, "title");
+    private void showLibrary() {
+        libraryMode = true;
+        libraryScreen();
+        paragraph("Carregando sua biblioteca…", MUTED);
+        fetch(api::library, result -> {
+            libraryScreen();
+            JSONArray items = result.optJSONArray("items");
+            if (items == null || items.length() == 0) {
+                paragraph("Sua biblioteca está vazia.", MUTED);
+                return;
+            }
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject item = items.optJSONObject(i);
+                if (item == null) continue;
+                String id = value(item, "story_id");
+                if (NooklieApi.validId(id)) addStoryCard(item, id, value(item, "chapter_id"));
+            }
+        }, error -> {
+            libraryScreen();
+            paragraph(error, MUTED);
+            content.addView(button("Tentar novamente", this::showLibrary));
+        }, () -> {
+            libraryScreen();
+            paragraph("Entre na sua conta para acessar suas histórias salvas.", MUTED);
+            content.addView(button("Entrar no Nooklie", () -> openPlatform("/login")));
+        });
+    }
+
+    private void libraryScreen() {
+        screen();
+        content.addView(button("Voltar para Explorar", this::onBackPressed));
+        heading("Minha biblioteca", 32);
+        content.addView(button("Gerenciar biblioteca", () -> openPlatform("/biblioteca")));
+    }
+
+    private void addStoryCard(JSONObject row, String id, String savedChapter) {
+        String title = value(row, libraryMode ? "story_title" : "title");
         String byline = storyByline(row);
         LinearLayout card = column();
         card.setPadding(dp(16), dp(14), dp(16), dp(14));
@@ -219,14 +274,14 @@ public final class ReaderActivity extends Activity {
         card.setFocusable(true);
         card.setContentDescription(TextUtils.isEmpty(byline) ? title : title + ", " + byline);
         card.setOnClickListener(view -> {
-            catalogOffset = scroll.getScrollY();
-            openStory(row.optString("id"), null);
+            if (!libraryMode) catalogOffset = scroll.getScrollY();
+            openStory(id, savedChapter);
         });
         TextView label = text(title, 19, FOREGROUND);
         label.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         card.addView(label);
         if (!byline.isEmpty()) card.addView(text(byline, 14, PINK));
-        String description = value(row, "description");
+        String description = value(row, libraryMode ? "story_description" : "description");
         if (!description.isEmpty()) {
             TextView excerpt = text(description, 15, MUTED);
             excerpt.setMaxLines(2);
@@ -242,7 +297,7 @@ public final class ReaderActivity extends Activity {
         chapterId = null;
         storyResponse = null;
         screen();
-        content.addView(button("Voltar para Explorar", this::onBackPressed));
+        content.addView(button(storyBackLabel(), this::onBackPressed));
         paragraph("Carregando história…", MUTED);
         fetch(() -> api.story(id), result -> {
             JSONObject story = result.optJSONObject("story");
@@ -261,7 +316,7 @@ public final class ReaderActivity extends Activity {
 
     private void storyError(String error, String id) {
         screen();
-        content.addView(button("Voltar para Explorar", this::onBackPressed));
+        content.addView(button(storyBackLabel(), this::onBackPressed));
         paragraph(error, MUTED);
         content.addView(button("Tentar novamente", () -> openStory(id, null)));
     }
@@ -269,7 +324,7 @@ public final class ReaderActivity extends Activity {
     private void showStory() {
         chapterId = null;
         screen();
-        content.addView(button("Voltar para Explorar", this::onBackPressed));
+        content.addView(button(storyBackLabel(), this::onBackPressed));
         JSONObject story = storyResponse.optJSONObject("story");
         heading(value(story, "title"), 32);
         paragraph(storyByline(story), PINK);
@@ -294,7 +349,7 @@ public final class ReaderActivity extends Activity {
             }
         }
         if (available == 0) paragraph("Nenhum capítulo publicado.", MUTED);
-        content.addView(button("Abrir no site", () -> openWeb("/historia/" + storyId)));
+        content.addView(button("Abrir página completa", () -> openPlatform("/historia/" + storyId)));
     }
 
     private void openChapter(String id) {
@@ -323,8 +378,10 @@ public final class ReaderActivity extends Activity {
     private void showChapter(String id, JSONObject result, JSONObject chapter) {
         screen();
         content.addView(button("Voltar ao sumário", this::showStory));
-        paragraph(value(storyResponse.optJSONObject("story"), "title"), PINK);
+        JSONObject story = storyResponse.optJSONObject("story");
+        paragraph(value(story, "title"), PINK);
         heading(value(chapter, "title"), 30);
+        paragraph(storyWarning(story), PINK);
         TextView body = text("", readerSize, FOREGROUND);
         body.setTypeface(Typeface.SERIF);
         body.setLineSpacing(dp(6), 1.18f);
@@ -336,7 +393,7 @@ public final class ReaderActivity extends Activity {
         addSpaced(content, body, 14);
         addChapterNavigation(result, "previousChapter", "Capítulo anterior");
         addChapterNavigation(result, "nextChapter", "Próximo capítulo");
-        content.addView(button("Abrir no site", () -> openWeb("/capitulo/" + id)));
+        content.addView(button("Abrir página completa", () -> openPlatform("/capitulo/" + id)));
     }
 
     private CharSequence chapterBody(String html) {
@@ -369,15 +426,23 @@ public final class ReaderActivity extends Activity {
         body.setTextSize(readerSize);
     }
 
-    private void openWeb(String path) {
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(NooklieApi.ORIGIN + path)));
-        } catch (ActivityNotFoundException error) {
-            Toast.makeText(this, "Nenhum navegador disponível.", Toast.LENGTH_SHORT).show();
-        }
+    private String storyBackLabel() {
+        return libraryMode ? "Voltar à biblioteca" : "Voltar para Explorar";
+    }
+
+    private void openPlatform(String path) {
+        if (libraryMode) refreshLibraryOnResume = true;
+        Intent intent = new Intent(this, PlatformActivity.class);
+        if (path != null) intent.putExtra(PlatformActivity.PATH, path);
+        startActivity(intent);
     }
 
     private void fetch(Callable<JSONObject> request, Consumer<JSONObject> success, Consumer<String> failure) {
+        fetch(request, success, failure, null);
+    }
+
+    private void fetch(Callable<JSONObject> request, Consumer<JSONObject> success,
+                       Consumer<String> failure, Runnable loginRequired) {
         int version = generation;
         pending = executor.submit(() -> {
             try {
@@ -386,6 +451,13 @@ public final class ReaderActivity extends Activity {
                     if (version == generation) success.accept(response);
                 });
             } catch (Exception error) {
+                if (loginRequired != null && error instanceof NooklieApi.ApiError
+                        && ((NooklieApi.ApiError) error).status == 401) {
+                    runOnUiThread(() -> {
+                        if (version == generation) loginRequired.run();
+                    });
+                    return;
+                }
                 String message = error instanceof NooklieApi.ApiError
                         && ((NooklieApi.ApiError) error).status == 404
                         ? "Este conteúdo está indisponível para leitura pública."

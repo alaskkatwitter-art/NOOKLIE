@@ -1,6 +1,8 @@
 # Nooklie para Android
 
-Esta prévia usa telas Android para pesquisar histórias públicas, abrir sinopses e sumários e ler capítulos. O leitor permite ajustar o tamanho da fonte e navegar entre capítulos. Os dados vêm da API pública do Nooklie. A prévia não pede credenciais, não baixa capítulos e abre a versão web quando a pessoa escolhe “Abrir no site”.
+A prévia tem catálogo, busca, leitor e biblioteca pessoal em telas Android. O menu **Meu Nooklie** abre as áreas da plataforma, como feed, chat, editor, NookDocs, perfil e jornal, na interface web integrada ao app. O login usa a página oficial e a biblioteca nativa usa a mesma sessão para carregar as histórias salvas.
+
+A prévia usa a API e o conteúdo em produção. Notificações fora do app, downloads e leitura offline precisam de validação própria no Android.
 
 ## Compilar a prévia
 
