@@ -69,7 +69,9 @@ public final class ReaderActivity extends Activity {
     public void onCreate(Bundle state) {
         super.onCreate(state);
         if (!OPEN_READER.equals(getIntent().getAction())) {
-            startActivity(new Intent(this, PlatformActivity.class));
+            Intent platform = new Intent(this, PlatformActivity.class);
+            platform.putExtra(PlatformActivity.SHOW_LAUNCH_ANIMATION, true);
+            startActivity(platform);
             finish();
             return;
         }

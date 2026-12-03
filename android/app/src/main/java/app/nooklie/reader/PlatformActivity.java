@@ -17,6 +17,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
@@ -25,6 +26,7 @@ import java.util.Locale;
 
 public final class PlatformActivity extends Activity {
     static final String PATH = "app.nooklie.reader.platform.path";
+    static final String SHOW_LAUNCH_ANIMATION = "app.nooklie.reader.platform.showLaunchAnimation";
     private static final int PICK_FILE = 1;
     private static final int BACKGROUND = Color.rgb(17, 13, 20);
     private static final int PINK = Color.rgb(255, 156, 204);
@@ -32,6 +34,7 @@ public final class PlatformActivity extends Activity {
     private WebView web;
     private SiteAppearance appearance;
     private SiteDownloads downloads;
+    private LaunchAnimation launchAnimation;
     private Button retry;
     private ValueCallback<Uri[]> upload;
     private String failedUrl;
@@ -66,7 +69,14 @@ public final class PlatformActivity extends Activity {
         downloads = new SiteDownloads(this);
         downloads.attach(web);
         root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
-        setContentView(root);
+        if (state == null && getIntent().getBooleanExtra(SHOW_LAUNCH_ANIMATION, false)) {
+            FrameLayout layers = new FrameLayout(this);
+            layers.addView(root, new FrameLayout.LayoutParams(-1, -1));
+            launchAnimation = new LaunchAnimation(layers, root);
+            setContentView(layers);
+        } else {
+            setContentView(root);
+        }
 
         Bundle savedWeb = state == null ? null : state.getBundle("web");
         if (savedWeb == null || web.restoreState(savedWeb) == null) {
@@ -107,7 +117,10 @@ public final class PlatformActivity extends Activity {
 
             @Override
             public void onPageCommitVisible(WebView view, String url) {
-                if (pageLoad.committed(url)) clearRetry();
+                if (pageLoad.committed(url)) {
+                    clearRetry();
+                    if (launchAnimation != null) launchAnimation.pageReady();
+                }
             }
 
             @Override
@@ -167,6 +180,7 @@ public final class PlatformActivity extends Activity {
         if (!pageLoad.canShowConnectionError(url)) return;
         failedUrl = url;
         retry.setVisibility(View.VISIBLE);
+        if (launchAnimation != null) launchAnimation.pageReady();
     }
 
     private void clearRetry() {
@@ -219,6 +233,10 @@ public final class PlatformActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (launchAnimation != null && launchAnimation.isShowing()) {
+            finish();
+            return;
+        }
         web.evaluateJavascript("(() => {"
                 + "if (location.origin !== 'https://nooklie.app') return false;"
                 + "const drawer = document.querySelector('.site-drawer[open]');"
@@ -263,6 +281,7 @@ public final class PlatformActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (upload != null) upload.onReceiveValue(null);
+        if (launchAnimation != null) launchAnimation.destroy();
         ((LinearLayout) web.getParent()).removeView(web);
         web.destroy();
         super.onDestroy();
