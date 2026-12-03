@@ -3,7 +3,6 @@ package app.nooklie.reader;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -19,7 +18,6 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.Toast;
 
 import java.util.Arrays;
@@ -34,7 +32,6 @@ public final class PlatformActivity extends Activity {
     private WebView web;
     private SiteAppearance appearance;
     private SiteDownloads downloads;
-    private ProgressBar progress;
     private Button retry;
     private ValueCallback<Uri[]> upload;
     private String failedUrl;
@@ -57,9 +54,6 @@ public final class PlatformActivity extends Activity {
             root.setFitsSystemWindows(true);
         }
 
-        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progress.setProgressTintList(ColorStateList.valueOf(PINK));
-        root.addView(progress, new LinearLayout.LayoutParams(-1, dp(3)));
         retry = action("Página indisponível. Tentar novamente", this::retryPage);
         retry.setVisibility(View.GONE);
         root.addView(retry, new LinearLayout.LayoutParams(-1, -2));
@@ -138,12 +132,6 @@ public final class PlatformActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public void onProgressChanged(WebView view, int percent) {
-                progress.setProgress(percent);
-                progress.setVisibility(percent >= 100 ? View.GONE : View.VISIBLE);
-            }
-
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (currentUrl == null || !isPlatform(Uri.parse(currentUrl))) return false;
@@ -231,8 +219,19 @@ public final class PlatformActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (web.canGoBack()) web.goBack();
-        else finish();
+        web.evaluateJavascript("(() => {"
+                + "if (location.origin !== 'https://nooklie.app') return false;"
+                + "const drawer = document.querySelector('.site-drawer[open]');"
+                + "const close = drawer?.querySelector('button[aria-label=\"Fechar menu\"]');"
+                + "if (close) { close.click(); return true; }"
+                + "const options = document.querySelector('.android-notification-options[open]');"
+                + "if (options) { options.open = false; return true; }"
+                + "return false;"
+                + "})()", handled -> {
+            if (isFinishing() || isDestroyed() || "true".equals(handled)) return;
+            if (web.canGoBack()) web.goBack();
+            else finish();
+        });
     }
 
     @Override
@@ -278,8 +277,5 @@ public final class PlatformActivity extends Activity {
         return button;
     }
 
-    private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
-    }
 
 }

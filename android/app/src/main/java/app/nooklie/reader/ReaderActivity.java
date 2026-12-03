@@ -23,6 +23,7 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -266,7 +267,7 @@ public final class ReaderActivity extends Activity {
 
     private void libraryScreen() {
         screen();
-        content.addView(button("Voltar para Explorar", this::onBackPressed));
+        content.addView(backButton("Voltar para Explorar", this::onBackPressed));
         heading("Minha biblioteca", 32);
         content.addView(button("Gerenciar biblioteca", () -> openPlatform("/biblioteca")));
     }
@@ -303,7 +304,7 @@ public final class ReaderActivity extends Activity {
         chapterId = null;
         storyResponse = null;
         screen();
-        content.addView(button(storyBackLabel(), this::onBackPressed));
+        content.addView(backButton(storyBackLabel(), this::onBackPressed));
         paragraph("Carregando história…", MUTED);
         fetch(() -> api.story(id), result -> {
             JSONObject story = result.optJSONObject("story");
@@ -322,7 +323,7 @@ public final class ReaderActivity extends Activity {
 
     private void storyError(String error, String id) {
         screen();
-        content.addView(button(storyBackLabel(), this::onBackPressed));
+        content.addView(backButton(storyBackLabel(), this::onBackPressed));
         paragraph(error, MUTED);
         content.addView(button("Tentar novamente", () -> openStory(id, null)));
     }
@@ -330,7 +331,7 @@ public final class ReaderActivity extends Activity {
     private void showStory() {
         chapterId = null;
         screen();
-        content.addView(button(storyBackLabel(), this::onBackPressed));
+        content.addView(backButton(storyBackLabel(), this::onBackPressed));
         JSONObject story = storyResponse.optJSONObject("story");
         heading(value(story, "title"), 32);
         paragraph(storyByline(story), PINK);
@@ -361,7 +362,7 @@ public final class ReaderActivity extends Activity {
     private void openChapter(String id) {
         chapterId = id;
         screen();
-        content.addView(button("Voltar ao sumário", this::showStory));
+        content.addView(backButton("Voltar ao sumário", this::showStory));
         paragraph("Carregando capítulo…", MUTED);
         fetch(() -> api.chapter(id), result -> {
             JSONObject chapter = result.optJSONObject("chapter");
@@ -376,14 +377,14 @@ public final class ReaderActivity extends Activity {
 
     private void chapterError(String error, String id) {
         screen();
-        content.addView(button("Voltar ao sumário", this::showStory));
+        content.addView(backButton("Voltar ao sumário", this::showStory));
         paragraph(error, MUTED);
         content.addView(button("Tentar novamente", () -> openChapter(id)));
     }
 
     private void showChapter(String id, JSONObject result, JSONObject chapter) {
         screen();
-        content.addView(button("Voltar ao sumário", this::showStory));
+        content.addView(backButton("Voltar ao sumário", this::showStory));
         JSONObject story = storyResponse.optJSONObject("story");
         paragraph(value(story, "title"), PINK);
         heading(value(chapter, "title"), 30);
@@ -529,6 +530,17 @@ public final class ReaderActivity extends Activity {
         TextView view = text(label, 16, color);
         view.setLineSpacing(dp(3), 1f);
         addSpaced(content, view, 12);
+    }
+
+    private ImageButton backButton(String label, Runnable action) {
+        ImageButton button = new ImageButton(this);
+        button.setContentDescription(label);
+        button.setImageResource(R.drawable.nooklie_back);
+        button.setColorFilter(PINK);
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x36FF9CCC), rounded(SURFACE), null));
+        button.setLayoutParams(new LinearLayout.LayoutParams(dp(48), dp(48)));
+        button.setOnClickListener(view -> action.run());
+        return button;
     }
 
     private Button button(String label, Runnable action) {

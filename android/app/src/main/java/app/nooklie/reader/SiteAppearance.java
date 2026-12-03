@@ -20,13 +20,7 @@ final class SiteAppearance {
     private boolean installedAtStart;
 
     SiteAppearance(Context context) {
-        String css;
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                context.getAssets().open("android-appearance.css"), StandardCharsets.UTF_8))) {
-            css = reader.lines().collect(Collectors.joining("\n"));
-        } catch (IOException error) {
-            css = "";
-        }
+        String css = readAsset(context, "android-appearance.css");
         script = "(() => {"
                 + "if (window !== window.top || location.origin !== 'https://nooklie.app') return;"
                 + "const mount = () => {"
@@ -44,7 +38,16 @@ final class SiteAppearance {
                 + "  const observer = new MutationObserver(() => { if (mount()) observer.disconnect(); });"
                 + "  observer.observe(document, { childList: true, subtree: true });"
                 + "}"
-                + "})();";
+                + "})();\n" + readAsset(context, "android-interface.js");
+    }
+
+    private static String readAsset(Context context, String name) {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                context.getAssets().open(name), StandardCharsets.UTF_8))) {
+            return reader.lines().collect(Collectors.joining("\n"));
+        } catch (IOException error) {
+            return "";
+        }
     }
 
     void attach(WebView web) {
