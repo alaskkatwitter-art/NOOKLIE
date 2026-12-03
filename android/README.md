@@ -1,11 +1,13 @@
 # Nooklie para Android
 
-A prévia tem catálogo, busca, leitor e biblioteca pessoal em telas Android. O menu **Meu Nooklie** abre as áreas da plataforma, como feed, chat, editor, NookDocs, perfil e jornal, na interface web integrada ao app. O login usa a página oficial e a biblioteca nativa usa a mesma sessão para carregar as histórias salvas.
+Ao abrir o APK, aparece a mesma página inicial do nooklie.app. O site fornece a navegação, os temas e o conteúdo das áreas do Nooklie. O botão Voltar do Android usa o histórico da página.
 
-A prévia usa a API e o conteúdo em produção. Notificações fora do app, downloads e leitura offline precisam de validação própria no Android.
+O atalho **Leitor nativo** no menu do ícone abre o catálogo, a busca, o leitor e a biblioteca pessoal em telas Android. A plataforma e o leitor usam a mesma sessão dentro do app.
+
+O app usa o seletor de arquivos do Android ao anexar arquivos. Os downloads de livros em PDF e EPUB e as exportações do NookDocs em TXT e Markdown abrem o seletor de salvamento nas versões do WebView que oferecem o suporte necessário.
 
 ## Compilar a prévia
 
 Abra a pasta `android` no Android Studio com JDK 17 ou 21 e Android SDK 35. Para gerar o APK pela linha de comando, execute `./gradlew :app:assembleDebug`. O arquivo fica em `app/build/outputs/apk/debug/app-debug.apk`.
 
-O identificador `app.nooklie.reader.preview` permite instalar a prévia ao lado do beta web `app.nooklie.beta`. O APK de depuração é para testes. Uma distribuição que atualize o beta existente precisa conservar o identificador e usar sua chave original de assinatura.
+O identificador `app.nooklie.reader.preview` permite instalar a prévia ao lado do beta web `app.nooklie.beta`. Para atualizar uma prévia já instalada, use o mesmo identificador e o certificado usado no APK anterior.

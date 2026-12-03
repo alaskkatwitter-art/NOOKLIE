@@ -38,6 +38,7 @@ import java.util.concurrent.Future;
 import java.util.function.Consumer;
 
 public final class ReaderActivity extends Activity {
+    private static final String OPEN_READER = "app.nooklie.reader.OPEN_READER";
     private static final int BACKGROUND = Color.rgb(17, 13, 20);
     private static final int SURFACE = Color.rgb(36, 26, 40);
     private static final int FOREGROUND = Color.rgb(255, 241, 249);
@@ -66,6 +67,11 @@ public final class ReaderActivity extends Activity {
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
+        if (!OPEN_READER.equals(getIntent().getAction())) {
+            startActivity(new Intent(this, PlatformActivity.class));
+            finish();
+            return;
+        }
         readerSize = getPreferences(MODE_PRIVATE).getInt("readerSize", 19);
         if (state != null) {
             query = state.getString("query", "");

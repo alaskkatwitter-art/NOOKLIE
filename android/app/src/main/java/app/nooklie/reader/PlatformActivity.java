@@ -1,7 +1,6 @@
 package app.nooklie.reader;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.res.ColorStateList;
@@ -9,7 +8,6 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
@@ -33,27 +31,8 @@ public final class PlatformActivity extends Activity {
     private static final int PICK_FILE = 1;
     private static final int BACKGROUND = Color.rgb(17, 13, 20);
     private static final int PINK = Color.rgb(255, 156, 204);
-    private static final Area[] AREAS = {
-            new Area("Início", "/inicio"),
-            new Area("Feed", "/feed"),
-            new Area("Biblioteca e listas", "/biblioteca"),
-            new Area("NookDocs", "/nookdocs"),
-            new Area("Minhas histórias", "/minhas-historias"),
-            new Area("Escrever", "/escrever"),
-            new Area("Conversas", "/chat"),
-            new Area("Notificações", "/notificacoes"),
-            new Area("Meu perfil", "/perfil"),
-            new Area("Jornal", "/noticias"),
-            new Area("Calendário", "/calendario"),
-            new Area("Eventos", "/eventos"),
-            new Area("Clubes", "/clubes"),
-            new Area("Ajuda", "/ajuda"),
-            new Area("Configurações", "/configuracoes"),
-            new Area("Equipe e vagas", "/equipe"),
-            new Area("Entrar", "/login")
-    };
-
     private WebView web;
+    private SiteDownloads downloads;
     private ProgressBar progress;
     private Button retry;
     private ValueCallback<Uri[]> upload;
@@ -77,13 +56,6 @@ public final class PlatformActivity extends Activity {
             root.setFitsSystemWindows(true);
         }
 
-        LinearLayout toolbar = new LinearLayout(this);
-        toolbar.setGravity(Gravity.CENTER_VERTICAL);
-        toolbar.addView(action("Voltar", this::onBackPressed));
-        toolbar.addView(action("Leitor", this::finish));
-        toolbar.addView(action("Áreas", this::showAreas));
-        root.addView(toolbar);
-
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setProgressTintList(ColorStateList.valueOf(PINK));
         root.addView(progress, new LinearLayout.LayoutParams(-1, dp(3)));
@@ -94,18 +66,15 @@ public final class PlatformActivity extends Activity {
         web = new WebView(this);
         web.setBackgroundColor(BACKGROUND);
         configureWeb();
+        downloads = new SiteDownloads(this);
+        downloads.attach(web);
         root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
 
         Bundle savedWeb = state == null ? null : state.getBundle("web");
         if (savedWeb == null || web.restoreState(savedWeb) == null) {
             String path = getIntent().getStringExtra(PATH);
-            if (path == null) {
-                loadPath("/inicio");
-                showAreas();
-            } else {
-                loadPath(path);
-            }
+            loadPath(path == null ? "/" : path);
         }
     }
 
@@ -113,6 +82,9 @@ public final class PlatformActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
+        web.getSettings().setUseWideViewPort(true);
+        web.getSettings().setBuiltInZoomControls(true);
+        web.getSettings().setDisplayZoomControls(false);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
         web.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -176,21 +148,10 @@ public final class PlatformActivity extends Activity {
         });
     }
 
-    private void showAreas() {
-        String[] labels = new String[AREAS.length + 1];
-        for (int i = 0; i < AREAS.length; i++) labels[i] = AREAS[i].label;
-        labels[AREAS.length] = "Abrir página atual no navegador";
-        new AlertDialog.Builder(this).setTitle("Áreas do Nooklie")
-                .setItems(labels, (dialog, index) -> {
-                    if (index < AREAS.length) loadPath(AREAS[index].path);
-                    else if (web.getUrl() != null) openExternal(Uri.parse(web.getUrl()));
-                }).setNegativeButton("Fechar", null).show();
-    }
-
     private void loadPath(String path) {
         Uri uri = Uri.parse(NooklieApi.ORIGIN + path);
         if (path.startsWith("/") && isPlatform(uri)) web.loadUrl(uri.toString());
-        else web.loadUrl(NooklieApi.ORIGIN + "/inicio");
+        else web.loadUrl(NooklieApi.ORIGIN + "/");
     }
 
     private static boolean isPlatform(Uri uri) {
@@ -231,7 +192,9 @@ public final class PlatformActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == PICK_FILE && upload != null) {
+        if (requestCode == SiteDownloads.SAVE_FILE) {
+            downloads.finish(resultCode, data);
+        } else if (requestCode == PICK_FILE && upload != null) {
             ValueCallback<Uri[]> callback = upload;
             upload = null;
             Uri[] result = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
@@ -248,6 +211,11 @@ public final class PlatformActivity extends Activity {
     public void onBackPressed() {
         if (web.canGoBack()) web.goBack();
         else finish();
+    }
+
+    @Override
+    public Object onRetainNonConfigurationInstance() {
+        return downloads.retain();
     }
 
     @Override
@@ -292,13 +260,4 @@ public final class PlatformActivity extends Activity {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
-    private static final class Area {
-        final String label;
-        final String path;
-
-        Area(String label, String path) {
-            this.label = label;
-            this.path = path;
-        }
-    }
 }
