@@ -1,35 +1,41 @@
 'use client';
 
 import Link from 'next/link';
-import { BookOpen, CalendarDays, Check, Gift, LampDesk, Leaf, Link2, LockKeyhole, NotebookPen, Paintbrush, Share2, Sparkles } from 'lucide-react';
-import { useState } from 'react';
-import { decorCatalog, missions, roomMonthLabel, slotNames, slots, type Decor, type MissionId, type RoomState, type Slot } from '@/lib/community/nookroom';
+import { BookOpen, CalendarDays, Check, Gift, LampDesk, Leaf, Link2, LockKeyhole, NotebookPen, Paintbrush, Share2, ShoppingBag, Sparkles, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import RoomScene from './scene';
+import { avatarSlots, decorAccess, decorCatalog, missions, roomMonthLabel, roomSlots, slotNames, slots, type Decor, type MissionId, type RoomState, type Slot } from '@/lib/community/nookroom';
 
 const icons = { read: BookOpen, save: Gift, write: NotebookPen, invite: Link2 };
-
-function RoomScene({ decor }: { decor: Decor }) {
-  return <div className="nr-scene" aria-hidden="true" data-wall={decor.wall} data-rug={decor.rug} data-lamp={decor.lamp} data-plant={decor.plant}>
-    <div className="nr-wall-trim" /><div className="nr-floor" />
-    <div className="nr-window"><i /><b /><span /><em /></div>
-    <div className="nr-print"><Sparkles /></div>
-    <div className="nr-bookshelf"><i /><i /><i /><i /><b /><b /><b /><b /></div>
-    <div className="nr-rug" />
-    <div className="nr-chair"><i /><b /><span /></div>
-    <div className="nr-table"><i /><b /></div>
-    <div className="nr-lamp"><i /><b /></div>
-    <div className="nr-plant"><i /><i /><i /><i /><i /><b /></div>
-  </div>;
-}
 
 export default function Room({ initial }: { initial: RoomState }) {
   const [room, setRoom] = useState(initial);
   const [draft, setDraft] = useState(initial.decor);
   const [slot, setSlot] = useState<Slot>('wall');
+  const [shopSlot, setShopSlot] = useState<Slot>('wall');
+  const [preview, setPreview] = useState<{ slot: Slot; item: string } | null>(null);
+  const previewDialog = useRef<HTMLDialogElement>(null);
+  const previewItem = preview && decorAccess(preview.slot, preview.item, room);
+  const avatarSelected = avatarSlots.some(key => key === slot);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [sharedLink, setSharedLink] = useState('');
   const dirty = slots.some(key => draft[key] !== room.decor[key]);
+
+  function previewOption(key: Slot, item: string) {
+    setPreview({ slot: key, item });
+    previewDialog.current?.showModal();
+  }
+
+  function applyPreview() {
+    if (!preview || !previewItem?.available) return;
+    setDraft(previous => ({ ...previous, [preview.slot]: preview.item }));
+    setSlot(preview.slot);
+    setNotice('Peça aplicada na prévia. Salve para manter a mudança.');
+    previewDialog.current?.close();
+    document.getElementById('nr-editor-title')?.scrollIntoView({ block: 'nearest' });
+  }
 
   async function change(action: { action: 'save'; revision: number; decor: Decor } | { action: 'claim'; mission: MissionId; month: string }) {
     setBusy(true);
@@ -40,7 +46,10 @@ export default function Room({ initial }: { initial: RoomState }) {
       const data: { room?: RoomState; error?: string } = await response.json();
       if (data.room) {
         setRoom(data.room);
-        if (action.action === 'save' && response.ok) setDraft(data.room.decor);
+        if (action.action === 'save' && response.ok) {
+          const saved = data.room.decor;
+          setDraft(previous => previous === action.decor ? saved : previous);
+        }
       }
       if (!response.ok || !data.room) throw Error(data.error || 'O NookRoom está indisponível.');
       setNotice(action.action === 'save' ? 'Decoração salva.' : 'Recompensa resgatada.');
@@ -88,7 +97,10 @@ export default function Room({ initial }: { initial: RoomState }) {
   return <main className="nr-page">
     <header className="nr-heading">
       <div><h1>NookRoom</h1><p>Seu cantinho de leitura e escrita no Nooklie.</p></div>
-      <a className="nr-quiet" href="#nr-missions"><CalendarDays size={17} aria-hidden="true" /> Missões do mês</a>
+      <div className="nr-heading-actions">
+        <a className="nr-quiet" href="#nookshop"><ShoppingBag size={17} aria-hidden="true" /> NookShop</a>
+        <a className="nr-quiet" href="#nr-missions"><CalendarDays size={17} aria-hidden="true" /> Missões do mês</a>
+      </div>
     </header>
 
     <div className="nr-layout">
@@ -98,20 +110,24 @@ export default function Room({ initial }: { initial: RoomState }) {
       </section>
       <section className="nr-card nr-editor" aria-labelledby="nr-editor-title">
         <h2 id="nr-editor-title"><Paintbrush size={21} aria-hidden="true" /> Decorar meu quarto</h2>
-        <p>Escolha uma peça para ver como ela fica.</p>
+        <div className="nr-editor-mode" role="group" aria-label="O que personalizar">
+          <button type="button" aria-pressed={!avatarSelected} onClick={() => setSlot('wall')}>Quarto</button>
+          <button type="button" aria-pressed={avatarSelected} onClick={() => setSlot('skin')}>Personagem</button>
+        </div>
         <div className="nr-slots" role="group" aria-label="Categorias da decoração">
-          {slots.map(key => <button key={key} type="button" aria-pressed={slot === key} onClick={() => setSlot(key)}>{slotNames[key]}</button>)}
+          {(avatarSelected ? avatarSlots : roomSlots).map(key => <button key={key} type="button" aria-pressed={slot === key} onClick={() => setSlot(key)}>{slotNames[key]}</button>)}
         </div>
         <div className="nr-options" role="group" aria-label={slotNames[slot]}>
           {decorCatalog[slot].map(option => {
-            const mission = missions.find(item => item.slot === slot && item.item === option.id);
-            const locked = Boolean(mission && !room.unlocked.includes(mission.id));
-            return locked && mission
-              ? <a key={option.id} href={'#nr-mission-' + mission.id} className="nr-option"><i data-swatch={option.id} /><span>{option.name}<small>Missão · {mission.title}</small></span><LockKeyhole size={15} aria-hidden="true" /></a>
-              : <button key={option.id} type="button" className="nr-option" aria-pressed={draft[slot] === option.id}
-                  onClick={() => setDraft(previous => ({ ...previous, [slot]: option.id }))}>
-                  <i data-swatch={option.id} /><span>{option.name}</span>{draft[slot] === option.id && <Check size={17} aria-hidden="true" />}
-                </button>;
+            const available = decorAccess(slot, option.id, room)?.available;
+            const selected = draft[slot] === option.id;
+            return <button key={option.id} type="button" className="nr-option" aria-pressed={selected}
+              onClick={() => available ? setDraft(previous => ({ ...previous, [slot]: option.id })) : previewOption(slot, option.id)}>
+              <i style={{ backgroundColor: option.swatch }} />
+              <span>{option.name}{!available && <small>Experimentar peça bloqueada</small>}</span>
+              {!available && <LockKeyhole size={15} aria-hidden="true" />}
+              {selected && <Check size={17} aria-hidden="true" />}
+            </button>;
           })}
         </div>
         <div className="nr-editor-actions">
@@ -124,6 +140,48 @@ export default function Room({ initial }: { initial: RoomState }) {
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
     </div>
+
+    <section className="nr-card nr-shop" id="nookshop" aria-labelledby="nr-shop-title">
+      <header className="nr-heading">
+        <div>
+          <h2 id="nr-shop-title"><ShoppingBag size={22} aria-hidden="true" /> NookShop</h2>
+          <p>Experimente as peças no seu quarto. Tudo é gratuito, e novos itens se liberam conforme você resgata missões.</p>
+        </div>
+        <span className="nr-shop-count">{room.rescueCount} {room.rescueCount === 1 ? 'missão resgatada' : 'missões resgatadas'}</span>
+      </header>
+      <div className="nr-slots nr-shop-filters" role="group" aria-label="Categorias da NookShop">
+        {slots.map(key => <button key={key} type="button" aria-pressed={shopSlot === key} onClick={() => setShopSlot(key)}>{slotNames[key]}</button>)}
+      </div>
+      <div className="nr-shop-grid">
+        {decorCatalog[shopSlot].map(option => {
+          const access = decorAccess(shopSlot, option.id, room);
+          return <button type="button" className="nr-shop-item" key={option.id} onClick={() => previewOption(shopSlot, option.id)}>
+            <span className="nr-shop-swatch" style={{ backgroundColor: option.swatch }} />
+            <strong>{option.name}</strong>
+            <span>{access?.available ? 'Experimentar' : 'Experimentar · Bloqueada'}</span>
+            {!access?.available && <LockKeyhole size={14} aria-hidden="true" />}
+          </button>;
+        })}
+      </div>
+    </section>
+
+    <dialog className="nr-card nr-shop-dialog" ref={previewDialog} aria-labelledby="nr-preview-title" onClose={() => setPreview(null)}>
+      {preview && previewItem && <div>
+        <header className="nr-dialog-heading">
+          <div><h2 id="nr-preview-title">{previewItem.name}</h2><p>Prévia no seu quarto</p></div>
+          <button type="button" className="nr-quiet" aria-label="Fechar prévia" onClick={() => previewDialog.current?.close()}><X size={20} aria-hidden="true" /></button>
+        </header>
+        <RoomScene decor={{ ...draft, [preview.slot]: preview.item }} />
+        <div className="nr-dialog-actions">
+          {previewItem.available
+            ? <button type="button" className="nr-primary" onClick={applyPreview}>Usar no quarto</button>
+            : <p><LockKeyhole size={16} aria-hidden="true" /> {previewItem.mission
+                ? 'Resgate a missão “' + previewItem.mission.title + '” para usar esta peça.'
+                : 'Resgate ' + previewItem.unlockAt + ' missões para usar esta peça. Você tem ' + room.rescueCount + '.'}</p>}
+          {!previewItem.available && <a className="nr-quiet" href={previewItem.mission ? '#nr-mission-' + previewItem.mission.id : '#nr-missions'} onClick={() => previewDialog.current?.close()}>Ver missões</a>}
+        </div>
+      </div>}
+    </dialog>
 
     <section className="nr-month" id="nr-missions" aria-labelledby="nr-month-title">
       <header className="nr-heading">

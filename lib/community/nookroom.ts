@@ -1,31 +1,72 @@
-export const decorCatalog = {
+type CatalogItem = { id: string; name: string; swatch: string; unlockAt?: number };
+
+export const roomSlots = ['wall', 'rug', 'lamp', 'plant'] as const;
+export const avatarSlots = ['skin', 'hair', 'outfit'] as const;
+export const slots = [...roomSlots, ...avatarSlots];
+export type Slot = typeof slots[number];
+export type Decor = Record<Slot, string>;
+
+export const decorCatalog: Record<Slot, readonly CatalogItem[]> = {
   wall: [
-    { id: 'rose', name: 'Rosa antigo' },
-    { id: 'dusk', name: 'Céu de fim de tarde' },
-    { id: 'moon', name: 'Noite de lavanda' },
+    { id: 'rose', name: 'Rosa antigo', swatch: '#b97887' },
+    { id: 'dusk', name: 'Céu de fim de tarde', swatch: '#bd815f' },
+    { id: 'moon', name: 'Noite de lavanda', swatch: '#7673a7' },
+    { id: 'forest', name: 'Bosque depois da chuva', swatch: '#6d8e80' },
+    { id: 'midnight', name: 'Céu de constelações', swatch: '#323861', unlockAt: 4 },
   ],
   rug: [
-    { id: 'linen', name: 'Tapete de linho' },
-    { id: 'berry', name: 'Tapete bordado' },
-    { id: 'petal', name: 'Tapete de pétalas' },
+    { id: 'linen', name: 'Tapete de linho', swatch: '#d3b49e' },
+    { id: 'berry', name: 'Tapete bordado', swatch: '#883f5b' },
+    { id: 'petal', name: 'Tapete de pétalas', swatch: '#c67c95' },
+    { id: 'checker', name: 'Xadrez de hortelã', swatch: '#84ad99' },
+    { id: 'cloud', name: 'Tapete de nuvem', swatch: '#bacbe7', unlockAt: 2 },
   ],
   lamp: [
-    { id: 'amber', name: 'Abajur de âmbar' },
-    { id: 'cream', name: 'Abajur de papel' },
-    { id: 'star', name: 'Luminária de estrela' },
+    { id: 'amber', name: 'Abajur de âmbar', swatch: '#d99953' },
+    { id: 'cream', name: 'Abajur de papel', swatch: '#d3b49e' },
+    { id: 'star', name: 'Luminária de estrela', swatch: '#f1ce82' },
+    { id: 'mint', name: 'Abajur de vidro verde', swatch: '#96c9a7' },
+    { id: 'lilac', name: 'Luz de concha', swatch: '#b899df', unlockAt: 3 },
   ],
   plant: [
-    { id: 'fern', name: 'Samambaia' },
-    { id: 'sprout', name: 'Brotinho' },
-    { id: 'flowers', name: 'Vaso em flor' },
+    { id: 'fern', name: 'Samambaia', swatch: '#748653' },
+    { id: 'sprout', name: 'Brotinho', swatch: '#a1a46c' },
+    { id: 'flowers', name: 'Vaso em flor', swatch: '#cc6285' },
+    { id: 'succulent', name: 'Suculenta', swatch: '#5a9a85' },
+    { id: 'cherry', name: 'Cerejeira em miniatura', swatch: '#eb9cae', unlockAt: 2 },
   ],
-} as const;
+  skin: [
+    { id: 'porcelain', name: 'Pele clara rosada', swatch: '#f4c0a8' },
+    { id: 'sand', name: 'Pele bege', swatch: '#e7ae87' },
+    { id: 'honey', name: 'Pele dourada', swatch: '#c98a60' },
+    { id: 'copper', name: 'Pele acobreada', swatch: '#a86648' },
+    { id: 'umber', name: 'Pele marrom', swatch: '#875038' },
+    { id: 'ebony', name: 'Pele marrom-escura', swatch: '#583328' },
+  ],
+  hair: [
+    { id: 'crop', name: 'Curto castanho', swatch: '#684043' },
+    { id: 'coils', name: 'Cachos escuros', swatch: '#382737' },
+    { id: 'long', name: 'Longo ondulado', swatch: '#673a4a' },
+    { id: 'twin-buns', name: 'Coques ruivos', swatch: '#a4533d' },
+    { id: 'braids', name: 'Tranças escuras', swatch: '#433042' },
+    { id: 'shaved', name: 'Raspado', swatch: '#594043' },
+  ],
+  outfit: [
+    { id: 'rose-pullover', name: 'Suéter de rosa', swatch: '#ce7596' },
+    { id: 'denim', name: 'Jardineira azul', swatch: '#57749d' },
+    { id: 'sage', name: 'Cardigã de sálvia', swatch: '#7ea183' },
+    { id: 'plum-pajamas', name: 'Pijama de ameixa', swatch: '#8566a0' },
+    { id: 'stargazer', name: 'Suéter de constelações', swatch: '#495798', unlockAt: 2 },
+    { id: 'petal-overalls', name: 'Jardineira de pétalas', swatch: '#c76f7e', unlockAt: 3 },
+  ],
+};
 
-export type Slot = keyof typeof decorCatalog;
-export type Decor = Record<Slot, string>;
-export const slots = Object.keys(decorCatalog) as Slot[];
-export const slotNames: Record<Slot, string> = { wall: 'Parede', rug: 'Tapete', lamp: 'Luz', plant: 'Planta' };
-export const defaultDecor: Decor = { wall: 'rose', rug: 'linen', lamp: 'amber', plant: 'fern' };
+export const slotNames: Record<Slot, string> = {
+  wall: 'Parede', rug: 'Tapete', lamp: 'Luz', plant: 'Planta', skin: 'Pele', hair: 'Cabelo', outfit: 'Roupa',
+};
+export const defaultDecor: Decor = {
+  wall: 'rose', rug: 'linen', lamp: 'amber', plant: 'fern', skin: 'honey', hair: 'crop', outfit: 'rose-pullover',
+};
 
 export const missions = [
   { id: 'read', title: 'Mais uma página', description: 'Registre leitura em 3 histórias diferentes de outras pessoas.', goal: 3, slot: 'wall', item: 'moon', href: '/explorar' },
@@ -35,25 +76,42 @@ export const missions = [
 ] as const;
 
 export type MissionId = typeof missions[number]['id'];
-export type RoomState = {
+export type RoomState = RoomUnlocks & {
   revision: number;
   invitation: string;
   decor: Decor;
   month: string;
   progress: Record<MissionId, number>;
   claimed: MissionId[];
-  unlocked: MissionId[];
   keepsakes: string[];
 };
 
-export function validDecoration(value: unknown, unlocked: MissionId[]): value is Decor {
+export type RoomUnlocks = { unlocked: MissionId[]; rescueCount: number };
+
+export function decorAccess(slot: Slot, item: string, unlocks: RoomUnlocks) {
+  const option = decorCatalog[slot].find(entry => entry.id === item);
+  if (!option) return null;
+  const mission = missions.find(entry => entry.slot === slot && entry.item === item);
+  const available = (!mission || unlocks.unlocked.includes(mission.id)) && (option.unlockAt ?? 0) <= unlocks.rescueCount;
+  return { available, mission, unlockAt: option.unlockAt, name: option.name, swatch: option.swatch };
+}
+
+export function validDecoration(value: unknown, unlocks: RoomUnlocks): value is Decor {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== slots.length) return false;
-  const decor = value as Partial<Decor>;
-  return slots.every(slot => {
-    const item = decor[slot];
-    const reward = missions.find(mission => mission.slot === slot && mission.item === item);
-    return decorCatalog[slot].some(option => option.id === item) && (!reward || unlocked.includes(reward.id));
-  });
+  const decor = value as Decor;
+  return slots.every(slot => decorAccess(slot, decor[slot], unlocks)?.available);
+}
+
+export function restoreDecoration(value: unknown, unlocks: RoomUnlocks): Decor {
+  const restored = { ...defaultDecor };
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const saved = value as Partial<Record<Slot, unknown>>;
+    for (const slot of slots) {
+      const item = saved[slot];
+      if (typeof item === 'string' && decorAccess(slot, item, unlocks)?.available) restored[slot] = item;
+    }
+  }
+  return restored;
 }
 
 export function roomMonthLabel(month: string) {
