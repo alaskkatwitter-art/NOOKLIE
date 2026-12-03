@@ -182,6 +182,7 @@ export default function LoginPage() {
   }
 
   if (recoveryKey) {
+    const returnToLogin = Boolean(recoveryKeyWasRotated || invitedBy || roomDestination);
     return (
       <main className="min-h-screen bg-[#100b12] px-5 py-10 text-white">
         <div className="mx-auto flex min-h-[90vh] max-w-md items-center justify-center">
@@ -215,18 +216,17 @@ export default function LoginPage() {
 
             <button
               onClick={() => {
-                if (recoveryKeyWasRotated) {
+                if (returnToLogin) {
                   setRecoveryKey("");
                   setRecoveryKeyWasRotated(false);
                   setMode("login");
                 } else {
-                  if (invitedBy) { setRecoveryKey(""); setMode("login"); }
-                  else router.push("/");
+                  router.push("/");
                 }
               }}
               className="mt-7 w-full rounded-full bg-ui-action px-6 py-3.5 font-bold text-ui-on-action transition hover:brightness-110"
             >
-              {recoveryKeyWasRotated || invitedBy ? "Ir para o login" : "Continuar para o Nooklie"}
+              {returnToLogin ? "Ir para o login" : "Continuar para o Nooklie"}
             </button>
           </section>
         </div>
