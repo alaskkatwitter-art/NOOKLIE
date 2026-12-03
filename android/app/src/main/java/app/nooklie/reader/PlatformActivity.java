@@ -15,7 +15,6 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
-import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
@@ -31,7 +30,9 @@ public final class PlatformActivity extends Activity {
     private static final int PICK_FILE = 1;
     private static final int BACKGROUND = Color.rgb(17, 13, 20);
     private static final int PINK = Color.rgb(255, 156, 204);
+    private final PageLoadState pageLoad = new PageLoadState();
     private WebView web;
+    private SiteAppearance appearance;
     private SiteDownloads downloads;
     private ProgressBar progress;
     private Button retry;
@@ -59,13 +60,15 @@ public final class PlatformActivity extends Activity {
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setProgressTintList(ColorStateList.valueOf(PINK));
         root.addView(progress, new LinearLayout.LayoutParams(-1, dp(3)));
-        retry = action("Falha ao carregar. Tentar de novo", this::retryPage);
+        retry = action("Página indisponível. Tentar novamente", this::retryPage);
         retry.setVisibility(View.GONE);
         root.addView(retry, new LinearLayout.LayoutParams(-1, -2));
 
         web = new WebView(this);
         web.setBackgroundColor(BACKGROUND);
+        appearance = new SiteAppearance(this);
         configureWeb();
+        appearance.attach(web);
         downloads = new SiteDownloads(this);
         downloads.attach(web);
         root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -104,30 +107,41 @@ public final class PlatformActivity extends Activity {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 currentUrl = url;
-                failedUrl = null;
-                retry.setVisibility(View.GONE);
+                pageLoad.started(url);
+                clearRetry();
+            }
+
+            @Override
+            public void onPageCommitVisible(WebView view, String url) {
+                if (pageLoad.committed(url)) clearRetry();
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                if (isPlatform(Uri.parse(url))) appearance.applyFallback(view);
                 CookieManager.getInstance().flush();
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isForMainFrame()) showRetry(request.getUrl());
-            }
-
-            @Override
-            public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
-                if (request.isForMainFrame() && response.getStatusCode() >= 500) showRetry(request.getUrl());
+                if (!request.isForMainFrame() || !isPlatform(request.getUrl())) return;
+                switch (error.getErrorCode()) {
+                    case ERROR_HOST_LOOKUP:
+                    case ERROR_CONNECT:
+                    case ERROR_TIMEOUT:
+                    case ERROR_IO:
+                        showRetry(request.getUrl().toString());
+                        break;
+                    default:
+                        break;
+                }
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onProgressChanged(WebView view, int percent) {
                 progress.setProgress(percent);
-                progress.setVisibility(percent >= 100 ? View.INVISIBLE : View.VISIBLE);
+                progress.setVisibility(percent >= 100 ? View.GONE : View.VISIBLE);
             }
 
             @Override
@@ -161,14 +175,22 @@ public final class PlatformActivity extends Activity {
                 && uri.getUserInfo() == null;
     }
 
-    private void showRetry(Uri url) {
-        if (!isPlatform(url)) return;
-        failedUrl = url.toString();
+    private void showRetry(String url) {
+        if (!pageLoad.canShowConnectionError(url)) return;
+        failedUrl = url;
         retry.setVisibility(View.VISIBLE);
     }
 
+    private void clearRetry() {
+        failedUrl = null;
+        retry.setVisibility(View.GONE);
+    }
+
     private void retryPage() {
-        if (failedUrl != null) web.loadUrl(failedUrl);
+        if (failedUrl == null) return;
+        String url = failedUrl;
+        clearRetry();
+        web.loadUrl(url);
     }
 
     private void openExternal(Uri uri) {

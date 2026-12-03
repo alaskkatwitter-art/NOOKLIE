@@ -1,6 +1,6 @@
 # Nooklie para Android
 
-Ao abrir o APK, aparece a mesma página inicial do nooklie.app. O site fornece a navegação, os temas e o conteúdo das áreas do Nooklie. O botão Voltar do Android usa o histórico da página.
+Ao abrir o APK, aparece a mesma página inicial do nooklie.app. O site fornece a navegação, os temas e o conteúdo das áreas do Nooklie. A camada visual do Android adapta o cabeçalho, a barra de navegação, o feed e a biblioteca usando as cores do tema escolhido. O comando de recarregar aparece para falhas de conexão da página ativa. O botão Voltar do Android usa o histórico da página.
 
 O atalho **Leitor nativo** no menu do ícone abre o catálogo, a busca, o leitor e a biblioteca pessoal em telas Android. A plataforma e o leitor usam a mesma sessão dentro do app.
 
