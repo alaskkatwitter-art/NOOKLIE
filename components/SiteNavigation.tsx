@@ -74,6 +74,7 @@ const drawerLinks = [
   ["/minhas-historias", "Minhas histórias e planejamento", NotebookPen],
   ["/conexoes", "Conexões e convites", Users],
   ["/nookdocs", "NookDocs", NotebookPen],
+  ["/nookroom", "NookRoom", House],
   ["/entre-nooks", "Entre Nooks", HeartHandshake],
   ["/labs", "Nooklie Labs", FlaskConical],
   ["/nookview", "Nookview", Sparkles],
