@@ -30,7 +30,7 @@ export async function POST(request: Request) {
         await room.visit(input.token);
         return reply({ ok: true });
       case 'save':
-        if (!Number.isSafeInteger(input.revision) || input.revision < 0 || !validDecoration(input.decor, await room.unlocked())) {
+        if (!Number.isSafeInteger(input.revision) || input.revision < 0 || !validDecoration(input.decor, await room.unlocks())) {
           return reply({ error: 'Algum item da decoração está indisponível.' }, 400);
         }
         if (!await room.save(input.decor, input.revision)) {

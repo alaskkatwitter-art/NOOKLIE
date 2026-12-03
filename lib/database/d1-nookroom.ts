@@ -1,5 +1,5 @@
 import { monthlyWindow } from '../community/entre-nooks.ts';
-import { defaultDecor, missions, validDecoration, type Decor, type MissionId, type RoomState } from '../community/nookroom.ts';
+import { missions, restoreDecoration, type Decor, type MissionId, type RoomState } from '../community/nookroom.ts';
 import type { NooklieD1 } from './d1.ts';
 
 const viewer = 'viewer AS (SELECT user_id,profile_id FROM d1_social_actors WHERE token_hash=?1)';
@@ -52,14 +52,15 @@ export async function d1Nookroom(db: NooklieD1, hash: string) {
       ]);
       if (!progress) throw Error('Cannot read NookRoom progress');
       const unlocked = [...new Set(records.map(record => record.mission))];
+      const unlocks = { unlocked, rescueCount: records.length };
       const saved: unknown = JSON.parse(room.decor);
       const counts = new Map<string, number>();
       for (const claim of records) counts.set(claim.month, (counts.get(claim.month) ?? 0) + 1);
       return {
         revision: room.revision, invitation: room.invitation, month: month.key, progress,
-        decor: validDecoration(saved, unlocked) ? saved : defaultDecor,
+        decor: restoreDecoration(saved, unlocks),
         claimed: records.filter(record => record.month === month.key).map(record => record.mission),
-        unlocked, keepsakes: [...counts].filter(([, count]) => count >= 2).map(([key]) => key),
+        ...unlocks, keepsakes: [...counts].filter(([, count]) => count >= 2).map(([key]) => key),
       };
     },
     async save(decor: Decor, revision: number) {
@@ -68,8 +69,9 @@ export async function d1Nookroom(db: NooklieD1, hash: string) {
         .bind(hash, JSON.stringify(decor), revision).run();
       return result.success && result.meta.changes === 1;
     },
-    async unlocked() {
-      return [...new Set((await claims()).map(record => record.mission))];
+    async unlocks() {
+      const records = await claims();
+      return { unlocked: [...new Set(records.map(record => record.mission))], rescueCount: records.length };
     },
     async claim(id: MissionId, expectedMonth: string) {
       const mission = missions.find(option => option.id === id);

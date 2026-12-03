@@ -61,7 +61,11 @@ test('NookRoom counts real activities, grants once per month, and keeps decorati
   const initial = await owner.state();
   assert.deepEqual(initial.decor, defaultDecor);
   assert.equal(await owner.claim('read', month.key), false);
-  assert.equal(validDecoration({ ...defaultDecor, wall: 'moon' }, initial.unlocked), false);
+  assert.equal(validDecoration({ ...defaultDecor, wall: 'moon' }, initial), false);
+  assert.equal(validDecoration({ ...defaultDecor, rug: 'cloud' }, initial), false);
+  const legacy = { wall: 'dusk', rug: 'berry', lamp: 'cream', plant: 'sprout' };
+  sqlite.prepare("UPDATE nookrooms SET decor=? WHERE owner_id='owner'").run(JSON.stringify(legacy));
+  assert.deepEqual((await owner.state()).decor, { ...defaultDecor, ...legacy });
 
   const story = sqlite.prepare('INSERT INTO stories(id,author_id,title) VALUES(?,?,?)');
   const chapter = sqlite.prepare(`INSERT INTO chapters(id,story_id,chapter_number,title,body,published,publication_status,original_published_at)
@@ -90,8 +94,10 @@ test('NookRoom counts real activities, grants once per month, and keeps decorati
   const rewarded = await owner.state();
   assert.deepEqual(rewarded.claimed, ['read', 'save']);
   assert.deepEqual(rewarded.keepsakes, [month.key]);
-  const decorated = { ...defaultDecor, wall: 'moon' };
-  assert.equal(validDecoration(decorated, rewarded.unlocked), true);
+  assert.equal(rewarded.rescueCount, 2);
+  assert.equal(validDecoration({ ...defaultDecor, wall: 'midnight' }, rewarded), false);
+  const decorated = { ...defaultDecor, wall: 'moon', rug: 'cloud', skin: 'ebony', hair: 'braids', outfit: 'stargazer' };
+  assert.equal(validDecoration(decorated, rewarded), true);
   assert.equal(await owner.save(decorated, rewarded.revision), true);
   assert.equal(await owner.save(defaultDecor, rewarded.revision), false);
   assert.deepEqual((await owner.state()).decor, decorated);
