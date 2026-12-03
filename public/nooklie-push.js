@@ -1,7 +1,3 @@
-self.addEventListener('install', event => {
-  event.waitUntil(self.skipWaiting());
-});
-
 self.addEventListener('push', event => {
   let preview;
   try {
@@ -78,6 +74,24 @@ async function prepareOfflinePage() {
   if (!(await cache.match(offlinePage)) || !(await cache.match(offlineScript))) {
     await cache.addAll([offlinePage, offlineScript]);
   }
+}
+
+async function fetchWithOfflineFallback(request, fallback) {
+  const response = await fetch(request).catch(() => null);
+  if (response && ![502, 503, 504].includes(response.status)) return response;
+
+  return await fallback() || response || Response.error();
+}
+
+function readingNavigation(request, id) {
+  return fetchWithOfflineFallback(request, async () => {
+    const page = await caches.match(offlinePage, { cacheName: offlineCache });
+    if (!page || !id) return page;
+
+    const destination = new URL(offlinePage, self.location.origin);
+    destination.searchParams.set('story', id.toLowerCase());
+    return Response.redirect(destination, 302);
+  });
 }
 
 async function saveOfflineBook(id) {
@@ -251,10 +265,13 @@ self.addEventListener('fetch', event => {
 
   if (request.method !== 'GET') return;
   if ([offlinePage, offlineScript, docsPage, docsScript, docsStyles].includes(pathname)) {
-    event.respondWith(fetch(request).catch(async () => await caches.match(pathname, { cacheName: offlineCache }) || Response.error()));
+    event.respondWith(fetchWithOfflineFallback(request, () => caches.match(pathname, { cacheName: offlineCache })));
   } else if (request.mode === 'navigate' && /^\/nookdocs\/?$/.test(pathname)) {
-    event.respondWith(fetch(request).catch(async () => await caches.match(docsPage, { cacheName: offlineCache }) || Response.error()));
-  } else if (request.mode === 'navigate' && (pathname === '/' || /^\/biblioteca\/?$/.test(pathname))) {
-    event.respondWith(fetch(request).catch(async () => await caches.match(offlinePage, { cacheName: offlineCache }) || Response.error()));
+    event.respondWith(fetchWithOfflineFallback(request, () => caches.match(docsPage, { cacheName: offlineCache })));
+  } else if (request.mode === 'navigate') {
+    const id = pathname.match(/^\/historia\/([^/]+)\/?$/)?.[1];
+    if (pathname === '/' || /^\/biblioteca\/?$/.test(pathname) || storyId.test(id || '')) {
+      event.respondWith(readingNavigation(request, id));
+    }
   }
 });

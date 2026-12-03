@@ -9,5 +9,8 @@
   "theme_color": "#080609",
   "icons": [
     { "src": "/nooklie-icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Leitura offline", "url": "/leitura-offline.html" }
   ]
 }
