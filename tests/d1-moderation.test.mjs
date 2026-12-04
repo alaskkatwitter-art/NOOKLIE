@@ -70,9 +70,17 @@ test('an interview invitation and response are private and respect the approval 
    assert.equal(sqlite.prepare("SELECT count(*) AS n FROM user_notifications WHERE user_id='candidate' AND notification_type='application_interview'").get().n, 2);
    sqlite.exec(`UPDATE departments SET slug='moderacao' WHERE id='department';
      INSERT INTO opportunities(id,department_id,title,opens_at,closes_at,status)
-       VALUES('moderation','department','Moderação','2020-01-01','2099-01-01','open');
-     INSERT INTO applications(id,opportunity_id,user_id) VALUES('three','moderation','candidate');`);
-   assert.equal(await d1ReviewApplication(db, token.admin, 'three', 'approved', '', 'role'), false);
+       VALUES('moderation','department','Moderação','2020-01-01','2099-01-01','open'),
+             ('moderation-early','department','Moderação','2020-01-01','2099-01-01','open'),
+             ('moderation-direct','department','Moderação','2020-01-01','2099-01-01','open');
+     INSERT INTO applications(id,opportunity_id,user_id) VALUES
+       ('three','moderation','candidate'),('four','moderation-early','candidate'),('five','moderation-direct','candidate');`);
+   assert.equal(await d1ReviewApplication(db, token.admin, 'five', 'approved', '', 'role'), true);
+   assert.equal(await d1InviteApplicationInterview(db, token.admin, 'four', prompt, due, '', 'Análise de caso', 2), true);
+   assert.equal(await d1ReviewApplication(db, token.admin, 'four', 'approved', '', 'role'), false);
+   assert.equal(await d1SubmitApplicationInterview(db, token.candidate, 'four', answer, 2), true);
+   assert.equal(await d1ReviewApplication(db, token.admin, 'four', 'approved', '', 'role'), true);
+   assert.equal(sqlite.prepare("SELECT count(*) AS n FROM application_agreements WHERE application_id IN ('four','five')").get().n, 2);
    for (const phase of [2, 3, 4, 5]) {
      assert.equal(await d1InviteApplicationInterview(db, token.admin, 'three', prompt, due, '', 'Análise de caso', phase), true);
      assert.equal(await d1ReviewApplication(db, token.admin, 'three', 'approved', '', 'role'), false);

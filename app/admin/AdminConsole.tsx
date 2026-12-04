@@ -459,7 +459,6 @@ export default function AdminConsole({
               const canReview = canReviewInDepartment(departmentId);
               const canAppoint = recruitmentScoped ? canReview : canManageInDepartment(departmentId);
               const totalPhases = recruitmentScoped && item.opportunity?.department_slug === 'moderacao' ? 5 : undefined;
-              const phasesComplete = !totalPhases || (item.interview?.phase ?? 0) >= totalPhases;
               const canDecide = canReview && ['submitted', 'in_review'].includes(item.status);
               const opened = selectedApplication?.id === item.id;
               const stage = applicationStage(item);
@@ -499,7 +498,7 @@ export default function AdminConsole({
                     </label>}
                     <div className="flex flex-wrap gap-2">
                       <button type="button" disabled={busy} className={secondaryButton} onClick={() => void reviewApplication('in_review')}>Salvar análise</button>
-                      {canAppoint && <button type="button" disabled={busy || !applicationRoleId || !phasesComplete || Boolean(item.interview && !item.interview.submitted_at)} className={primaryButton} onClick={() => void reviewApplication('approved')}>Aprovar e enviar acordo</button>}
+                      {canAppoint && <button type="button" disabled={busy || !applicationRoleId || Boolean(item.interview && !item.interview.submitted_at)} className={primaryButton} onClick={() => void reviewApplication('approved')}>Aprovar e enviar acordo</button>}
                       <button type="button" disabled={busy} className={secondaryButton} onClick={() => void reviewApplication('rejected')}>Recusar</button>
                     </div>
                   </div>}

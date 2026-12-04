@@ -146,7 +146,7 @@ export async function PATCH(request: NextRequest) {
       }
       const updated = await d1ReviewApplication(db,hash,id,body.status,notes,approving ? body.role_id.toLowerCase() : null);
       return updated ? NextResponse.json({updated:true},{headers:noStore})
-        : NextResponse.json({ error: 'Confira o cargo, o limite de vagas e a conclusão das fases exigidas.' }, { status: 400, headers: noStore });
+        : NextResponse.json({ error: 'Confira o cargo, o limite de vagas e se há atividade aguardando entrega.' }, { status: 400, headers: noStore });
     }
     if (!staff) return staffPermissionErrorResponse(401);
     if (body.status === 'interview') return NextResponse.json({ error: 'Segunda fase indisponível.' }, { status: 503, headers: noStore });

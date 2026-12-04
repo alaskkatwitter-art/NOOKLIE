@@ -47,8 +47,6 @@ export async function d1ReviewApplication(db: NooklieD1, hash: string, id: strin
         AND NOT EXISTS(SELECT 1 FROM application_interviews i WHERE i.application_id=x.id AND i.response IS NULL)
         AND (SELECT count(*) FROM applications applied WHERE applied.opportunity_id=o.id AND applied.status='approved')<o.openings
         AND EXISTS(SELECT 1 FROM departments d WHERE d.id=o.department_id AND d.status='active')
-        AND (NOT EXISTS(SELECT 1 FROM departments d WHERE d.id=o.department_id AND d.slug='moderacao')
-          OR EXISTS(SELECT 1 FROM application_interviews i WHERE i.application_id=x.id AND i.phase>=5 AND i.submitted_at IS NOT NULL))
         AND EXISTS(
         SELECT 1 FROM team_roles r WHERE r.id=?5 AND r.department_id=o.department_id AND r.status='active')))`)
     .bind(hash,id,status,notes,roleId,event);
