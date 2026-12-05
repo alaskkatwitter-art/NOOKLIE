@@ -284,7 +284,7 @@ export function d1Books(db: NooklieD1, sanitizeChapter: (html: string) => string
         SELECT ?2,profile_id,?3,?4,0 FROM d1_social_actors WHERE token_hash=?1 RETURNING id`)
         .bind(hash,id,name.trim(),description).first<{id:string}>();
     },
-    async libraryCards(hash: string) {
+    async libraryCards(hash: string, limit = -1) {
       session(hash);
       const result = await db.prepare(access + ` SELECT i.id,i.list_id,'Biblioteca' AS list_name,s.id AS story_id,
         s.title,s.description,s.status,s.rating,s.cover_url,s.cover_orientation,s.created_at,s.updated_at,i.added_at,i.reading_status,
@@ -304,8 +304,8 @@ export function d1Books(db: NooklieD1, sanitizeChapter: (html: string) => string
         JOIN reading_list_items i ON i.list_id=l.id JOIN accessible s ON s.id=i.story_id JOIN released_stories rs ON rs.id=s.id
         JOIN d1_profiles_with_badges p ON p.id=s.author_id LEFT JOIN reading_progress r ON r.user_id=v.profile_id AND r.story_id=s.id
         LEFT JOIN chapters c ON c.id=r.chapter_id AND c.story_id=s.id AND c.published=1
-        ORDER BY i.added_at DESC,i.id`).bind(hash).all<{
-          title:string;description:string|null;status:string|null;rating:string|null;cover_url:string|null;
+        ORDER BY i.added_at DESC,i.id LIMIT ?2`).bind(hash, limit).all<{
+          story_id:string;title:string;description:string|null;status:string|null;rating:string|null;cover_url:string|null;
           reading_completed:number|null;has_favorite_chapter:number;author:string;
         }>();
       if (!result.success) throw Error('Unable to load library');
@@ -461,7 +461,7 @@ export function d1Books(db: NooklieD1, sanitizeChapter: (html: string) => string
         WHERE c.id = ?2 AND c.published = 1`)
         .bind(hash, chapterId).first<{ chapter_id: string | null; progress_percent: number | null; position: number | null }>();
     },
-    async recordReaderProgress(hash: string, storyId: string, chapterId: string, percent: number, position: number, read: boolean) {
+    async recordReaderProgress(hash: string, storyId: string, chapterId: string, percent: number, position: number, read: boolean, readSession?: string, readSeconds = 0) {
       session(hash);
       const allowed = `, reading AS (
         SELECT v.profile_id, s.id AS story_id, s.author_id, c.id AS chapter_id
@@ -479,7 +479,16 @@ export function d1Books(db: NooklieD1, sanitizeChapter: (html: string) => string
         SELECT story_id, profile_id, 1, ?4 FROM reading WHERE profile_id <> author_id
         ON CONFLICT(story_id, reader_id, activity_day) DO UPDATE SET viewed = 1,
           read = max(story_daily_engagement.read, excluded.read)`).bind(hash, storyId, chapterId, Number(read));
-      const results = await db.batch([progress, engagement]);
+      const statements = [progress, engagement];
+      if (readSession && readSeconds >= 1) {
+        statements.push(db.prepare(access + allowed + `
+          INSERT INTO widget_read_sessions(reader_id,session_id,chapter_id,story_id,activity_day,seconds)
+          SELECT profile_id,?4,chapter_id,story_id,date('now','-3 hours'),?5 FROM reading WHERE 1
+          ON CONFLICT(reader_id,session_id,chapter_id,activity_day) DO UPDATE SET
+            seconds=max(widget_read_sessions.seconds,excluded.seconds)`)
+          .bind(hash, storyId, chapterId, readSession, Math.floor(readSeconds)));
+      }
+      const results = await db.batch(statements);
       if (results.some(result => !result.success)) throw Error('Unable to save reading progress');
       return results[0].meta.changes === 1;
     },

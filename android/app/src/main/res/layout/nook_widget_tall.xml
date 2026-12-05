@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@android:color/transparent">
+    <ImageView android:id="@+id/widget_background" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:padding="9dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:orientation="horizontal">
+            <ImageView android:layout_width="22dp" android:layout_height="22dp"
+                android:src="@drawable/nooklie_cloud" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/widget_label" android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:paddingStart="5dp" android:textSize="12sp" android:textStyle="bold" />
+            <TextView android:id="@+id/widget_settings" android:layout_width="28dp" android:layout_height="26dp"
+                android:gravity="center" android:text="⚙" android:textColor="#FFF5FA" android:textSize="18sp"
+                android:contentDescription="Configurar widget" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:orientation="horizontal" android:gravity="center_vertical">
+            <ImageView android:id="@+id/widget_cover" android:layout_width="32dp" android:layout_height="match_parent"
+                android:layout_marginEnd="7dp" android:scaleType="centerCrop" android:visibility="gone"
+                android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/widget_mood_cloud" android:layout_width="36dp" android:layout_height="36dp"
+                android:layout_marginEnd="6dp" android:src="@drawable/nooklie_cloud" android:visibility="gone"
+                android:importantForAccessibility="no" />
+            <LinearLayout android:id="@+id/widget_copy" android:orientation="vertical" android:gravity="center_vertical"
+                android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+                <TextView android:id="@+id/widget_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:ellipsize="end" android:maxLines="2" android:textColor="#FFF5FA" android:textSize="14sp" android:textStyle="bold" />
+                <TextView android:id="@+id/widget_description" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="5"
+                    android:textColor="#F6DFEC" android:textSize="14sp" />
+                <ProgressBar android:id="@+id/widget_progress" style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="4dp"
+                    android:progressTint="#FF91C5" android:progressBackgroundTint="#997A6481" android:visibility="gone" />
+            </LinearLayout>
+            <ImageView android:id="@+id/widget_room_art" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:scaleType="fitCenter" android:visibility="gone" android:contentDescription="Seu quarto e avatar" />
+            <LinearLayout android:id="@+id/widget_books" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:orientation="horizontal" android:gravity="center" android:visibility="gone">
+                <ImageView android:id="@+id/widget_book_0" android:layout_width="0dp" android:layout_weight="1"
+                    android:layout_height="match_parent" android:layout_marginHorizontal="2dp" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/widget_book_1" android:layout_width="0dp" android:layout_weight="1"
+                    android:layout_height="match_parent" android:layout_marginHorizontal="2dp" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/widget_book_2" android:layout_width="0dp" android:layout_weight="1"
+                    android:layout_height="match_parent" android:layout_marginHorizontal="2dp" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/widget_book_3" android:layout_width="0dp" android:layout_weight="1"
+                    android:layout_height="match_parent" android:layout_marginHorizontal="2dp" android:scaleType="fitCenter" />
+            </LinearLayout>
+        </LinearLayout>
+        <TextView android:id="@+id/widget_footer" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:ellipsize="end" android:maxLines="1" android:textSize="10sp" android:visibility="gone" />
+    </LinearLayout>
+</FrameLayout>

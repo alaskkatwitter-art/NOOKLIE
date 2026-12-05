@@ -9,18 +9,16 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowSoftInputMode">adjustResize</item>
     </style>
-    <string name="widget_reading_label">Cantinho da leitura</string>
-    <string name="widget_writing_label">Mesa de escrita</string>
-    <string name="widget_room_label">Meu Nook</string>
-    <style name="NookWidgetAction">
-        <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">38dp</item>
-        <item name="android:layout_weight">1</item>
-        <item name="android:background">@drawable/widget_action</item>
-        <item name="android:gravity">center</item>
-        <item name="android:maxLines">2</item>
-        <item name="android:textColor">#FFFFFF</item>
-        <item name="android:textSize">11sp</item>
-        <item name="android:textStyle">bold</item>
-    </style>
+    <string name="widget_reading_label">NookReading</string>
+    <string name="widget_reading_description">Continue de onde parou</string>
+    <string name="widget_writing_label">NookWriter</string>
+    <string name="widget_writing_description">Acompanhe sua escrita</string>
+    <string name="widget_mood_label">NookMood</string>
+    <string name="widget_mood_description">Seu mood do dia</string>
+    <string name="widget_shelf_label">NookShelf</string>
+    <string name="widget_shelf_description">Histórias da sua estante</string>
+    <string name="widget_room_label">NookRoom</string>
+    <string name="widget_room_description">Seu cantinho no Nooklie</string>
+    <string name="widget_stats_label">NookStats</string>
+    <string name="widget_stats_description">Sua atividade de leitura</string>
 </resources>

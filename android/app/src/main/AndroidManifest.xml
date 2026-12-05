@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <application
@@ -12,6 +13,7 @@
         android:usesCleartextTraffic="false">
         <activity
             android:name="app.nooklie.reader.PlatformActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:exported="false" />
         <activity
             android:name="app.nooklie.reader.ReaderActivity"
@@ -22,8 +24,20 @@
             </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
+        <provider
+            android:name="app.nooklie.reader.FeedPhotoProvider"
+            android:authorities="${applicationId}.nooklie-photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/feed_photo_cache" />
+        </provider>
         <service android:name="app.nooklie.reader.DeviceNotificationJob"
             android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true" />
+        <activity android:name="app.nooklie.reader.WidgetSettingsActivity" android:exported="false" />
+        <activity android:name="app.nooklie.reader.WidgetOpenActivity" android:exported="false" android:theme="@android:style/Theme.NoDisplay" />
+        <activity android:name="app.nooklie.reader.WidgetConfigureActivity" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+        </activity>
         <receiver android:name="app.nooklie.reader.NookWidgets$Reading" android:exported="false"
             android:label="@string/widget_reading_label">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
@@ -34,10 +48,25 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_writing" />
         </receiver>
+        <receiver android:name="app.nooklie.reader.NookWidgets$Mood" android:exported="false"
+            android:label="@string/widget_mood_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_mood" />
+        </receiver>
+        <receiver android:name="app.nooklie.reader.NookWidgets$Shelf" android:exported="false"
+            android:label="@string/widget_shelf_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_shelf" />
+        </receiver>
         <receiver android:name="app.nooklie.reader.NookWidgets$Room" android:exported="false"
             android:label="@string/widget_room_label">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_room" />
+        </receiver>
+        <receiver android:name="app.nooklie.reader.NookWidgets$Stats" android:exported="false"
+            android:label="@string/widget_stats_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_stats" />
         </receiver>
     </application>
 </manifest>
