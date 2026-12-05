@@ -327,7 +327,7 @@ final class WidgetSnapshots {
                 if (goal > 0) data.put("progress", Math.min(100, Math.round(total * 100f / goal)));
                 break;
             case MOOD:
-                String mood = clean(raw.optString("mood", ""), 100);
+                String mood = raw.isNull("mood") ? "" : clean(raw.optString("mood"), 100);
                 if (mood.isEmpty()) return data.put("status", "Escolha seu mood no app");
                 data.put("title", mood);
                 break;
