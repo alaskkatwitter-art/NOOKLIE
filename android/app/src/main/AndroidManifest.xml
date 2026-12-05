@@ -13,6 +13,7 @@
         android:usesCleartextTraffic="false">
         <activity
             android:name="app.nooklie.reader.PlatformActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:exported="false" />
         <activity
             android:name="app.nooklie.reader.ReaderActivity"

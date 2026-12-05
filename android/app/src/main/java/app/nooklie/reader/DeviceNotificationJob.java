@@ -62,8 +62,15 @@ public final class DeviceNotificationJob extends JobService {
             try {
                 refresh();
             } catch (NooklieApi.ApiError error) {
-                if (error.status == 401) clearNotifications();
-                else retry = error.status >= 500;
+                if (error.status == 401) {
+                    try {
+                        clearNotifications();
+                    } catch (SecurityException revoked) {
+                        Log.w("NooklieNotifications", "Unable to clear device alerts", revoked);
+                    }
+                } else {
+                    retry = error.status >= 500;
+                }
             } catch (Exception error) {
                 retry = true;
             }
