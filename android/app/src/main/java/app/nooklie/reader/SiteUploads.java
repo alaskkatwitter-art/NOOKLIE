@@ -7,14 +7,20 @@ import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Process;
+import android.util.Log;
 import android.webkit.MimeTypeMap;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.widget.Toast;
 
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Set;
@@ -25,6 +31,7 @@ final class SiteUploads {
     private ValueCallback<Uri[]> pending;
     private boolean pickerOpen;
     private boolean multiple;
+    private boolean prepareFeedPhotos;
     private volatile Set<Uri> allowedContent = Collections.emptySet();
 
     SiteUploads(Activity activity) {
@@ -33,14 +40,22 @@ final class SiteUploads {
 
     boolean open(ValueCallback<Uri[]> callback, WebChromeClient.FileChooserParams params) {
         int mode = params.getMode();
-        if (pickerOpen || (mode != WebChromeClient.FileChooserParams.MODE_OPEN
+        if (pickerOpen || pending != null || (mode != WebChromeClient.FileChooserParams.MODE_OPEN
                 && mode != WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE)) {
             callback.onReceiveValue(null);
             return true;
         }
 
         multiple = mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE;
-        Intent picker = createPicker(params.getAcceptTypes(), multiple);
+        String[] accept = params.getAcceptTypes();
+        prepareFeedPhotos = Build.VERSION.SDK_INT >= 28 && multiple && acceptsFeedMedia(accept);
+        if (prepareFeedPhotos) {
+            List<String> extraTypes = new ArrayList<>(Arrays.asList(accept));
+            extraTypes.add("image/heic");
+            extraTypes.add("image/heif");
+            accept = extraTypes.toArray(new String[0]);
+        }
+        Intent picker = createPicker(accept, multiple);
         pending = callback;
         pickerOpen = true;
         try {
@@ -61,13 +76,12 @@ final class SiteUploads {
     void finish(WebView web, int result, Intent data) {
         ValueCallback<Uri[]> callback = pending;
         pickerOpen = false;
-        pending = null;
         if (callback == null) {
             if (result == Activity.RESULT_OK && data != null) notice("Selecione o arquivo novamente.");
             return;
         }
         if (result != Activity.RESULT_OK || data == null || web == null) {
-            callback.onReceiveValue(null);
+            cancelPending();
             return;
         }
 
@@ -81,11 +95,37 @@ final class SiteUploads {
         }
         if (multiple || files.isEmpty()) addReadable(files, data.getData());
         if (files.isEmpty()) {
-            callback.onReceiveValue(null);
+            cancelPending();
             notice("Não foi possível abrir o arquivo selecionado.");
             return;
         }
 
+        if (!prepareFeedPhotos) {
+            deliver(web, callback, files);
+            return;
+        }
+
+        new Thread(() -> {
+            Set<Uri> ready = new LinkedHashSet<>();
+            try {
+                FeedPhotoPreparation.prune(activity);
+                for (Uri file : files) ready.add(FeedPhotoPreparation.prepare(activity, file));
+            } catch (IOException | RuntimeException error) {
+                Log.w("NooklieUploads", "Unable to prepare feed photo", error);
+                activity.runOnUiThread(() -> {
+                    if (pending != callback) return;
+                    cancelPending();
+                    notice("Não foi possível preparar uma das fotos. Tente selecionar outra imagem.");
+                });
+                return;
+            }
+            activity.runOnUiThread(() -> deliver(web, callback, ready));
+        }, "nooklie-prepare-photos").start();
+    }
+
+    private void deliver(WebView web, ValueCallback<Uri[]> callback, Set<Uri> files) {
+        if (pending != callback) return;
+        pending = null;
         Set<Uri> allowed = new LinkedHashSet<>(allowedContent);
         allowed.addAll(files);
         allowedContent = Collections.unmodifiableSet(allowed);
@@ -124,7 +164,13 @@ final class SiteUploads {
         Toast.makeText(activity, message, Toast.LENGTH_SHORT).show();
     }
 
-    static Intent createPicker(String[] acceptTypes, boolean multiple) {
+    private static boolean acceptsFeedMedia(String[] acceptTypes) {
+        Set<String> types = mimeTypes(acceptTypes);
+        return types.containsAll(Arrays.asList("image/jpeg", "image/png", "image/webp",
+                "image/gif", "video/mp4", "video/webm"));
+    }
+
+    private static Set<String> mimeTypes(String[] acceptTypes) {
         Set<String> types = new LinkedHashSet<>();
         for (String group : acceptTypes) {
             for (String raw : group.split(",")) {
@@ -135,6 +181,11 @@ final class SiteUploads {
                 if (type != null && type.contains("/")) types.add(type);
             }
         }
+        return types;
+    }
+
+    static Intent createPicker(String[] acceptTypes, boolean multiple) {
+        Set<String> types = mimeTypes(acceptTypes);
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
