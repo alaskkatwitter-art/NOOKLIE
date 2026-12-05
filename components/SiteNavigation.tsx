@@ -36,6 +36,7 @@ import {
   Bookmark,
   ChevronDown,
   ArrowUpRight,
+  Smartphone,
 } from "lucide-react";
 
 import { notificationReturnParam, notificationsPath } from '@/lib/notifications/presentation';
@@ -69,6 +70,7 @@ const links = [
   ["/escrever", "Escrever", NotebookPen],
 ] as const;
 const drawerLinks = [
+  ["/baixar", "Baixar o app para Android", Smartphone],
   ["/calendario", "Calendário e eventos", CalendarDays],
   ["/chat", "Mensagens", MessageCircle],
   ["/minhas-historias", "Minhas histórias e planejamento", NotebookPen],

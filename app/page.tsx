@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, BookOpen, CalendarHeart, Compass, Newspaper, Search, Sparkles } from 'lucide-react';
+import { ArrowRight, BookOpen, CalendarHeart, Compass, Newspaper, Search, Smartphone, Sparkles } from 'lucide-react';
 import { redirect } from 'next/navigation';
 import { DiscoveryCategory } from '@/components/DiscoveryCategory';
 import EditorialShortcut from '@/components/EditorialShortcut';
@@ -26,6 +26,7 @@ export default async function Home() {
             <div className="editorial-hero-actions">
               <Link href="/explorar" className="editorial-action" data-primary><Search size={18} aria-hidden="true" /> Explorar histórias <ArrowRight size={17} aria-hidden="true" /></Link>
               <Link href="/login" className="editorial-action">Entrar ou criar conta</Link>
+              <Link href="/baixar" className="editorial-action"><Smartphone size={18} aria-hidden="true" /> Baixar para Android</Link>
             </div>
           </div>
           <div aria-hidden="true" className="editorial-art">
