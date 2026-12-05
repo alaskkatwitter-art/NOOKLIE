@@ -11,7 +11,7 @@
   const backIcon = ".lucide-arrow-left, .lucide-arrow-left-from-line";
   const existingBack = "a, button";
   const openMenu = 'button[aria-label="Abrir menu de navegação"]';
-  const interactive = "input, textarea, select, [contenteditable], video, [data-no-swipe]";
+  const interactive = "input, textarea, select, [contenteditable], video, .chat-bubble, [data-no-swipe]";
   const hideDockDistance = 54;
   let path = location.pathname;
   let dock;
@@ -129,10 +129,20 @@
         });
         list.append(option);
       }
+      if (window.nooklieDeviceAlerts) {
+        const nativeAlerts = document.createElement("button");
+        nativeAlerts.type = "button";
+        nativeAlerts.textContent = "Alertas do Android";
+        nativeAlerts.addEventListener("click", () => {
+          menu.open = false;
+          window.nooklieDeviceAlerts.postMessage("settings");
+        });
+        list.append(nativeAlerts);
+      }
       menu.addEventListener("toggle", () => {
         if (!menu.open) return;
         [...list.children].forEach((option, index) => {
-          option.disabled = Boolean(menu.sourceControls[index].disabled);
+          option.disabled = Boolean(menu.sourceControls[index]?.disabled);
         });
       });
       header.classList.add("android-notification-header");

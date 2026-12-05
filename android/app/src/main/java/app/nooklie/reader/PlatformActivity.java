@@ -21,14 +21,19 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
+import androidx.webkit.WebMessageCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Locale;
 
 public final class PlatformActivity extends Activity {
     static final String PATH = "app.nooklie.reader.platform.path";
     static final String SHOW_LAUNCH_ANIMATION = "app.nooklie.reader.platform.showLaunchAnimation";
     private static final int PICK_FILE = 1;
-    private static final int NOTIFICATION_PERMISSION = 2;
+    private static final int NOTIFICATION_PERMISSION = 3;
     private static final int BACKGROUND = Color.rgb(17, 13, 20);
     private static final int PINK = Color.rgb(255, 156, 204);
     private final PageLoadState pageLoad = new PageLoadState();
@@ -70,6 +75,15 @@ public final class PlatformActivity extends Activity {
         web.setBackgroundColor(BACKGROUND);
         appearance = new SiteAppearance(this);
         configureWeb();
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(web, "nooklieDeviceAlerts", Collections.singleton(NooklieApi.ORIGIN),
+                    (view, message, origin, mainFrame, reply) -> {
+                        if (!mainFrame || !NooklieApi.ORIGIN.equals(origin.toString())
+                                || message.getType() != WebMessageCompat.TYPE_STRING
+                                || !"settings".equals(message.getData())) return;
+                        openNotificationSettings();
+                    });
+        }
         appearance.attach(web);
         downloads = new SiteDownloads(this);
         downloads.attach(web);
@@ -126,6 +140,12 @@ public final class PlatformActivity extends Activity {
                     clearRetry();
                     if (launchAnimation != null) launchAnimation.pageReady();
                 }
+            }
+
+            @Override
+            public void doUpdateVisitedHistory(WebView view, String url, boolean reload) {
+                Uri location = Uri.parse(url);
+                if (isPlatform(location) && "/notificacoes".equals(location.getPath())) prepareNotifications(location);
             }
 
             @Override
@@ -293,6 +313,17 @@ public final class PlatformActivity extends Activity {
             notificationPromptShown = true;
             requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS }, NOTIFICATION_PERMISSION);
         }
+    }
+
+    private void openNotificationSettings() {
+        if (Build.VERSION.SDK_INT >= 33 && !notificationPromptShown
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            prepareNotifications(Uri.parse(NooklieApi.ORIGIN + "/notificacoes"));
+            return;
+        }
+        Intent settings = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+        startActivity(settings);
     }
 
     @Override
