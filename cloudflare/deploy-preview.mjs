@@ -103,6 +103,7 @@ try {
   if (d1Features?.split(',').includes('auth')) {
     cpSync('cloudflare/reprimand-gate.mjs', join(directory, 'bundle/reprimand-gate.mjs'));
     cpSync('cloudflare/d1-scheduled.mjs', join(directory, 'bundle/d1-scheduled.mjs'));
+    cpSync('lib/notifications/device-preview.mjs', join(directory, 'bundle/device-preview.mjs'));
     cpSync('lib/notifications/d1-browser-push.mjs', join(directory, 'bundle/d1-browser-push.mjs'));
     cpSync('lib/notifications/web-push.mjs', join(directory, 'bundle/web-push.mjs'));
     writeFileSync(join(directory, 'bundle/push-public-assets.mjs'), browserPushAssetModule());
@@ -137,7 +138,7 @@ try {
               const failures = jobs.filter(job => job.status === 'rejected').map(job => job.reason);
               if (failures.length) throw new AggregateError(failures, 'Scheduled Nooklie jobs failed');
             } finally {
-              await deliverBrowserPush(env.NOOKLIE_DB, env.NOOKLIE_WEB_PUSH_JWK);
+              await deliverBrowserPush(env.NOOKLIE_DB, env.NOOKLIE_WEB_PUSH_JWK, env.CHAT_ENCRYPTION_KEY_V2);
             }
           })());
         },

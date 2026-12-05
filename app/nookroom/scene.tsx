@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react';
-import { Sparkles } from 'lucide-react';
-import { decorCatalog, type Decor, type Slot } from '@/lib/community/nookroom';
+import { BookOpen, Moon, Sparkles } from 'lucide-react';
+import { decorCatalog, type Decor, type RoomCover, type Slot } from '@/lib/community/nookroom';
+
+import { contentMediaUrl } from '@/lib/security/content-media';
 
 function color(slot: Slot, item: string) {
   return decorCatalog[slot].find(option => option.id === item)?.swatch;
@@ -30,6 +32,9 @@ function RoomAvatar({ decor }: { decor: Decor }) {
     {overalls && <path d="M44 99h12v7c0 4-12 4-12 0zM35 88h2m26 0h2" className="nr-avatar-stitch" />}
     {outfit === 'sage' && <path d="M50 85v29m4-22h1m-1 7h1m-1 7h1" className="nr-avatar-stitch" />}
     {outfit === 'plum-pajamas' && <path d="M38 90h8v6h-8zm12-5 8 6 8-10m-16 8v26" className="nr-avatar-stitch" />}
+    {outfit === 'oversized-jacket' && <path d="M37 78l13 12 13-12M50 90v25m-14-17 10 3m18-3-10 3" className="nr-avatar-stitch" />}
+    {outfit === 'sport-stripes' && <path d="M30 83l-8 21m12-18-8 23m44-26 8 21m-12-18 8 23" fill="none" stroke="#f2e8d1" strokeWidth="2" />}
+    {outfit === 'coquette-knit' && <path d="M38 85q12-4 12 4-12 6-12-4zm24 0q-12-4-12 4 12 6 12-4zm-12 4-5 10m5-10 5 10m-5 0v15" fill="none" stroke="#fbe3d7" strokeWidth="2" />}
     {outfit === 'stargazer' && <path d="M49 88l2 7 7 2-7 2-2 7-2-7-7-2 7-2zm14 13 1 4 4 1-4 1-1 4-1-4-4-1 4-1z" fill="#f9e4a7" />}
     <path d="M43 67h14v14c-4 5-10 5-14 0z" className="nr-avatar-skin nr-avatar-neck" />
     <path d="M24 48c-12-6-13 12-1 14m53-14c12-6 13 12 1 14" className="nr-avatar-skin" />
@@ -50,12 +55,15 @@ function RoomAvatar({ decor }: { decor: Decor }) {
   </svg>;
 }
 
-export default function RoomScene({ decor }: { decor: Decor }) {
+export default function RoomScene({ decor, cover }: { decor: Decor; cover?: RoomCover }) {
   return <div className="nr-scene" aria-hidden="true" data-wall={decor.wall} data-rug={decor.rug} data-lamp={decor.lamp} data-plant={decor.plant}>
     <div className="nr-wall-trim" /><div className="nr-floor" />
     <div className="nr-window"><i /><b /><span /><em /></div>
-    <div className="nr-print"><Sparkles /></div>
-    <div className="nr-bookshelf"><i /><i /><i /><i /><b /><b /><b /><b /></div>
+    <div className="nr-print" data-print={decor.print}>
+      {decor.print === 'story-cover' && cover ? <img src={contentMediaUrl(cover.cover_url)} alt="" /> :
+        decor.print === 'moon-garden' ? <Moon /> : decor.print === 'reading-club' ? <BookOpen /> : <Sparkles />}
+    </div>
+    <div className="nr-bookshelf"><i /><i /><i /><i /><b /><b /><b /><b />{cover && <img src={contentMediaUrl(cover.cover_url)} alt="" />}</div>
     <div className="nr-rug" />
     <div className="nr-chair"><i /><b /><span /></div>
     <div className="nr-table"><i /><b /></div>

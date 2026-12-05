@@ -59,9 +59,70 @@ export default function ChapterHighlights({ chapterId, body, bodyRef, initial, o
       setSelection({ start: before.toString().length + text.length - text.trimStart().length, quote });
       setError('');
     }
+    const root = bodyRef.current;
+    if (!root) return;
+    let lastTap: { time: number; x: number; y: number } | undefined;
+
+    function protectClipboard(event: Event) {
+      const selected = window.getSelection();
+      if (selected?.rangeCount && !selected.isCollapsed && selected.getRangeAt(0).intersectsNode(root!)) {
+        event.preventDefault();
+      }
+    }
+
+    function openPassage(target: EventTarget | null) {
+      if (!(target instanceof HTMLElement) || target.closest('a, button, img')) return;
+      const block = target.closest('p, li, blockquote, h1, h2, h3, pre');
+      const passage = block && root!.contains(block) ? block : target;
+      const before = document.createRange();
+      before.selectNodeContents(root!);
+      if (passage !== root) before.setEndBefore(passage);
+      else before.collapse(true);
+      const text = passage.textContent ?? '';
+      const quote = text.trimStart().slice(0, 1000).trimEnd();
+      if (!quote) return;
+      window.getSelection()?.removeAllRanges();
+      setError('');
+      setSelection({ start: before.toString().length + text.length - text.trimStart().length, quote });
+    }
+
+    function doubleClick(event: MouseEvent) {
+      event.preventDefault();
+      openPassage(event.target);
+    }
+
+    function touchTap(event: PointerEvent) {
+      if (event.pointerType !== 'touch' || !event.isPrimary) return;
+      const next = { time: performance.now(), x: event.clientX, y: event.clientY };
+      if (lastTap && next.time - lastTap.time < 350 && Math.hypot(next.x - lastTap.x, next.y - lastTap.y) < 32) {
+        lastTap = undefined;
+        openPassage(event.target);
+      } else {
+        lastTap = next;
+      }
+    }
+
+    function suppressMenu(event: Event) {
+      if (window.getSelection()?.toString().trim()) event.preventDefault();
+    }
+
+    root.addEventListener('dblclick', doubleClick);
+    root.addEventListener('pointerup', touchTap);
+    root.addEventListener('contextmenu', suppressMenu);
+    document.addEventListener('copy', protectClipboard, true);
+    document.addEventListener('cut', protectClipboard, true);
+    document.addEventListener('dragstart', protectClipboard, true);
     document.addEventListener('selectionchange', trackSelection);
-    return () => document.removeEventListener('selectionchange', trackSelection);
-  }, [bodyRef]);
+    return () => {
+      root.removeEventListener('dblclick', doubleClick);
+      root.removeEventListener('pointerup', touchTap);
+      root.removeEventListener('contextmenu', suppressMenu);
+      document.removeEventListener('copy', protectClipboard, true);
+      document.removeEventListener('cut', protectClipboard, true);
+      document.removeEventListener('dragstart', protectClipboard, true);
+      document.removeEventListener('selectionchange', trackSelection);
+    };
+  }, [body, bodyRef]);
 
   useEffect(() => {
     const root = bodyRef.current;

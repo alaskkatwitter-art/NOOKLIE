@@ -129,6 +129,8 @@ export default function CapituloPage() {
 
   const contentsDialog = useRef<HTMLDialogElement>(null);
 
+  const [commentFilter, setCommentFilter] = useState<'all' | 'general' | 'selection'>('all');
+  const [commentOrder, setCommentOrder] = useState<'newest' | 'oldest'>('newest');
   const [selectedText, setSelectedText] =
     useState('');
 
@@ -911,6 +913,27 @@ export default function CapituloPage() {
 
   const _commentGroups =
     getCommentGroups();
+  const commentIds = new Set(comments.map(comment => comment.id));
+  const repliesByParent = new Map<string, Comment[]>();
+  for (const comment of comments) {
+    if (!comment.parent_comment_id) continue;
+    const replies = repliesByParent.get(comment.parent_comment_id) ?? [];
+    replies.push(comment);
+    repliesByParent.set(comment.parent_comment_id, replies);
+  }
+  const byTime = (a: Comment, b: Comment) => Date.parse(a.created_at) - Date.parse(b.created_at);
+  const visibleComments: { comment: Comment; depth: number }[] = [];
+  const visitedComments = new Set<string>();
+  function addThread(comment: Comment, depth: number) {
+    if (visitedComments.has(comment.id)) return;
+    visitedComments.add(comment.id);
+    visibleComments.push({ comment, depth });
+    for (const reply of (repliesByParent.get(comment.id) ?? []).sort(byTime)) addThread(reply, depth + 1);
+  }
+  comments.filter(comment => (!comment.parent_comment_id || !commentIds.has(comment.parent_comment_id)) &&
+    (commentFilter === 'all' || Boolean(comment.selected_text) === (commentFilter === 'selection')))
+    .sort((a, b) => commentOrder === 'newest' ? byTime(b, a) : byTime(a, b))
+    .forEach(comment => addThread(comment, 0));
 
   const storyTitle = storyInfo && storyInfo.id === chapter.story_id ? storyInfo.title : undefined;
 
@@ -1629,13 +1652,25 @@ export default function CapituloPage() {
         >
           <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
             <h2 className="text-2xl font-bold">
-              Comentários
+              Comentários · {comments.length}
             </h2>
 
-
+            <label className="flex items-center gap-2 text-sm text-[var(--ui-muted)]">
+              Ordenar
+              <select className="discovery-secondary" value={commentOrder} onChange={event => setCommentOrder(event.target.value === 'oldest' ? 'oldest' : 'newest')}>
+                <option value="newest">Mais recentes</option>
+                <option value="oldest">Mais antigos</option>
+              </select>
+            </label>
+          </div>
+          <div role="group" aria-label="Tipo de comentário" className="mb-5 flex flex-wrap gap-2">
+            {([['all', 'Todos'], ['general', 'Do capítulo'], ['selection', 'Por trecho']] as const).map(([value, label]) =>
+              <button key={value} type="button" className="nook-choice" aria-pressed={commentFilter === value}
+                onClick={() => setCommentFilter(value)}>{label}</button>
+            )}
           </div>
 
-          {comments.length === 0 ? (
+          {visibleComments.length === 0 ? (
             <div
               className="
                 rounded-2xl
@@ -1646,22 +1681,20 @@ export default function CapituloPage() {
               "
             >
               <p className="text-gray-500 text-sm">
-                Ainda não há comentários neste
-                capítulo.
+                {comments.length ? 'Ainda não há comentários neste filtro.' : 'Ainda não há comentários neste capítulo.'}
               </p>
 
               <p className="text-gray-600 text-xs mt-2">
-                Você pode comentar o capítulo
-                inteiro ou selecionar um trecho
-                do texto.
+                Você pode comentar o capítulo inteiro ou tocar duas vezes em um trecho.
               </p>
             </div>
           ) : (
             <div className="space-y-4">
-              {comments.map(
-                (comment) => (
+              {visibleComments.map(
+                ({ comment, depth }) => (
                   <div
                     key={comment.id}
+                    style={{ marginInlineStart: Math.min(depth, 2) * 12 }}
                     className="
                       rounded-2xl
                       bg-white/5
@@ -1683,7 +1716,7 @@ export default function CapituloPage() {
                           Trecho comentado
                         </p>
 
-                        <p className="text-sm text-gray-300 italic">
+                        <p className="chapter-comment-quote text-sm text-gray-300 italic">
                           “
                           {
                             comment.selected_text

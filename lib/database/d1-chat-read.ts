@@ -8,12 +8,17 @@ const profileFields = `'id',p.id,'username',p.username,'display_name',p.display_
   'avatar_url',p.avatar_url,'verified',json(CASE WHEN p.display_verified THEN 'true' ELSE 'false' END),
   'is_official',json(CASE WHEN p.is_official THEN 'true' ELSE 'false' END)`;
 const messageFields = `m.id,m.sender_id,m.body_cipher,m.media_type,m.is_sticker,m.reply_to,
-  m.created_at,m.read_at,m.edited_at,m.revoked_at`;
+  m.created_at,m.read_at,m.edited_at,m.revoked_at,
+  CASE WHEN m.revoked_at IS NULL THEN (
+    SELECT json_group_array(json_object('emoji',r.emoji,'count',r.total,'mine',json(CASE WHEN r.mine THEN 'true' ELSE 'false' END)))
+    FROM (SELECT emoji,count(*) total,max(profile_id=t.actor_id) mine FROM chat_message_reactions
+      WHERE message_id=m.id GROUP BY emoji) r
+  ) ELSE '[]' END AS reactions`;
 
 type Message = {
   id: string; sender_id: string; body_cipher: string; media_type: string | null;
   is_sticker: number; reply_to: string | null; created_at: string;
-  read_at: string | null; edited_at: string | null; revoked_at: string | null;
+  read_at: string | null; edited_at: string | null; revoked_at: string | null; reactions: string;
 };
 
 export async function readD1Chat(db: NooklieD1, hash: string | null, request: Request) {
@@ -59,8 +64,8 @@ export async function readD1Chat(db: NooklieD1, hash: string | null, request: Re
     AND (?4 IS NULL OR julianday(m.created_at) < julianday(?4))
     ORDER BY m.created_at DESC,m.id DESC LIMIT 60`).bind(hash, id, version, before).all<Message>();
   if (!page.success) throw Error('Unable to list chat messages');
-  const serialize = ({ body_cipher, is_sticker, ...m }: Message) => ({
-    ...m, is_sticker: Boolean(is_sticker),
+  const serialize = ({ body_cipher, is_sticker, reactions, ...m }: Message) => ({
+    ...m, is_sticker: Boolean(is_sticker), reactions: JSON.parse(reactions),
     body: decryptChat(decodeChatBody(body_cipher), `${id}:${m.id}:body`).toString('utf8'),
     media_url: m.media_type ? `/api/chat/media/${m.id}` : null,
   });

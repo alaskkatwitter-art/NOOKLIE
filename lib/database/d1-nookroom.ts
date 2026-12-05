@@ -1,5 +1,5 @@
 import { monthlyWindow } from '../community/entre-nooks.ts';
-import { missions, restoreDecoration, type Decor, type MissionId, type RoomState } from '../community/nookroom.ts';
+import { missions, restoreDecoration, type Decor, type MissionId, type RoomCover, type RoomState } from '../community/nookroom.ts';
 import type { NooklieD1 } from './d1.ts';
 
 const viewer = 'viewer AS (SELECT user_id,profile_id FROM d1_social_actors WHERE token_hash=?1)';
@@ -46,27 +46,34 @@ export async function d1Nookroom(db: NooklieD1, hash: string) {
         room = await db.prepare(roomQuery).bind(hash).first();
       }
       if (!room) throw Error('Cannot open NookRoom');
-      const [progress, records] = await Promise.all([
+      const saved: Decor = JSON.parse(room.decor);
+      const [progress, records, covers] = await Promise.all([
         db.prepare(`${totals} SELECT read,save,write,invite FROM totals`).bind(...dates).first<RoomState['progress']>(),
         claims(),
+        db.prepare(`WITH ${viewer} SELECT s.id,s.title,s.cover_url FROM released_stories s
+          JOIN viewer v ON v.profile_id=s.author_id WHERE length(s.cover_url)>0
+          ORDER BY s.id=?2 DESC,s.updated_at DESC LIMIT 60`).bind(hash, saved.bookArt ?? '').all<RoomCover>(),
       ]);
-      if (!progress) throw Error('Cannot read NookRoom progress');
+      if (!progress || !covers.success) throw Error('Cannot read NookRoom progress');
       const unlocked = [...new Set(records.map(record => record.mission))];
       const unlocks = { unlocked, rescueCount: records.length };
-      const saved: unknown = JSON.parse(room.decor);
+      const decor = restoreDecoration(saved, unlocks);
+      if (covers.results.some(cover => cover.id === saved.bookArt)) decor.bookArt = saved.bookArt;
       const counts = new Map<string, number>();
       for (const claim of records) counts.set(claim.month, (counts.get(claim.month) ?? 0) + 1);
       return {
         revision: room.revision, invitation: room.invitation, month: month.key, progress,
-        decor: restoreDecoration(saved, unlocks),
+        decor, covers: covers.results,
         claimed: records.filter(record => record.month === month.key).map(record => record.mission),
         ...unlocks, keepsakes: [...counts].filter(([, count]) => count >= 2).map(([key]) => key),
       };
     },
     async save(decor: Decor, revision: number) {
       const result = await db.prepare(`WITH ${viewer} UPDATE nookrooms SET decor=?2,revision=revision+1
-        WHERE owner_id=(SELECT user_id FROM viewer) AND revision=?3`)
-        .bind(hash, JSON.stringify(decor), revision).run();
+        WHERE owner_id=(SELECT user_id FROM viewer) AND revision=?3 AND (?4 IS NULL OR EXISTS(
+          SELECT 1 FROM released_stories s JOIN viewer v ON v.profile_id=s.author_id
+          WHERE s.id=?4 AND length(s.cover_url)>0))`)
+        .bind(hash, JSON.stringify(decor), revision, decor.bookArt ?? null).run();
       return result.success && result.meta.changes === 1;
     },
     async unlocks() {

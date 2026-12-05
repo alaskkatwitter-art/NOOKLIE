@@ -1,5 +1,6 @@
 'use client';
 
+import { profilePhotoAccept, profilePhotoType } from '@/lib/profile/photo-client';
 import { AlignJustify } from 'lucide-react';
 import ChapterTextTools, { replaceTypedSymbol, type TextReplacement } from '@/components/ChapterTextTools';
 
@@ -1385,37 +1386,8 @@ export default function EditarHistoriaPage() {
     setShowLinkBox(false);
   }
 
-  function createPendingMediaMarker(
-    mediaId: string,
-    type: 'image' | 'gif'
-  ) {
-    return (
-      '<div class="chapter-media-placeholder" ' +
-      'data-pending-media-id="' +
-      mediaId +
-      '" ' +
-      'data-media-type="' +
-      type +
-      '">' +
-      'Carregando mídia...' +
-      '</div>'
-    );
-  }
-
-  function insertPendingMediaBatch(
-    mediaItems: EditorMedia[]
-  ) {
+  function insertPendingMediaBatch(mediaItems: EditorMedia[]) {
     restoreSelection();
-
-    const html =
-      mediaItems
-        .map((media) =>
-          createPendingMediaMarker(
-            media.id,
-            media.type
-          )
-        )
-        .join('');
 
     const editor = editorRef.current;
     if (!editor) return;
@@ -1428,7 +1400,22 @@ export default function EditarHistoriaPage() {
     } else {
       range.collapse(false);
     }
-    const fragment = range.createContextualFragment(html);
+    const fragment = document.createDocumentFragment();
+    for (const media of mediaItems) {
+      const marker = document.createElement('div');
+      marker.className = 'chapter-media-placeholder';
+      marker.dataset.pendingMediaId = media.id;
+      marker.dataset.mediaType = media.type;
+      marker.contentEditable = 'false';
+      const image = document.createElement('img');
+      image.src = media.url;
+      image.alt = media.file?.name || 'Imagem do capítulo';
+      image.addEventListener('error', () => {
+        setError(`Não foi possível abrir “${image.alt}”. Remova a imagem e selecione outro arquivo.`);
+      }, { once: true });
+      marker.append(image);
+      fragment.append(marker);
+    }
     const last = fragment.lastChild;
     range.insertNode(fragment);
     if (last && selection) {
@@ -1480,93 +1467,52 @@ export default function EditarHistoriaPage() {
     }
   }
 
-  function handleMediaSelect(
-    event: ChangeEvent<HTMLInputElement>
-  ) {
-    const files =
-      Array.from(
-        event.target.files || []
-      );
-
-    if (
-      files.length === 0
-    ) {
+  async function handleMediaSelect(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    const editor = editorRef.current;
+    if (!files.length || !editor) return;
+    if (files.length > MAX_MEDIA - chapterMedia.length) {
+      setError(`Este capítulo aceita até ${MAX_MEDIA} imagens. Selecione menos arquivos.`);
       return;
     }
 
     setError('');
-
-    const remaining =
-      MAX_MEDIA -
-      chapterMedia.length;
-
-    if (
-      remaining <= 0
-    ) {
-      setError(
-        `Este capítulo já possui o limite de ${MAX_MEDIA} mídias.`
-      );
-      return;
-    }
-
-    const selected =
-      files.slice(
-        0,
-        remaining
-      );
-
-    const invalid =
-      selected.find(
-        (file) =>
-          !ALLOWED_MEDIA_TYPES.includes(
-            file.type
-          ) ||
-          file.size >
-            MAX_MEDIA_SIZE
-      );
-
-    if (invalid) {
-      setError(
-        'Cada mídia deve ser JPG, PNG, WEBP ou GIF e ter no máximo 5 MB.'
-      );
-      return;
-    }
-
-    const newMedia: EditorMedia[] =
-      selected.map(
-        (file) => ({
-          id:
-            crypto.randomUUID(),
-          url:
-            URL.createObjectURL(
-              file
-            ),
-          type:
-            file.type ===
-            'image/gif'
-              ? 'gif'
-              : 'image',
-          existing: false,
-          file,
-        })
-      );
-
-    setChapterMedia(
-      (current) => [
-        ...current,
-        ...newMedia,
-      ]
-    );
-
-    insertPendingMediaBatch(
-      newMedia
-    );
-
-    if (
-      mediaInputRef.current
-    ) {
-      mediaInputRef.current.value =
-        '';
+    setSuccess('');
+    setMediaUploading(true);
+    try {
+      const normalized: File[] = [];
+      for (const file of files) {
+        const mime = profilePhotoType(file);
+        let image = file.type === mime ? file : new File([file], file.name, { type: mime });
+        if (mime === 'image/heic' || mime === 'image/heif') {
+          if (file.size > 20 * 1024 * 1024) throw Error(`“${file.name}” supera 20 MB. Use uma foto menor.`);
+          try {
+            const { heicTo } = await import('heic-to/csp');
+            const jpeg = await heicTo({ blob: file, type: 'image/jpeg', quality: .86 });
+            image = new File([jpeg], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+          } catch {
+            throw Error(`Não foi possível converter “${file.name}”. Salve a foto como JPG e tente novamente.`);
+          }
+        }
+        if (!ALLOWED_MEDIA_TYPES.includes(image.type) || !image.size || image.size > MAX_MEDIA_SIZE) {
+          throw Error(`“${file.name}” precisa ser uma imagem JPG, PNG, WebP ou GIF de até 5 MB.`);
+        }
+        normalized.push(image);
+      }
+      if (editorRef.current !== editor) return;
+      const newMedia: EditorMedia[] = normalized.map(file => ({
+        id: crypto.randomUUID(), url: URL.createObjectURL(file), type: file.type === 'image/gif' ? 'gif' : 'image',
+        existing: false, file,
+      }));
+      insertPendingMediaBatch(newMedia);
+      setChapterMedia(current => [...current, ...newMedia]);
+      setSuccess('Imagens adicionadas ao texto. Salve o capítulo para enviar os arquivos.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível preparar as imagens.');
+    } finally {
+      setMediaUploading(false);
     }
   }
 
@@ -1833,7 +1779,10 @@ export default function EditarHistoriaPage() {
 
       const save = () => fetch(`/api/chapters/${chapter.id}`, { method: 'PUT', body: formData });
       let response = await save();
-      let data: ChapterResponse = await response.json().catch(() => ({ error: 'Não foi possível salvar o capítulo. Tente novamente.' }));
+      let data: ChapterResponse = await response.json().catch(() => ({
+        error: response.status === 413 ? 'O envio ficou grande demais. Salve as imagens em partes.'
+          : 'Não foi possível salvar o capítulo. Seus arquivos ainda estão selecionados para tentar novamente.',
+      }));
       // Older storage returns the newly uploaded files in upload order.
       if (response.ok && pending.length && !data.inline_media_saved) {
         const newMedia = (data.media || []).filter(media => !existing.some(item => item.id === media.id));
@@ -2243,6 +2192,14 @@ export default function EditarHistoriaPage() {
           color: rgba(244, 114, 182, 0.7);
           background: rgba(236, 72, 153, 0.04);
           text-align: center;
+        }
+
+        .chapter-media-placeholder img {
+          display: block;
+          max-width: 100%;
+          max-height: 32rem;
+          margin: auto;
+          object-fit: contain;
         }
 
         .chapter-preview p {
@@ -3141,7 +3098,8 @@ export default function EditarHistoriaPage() {
                                 mediaInputRef
                               }
                               type="file"
-                              accept="image/jpeg,image/png,image/webp,image/gif"
+                              disabled={savingChapter || mediaUploading}
+                              accept={profilePhotoAccept}
                               multiple
                               onChange={
                                 handleMediaSelect

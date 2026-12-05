@@ -7,7 +7,7 @@ import OriginalsShelf from '@/components/OriginalsShelf';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowUpRight, BookOpen, CalendarDays, Compass, LibraryBig, NotebookPen, Search } from 'lucide-react';
+import { ArrowUpRight, BookOpen, CalendarDays, Compass, LibraryBig, NotebookPen, Search, X } from 'lucide-react';
 import EditorialShortcut from '@/components/EditorialShortcut';
 import { NooklieCloud } from '@/components/NooklieCloud';
 import DiscoveryShelf from '@/components/DiscoveryShelf';
@@ -18,6 +18,32 @@ export default function ReaderHome() {
   const [home, setHome] = useState<DiscoveryHome | null>(null);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
+  const [shelfBusy, setShelfBusy] = useState(false);
+  const [shelfError, setShelfError] = useState('');
+  const [removed, setRemoved] = useState<DiscoveryHome['continue_reading'][number] | null>(null);
+
+  async function changeShelf(entry: DiscoveryHome['continue_reading'][number], hidden: boolean) {
+    setShelfBusy(true);
+    setShelfError('');
+    try {
+      const response = await fetch('/api/reading-progress', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ story_id: entry.id, hidden }),
+      });
+      if (!response.ok) throw Error();
+      setHome(current => current && {
+        ...current,
+        continue_reading: hidden ? current.continue_reading.filter(item => item.id !== entry.id)
+          : [entry, ...current.continue_reading],
+      });
+      setRemoved(hidden ? entry : null);
+    } catch {
+      setShelfError('Não foi possível atualizar a lista. Tente novamente.');
+    } finally {
+      setShelfBusy(false);
+    }
+  }
   useEffect(()=>{
     const controller=new AbortController();
     async function load(){try{
@@ -51,8 +77,17 @@ export default function ReaderHome() {
     {error && <div role="alert" className="my-8 rounded-2xl border border-rose-300/25 p-5"><p>{error}</p><button type="button" className="mt-3 min-h-11 text-ui-accent underline" onClick={()=>setRevision(n=>n+1)}>Tentar novamente</button></div>}
     {!home && !error && <p className="py-12 text-white/60" role="status">Preparando suas leituras…</p>}
     {home && <>
-      <section className="discovery-section"><div className="mb-5 flex items-end justify-between gap-4"><div><h2 className="text-2xl font-bold">Continuar lendo</h2></div><Link href="/biblioteca" className="home-text-link">Biblioteca →</Link></div>
-        {home.continue_reading.length ? <div className="home-resume-list">{home.continue_reading.map(entry=><Link href={`/capitulo/${entry.chapter_id}`} key={entry.id} className="continue-card group">{entry.cover_url ? <div data-cover-orientation={entry.cover_orientation} className="relative h-18 w-12 shrink-0 overflow-hidden rounded-sm"><img src={contentMediaUrl(entry.cover_url)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover"/><ChristmasStoryBadge storyId={entry.id} /></div> : <div className="flex h-18 w-12 shrink-0 items-center justify-center rounded-sm bg-[#56304d]"><BookOpen className="text-ui-accent"/></div>}<div className="min-w-0 flex-1"><h3 className="line-clamp-2 font-bold">{entry.title}</h3><p className="mt-1 truncate text-xs text-[var(--ui-muted)]">Cap. {entry.chapter_number} · {entry.chapter_title}</p><div className="mt-2 h-1 overflow-hidden rounded-sm bg-[var(--ui-border)]"><div className="h-full bg-ui-action" style={{width:`${Math.min(100,Math.max(0,Number(entry.progress_percent)))}%`}}/></div><p className="mt-1 text-[11px] text-[var(--ui-muted)]">{Math.round(Number(entry.progress_percent))}% deste capítulo</p></div><ArrowUpRight size={18} className="self-start text-ui-accent"/></Link>)}</div> : <div className="home-empty">Abra um capítulo e seu progresso aparecerá aqui.<Link href="/explorar" className="ml-2 text-[var(--ui-accent)] underline">Encontrar uma história</Link></div>}
+      <section id="continuar-lendo" className="discovery-section scroll-mt-24"><div className="mb-5 flex items-end justify-between gap-4"><div><h2 className="text-2xl font-bold">Continuar lendo</h2></div><Link href="/biblioteca" className="home-text-link">Biblioteca →</Link></div>
+        {home.continue_reading.length ? <div className="home-resume-list">{home.continue_reading.map(entry=><div key={entry.id} className="relative"><Link href={`/capitulo/${entry.chapter_id}`} className="continue-card group !pr-12">{entry.cover_url ? <div data-cover-orientation={entry.cover_orientation} className="relative h-18 w-12 shrink-0 overflow-hidden rounded-sm"><img src={contentMediaUrl(entry.cover_url)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover"/><ChristmasStoryBadge storyId={entry.id} /></div> : <div className="flex h-18 w-12 shrink-0 items-center justify-center rounded-sm bg-[#56304d]"><BookOpen className="text-ui-accent"/></div>}<div className="min-w-0 flex-1"><h3 className="line-clamp-2 font-bold">{entry.title}</h3><p className="mt-1 truncate text-xs text-[var(--ui-muted)]">Cap. {entry.chapter_number} · {entry.chapter_title}</p><div className="mt-2 h-1 overflow-hidden rounded-sm bg-[var(--ui-border)]"><div className="h-full bg-ui-action" style={{width:`${Math.min(100,Math.max(0,Number(entry.progress_percent)))}%`}}/></div><p className="mt-1 text-[11px] text-[var(--ui-muted)]">{Math.round(Number(entry.progress_percent))}% deste capítulo</p></div><ArrowUpRight size={18} className="self-start text-ui-accent"/></Link>
+          <button type="button" disabled={shelfBusy} onClick={() => void changeShelf(entry, true)}
+            className="absolute right-1 top-1 grid min-h-11 min-w-11 place-items-center rounded-full text-[var(--ui-muted)] hover:bg-ui-accent/15 hover:text-ui-accent disabled:opacity-50"
+            aria-label={`Retirar ${entry.title} de Continuar lendo`}><X size={17} aria-hidden="true" /></button>
+        </div>)}</div> : <div className="home-empty">Abra um capítulo e seu progresso aparecerá aqui.<Link href="/explorar" className="ml-2 text-[var(--ui-accent)] underline">Encontrar uma história</Link></div>}
+        {shelfError && <p role="alert" className="mt-3 text-sm text-rose-300">{shelfError}</p>}
+        {removed && <p role="status" className="mt-3 text-sm text-[var(--ui-muted)]">
+          {removed.title} foi retirada da lista. <button type="button" disabled={shelfBusy}
+            className="min-h-11 text-ui-accent underline" onClick={() => void changeShelf(removed, false)}>Desfazer</button>
+        </p>}
       </section>
       <OriginalsShelf />
       <div className="fandom-banner"><div><p className="font-bold">{home.favorite_fandoms.length ? 'Indicações dos seus universos favoritos' : 'Quais universos fazem parte do seu mundo?'}</p><p className="mt-2 text-sm leading-6 text-white/65">{home.favorite_fandoms.length ? home.favorite_fandoms.join(' · ') : 'Escolha seus fandoms para receber indicações só dos universos que você gosta.'}</p></div><Link href="/preferencias" className="home-text-link shrink-0">{home.favorite_fandoms.length?'Editar escolhas':'Escolher fandoms'}</Link></div>

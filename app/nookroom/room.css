@@ -196,3 +196,13 @@
 .nr-avatar[data-outfit=plum-pajamas] .nr-avatar-trousers { fill: #735781; }
 .nr-avatar-shoes { fill: #402f43; }
 .nr-avatar-stitch { fill: none; stroke: #f7d5ab; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+.nr-print[data-print='moon-garden'] { background: #8e82bb; color: #f7e4b7; }
+.nr-print[data-print='reading-club'] { background: #85aa93; color: #453448; }
+.nr-print[data-print='story-cover'] { background: #d694ad; overflow: hidden; border-radius: .2rem; }
+.nr-print img { width: 100%; height: 100%; object-fit: cover; }
+.nr-bookshelf img { position: absolute; height: 40%; width: 34%; right: 8%; bottom: 5%; object-fit: cover; box-shadow: 2px 2px #3e2639; transform: rotate(-7deg); }
+.nr-scene[data-wall='ginger'] { --wall: #b36f57; --wall-shadow: #754253; --trim: #975542; }
+.nr-scene[data-rug='blue-stripes'] .nr-rug { background: repeating-linear-gradient(90deg,#727dab 0 12%,#aab2d2 12% 17%); }
+.nr-scene[data-lamp='mushroom'] .nr-lamp i { background: #c46a66; border-radius: 65% 65% 14% 14%; }
+.nr-scene[data-plant='lavender'] .nr-plant i { background: #a08cbd; }

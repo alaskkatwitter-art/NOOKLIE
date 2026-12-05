@@ -4,7 +4,7 @@ import {contentMediaUrl} from '@/lib/security/content-media';
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { Bell, BellRing, CheckCheck, RefreshCw } from 'lucide-react';
+import { Bell, BellRing, CheckCheck, MessageCircle, RefreshCw } from 'lucide-react';
 import { reprimandLevels, reprimandPath } from '@/lib/moderation/reprimands';
 import { notificationDestination } from '@/lib/notifications/presentation';
 
@@ -26,6 +26,7 @@ export default function NotificationsPage() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [section, setSection] = useState<'general' | 'messages'>('general');
   const [busy, setBusy] = useState(false);
   const unread = notifications.filter(item => !item.read_at).length;
   const visible = filter === 'unread' ? notifications.filter(item => !item.read_at) : notifications;
@@ -34,7 +35,7 @@ export default function NotificationsPage() {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch('/api/notifications', { cache: 'no-store', signal });
+      const response = await fetch('/api/notifications?section=' + section, { cache: 'no-store', signal });
       if (response.status === 401) {
         if (!signal?.aborted) { setNeedsLogin(true); setNotifications([]); }
         return false;
@@ -47,7 +48,7 @@ export default function NotificationsPage() {
       if (!signal?.aborted) setError(cause instanceof Error ? cause.message : 'Não foi possível carregar suas notificações.');
       return false;
     } finally { if (!signal?.aborted) setLoading(false); }
-  }, []);
+  }, [section]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -76,7 +77,7 @@ export default function NotificationsPage() {
     try {
       const response = await fetch('/api/notifications', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(id ? { id } : { all: true }),
+        body: JSON.stringify(id ? { id, section } : { all: true, section }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Não foi possível marcar como lida.');
@@ -97,7 +98,16 @@ export default function NotificationsPage() {
       <Link href="/configuracoes#notificacoes" className="discovery-secondary"><BellRing size={16} aria-hidden="true"/>Configurar alertas</Link>
       <Link href={reprimandPath} className="discovery-secondary">Minhas repreensões</Link>
     </div>}
-    {!needsLogin && <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-5">
+    {!needsLogin && <nav aria-label="Seções de notificações" className="mt-7 flex flex-wrap gap-2">
+      {([['general', 'Geral', Bell], ['messages', 'Mensagens', MessageCircle]] as const).map(([value, label, Icon]) =>
+        <button type="button" key={value} disabled={busy} aria-pressed={section === value}
+          className={section === value ? 'nook-primary' : 'discovery-secondary'}
+          onClick={() => {
+            if (section === value) return;
+            setSection(value); setNotifications([]); setLoading(true); setMessage('');
+          }}><Icon size={17} aria-hidden="true"/> {label}</button>)}
+    </nav>}
+    {!needsLogin && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-5">
       <div role="group" aria-label="Filtrar notificações" className="flex gap-2">{([['all','Todas'],['unread','Não lidas']] as const).map(([value,label]) => <button key={value} type="button" aria-pressed={filter===value} onClick={() => setFilter(value)} className={`min-h-11 rounded-full border px-4 text-sm ${filter===value ? 'border-ui-accent/50 bg-ui-accent/15 text-ui-accent' : 'border-white/15 text-white/65 hover:bg-white/5'}`}>{label}{value==='unread' && !loading && <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-xs">{unread}</span>}</button>)}</div>
       {unread > 0 && <button type="button" disabled={loading || busy} onClick={() => void markRead()} className="flex min-h-11 items-center gap-2 text-sm text-ui-accent disabled:opacity-40"><CheckCheck size={17} aria-hidden="true"/>Marcar todas como lidas</button>}
     </div>}
@@ -105,7 +115,7 @@ export default function NotificationsPage() {
     {error && <div role="alert" className="mt-6 rounded-2xl border border-rose-300/25 bg-rose-300/5 p-5"><p className="text-sm leading-7 text-rose-100">{error}</p><button type="button" onClick={() => void loadNotifications()} disabled={loading || busy} className="mt-3 min-h-11 text-sm text-ui-accent underline disabled:opacity-40">Tentar novamente</button></div>}
     {message && <p role="status" className="mt-5 text-sm leading-7 text-ui-accent">{message}</p>}
     {!loading && needsLogin && <section className="mt-8 rounded-3xl border border-ui-accent/20 bg-[#241520] p-7 text-center"><BellRing className="mx-auto text-ui-accent" size={36}/><h2 className="mt-5 text-xl font-bold">Entre para ver suas notificações</h2><p className="mt-3 text-sm leading-7 text-white/60">As atualizações desta área são pessoais e ficam vinculadas à sua conta.</p><Link href="/login" className="discovery-secondary mt-6">Entrar na minha conta</Link></section>}
-    {!loading && !needsLogin && !error && visible.length===0 && <section className="mt-8 rounded-3xl border border-dashed border-ui-accent/25 p-8 text-center"><Bell className="mx-auto text-ui-accent" size={38}/><h2 className="mt-5 text-xl font-bold">{filter==='unread' && notifications.length ? 'Tudo em dia!' : 'Nenhuma notificação por enquanto'}</h2><p className="mx-auto mt-3 max-w-md text-sm leading-7 text-white/60">{filter==='unread' && notifications.length ? 'Você já leu todas as notificações desta lista.' : 'Quando houver uma atualização para sua conta, ela aparecerá aqui.'}</p><Link href="/inicio" className="discovery-secondary mt-6">Minhas leituras</Link></section>}
+    {!loading && !needsLogin && !error && visible.length===0 && <section className="mt-8 rounded-3xl border border-dashed border-ui-accent/25 p-8 text-center"><Bell className="mx-auto text-ui-accent" size={38}/><h2 className="mt-5 text-xl font-bold">{filter==='unread' && notifications.length ? 'Tudo em dia!' : section === 'messages' ? 'Nenhuma notificação de mensagem' : 'Nenhuma notificação por enquanto'}</h2><p className="mx-auto mt-3 max-w-md text-sm leading-7 text-white/60">{filter==='unread' && notifications.length ? 'Você já leu todas as notificações desta lista.' : 'Quando houver uma atualização para sua conta, ela aparecerá aqui.'}</p><Link href="/inicio" className="discovery-secondary mt-6">Minhas leituras</Link></section>}
     {!loading && !needsLogin && visible.length > 0 && <div className="mt-5 divide-y divide-white/10">{visible.map(item => {
       const href=notificationDestination(item.href);
       const severity = item.notification_type==='moderation_warning' ? 2 : item.href === reprimandPath

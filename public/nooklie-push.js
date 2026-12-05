@@ -9,22 +9,24 @@ self.addEventListener('push', event => {
   } catch {
     preview = null;
   }
-  const title = typeof preview?.title === 'string' && preview.title ? 'Nooklie · ' + preview.title : 'Nooklie';
+  const title = typeof preview?.title === 'string' && preview.title ? preview.title : 'Nooklie';
   const body = typeof preview?.body === 'string' && preview.body ? preview.body : 'Você tem novidades na sua central de notificações.';
   event.waitUntil(self.registration.showNotification(title, {
     body,
     icon: '/nooklie-push-cloud.png',
     badge: '/nooklie-push-cloud.png',
-    tag: 'nooklie-inbox',
+    tag: typeof preview?.id === 'string' ? 'nooklie-' + preview.id : 'nooklie-inbox',
+    data: { href: preview?.href || '/notificacoes' },
   }));
 });
 
 self.addEventListener('notificationclick', event => {
   event.notification.close();
-  const destination = new URL('/notificacoes', self.location.origin).href;
+  const href = event.notification.data?.href;
+  const destination = new URL(typeof href === 'string' && /^\/(?![\/\\])[^\\]*$/.test(href) ? href : '/notificacoes', self.location.origin).href;
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const inbox = windows.find(client => client.url === destination);
+    const inbox = windows.find(client => client.url === destination) || windows.find(client => new URL(client.url).origin === self.location.origin);
     if (inbox) {
       await inbox.navigate(destination);
       await inbox.focus();

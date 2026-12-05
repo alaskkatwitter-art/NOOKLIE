@@ -26,9 +26,14 @@ export async function GET() {
     const home = data as Omit<DiscoveryHome, 'user'>;
     const stories = [...shelves.flatMap(key => home[key]), ...home.events.flatMap(event => event.stories)];
     const authorIds = [...new Set(stories.map(story => story.author_id))];
-    const authors = authorIds.length
-      ? await discoveryDb.from('profiles').select('id, verified, is_official').in('id', authorIds)
-      : { data: [], error: null };
+    const storyIds = home.continue_reading.map(entry => entry.id);
+    const [authors, hidden] = await Promise.all([
+      authorIds.length ? discoveryDb.from('profiles').select('id, verified, is_official').in('id', authorIds) : { data: [], error: null },
+      storyIds.length ? discoveryDb.from('reading_progress').select('story_id').eq('user_id', reader.profile.id)
+        .eq('hidden_from_home', true).in('story_id', storyIds) : { data: [], error: null },
+    ]);
+    if (authors.error || hidden.error) throw authors.error || hidden.error;
+    const hiddenStories = new Set((hidden.data ?? []).map(row => row.story_id));
     const badges = new Map((authors.data ?? []).map(author => [author.id, author]));
 
     function addBadge(story: DiscoveryStory) {
@@ -38,6 +43,7 @@ export async function GET() {
 
     return NextResponse.json({
       ...home,
+      continue_reading: home.continue_reading.filter(entry => !hiddenStories.has(entry.id)),
       ...Object.fromEntries(shelves.map(key => [key, home[key].map(addBadge)])),
       events: home.events.map(event => ({
         ...event,

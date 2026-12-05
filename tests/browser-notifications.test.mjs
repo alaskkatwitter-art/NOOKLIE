@@ -109,6 +109,9 @@ test('The cron encrypts the newest follow preview and removes the completed job'
   const plaintext = Buffer.concat([decipher.update(ciphertext.subarray(0, -16)), decipher.final()]);
   assert.equal(plaintext.at(-1), 2);
   assert.deepEqual(JSON.parse(plaintext.subarray(0, -1)), {
+    id: sqlite.prepare("SELECT id FROM user_notifications WHERE notification_type='follows'").get().id,
+    href: '/perfil/bob',
+    section: 'general',
     title: 'Novo seguidor',
     body: 'bob começou a seguir você.',
   });
@@ -138,7 +141,7 @@ test('The service worker shows the notification details and the Nooklie cloud', 
   }
   await push(() => ({ title: 'Novo seguidor', body: 'bob começou a seguir você.' }));
   await push(() => { throw new SyntaxError('Invalid payload'); });
-  assert.equal(shown[0].title, 'Nooklie · Novo seguidor');
+  assert.equal(shown[0].title, 'Novo seguidor');
   assert.equal(shown[0].body, 'bob começou a seguir você.');
   assert.equal(shown[0].badge, '/nooklie-push-cloud.png');
   assert.equal(shown[0].icon, shown[0].badge);

@@ -71,3 +71,30 @@ export async function PUT(request: Request) {
     return NextResponse.json({ saved: data === true }, { status: data ? 200 : 404, headers: privateHeaders });
   } catch { return NextResponse.json({ error: 'Não foi possível salvar a posição.' }, { status: 503, headers: privateHeaders }); }
 }
+
+export async function PATCH(request: Request) {
+  try {
+    const origin = request.headers.get('origin');
+    if (origin && origin !== new URL(request.url).origin) return new NextResponse(null, { status: 403, headers: privateHeaders });
+    const { reader, d1 } = await progressBackend();
+    if (!reader) return new NextResponse(null, { status: 401, headers: privateHeaders });
+    const input = await request.json().catch(() => null);
+    if (typeof input?.story_id !== 'string' || !uuid.test(input.story_id) || typeof input.hidden !== 'boolean') {
+      return new NextResponse(null, { status: 400, headers: privateHeaders });
+    }
+    if (d1) {
+      const db = getD1PreviewDatabase('auth')!;
+      const result = await db.prepare(`UPDATE reading_progress SET hidden_from_home=?
+        WHERE story_id=? AND user_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?)`)
+        .bind(input.hidden ? 1 : 0, input.story_id, d1.hash).run();
+      if (!result.success) throw Error('Unable to update reading shelf');
+    } else if ('profile' in reader) {
+      const { error } = await discoveryDb.from('reading_progress').update({ hidden_from_home: input.hidden })
+        .eq('user_id', reader.profile.id).eq('story_id', input.story_id);
+      if (error) throw error;
+    }
+    return new NextResponse(null, { status: 204, headers: privateHeaders });
+  } catch {
+    return NextResponse.json({ error: 'Não foi possível atualizar a lista de leitura.' }, { status: 503, headers: privateHeaders });
+  }
+}
