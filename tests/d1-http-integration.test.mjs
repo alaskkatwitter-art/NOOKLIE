@@ -2228,7 +2228,7 @@ test('D1 story stats use recorded visits, distinct readers and owner visibility'
   } finally { f.sqlite.close(); }
 });
 
-test('D1 displays verification for active team members across feed, comments and profiles', async () => {
+test('D1 separates team seals from public verification in feed, comments and profiles', async () => {
   const f = fixture();
   try {
     const peer = addMigrationPeer(f);
@@ -2244,10 +2244,13 @@ test('D1 displays verification for active team members across feed, comments and
     const readProfile = async () => (await profile.d1PublicProfile(f.db,f.hash,'http_peer')).user;
     const readComments = async () => (await (await comments.GET(f.request('/api/nook-comments?post_id='+postId))).json()).comments[0].author;
 
-    assert.equal((await readFeed()).verified,true);
+    assert.equal((await readFeed()).verified,false);
     assert.equal((await readFeed()).is_official,false);
-    assert.equal((await readProfile()).verified,true);
-    assert.equal((await readComments()).verified,true);
+    assert.equal((await readProfile()).verified,false);
+    assert.equal((await readFeed()).staff_group,'social');
+    assert.equal((await readProfile()).staff_group,'social');
+    assert.equal((await readComments()).staff_group,'social');
+    assert.equal((await readComments()).verified,false);
     const animation = { url: '/api/public-media/avatars/peer/avatar.gif', zoom: 1.5, x: 20, y: 70 };
     f.sqlite.prepare('UPDATE profiles SET avatar_animation=? WHERE id=?').run(JSON.stringify(animation),peer.profile);
     assert.deepEqual((await readFeed()).avatar_animation,animation);
@@ -2255,12 +2258,27 @@ test('D1 displays verification for active team members across feed, comments and
     assert.equal(f.sqlite.prepare('SELECT verified FROM profiles WHERE id=?').get(peer.profile).verified,0);
     f.sqlite.exec("UPDATE team_roles SET status='archived' WHERE id='team-role'");
     assert.equal((await readFeed()).verified,false);
-    assert.equal((await readComments()).verified,false);
+    assert.equal((await readComments()).staff_group,null);
     f.sqlite.exec("UPDATE team_roles SET status='active' WHERE id='team-role'");
     f.sqlite.exec("UPDATE team_memberships SET status='removed',removed_at='2026-11-29' WHERE id='membership'");
     assert.equal((await readProfile()).verified,false);
     f.sqlite.prepare('UPDATE profiles SET verified=1 WHERE id=?').run(peer.profile);
-    assert.equal((await readFeed()).verified,true);
+    assert.equal((await readFeed()).verified,false);
+
+    const approved = [
+      'be272a49-1f7b-49ca-998f-d265029f4b34',
+      '5c55af8e-7e04-4673-988a-9805e3568ffe',
+      'eefc06b0-b923-4d4c-aa24-2a0bc10a3a2e',
+      '145959b8-4cb1-4ceb-a559-cc3401129e49',
+      '5685e19f-3d1e-4551-918d-036f7fa78aee',
+    ];
+    for (const [index, user] of approved.entries()) {
+      const username = 'renamed_' + index;
+      f.sqlite.prepare("INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,?,'synthetic',?)").run(user,username,'synthetic-' + index);
+      f.sqlite.prepare("INSERT INTO profiles(id,user_id,username) VALUES(?,?,?)").run('approved_' + index,user,username);
+      assert.equal((await profile.d1PublicProfile(f.db,f.hash,username)).user.verified,true);
+    }
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM d1_profiles_with_badges WHERE display_verified=1').get().n,5);
   } finally { f.sqlite.close(); }
 });
 
