@@ -275,9 +275,9 @@ export default function SiteNavigation() {
             className="site-shell-brand"
           >
             <HolidayLogo className="h-[34px] w-12 nooklie-brand-mark" />
-            <span className="hidden font-black tracking-[.18em] font-nooklie-logo sm:block">
+            {pathname !== "/feed" && <span className="hidden font-black tracking-[.18em] font-nooklie-logo sm:block">
               NOOKLIE
-            </span>
+            </span>}
           </Link>
           <div className="flex items-center gap-2">
             <Link prefetch={false}

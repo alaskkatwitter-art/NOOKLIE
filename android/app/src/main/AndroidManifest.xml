@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <application
+        android:allowBackup="false"
+        android:enableOnBackInvokedCallback="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@style/NooklieTheme"
+        android:usesCleartextTraffic="false">
+        <activity
+            android:name="app.nooklie.reader.PlatformActivity"
+            android:exported="false" />
+        <activity
+            android:name="app.nooklie.reader.ReaderActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity>
+        <service android:name="app.nooklie.reader.DeviceNotificationJob"
+            android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true" />
+        <receiver android:name="app.nooklie.reader.NookWidgets$Reading" android:exported="false"
+            android:label="@string/widget_reading_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_reading" />
+        </receiver>
+        <receiver android:name="app.nooklie.reader.NookWidgets$Writing" android:exported="false"
+            android:label="@string/widget_writing_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_writing" />
+        </receiver>
+        <receiver android:name="app.nooklie.reader.NookWidgets$Room" android:exported="false"
+            android:label="@string/widget_room_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_room" />
+        </receiver>
+    </application>
+</manifest>

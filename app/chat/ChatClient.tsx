@@ -50,6 +50,9 @@ type Thread = {
   blocked_by_me?: boolean;
   peer?: Peer;
 };
+const reactionEmojis = ['❤️', '😂', '😮', '😢', '👏', '👍'] as const;
+type Reaction = { emoji: string; count: number; mine: boolean };
+
 type Message = {
   id: string;
   sender_id: string;
@@ -62,6 +65,7 @@ type Message = {
   read_at: string | null;
   edited_at: string | null;
   revoked_at: string | null;
+  reactions?: Reaction[];
 };
 function latestMessage(current: Message | undefined, incoming: Message) {
   if (!current) return incoming;
@@ -119,6 +123,46 @@ export default function ChatClient() {
     [more, setMore] = useState(false),
     [ready, setReady] = useState(false),
     [reportedMessage, setReportedMessage] = useState<string | null>(null);
+  const [reactionMenu, setReactionMenu] = useState<string | null>(null);
+  const [reactionBusy, setReactionBusy] = useState(false);
+  const messageGesture = useRef<{ pointerId: number; x: number; y: number; timer?: number } | null>(null);
+  const suppressMessageClick = useRef(false);
+
+  function stopMessageGesture() {
+    const gesture = messageGesture.current;
+    if (gesture?.timer !== undefined) window.clearTimeout(gesture.timer);
+    messageGesture.current = null;
+    return gesture;
+  }
+
+  async function reactToMessage(message: Message, emoji: string) {
+    if (reactionBusy) return;
+    setReactionBusy(true);
+    setError('');
+    const next = message.reactions?.some(reaction => reaction.emoji === emoji && reaction.mine) ? null : emoji;
+    try {
+      const response = await fetch(`/api/chat/messages/${message.id}/reactions`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emoji: next }),
+      });
+      if (!response.ok) throw Error();
+      setMessages(current => current.map(item => {
+        if (item.id !== message.id) return item;
+        const reactions = (item.reactions ?? []).map(reaction => ({
+          ...reaction, mine: reaction.emoji === next,
+          count: reaction.count - Number(reaction.mine) + Number(reaction.emoji === next),
+        })).filter(reaction => reaction.count > 0);
+        if (next && !reactions.some(reaction => reaction.emoji === next)) reactions.push({ emoji: next, count: 1, mine: true });
+        return { ...item, reactions };
+      }));
+      setReactionMenu(null);
+      void refresh(undefined, false);
+    } catch {
+      setError('Não foi possível salvar a reação. Tente novamente.');
+    } finally {
+      setReactionBusy(false);
+    }
+  }
+
   const [editing, setEditing] = useState<Message | null>(null);
   const [editText, setEditText] = useState('');
   const editDialog = useRef<HTMLDialogElement>(null);
@@ -345,7 +389,7 @@ export default function ChatClient() {
       const form = new FormData();
       form.set("thread_id", threadId);
       form.set("body", attachment ? "" : body);
-      if (reply && !attachment) form.set("reply_to", reply.id);
+      if (reply) form.set("reply_to", reply.id);
       const chosen = attachment || file;
       if (chosen) form.set("file", chosen);
       if (sticker && !attachment) form.set("sticker", "true");
@@ -790,6 +834,8 @@ export default function ChatClient() {
                     )}
                     {messages.map((m) => {
                       const mine = m.sender_id === me;
+                      const canInteract = !m.revoked_at && thread.status === 'accepted' && !thread.blocked;
+                      const canReact = canInteract && Boolean(m.reactions);
                       const canChange = mine && !m.revoked_at && thread.status === 'accepted' &&
                         Date.now() - Date.parse(m.created_at) < 2 * 60 * 60 * 1000;
                       const quoted = messages.find((n) => n.id === m.reply_to);
@@ -803,6 +849,49 @@ export default function ChatClient() {
                         >
                           {groupChat && <Avatar peer={author} />}
                           <article
+                            onPointerDown={event => {
+                              suppressMessageClick.current = false;
+                              if (!canInteract || !event.isPrimary || event.pointerType === 'mouse' ||
+                                (event.target instanceof Element && event.target.closest('button, summary, audio'))) return;
+                              stopMessageGesture();
+                              const gesture = { pointerId: event.pointerId, x: event.clientX, y: event.clientY,
+                                timer: canReact ? window.setTimeout(() => {
+                                  suppressMessageClick.current = true;
+                                  setReactionMenu(m.id);
+                                }, 480) : undefined };
+                              messageGesture.current = gesture;
+                            }}
+                            onPointerMove={event => {
+                              const gesture = messageGesture.current;
+                              if (!gesture || gesture.pointerId !== event.pointerId) return;
+                              if (Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) > 12 && gesture.timer !== undefined) {
+                                window.clearTimeout(gesture.timer);
+                                gesture.timer = undefined;
+                              }
+                            }}
+                            onPointerUp={event => {
+                              if (messageGesture.current?.pointerId !== event.pointerId) return;
+                              const gesture = stopMessageGesture();
+                              if (!gesture || suppressMessageClick.current) return;
+                              const dx = event.clientX - gesture.x;
+                              const dy = Math.abs(event.clientY - gesture.y);
+                              if ((mine ? -dx : dx) >= 46 && Math.abs(dx) > dy * 1.35) {
+                                suppressMessageClick.current = true;
+                                setReactionMenu(null);
+                                setReply(m);
+                              }
+                            }}
+                            onPointerCancel={() => stopMessageGesture()}
+                            onClickCapture={event => {
+                              if (!suppressMessageClick.current) return;
+                              suppressMessageClick.current = false;
+                              event.preventDefault();
+                              event.stopPropagation();
+                            }}
+                            onContextMenu={event => {
+                              if (!canReact || !messageGesture.current) return;
+                              event.preventDefault();
+                            }}
                             className={
                               "chat-bubble " +
                               (m.is_sticker ? "is-sticker" : "")
@@ -852,6 +941,17 @@ export default function ChatClient() {
                             {m.body && (
                               <CommunityChatCard key={m.body} text={m.body} incoming={!mine && !groupChat} />
                             )}
+                            {m.reactions && m.reactions.length > 0 && <div className="chat-reactions" aria-label="Reações da mensagem">
+                              {m.reactions.map(reaction => <button key={reaction.emoji} type="button" disabled={!canReact || reactionBusy}
+                                aria-label={`Reagir com ${reaction.emoji} · ${reaction.count}`} aria-pressed={reaction.mine}
+                                onClick={() => void reactToMessage(m, reaction.emoji)}>{reaction.emoji} {reaction.count}</button>)}
+                            </div>}
+                            {canReact && reactionMenu === m.id && <div className="chat-reactions chat-reaction-picker" role="group" aria-label="Escolher reação">
+                              {reactionEmojis.map(emoji => <button type="button" key={emoji} disabled={reactionBusy}
+                                aria-label={`Reagir com ${emoji}`} aria-pressed={m.reactions?.some(reaction => reaction.emoji === emoji && reaction.mine)}
+                                onClick={() => void reactToMessage(m, emoji)}>{emoji}</button>)}
+                              <button type="button" onClick={() => setReactionMenu(null)} aria-label="Fechar reações"><X size={16}/></button>
+                            </div>}
                             <footer className="chat-message-meta">
                               <time dateTime={m.created_at}>
                                 {new Date(m.created_at).toLocaleTimeString(
@@ -878,7 +978,11 @@ export default function ChatClient() {
                                     event.currentTarget.closest('details')?.removeAttribute('open');
                                     void changeMessage(m, true);
                                   }}><Trash2 size={15} /> Apagar para todos</button>}
-                                  <button
+                                  {canReact && <button type="button" onClick={event => {
+                                    event.currentTarget.closest('details')?.removeAttribute('open');
+                                    setReactionMenu(m.id);
+                                  }}>😊 Reagir</button>}
+                                  {canInteract && <button
                                     type="button"
                                     onClick={(e) => {
                                       setReply(m);
@@ -889,7 +993,7 @@ export default function ChatClient() {
                                   >
                                     <Reply size={15} />
                                     Responder
-                                  </button>
+                                  </button>}
                                   <button
                                     type="button"
                                     onClick={(e) => {

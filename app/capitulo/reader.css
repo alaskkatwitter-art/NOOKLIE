@@ -376,3 +376,13 @@
 
   .reader-surface .chapter-content a { color: LinkText !important; }
 }
+
+.chapter-reader-text .chapter-content {
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+
+.chapter-comment-quote {
+  -webkit-user-select: none;
+  user-select: none;
+}

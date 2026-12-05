@@ -51,6 +51,7 @@ export async function d1Discovery(db: NooklieD1, hash: string): Promise<Discover
       c.chapter_number,rp.progress_percent,rp.position,rp.updated_at FROM reading_progress rp
       JOIN viewer v ON v.profile_id=rp.user_id JOIN visible s ON s.id=rp.story_id
       JOIN chapters c ON c.id=rp.chapter_id AND c.story_id=s.id AND c.published=1
+      WHERE rp.hidden_from_home=0
       ORDER BY julianday(rp.updated_at) DESC,s.id LIMIT 6`).bind(hash).all<ReadingEntry>(),
     db.prepare(visibility + ` SELECT t.slug FROM reading_progress rp JOIN viewer v ON v.profile_id=rp.user_id
       JOIN story_tags st ON st.story_id=rp.story_id JOIN tags t ON t.id=st.tag_id

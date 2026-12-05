@@ -46,12 +46,15 @@ export async function workPermissions(db: NooklieD1, hash: string, department: T
 }
 
 export const workPageSize = 25;
-export type WorkListItem = Pick<WorkItem, 'id' | 'title' | 'status'>;
+export const workStatuses: WorkStatus[] = ['draft', 'review', 'approved', 'published', 'todo', 'doing', 'done'];
+export type WorkListItem = Pick<WorkItem, 'id' | 'title' | 'status'> & { updated_at: string; author_name: string | null };
 
-export function listWork(db: NooklieD1, department: string, page: number) {
-  return db.prepare(`SELECT id,title,status FROM team_work_items
-    WHERE department_id=? ORDER BY updated_at DESC,id LIMIT ? OFFSET ?`)
-    .bind(department, workPageSize + 1, (page - 1) * workPageSize).all<WorkListItem>();
+export function listWork(db: NooklieD1, department: string, page: number, status: WorkStatus | null = null, author: string | null = null) {
+  return db.prepare(`SELECT w.id,w.title,w.status,w.updated_at,coalesce(p.display_name,p.username) AS author_name
+    FROM team_work_items w LEFT JOIN profiles p ON p.user_id=w.author_id AND p.moderation_hidden_at IS NULL
+    WHERE w.department_id=?1 AND (?2 IS NULL OR w.status=?2) AND (?3 IS NULL OR w.author_id=?3)
+    ORDER BY w.updated_at DESC,w.id LIMIT ?4 OFFSET ?5`)
+    .bind(department, status, author, workPageSize + 1, (page - 1) * workPageSize).all<WorkListItem>();
 }
 
 export function readWork(db: NooklieD1, department: string, id: string) {

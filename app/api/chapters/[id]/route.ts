@@ -760,9 +760,9 @@ export async function PUT(
       const uploads: { id: string; key: string; url: string; type: string; mime: string; file: File }[] = [];
       for (const file of files) {
         const type = ALLOWED_MEDIA_TYPES[file.type];
-        if (!type || file.size > MAX_FILE_SIZE) return NextResponse.json({ error: 'Imagem inválida ou acima de 5 MB.' }, { status: 400, headers });
+        if (!type || !file.size || file.size > MAX_FILE_SIZE) return NextResponse.json({ error: `“${file.name.slice(0, 100)}” deve ser uma imagem JPG, PNG, WebP ou GIF de até 5 MB.` }, { status: 400, headers });
         const signature = new Uint8Array(await file.slice(0, 32).arrayBuffer());
-        if (!imageMatchesType(signature, file.type)) return NextResponse.json({ error: 'Formato da imagem inválido.' }, { status: 400, headers });
+        if (!imageMatchesType(signature, file.type)) return NextResponse.json({ error: `O conteúdo de “${file.name.slice(0, 100)}” não corresponde ao formato da imagem.` }, { status: 415, headers });
         const mediaId = crypto.randomUUID();
         const key = `d1-chapters/${mediaId}.${extensionFromMime(file.type)}`;
         const url = '/api/content-media?' + new URLSearchParams({ bucket: 'chapter-media', path: key });
@@ -810,14 +810,18 @@ export async function PUT(
           SELECT ?3,?1,?4,?5,?6 WHERE ${owner}`).bind(id,hash,item.id,item.url,item.type,positions.get(item.id)!)));
       }
       const bucket = uploads.length ? getMediaBucket() : undefined;
-      if (uploads.length && !bucket) throw Error('Preview media bucket unavailable');
+      if (uploads.length && !bucket) return NextResponse.json({ error: 'O armazenamento de imagens está indisponível. Tente salvar novamente em instantes.' }, { status: 503, headers });
       const stored: string[] = [];
       let committed = false;
       try {
         for (const item of uploads) {
           const key = 'chapter-media/' + item.key;
-          const written = await bucket!.put(key,await item.file.arrayBuffer(),{ onlyIf:{ etagDoesNotMatch:'*' },httpMetadata:{contentType:item.mime} });
-          if (!written) throw Error('Unable to store chapter media');
+          const written = await bucket!.put(key,await item.file.arrayBuffer(),{
+            onlyIf:{ etagDoesNotMatch:'*' },httpMetadata:{contentType:item.mime},
+          }).catch(() => null);
+          if (!written) return NextResponse.json({
+            error: 'O armazenamento não recebeu uma das imagens. Seus arquivos continuam no editor. Tente salvar novamente.',
+          }, { status: 503, headers });
           stored.push(key);
         }
         const result = await d1.batch(statements);

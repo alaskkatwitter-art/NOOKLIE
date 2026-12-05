@@ -1,3 +1,4 @@
+import { chatNotificationColumns, chatNotificationJoin, devicePreview } from '@/lib/notifications/device-preview.mjs';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
@@ -9,19 +10,37 @@ const supabase = createClient(
 );
 const showsNotification = "n.notification_type <> 'nook_mural_post' AND NOT EXISTS (SELECT 1 FROM reader_hidden_notifications hidden WHERE hidden.id=n.id)";
 
+const messageTypes = ['chat_message', 'chat_request'];
+const chatTypeSql = "notification_type IN ('chat_message','chat_request')";
 const noStore = { 'Cache-Control': 'no-store' };
 
 export async function GET(request: NextRequest) {
   try {
     const user = await getAuthenticatedUserContext();
     if (!user) return NextResponse.json({ error: 'Entre na sua conta.' }, { status: 401, headers: noStore });
-    const summary = new URL(request.url).searchParams.get('summary') === '1';
+    const params = new URL(request.url).searchParams;
+    const summary = params.get('summary') === '1';
+    const section = params.get('section');
+    const sectionSql = section === 'messages' ? ` AND n.${chatTypeSql}` : section === 'general' ? ` AND NOT (n.${chatTypeSql})` : '';
     const db = getD1PreviewDatabase('auth');
     if (db) {
+      if (params.get('device') === '1') {
+        const notices = await db.prepare(`SELECT n.id,n.notification_type,n.title,n.body,n.href,${chatNotificationColumns}
+          FROM user_notifications n JOIN d1_social_actors a ON a.user_id=n.user_id
+          ${chatNotificationJoin}
+          WHERE a.token_hash=? AND n.read_at IS NULL AND ${showsNotification}
+            AND n.created_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days')
+            AND (n.notification_type<>'chat_message' OR message.id IS NOT NULL)
+          ORDER BY n.created_at DESC,n.id DESC LIMIT 20`).bind(user.sessionTokenHash)
+          .all<Parameters<typeof devicePreview>[0]>();
+        if (!notices.success) throw Error('Unable to load device notifications');
+        const items = await Promise.all(notices.results.map(item => devicePreview(item, process.env.CHAT_ENCRYPTION_KEY_V2)));
+        return NextResponse.json({ account: user.userId, items }, { headers: noStore });
+      }
       if (summary) {
         const count = await db.prepare(`SELECT count(*) AS unread_count FROM (
           SELECT n.read_at FROM user_notifications n JOIN d1_social_actors a ON a.user_id=n.user_id
-          WHERE a.token_hash=? AND ${showsNotification} ORDER BY n.created_at DESC,n.id DESC LIMIT 50
+          WHERE a.token_hash=? AND ${showsNotification}${sectionSql} ORDER BY n.created_at DESC,n.id DESC LIMIT 50
         ) WHERE read_at IS NULL`).bind(user.sessionTokenHash).first<{ unread_count: number }>();
         return NextResponse.json({ unread_count: count?.unread_count ?? 0 }, { headers: noStore });
       }
@@ -31,7 +50,7 @@ export async function GET(request: NextRequest) {
           'is_official',json(CASE WHEN p.is_official THEN 'true' ELSE 'false' END)) END AS actor
         FROM user_notifications n JOIN d1_social_actors a ON a.user_id=n.user_id
         LEFT JOIN d1_profiles_with_badges p ON p.id=n.actor_id AND p.moderation_hidden_at IS NULL
-        WHERE a.token_hash=? AND ${showsNotification} ORDER BY n.created_at DESC,n.id DESC LIMIT 50`).bind(user.sessionTokenHash)
+        WHERE a.token_hash=? AND ${showsNotification}${sectionSql} ORDER BY n.created_at DESC,n.id DESC LIMIT 50`).bind(user.sessionTokenHash)
         .all<{read_at:string|null;actor:string|null}>();
       if (!result.success) throw Error('Unable to read notifications');
       const unread_count = result.results.filter(item => !item.read_at).length;
@@ -51,12 +70,15 @@ export async function GET(request: NextRequest) {
         unread_count: (data || []).filter(item => !item.read_at).length,
       }, { headers: noStore });
     }
-    const { data, error } = await supabase.from('user_notifications')
+    let itemsQuery = supabase.from('user_notifications')
       .select('id, notification_type, title, body, href, created_at, read_at, actor_id')
       .eq('user_id', user.userId)
       .neq('notification_type', 'nook_mural_post')
       .order('created_at', { ascending: false })
       .limit(50);
+    if (section === 'messages') itemsQuery = itemsQuery.in('notification_type', messageTypes);
+    if (section === 'general') itemsQuery = itemsQuery.not('notification_type', 'in', '(' + messageTypes.join(',') + ')');
+    const { data, error } = await itemsQuery;
     if (error) throw error;
     const ids=[...new Set((data||[]).map(n=>n.actor_id).filter(Boolean))];
     const actors=ids.length?await supabase.from('profiles').select('id,username,display_name,avatar_url').in('id',ids).is('moderation_hidden_at',null):{data:[],error:null};
@@ -76,6 +98,8 @@ export async function PATCH(request: NextRequest) {
     const user = await getAuthenticatedUserContext();
     if (!user) return NextResponse.json({ error: 'Entre na sua conta.' }, { status: 401, headers: noStore });
     const body = await request.json();
+    const section = body?.section;
+    const sectionSql = section === 'messages' ? ` AND ${chatTypeSql}` : section === 'general' ? ` AND NOT (${chatTypeSql})` : '';
     const db = getD1PreviewDatabase('auth');
     if (db) {
       const origin = request.headers.get('origin');
@@ -84,7 +108,7 @@ export async function PATCH(request: NextRequest) {
       if (id !== null && typeof id !== 'string') return NextResponse.json({ error: 'Notificação inválida.' }, { status: 400, headers: noStore });
       const result = await db.prepare(`UPDATE user_notifications SET read_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
         WHERE user_id=(SELECT user_id FROM d1_social_actors WHERE token_hash=?1)
-        AND read_at IS NULL AND (?2 IS NULL OR id=?2)`).bind(user.sessionTokenHash,id).run();
+        AND read_at IS NULL AND (?2 IS NULL OR id=?2)${sectionSql}`).bind(user.sessionTokenHash,id).run();
       if (!result.success) throw Error('Unable to update notifications');
       return NextResponse.json({ updated: true }, { headers: noStore });
     }
@@ -97,6 +121,8 @@ export async function PATCH(request: NextRequest) {
       if (typeof body?.id !== 'string') return NextResponse.json({ error: 'Notificação inválida.' }, { status: 400, headers: noStore });
       query = query.eq('id', body.id);
     }
+    if (section === 'messages') query = query.in('notification_type', messageTypes);
+    if (section === 'general') query = query.not('notification_type', 'in', '(' + messageTypes.join(',') + ')');
     const { error } = await query;
     if (error) throw error;
     return NextResponse.json({ updated: true }, { headers: noStore });
