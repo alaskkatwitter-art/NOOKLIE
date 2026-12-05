@@ -1,4 +1,8 @@
-import type { CSSProperties } from 'react';
+'use client';
+
+import { useViewportMotion } from '@/components/useViewportMotion';
+import { useEffect, useRef, type CSSProperties } from 'react';
+import { duration, easing } from '@/lib/motion/system';
 import { BookOpen, Moon, Sparkles } from 'lucide-react';
 import { decorCatalog, type Decor, type RoomCover, type Slot } from '@/lib/community/nookroom';
 
@@ -17,7 +21,7 @@ function RoomAvatar({ decor }: { decor: Decor }) {
   } as CSSProperties;
   const overalls = outfit === 'denim' || outfit === 'petal-overalls';
 
-  return <svg className="nr-avatar" data-outfit={outfit} viewBox="0 0 100 150" style={colors} aria-hidden="true" focusable="false">
+  return <svg className="nr-avatar nr-character" data-outfit={outfit} viewBox="0 0 100 150" style={colors} aria-hidden="true" focusable="false">
     <ellipse cx="50" cy="143" rx="37" ry="6" fill="#462941" opacity=".34" />
     <g className="nr-avatar-hair">
       {hair === 'long' && <path d="M19 46c0-18 12-31 31-31s31 12 31 33v20c0 8 8 12 8 22-12 6-27-1-39-3-12 2-27 9-39 3 0-10 8-14 8-22z" />}
@@ -55,8 +59,34 @@ function RoomAvatar({ decor }: { decor: Decor }) {
   </svg>;
 }
 
-export default function RoomScene({ decor, cover }: { decor: Decor; cover?: RoomCover }) {
-  return <div className="nr-scene" aria-hidden="true" data-wall={decor.wall} data-rug={decor.rug} data-lamp={decor.lamp} data-plant={decor.plant}>
+const objectSlots = [
+  ['lamp', 'Luminária'],
+  ['plant', 'Planta'],
+  ['print', 'Quadro'],
+  ['rug', 'Tapete'],
+] as const;
+
+export default function RoomScene({ decor, cover, onSelect }: {
+  decor: Decor;
+  cover?: RoomCover;
+  onSelect?: (slot: Slot) => void;
+}) {
+  const { element, playing } = useViewportMotion<HTMLDivElement>();
+  const prior = useRef(decor);
+  useEffect(() => {
+    const previous = prior.current;
+    prior.current = decor;
+    if (!playing || !element.current) return;
+    const changed = objectSlots.find(([slot]) => previous[slot] !== decor[slot]);
+    const object = changed && element.current.querySelector('.nr-' + changed[0]);
+    if (!object?.animate) return;
+    const animation = object.animate([
+      { scale: '.92', opacity: .84 }, { scale: '1', opacity: 1 },
+    ], { duration: duration.spring, easing: easing.spring });
+    return () => animation.cancel();
+  }, [decor, element, playing]);
+
+  return <div ref={element} data-nook-playing={playing} className="nr-scene" aria-hidden={onSelect ? undefined : true} data-wall={decor.wall} data-rug={decor.rug} data-lamp={decor.lamp} data-plant={decor.plant}>
     <div className="nr-wall-trim" /><div className="nr-floor" />
     <div className="nr-window"><i /><b /><span /><em /></div>
     <div className="nr-print" data-print={decor.print}>
@@ -70,5 +100,8 @@ export default function RoomScene({ decor, cover }: { decor: Decor; cover?: Room
     <div className="nr-lamp"><i /><b /></div>
     <div className="nr-plant"><i /><i /><i /><i /><i /><b /></div>
     <RoomAvatar decor={decor} />
+    {onSelect && objectSlots.map(([slot, label]) => <button key={slot} type="button"
+      className="nr-scene-control" data-object={slot} aria-label={'Personalizar ' + label.toLocaleLowerCase('pt-BR')}
+      onClick={() => onSelect(slot)} />)}
   </div>;
 }

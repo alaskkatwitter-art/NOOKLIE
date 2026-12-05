@@ -1,4 +1,5 @@
 "use client";
+import { feedback } from "@/lib/motion/system";
 import { chatGroupLimit } from '@/lib/chat/group-limit';
 import MemberPicker, {type Person} from '@/components/MemberPicker';
 import GroupPhoto from '@/components/GroupPhoto';
@@ -397,6 +398,7 @@ export default function ChatClient() {
       const d = await r.json();
       if (!r.ok) throw Error(d.error || "Não foi possível enviar.");
       if (activeThread.current !== threadId) return;
+      feedback();
       setBody("");
       setFile(null);
       setSticker(false);

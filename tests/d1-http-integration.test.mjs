@@ -261,10 +261,11 @@ test('D1 preview saves and resumes reading progress with atomic daily engagement
     f.sqlite.prepare("INSERT INTO profiles(id,user_id,username) VALUES (?,?,'reader_author')").run(author, author);
     f.sqlite.prepare("INSERT INTO stories(id,author_id,title) VALUES (?,?,'Test story')").run(story, author);
     f.sqlite.prepare("INSERT INTO chapters(id,story_id,chapter_number,title,body,published) VALUES (?,?,1,'First','Text',1)").run(chapter, story);
+    const read_session = '11000000-0000-4000-8000-000000000044';
     const save = (position, read_seconds) => route.PUT(new Request('https://preview.invalid/api/reading-progress', {
       method: 'PUT',
       headers: { 'X-Discovery-Account': f.user, origin: 'https://preview.invalid' },
-      body: JSON.stringify({ story_id: story, chapter_id: chapter, percent: 42, position, read_seconds }),
+      body: JSON.stringify({ story_id: story, chapter_id: chapter, percent: 42, position, read_seconds, read_session }),
     }));
     assert.equal((await save(120, 31)).status, 200);
     assert.equal((await save(130, 3)).status, 200);
@@ -276,6 +277,18 @@ test('D1 preview saves and resumes reading progress with atomic daily engagement
     assert.deepEqual(await resume.json(), { chapter_id: chapter });
     const daily = f.sqlite.prepare('SELECT read FROM story_daily_engagement WHERE reader_id = ?').all(f.profile);
     assert.deepEqual(daily.map(row => row.read), [1]);
+
+    const widgets = f.load(root + '/app/api/android/widgets/route.ts');
+    const url = '/api/android/widgets?kinds=READING,STATS';
+    const snapshot = await widgets.GET(f.request(url));
+    assert.match(snapshot.headers.get('Cache-Control'), /no-store/);
+    assert.deepEqual((await snapshot.json()), {
+      READING: { title: 'Test story', cover_url: null, chapter_id: chapter, chapter_title: 'First', chapter_number: 1, progress_percent: 42 },
+      STATS: { stories: 1, chapters: 1, seconds: 31, days: 1 },
+    });
+    f.setToken(null);
+    assert.equal((await widgets.GET(f.request(url))).status, 401);
+    f.setToken(f.hash);
 
     f.sqlite.exec("CREATE TRIGGER reject_daily_update BEFORE UPDATE ON story_daily_engagement BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END");
     assert.equal((await save(900, 31)).status, 503);
@@ -2748,6 +2761,17 @@ test('NookDocs enforces private documents, collaboration, comment access, and re
     assert.equal((await save(document.revision,'justify')).status,200);
     const aligned = await (await read()).json();
     assert.equal(aligned.document.alignment,'justify');
+    const widgets = f.load(root + '/app/api/android/widgets/route.ts');
+    const writingSnapshot = async () => (await (await widgets.GET(
+      f.request('/api/android/widgets?kinds=WRITING'))).json()).WRITING;
+    assert.deepEqual(await writingSnapshot(), {
+      id: document.id, title: 'Primeiro manuscrito', goal: 500, total: 6, today: 6,
+    });
+    assert.equal((await save(document.revision, 'justify')).status, 409);
+    assert.equal((await writingSnapshot()).today, 6);
+    f.setToken(guestHash);
+    assert.deepEqual(await writingSnapshot(), {});
+    f.setToken(ownerHash);
     assert.equal(aligned.versions[0].alignment,'left');
     const [card] = (await (await list()).json()).documents;
     assert.equal(card.preview,aligned.document.body);

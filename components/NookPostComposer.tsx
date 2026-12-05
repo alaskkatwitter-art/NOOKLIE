@@ -1,5 +1,7 @@
 'use client';
 
+import { feedback } from '@/lib/motion/system';
+import { profilePhotoType } from '@/lib/profile/photo-client';
 import { optimizeJpegUpload } from '@/lib/media/optimize-jpeg-client';
 import { feedImageTypes, feedVideoTypes, maxFeedUploadBytes } from '@/lib/social/attachments';
 import { activeMention } from '@/lib/social/mentions';
@@ -34,6 +36,27 @@ type Props = {
 const MAX_TEXT = 5000;
 const MAX_MEDIA = 4;
 const ACCEPTED_TYPES = [...feedImageTypes, ...feedVideoTypes];
+const PHOTO_INPUT_TYPES = [...ACCEPTED_TYPES, 'image/heic', 'image/heif', '.heic', '.heif'];
+const MAX_PHOTO_INPUT = 20 * 1024 * 1024;
+
+async function prepareFeedAttachment(file: File): Promise<File> {
+  const type = profilePhotoType(file);
+  if (type === 'image/heic' || type === 'image/heif') {
+    if (file.size > MAX_PHOTO_INPUT) throw new Error(`“${file.name}” precisa ter até 20 MB para ser convertida.`);
+    try {
+      const { heicTo } = await import('heic-to/csp');
+      const jpeg = await heicTo({ blob: file, type: 'image/jpeg', quality: .86 });
+      const name = file.name.replace(/\.[^.]+$/, '') + '.jpg';
+      return await optimizeJpegUpload(new File([jpeg], name, { type: 'image/jpeg' }));
+    } catch {
+      throw new Error(`Não consegui abrir “${file.name}”. Tente salvar a foto como JPG.`);
+    }
+  }
+  if (!ACCEPTED_TYPES.includes(type) || !file.size) throw new Error('Use JPG, PNG, WebP, GIF, HEIC, MP4 ou WebM.');
+  if (type === 'image/jpeg' && file.size > MAX_PHOTO_INPUT) throw new Error(`“${file.name}” precisa ter até 20 MB para ser redimensionada.`);
+  const normalized = file.type === type ? file : new File([file], file.name, { type, lastModified: file.lastModified });
+  return optimizeJpegUpload(normalized);
+}
 
 export default function NookPostComposer({
   open,
@@ -97,6 +120,8 @@ export default function NookPostComposer({
   const previewUrls = useRef(new Set<string>());
   const [loadingStories, setLoadingStories] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [preparingMedia, setPreparingMedia] = useState(false);
+  const mediaPreparation = useRef(0);
   const [error, setError] = useState('');
 
   const canPublish = useMemo(() => {
@@ -157,7 +182,10 @@ export default function NookPostComposer({
    */
   useEffect(() => {
     const urls = previewUrls.current;
-    return () => { urls.forEach(url => URL.revokeObjectURL(url)); };
+    return () => {
+      mediaPreparation.current++;
+      urls.forEach(url => URL.revokeObjectURL(url));
+    };
   }, []);
 
   useEffect(() => {
@@ -176,6 +204,8 @@ export default function NookPostComposer({
    * Limpa completamente o compositor.
    */
   function resetComposer() {
+    mediaPreparation.current++;
+    setPreparingMedia(false);
     mediaPreviews.forEach((url) => {
       URL.revokeObjectURL(url);
       previewUrls.current.delete(url);
@@ -202,48 +232,41 @@ export default function NookPostComposer({
   /*
    * Seleção de imagens/GIFs.
    */
-  function handleMediaSelection(
-    event: React.ChangeEvent<HTMLInputElement>
-  ) {
-    const selected = Array.from(event.target.files || []);
-
-    if (!selected.length) return;
+  async function handleMediaSelection(event: React.ChangeEvent<HTMLInputElement>) {
+    const selected = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = '';
+    if (!selected.length || preparingMedia) return;
 
     setError('');
-
     if (mediaFiles.length + selected.length > MAX_MEDIA) {
-      setError(
-        `Você pode adicionar no máximo ${MAX_MEDIA} arquivos.`
-      );
-
-      event.target.value = '';
+      setError(`Você pode adicionar no máximo ${MAX_MEDIA} arquivos.`);
       return;
     }
 
-    for (const file of selected) {
-      if (!ACCEPTED_TYPES.includes(file.type)) {
-        setError('Use JPG, PNG, WebP, GIF, MP4 ou WebM.');
-
-        event.target.value = '';
-        return;
+    const preparation = ++mediaPreparation.current;
+    setPreparingMedia(true);
+    try {
+      const files: File[] = [];
+      for (const file of selected) {
+        files.push(await prepareFeedAttachment(file));
+        if (preparation !== mediaPreparation.current) return;
       }
 
+      if ([...mediaFiles, ...files].reduce((size, file) => size + file.size, 0) > maxFeedUploadBytes) {
+        throw new Error('Os arquivos podem somar até 4 MB depois de preparados.');
+      }
+
+      const previews = files.map(file => URL.createObjectURL(file));
+      previews.forEach(url => previewUrls.current.add(url));
+      setMediaFiles(current => [...current, ...files]);
+      setMediaPreviews(current => [...current, ...previews]);
+    } catch (cause) {
+      if (preparation === mediaPreparation.current) {
+        setError(cause instanceof Error ? cause.message : 'Não foi possível preparar os arquivos.');
+      }
+    } finally {
+      if (preparation === mediaPreparation.current) setPreparingMedia(false);
     }
-    if ([...mediaFiles, ...selected].reduce((size, file) => size + file.size, 0) > maxFeedUploadBytes) {
-      setError('Os arquivos podem somar até 4 MB.');
-      event.target.value = '';
-      return;
-    }
-
-    const previews = selected.map((file) =>
-      URL.createObjectURL(file)
-    );
-
-    previews.forEach(url => previewUrls.current.add(url));
-    setMediaFiles((current) => [...current, ...selected]);
-    setMediaPreviews((current) => [...current, ...previews]);
-
-    event.target.value = '';
   }
 
   /*
@@ -279,7 +302,7 @@ export default function NookPostComposer({
   }
 
   async function handlePublish() {
-    if (!canPublish || publishing) return;
+    if (!canPublish || publishing || preparingMedia) return;
 
     setPublishing(true);
     setError('');
@@ -290,7 +313,7 @@ export default function NookPostComposer({
       for (const [key, value] of Object.entries(fields)) {
         if (value) form.set(key, value);
       }
-      for (const file of mediaFiles) form.append('files', await optimizeJpegUpload(file));
+      for (const file of mediaFiles) form.append('files', file);
       const response = mediaFiles.length
         ? await fetch('/api/nook-posts/attachments', { method: 'POST', body: form })
         : await fetch(quotePostId ? '/api/nook-posts/reposts' : '/api/nook-posts', {
@@ -312,6 +335,7 @@ export default function NookPostComposer({
        * não usamos handleClose() aqui porque publishing ainda
        * está como true. Resetamos diretamente antes de fechar.
        */
+      feedback();
       resetComposer();
       onClose();
       onPublished?.();
@@ -344,8 +368,8 @@ export default function NookPostComposer({
             <X size={24} aria-hidden="true" />
           </button>
           <h2 id={titleId} className="text-sm font-bold sm:text-base">{quotePostId ? 'Nooklar com comentário' : origin === 'mural' ? 'Nooklar no mural' : 'Nooklar no feed'}</h2>
-          <button type="button" onClick={handlePublish} disabled={!canPublish || publishing} className="nook-composer-publish">
-            {publishing ? 'Publicando…' : 'Publicar'}
+          <button type="button" onClick={handlePublish} disabled={!canPublish || publishing || preparingMedia} className="nook-composer-publish">
+            {publishing ? 'Publicando…' : preparingMedia ? 'Preparando…' : 'Publicar'}
           </button>
         </header>
         <div className="nook-composer-body">
@@ -470,8 +494,8 @@ export default function NookPostComposer({
         </div>
 
         <footer className="nook-composer-toolbar">
-          <input ref={mediaInput} type="file" accept={ACCEPTED_TYPES.join(',')} multiple onChange={handleMediaSelection} hidden />
-          <button type="button" className="nook-composer-tool" aria-label="Adicionar imagens, GIFs ou vídeos" title="Adicionar imagens, GIFs ou vídeos" disabled={publishing || mediaFiles.length >= MAX_MEDIA} onClick={() => mediaInput.current?.click()}>
+          <input ref={mediaInput} type="file" accept={PHOTO_INPUT_TYPES.join(',')} multiple onChange={handleMediaSelection} hidden />
+          <button type="button" className="nook-composer-tool" aria-label="Adicionar imagens, GIFs ou vídeos" title="Adicionar imagens, GIFs ou vídeos" disabled={publishing || preparingMedia || mediaFiles.length >= MAX_MEDIA} onClick={() => mediaInput.current?.click()}>
             <ImagePlus size={23} aria-hidden="true" />
           </button>
           {!sharedStory && <button type="button" className="nook-composer-tool" aria-label="Vincular história" title="Vincular história" aria-controls={attachmentId} aria-pressed={linkPicker === 'story' || Boolean(storyId)} disabled={publishing} onClick={() => setLinkPicker(linkPicker === 'story' ? null : 'story')}>

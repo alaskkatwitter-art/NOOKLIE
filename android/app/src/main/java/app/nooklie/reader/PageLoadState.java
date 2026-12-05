@@ -9,6 +9,10 @@ final class PageLoadState {
         contentVisible = false;
     }
 
+    String activeUrl() {
+        return activeUrl;
+    }
+
     boolean committed(String url) {
         if (!matches(url)) return false;
         contentVisible = true;

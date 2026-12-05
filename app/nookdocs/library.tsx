@@ -145,7 +145,15 @@ export default function Library(props: Props) {
           </div>
         </div>
 
-        {props.loading ? <p role="status" className="nookdocs-empty">Carregando documentos…</p> : props.documents.length ?
+        {props.loading && !props.documents.length ? <>
+          <p role="status" className="sr-only">Carregando documentos…</p>
+          <ul aria-hidden="true" className={props.grid ? 'nookdocs-cards' : 'nookdocs-cards nookdocs-list'}>
+            {[1, 2, 3].map(item => <li key={item} className="nookdocs-card">
+              <div className="nookdocs-card-open"><span className="nook-skeleton h-4 w-3/5 rounded" /></div>
+              <div className="nookdocs-paper"><div className="nook-skeleton mb-3 h-2 w-4/5 rounded" /><div className="nook-skeleton h-2 w-3/5 rounded" /></div>
+            </li>)}
+          </ul>
+        </> : props.documents.length ?
           <ul className={props.grid ? 'nookdocs-cards' : 'nookdocs-cards nookdocs-list'}>
             {props.documents.map(entry => {
               const saved = props.offlineIds.has(entry.id);

@@ -1,6 +1,7 @@
 'use client';
 
 
+import NookReadingStats from '@/components/NookReadingStats';
 import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import { NooklieCloud } from "@/components/NooklieCloud";
 import type { AccountBadgeFlags } from '@/components/AccountBadge';
@@ -554,6 +555,8 @@ export default function BibliotecaPage() {
           </div>
         </header>
 
+        <NookReadingStats />
+
         <a href="/leitura-offline.html" className="editorial-action mb-5 inline-flex">
           Leitura offline
         </a>
@@ -618,7 +621,7 @@ export default function BibliotecaPage() {
 
                 <div
                   key={item}
-                  className="animate-pulse overflow-hidden rounded-[26px] border border-white/[0.06] bg-white/[0.025]"
+                  className="overflow-hidden rounded-[26px] border border-white/[0.06] bg-white/[0.025]"
                 >
 
                   <div className="h-[250px] bg-white/[0.04]" />
@@ -681,7 +684,7 @@ export default function BibliotecaPage() {
             {filter === 'favorites' ? 'Nenhuma obra salva tem um capítulo favoritado.' : 'Nenhuma história salva nesta categoria.'}
           </p>
         ) : view === 'spines' ? (
-          <ul className="library-shelves library-spines" aria-label="Lombadas das histórias salvas">
+          <ul key={view} data-motion-arrive className="library-shelves library-spines" aria-label="Lombadas das histórias salvas">
             {visibleItems.map(item => {
               const style = spineStyles[(item.story_id.charCodeAt(item.story_id.length - 1) || 0) % spineStyles.length];
               return (
@@ -694,15 +697,15 @@ export default function BibliotecaPage() {
             })}
           </ul>
         ) : (
-          <ul className={view === 'shelf' ? 'library-shelves' : 'library-compact-grid'} aria-label="Histórias salvas">
+          <ul key={view} data-motion-arrive className={view === 'shelf' ? 'library-shelves' : 'library-compact-grid'} aria-label="Histórias salvas">
             {visibleItems.map(item => {
               const href = `/historia/${item.story_id}`;
               const status = item.reading_status ?? (readingDetailsAvailable ? inferredReadingStatus(item) : null);
               const onShelf = view === 'shelf';
               return (
                 <li key={item.story_id} className="min-w-0">
-                  <Link href={href} className={onShelf ? 'library-shelf-book' : 'library-grid-book'}>
-                    <div data-cover-orientation={item.cover_orientation} className={onShelf ? 'library-shelf-cover relative' : 'library-grid-cover relative'}>
+                  <Link href={href} prefetch={false} data-motion-prefetch className={onShelf ? 'library-shelf-book' : 'library-grid-book'}>
+                    <div data-motion-cover={item.story_id} data-cover-orientation={item.cover_orientation} className={onShelf ? 'library-shelf-cover relative' : 'library-grid-cover relative'}>
                       {item.story_cover_url
                         ? <img src={contentMediaUrl(item.story_cover_url, 'cover')} alt="" loading="lazy" decoding="async" />
                         : <span className="grid h-full place-items-center text-ui-accent" aria-hidden="true"><BookIcon /></span>}

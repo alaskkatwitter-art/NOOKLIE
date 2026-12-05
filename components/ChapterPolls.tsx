@@ -1,5 +1,6 @@
 'use client';
 
+import { feedback } from '@/lib/motion/system';
 import { useEffect, useState } from 'react';
 
 export type ChapterPoll = {
@@ -44,6 +45,7 @@ export default function ChapterPolls({ chapterId, editor = false, initial = null
       const updated = await fetch(url);
       if (!updated.ok) throw Error('Não foi possível recarregar a enquete.');
       setPolls((await updated.json()).polls);
+      if (data.action === 'vote') feedback();
       if (data.action === 'create-poll') {
         setQuestion('');
         setOptions(['', '']);
@@ -64,7 +66,7 @@ export default function ChapterPolls({ chapterId, editor = false, initial = null
       return <div key={poll.id} className="space-y-2">
         <p className="font-semibold">{poll.question}</p>
         {poll.options.map(option => editor || poll.voted ? (
-          <p key={option.id} className="flex justify-between gap-2 text-sm">
+          <p key={option.id} data-motion-lift={poll.voted === option.id || undefined} className="flex justify-between gap-2 text-sm">
             <span>{option.text}{poll.voted === option.id ? ' · Seu voto' : ''}</span>
             <span>{Math.round(total ? option.votes * 100 / total : 0)}%</span>
           </p>

@@ -38,7 +38,8 @@ final class SiteAppearance {
                 + "  const observer = new MutationObserver(() => { if (mount()) observer.disconnect(); });"
                 + "  observer.observe(document, { childList: true, subtree: true });"
                 + "}"
-                + "})();\n" + readAsset(context, "android-interface.js");
+                + "})();\n" + readAsset(context, "android-interface.js") + "\n"
+                + readAsset(context, "android-widgets.js");
     }
 
     private static String readAsset(Context context, String name) {

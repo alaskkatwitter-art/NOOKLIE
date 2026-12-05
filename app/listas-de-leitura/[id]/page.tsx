@@ -1,9 +1,10 @@
 'use client';
 
+import { duration, easing, feedback, motionAllowed } from '@/lib/motion/system';
 import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react';
 import ReadingListImageEditor from '@/components/ReadingListImageEditor';
 import { contentMediaUrl } from '@/lib/security/content-media';
@@ -27,6 +28,9 @@ function ReadingListDetail({ id }: { id: string }) {
   const [notice, setNotice] = useState('');
   const [newName, setNewName] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
+  const listRows = useRef<HTMLOListElement>(null);
+  const positions = useRef<Map<string, number> | null>(null);
+  const animations = useRef<Animation[]>([]);
   const dragging = useRef<number | null>(null);
   const touchIndex = useRef<number | null>(null);
   const mounted = useRef(true);
@@ -57,6 +61,35 @@ function ReadingListDetail({ id }: { id: string }) {
     if (!response.ok) throw new Error(result.error || 'Não foi possível salvar a lista.');
   }
 
+  function measureRows() {
+    if (!motionAllowed() || !listRows.current) return;
+    const rows = listRows.current.querySelectorAll<HTMLElement>('[data-story-id]');
+    const visible = [...rows].flatMap(row => {
+      const bounds = row.getBoundingClientRect();
+      return bounds.bottom > 0 && bounds.top < window.innerHeight
+        ? [[row.dataset.storyId!, bounds.top] as const] : [];
+    });
+    positions.current = new Map(visible);
+  }
+
+  useLayoutEffect(() => {
+    const before = positions.current;
+    positions.current = null;
+    if (!before || !motionAllowed() || !listRows.current) return;
+    for (const animation of animations.current) animation.cancel();
+    animations.current = [...listRows.current.querySelectorAll<HTMLElement>('[data-story-id]')].flatMap(row => {
+      const previous = before.get(row.dataset.storyId!);
+      if (previous === undefined) return [];
+      const distance = previous - row.getBoundingClientRect().top;
+      return distance ? [row.animate([{ translate: `0 ${distance}px` }, { translate: '0 0' }],
+        { duration: duration.panel, easing: easing.enter })] : [];
+    });
+    return () => {
+      for (const animation of animations.current) animation.cancel();
+      animations.current = [];
+    };
+  }, [detail?.stories]);
+
   async function move(from: number, to: number) {
     if (!detail || busy || from === to || to < 0 || to >= detail.stories.length) return;
     const previous = detail;
@@ -70,12 +103,14 @@ function ReadingListDetail({ id }: { id: string }) {
     setBusy(true);
     setError('');
     setNotice('');
+    measureRows();
     setDetail({ ...detail, stories, order });
     try {
       await update('PATCH', { action: 'reorder', ids: order });
-      if (mounted.current) setNotice('Ordem salva.');
+      if (mounted.current) { setNotice('Ordem salva.'); feedback(); }
     } catch (failure) {
       if (!mounted.current) return;
+      measureRows();
       setDetail(current => current && { ...current, stories: previous.stories, order: previous.order });
       setError(failure instanceof Error ? failure.message : 'Não foi possível salvar a ordem.');
     } finally {
@@ -170,7 +205,7 @@ function ReadingListDetail({ id }: { id: string }) {
         Mostrar esta lista no meu perfil
       </label>
       {detail.stories.length > 1 && <p className="text-sm text-white/60">Arraste pela alça ou use as setas para ordenar. A ordem é salva automaticamente.</p>}
-      {detail.stories.length ? <ol className="grid gap-2">{detail.stories.map((story, index) =>
+      {detail.stories.length ? <ol ref={listRows} className="grid gap-2">{detail.stories.map((story, index) =>
         <li key={story.id} data-story-id={story.id}
           onDragOver={event => { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; }}
           onDrop={event => {
@@ -195,7 +230,7 @@ function ReadingListDetail({ id }: { id: string }) {
             <GripVertical size={18} aria-hidden="true" />
           </span>
           <Link href={'/historia/' + story.id} className="flex min-w-0 flex-1 items-center gap-3 hover:text-ui-accent">
-            {story.cover_url && <div data-cover-orientation={story.cover_orientation} className="relative hidden h-16 w-11 shrink-0 overflow-hidden rounded sm:block">
+            {story.cover_url && <div data-motion-cover={story.id} data-cover-orientation={story.cover_orientation} className="relative hidden h-16 w-11 shrink-0 overflow-hidden rounded sm:block">
               <img src={contentMediaUrl(story.cover_url, 'cover')} alt="" className="h-full w-full object-cover" loading="lazy" />
               <ChristmasStoryBadge storyId={story.id} />
             </div>}
