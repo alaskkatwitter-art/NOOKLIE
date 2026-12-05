@@ -4,14 +4,22 @@ plugins {
 
 android {
     namespace 'app.nooklie.reader'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
-        applicationId 'app.nooklie.reader.preview'
+        applicationId 'app.nooklie'
         minSdk 26
-        targetSdk 35
-        versionCode 7
-        versionName '0.7'
+        targetSdk 36
+        versionCode 8
+        versionName '0.8'
+        resValue 'string', 'shortcut_target_package', applicationId
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.reader.preview'
+            resValue 'string', 'shortcut_target_package', 'app.nooklie.reader.preview'
+        }
     }
 
     compileOptions {
