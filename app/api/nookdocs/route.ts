@@ -1,3 +1,4 @@
+import { nookdocsWordCount } from '@/lib/nookdocs-word-count';
 import { sameOrigin } from '@/lib/chat/server';
 import { uuid } from '@/lib/discovery/server';
 import { documentFields, nookdocsActor, type DocumentMember, type NookDocument, type DocumentCard, type DocumentVersion } from '@/lib/database/d1-nookdocs';
@@ -56,9 +57,12 @@ export async function POST(request: Request) {
     const body = input?.body ?? '';
     if (typeof title !== 'string' || !title.trim() || title.trim().length > 160 ||
         typeof body !== 'string' || body.length > 50000) return reply({ error: 'Confira o título e o texto do documento.' }, 400);
-    const document = await ctx.db.prepare(`INSERT INTO nookdocs_documents(id,owner_id,title,body)
+    const id = crypto.randomUUID();
+    const create = ctx.db.prepare(`INSERT INTO nookdocs_documents(id,owner_id,title,body)
       SELECT ?2,user_id,?3,?4 FROM d1_social_actors WHERE token_hash=?1
-      RETURNING ${documentFields}`).bind(ctx.hash, crypto.randomUUID(), title.trim(), body).first<NookDocument>();
+      RETURNING ${documentFields}`).bind(ctx.hash, id, title.trim(), body);
+    const words = writingDelta(ctx, id, 1, nookdocsWordCount(body));
+    const document = savedDocument(await ctx.db.batch([create, words]));
     return document ? reply({ document:{ ...document,access:'owner' } }, 201) : reply({ error: 'Sessão encerrada.' }, 401);
   } catch {
     return reply({ error: 'Não foi possível criar o documento.' }, 503);
@@ -78,8 +82,8 @@ export async function PATCH(request: Request) {
     const account = '(SELECT user_id FROM d1_social_actors WHERE token_hash=?1)';
     const isOwner = `owner_id=${account}`;
     const match = 'WHERE id=?2 AND revision=?3';
-    const access = await ctx.db.prepare(`SELECT ${accessExpression} AS access FROM nookdocs_documents d
-      ${grantJoin} WHERE d.id=?2 AND ${permitted}`).bind(ctx.actor.user_id,input.id).first<{access:NookDocument['access']}>();
+    const access = await ctx.db.prepare(`SELECT ${accessExpression} AS access,d.body FROM nookdocs_documents d
+      ${grantJoin} WHERE d.id=?2 AND ${permitted}`).bind(ctx.actor.user_id,input.id).first<{access:NookDocument['access']; body: string}>();
     if (!access || access.access==='read') return reply({ error:'Você tem apenas acesso de leitura a este documento.' },403);
     const bindings = [ctx.hash, input.id, input.revision] as const;
     let document: NookDocument | null;
@@ -92,14 +96,32 @@ export async function PATCH(request: Request) {
           typeof body !== 'string' || body.length > 50000 || typeof notes !== 'string' || notes.length > 10000 ||
           (alignment !== undefined && alignment !== 'left' && alignment !== 'justify') ||
           !Number.isSafeInteger(goal) || goal < 0 || goal > 1000000) return reply({ error: 'Confira os campos do documento.' }, 400);
-      document = await ctx.db.prepare(`UPDATE nookdocs_documents SET title=?4,body=?5,notes=?6,word_goal=?7,alignment=coalesce(?8,alignment),
+      const update = ctx.db.prepare(`UPDATE nookdocs_documents SET title=?4,body=?5,notes=?6,word_goal=?7,alignment=coalesce(?8,alignment),
         revision=revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
         ${match} AND archived=0 AND (${isOwner} OR EXISTS(SELECT 1 FROM nookdocs_shares
           WHERE document_id=?2 AND user_id=${account} AND permission='edit')) RETURNING ${documentFields}`)
-        .bind(...bindings, title.trim(), body, notes, goal, alignment ?? null).first<NookDocument>();
+        .bind(...bindings, title.trim(), body, notes, goal, alignment ?? null);
+      const words = writingDelta(ctx, input.id, input.revision + 1,
+        nookdocsWordCount(body) - nookdocsWordCount(access.body));
+      document = savedDocument(await ctx.db.batch([update, words]));
     }
     return document ? reply({ document:{ ...document,access:access.access } }) : reply({ error: 'Documento indisponível ou atualizado em outra aba.' }, 409);
   } catch {
     return reply({ error: 'Não foi possível salvar o documento.' }, 503);
   }
+}
+
+function savedDocument(results: { success: boolean; results?: NookDocument[] }[]) {
+  if (results.some(item => !item.success)) throw Error('Could not save writing activity');
+  return results[0].results?.[0] ?? null;
+}
+
+function writingDelta(ctx: NonNullable<Awaited<ReturnType<typeof nookdocsActor>>>,
+                      id: string, revision: number, delta: number) {
+  return ctx.db.prepare(`INSERT INTO widget_writing_days(user_id,activity_day,words)
+    SELECT user_id,date('now','-3 hours'),?4 FROM d1_social_actors
+    WHERE token_hash=?1 AND ?4<>0 AND changes()=1
+      AND EXISTS(SELECT 1 FROM nookdocs_documents WHERE id=?2 AND revision=?3)
+    ON CONFLICT(user_id,activity_day) DO UPDATE SET words=widget_writing_days.words+excluded.words`)
+    .bind(ctx.hash,id,revision,delta);
 }

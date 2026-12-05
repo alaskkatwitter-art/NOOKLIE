@@ -5,6 +5,7 @@ import android.graphics.Color;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
@@ -38,6 +39,12 @@ final class LaunchAnimation {
         splash.getSettings().setAllowFileAccess(false);
         splash.getSettings().setAllowContentAccess(false);
         splash.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                destroy();
+                return true;
+            }
+
             @Override
             public void onPageCommitVisible(WebView view, String url) {
                 handler.postDelayed(() -> {
