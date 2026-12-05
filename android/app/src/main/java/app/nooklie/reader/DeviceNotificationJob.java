@@ -13,6 +13,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.util.Log;
 import android.webkit.CookieManager;
 
 import org.json.JSONArray;
@@ -31,20 +32,27 @@ public final class DeviceNotificationJob extends JobService {
     private final HashMap<JobParameters, Thread> running = new HashMap<>();
 
     static void schedule(Context context) {
-        if (!context.getSystemService(NotificationManager.class).areNotificationsEnabled()) return;
+        NotificationManager notifications = context.getSystemService(NotificationManager.class);
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);
+        if (notifications == null || scheduler == null || !notifications.areNotificationsEnabled()) return;
+
         ComponentName service = new ComponentName(context, DeviceNotificationJob.class);
-        if (scheduler.getPendingJob(PERIODIC) == null) {
-            scheduler.schedule(new JobInfo.Builder(PERIODIC, service)
-                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                    .setPersisted(true)
-                    .setPeriodic(15 * 60 * 1000L)
-                    .build());
-        }
-        if (scheduler.getPendingJob(FOREGROUND) == null) {
-            scheduler.schedule(new JobInfo.Builder(FOREGROUND, service)
-                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                    .build());
+        try {
+            if (scheduler.getPendingJob(PERIODIC) == null) {
+                scheduler.schedule(new JobInfo.Builder(PERIODIC, service)
+                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                        .setPersisted(true)
+                        .setPeriodic(15 * 60 * 1000L)
+                        .build());
+            }
+            if (scheduler.getPendingJob(FOREGROUND) == null) {
+                scheduler.schedule(new JobInfo.Builder(FOREGROUND, service)
+                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                        .build());
+            }
+        } catch (SecurityException | IllegalStateException error) {
+            // Device alerts are optional while the in-app notifications page stays available.
+            Log.w("NooklieNotifications", "Unable to schedule device alerts", error);
         }
     }
 

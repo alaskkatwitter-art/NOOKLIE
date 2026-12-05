@@ -10,8 +10,8 @@ android {
         applicationId 'app.nooklie'
         minSdk 26
         targetSdk 36
-        versionCode 8
-        versionName '0.8'
+        versionCode 9
+        versionName '0.8.1'
         resValue 'string', 'shortcut_target_package', applicationId
     }
 
