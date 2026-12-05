@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="native-reader"
+        android:enabled="true"
+        android:icon="@drawable/nooklie_cloud"
+        android:shortcutShortLabel="@string/native_reader_shortcut">
+        <intent
+            android:action="app.nooklie.reader.OPEN_READER"
+            android:targetPackage="app.nooklie.reader.preview"
+            android:targetClass="app.nooklie.reader.ReaderActivity" />
+    </shortcut>
+</shortcuts>

@@ -1,0 +1,322 @@
+/* Android chrome uses the colors supplied by the selected Nooklie theme. */
+html[data-nooklie-android] {
+  --android-dock: color-mix(in srgb, var(--ui-surface) 88%, var(--ui-bg));
+  --android-line: color-mix(in srgb, var(--ui-muted) 18%, transparent);
+  --android-highlight: color-mix(in srgb, var(--ui-accent) 19%, var(--ui-surface));
+}
+
+@media (max-width: 960px) {
+  html[data-nooklie-android] .site-shell {
+    background: var(--ui-bg);
+    border-color: var(--android-line);
+    box-shadow: none;
+  }
+
+  html[data-nooklie-android] .site-shell .site-shell-inner {
+    min-height: 56px;
+    padding: 4px 14px;
+  }
+
+  html[data-nooklie-android] .site-shell .site-shell-brand {
+    gap: 6px;
+  }
+
+  html[data-nooklie-android] .site-shell .site-shell-brand img {
+    width: 34px;
+    height: 27px;
+  }
+
+  html[data-nooklie-android] .site-shell .site-shell-brand > span {
+    display: inline;
+    font-size: 12px;
+    letter-spacing: .12em;
+  }
+
+  html[data-nooklie-android] body .site-navigation {
+    inset: auto 0 0;
+    transform: none;
+    width: 100%;
+    justify-content: center;
+    gap: 0;
+    min-height: 65px;
+    border: 0;
+    border-top: 1px solid var(--android-line);
+    border-radius: 0;
+    padding: 3px 8px max(3px, env(safe-area-inset-bottom));
+    background: var(--android-dock);
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  html[data-nooklie-android] body .site-navigation a {
+    flex: 1 1 0;
+    flex-direction: column;
+    max-width: 128px;
+    min-width: 0;
+    min-height: 58px;
+    gap: 3px;
+    padding: 3px 1px;
+    border-radius: 14px;
+    background: transparent;
+    color: var(--ui-muted);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.15;
+    text-shadow: none;
+  }
+
+  html[data-nooklie-android] .site-navigation a > svg {
+    box-sizing: content-box;
+    flex: none;
+    width: 19px;
+    height: 19px;
+    padding: 5px 14px;
+    border-radius: 24px;
+  }
+
+  html[data-nooklie-android] body .site-navigation a[aria-current="page"] {
+    color: var(--ui-text);
+    font-weight: 750;
+  }
+
+  html[data-nooklie-android] .site-navigation a[aria-current="page"] > svg {
+    background: var(--android-highlight);
+    color: var(--ui-accent);
+  }
+
+  html[data-nooklie-android] body .site-navigation a:active {
+    background: var(--ui-surface-raised);
+  }
+
+  html[data-nooklie-android] body:has(.site-navigation):not(:has(.nookdocs-writing, .nookdocs-studio, .profile-editor-page)) {
+    padding-bottom: max(76px, calc(66px + env(safe-area-inset-bottom)));
+  }
+
+  html[data-nooklie-android] .editorial-reader-panel,
+  html[data-nooklie-android] .editorial-library-header {
+    background: var(--ui-surface);
+    border: 1px solid var(--android-line);
+    border-radius: 22px;
+    box-shadow: none;
+  }
+
+  html[data-nooklie-android] [data-social-page="feed"] .feed-post {
+    border-color: var(--android-line);
+    box-shadow: none;
+  }
+}
+
+html[data-nooklie-android] {
+  --android-ease: cubic-bezier(.2, .78, .25, 1);
+  --android-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='m11 5-7 7 7 7M4.5 12H20' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --android-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='m5 12 4 4 9-9' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+html[data-nooklie-android] :is([data-android-back], [data-android-notification-open], [data-android-notification-read]) {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 46px;
+  min-width: 46px;
+  height: 46px;
+  min-height: 46px;
+  padding: 0;
+  border: 1px solid var(--android-line);
+  border-radius: 16px;
+  background: var(--ui-surface-raised);
+  color: var(--ui-accent);
+  font-size: 0;
+  box-shadow: none;
+  text-decoration: none;
+  transition: transform 160ms var(--android-ease), background-color 160ms var(--android-ease);
+}
+
+html[data-nooklie-android] [data-android-back] :is(svg, span) { display: none; }
+
+html[data-nooklie-android] :is([data-android-back], [data-android-notification-open], [data-android-notification-read])::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  background: currentColor;
+  mask: var(--android-arrow) center / contain no-repeat;
+}
+
+html[data-nooklie-android] [data-android-notification-open]::before { transform: rotate(180deg); }
+html[data-nooklie-android] [data-android-notification-read]::before { mask-image: var(--android-tick); }
+html[data-nooklie-android] :is([data-android-back], [data-android-notification-open], [data-android-notification-read]):active {
+  transform: scale(.94);
+  background: var(--android-highlight);
+}
+
+html[data-nooklie-android] .android-heading-with-back {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+}
+
+html[data-nooklie-android] [data-android-notifications] > div {
+  width: min(100%, 40rem);
+  margin-inline: auto;
+  padding: 1.3rem 1rem 2.5rem;
+}
+
+html[data-nooklie-android] [data-android-notifications] .android-notification-header {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .55rem;
+}
+
+html[data-nooklie-android] [data-android-notifications] h1 {
+  font-size: clamp(1.55rem, 7vw, 2.25rem);
+  line-height: 1.06;
+  letter-spacing: -.04em;
+}
+
+html[data-nooklie-android] [data-android-notifications] .android-heading-with-back > svg,
+html[data-nooklie-android] [data-android-notifications] [data-android-notification-source] { display: none; }
+
+html[data-nooklie-android] .android-notification-options { position: relative; }
+html[data-nooklie-android] .android-notification-options > summary {
+  display: grid;
+  place-items: center;
+  min-width: 46px;
+  min-height: 46px;
+  border: 1px solid var(--android-line);
+  border-radius: 16px;
+  background: var(--ui-surface-raised);
+  color: var(--ui-text);
+  cursor: pointer;
+  list-style: none;
+}
+html[data-nooklie-android] .android-notification-options > summary::-webkit-details-marker { display: none; }
+html[data-nooklie-android] .android-notification-options > summary::before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  background: currentColor;
+  border-radius: 50%;
+  box-shadow: -7px 0 currentColor, 7px 0 currentColor;
+}
+
+html[data-nooklie-android] .android-notification-options-panel {
+  position: absolute;
+  z-index: 20;
+  inset: calc(100% + 8px) 0 auto auto;
+  min-width: 12.5rem;
+  padding: 5px;
+  border: 1px solid var(--android-line);
+  border-radius: 16px;
+  background: var(--ui-surface-raised);
+  box-shadow: 0 14px 34px #0004;
+  animation: nooklie-android-menu-in 180ms var(--android-ease);
+}
+html[data-nooklie-android] .android-notification-options-panel > button {
+  display: block;
+  min-height: 44px;
+  width: 100%;
+  padding: .5rem .75rem;
+  border-radius: 11px;
+  color: var(--ui-text);
+  text-align: start;
+  white-space: nowrap;
+}
+html[data-nooklie-android] .android-notification-options-panel > button:active {
+  background: var(--android-highlight);
+}
+html[data-nooklie-android] .android-notification-options-panel > button:disabled { opacity: .5; }
+
+html[data-nooklie-android] [data-android-notifications] [role="group"] {
+  padding: 3px;
+  border: 1px solid var(--android-line);
+  border-radius: 15px;
+  background: var(--ui-surface);
+}
+html[data-nooklie-android] [data-android-notifications] [role="group"] > button {
+  border: 0;
+  border-radius: 12px;
+  color: var(--ui-muted);
+}
+html[data-nooklie-android] [data-android-notifications] [role="group"] > [aria-pressed="true"] {
+  color: var(--ui-text);
+  background: var(--android-highlight);
+}
+html[data-nooklie-android] [data-android-notifications] article {
+  margin-block: .55rem;
+  border-block-start: 0;
+  border-radius: 17px;
+}
+html[data-nooklie-android] [data-android-notifications] article:not(.border-l-4) {
+  background: var(--ui-surface);
+  box-shadow: inset 0 0 0 1px var(--android-line);
+}
+html[data-nooklie-android] [data-android-notifications] article[aria-label^="Não lida"]:not(.border-l-4) {
+  background: color-mix(in srgb, var(--ui-accent) 9%, var(--ui-surface));
+}
+html[data-nooklie-android] [data-android-notifications] article h2,
+html[data-nooklie-android] [data-android-notifications] article p { color: var(--ui-text); }
+html[data-nooklie-android] [data-android-notifications] article time { color: var(--ui-muted); }
+html[data-nooklie-android] [data-android-notification-tappable] { cursor: pointer; }
+
+html[data-nooklie-android] .android-dock-handle { display: none; }
+
+@media (max-width: 960px) {
+  html[data-nooklie-android] body .site-navigation {
+    transition: transform 280ms var(--android-ease), opacity 180ms ease-out;
+  }
+  html[data-nooklie-android][data-android-dock-hidden] body .site-navigation {
+    opacity: 0;
+    transform: translate(-50%, calc(100% + 10px));
+    pointer-events: none;
+  }
+  html[data-nooklie-android] body .site-navigation a > svg {
+    transition: transform 180ms var(--android-ease), background-color 200ms var(--android-ease);
+  }
+  html[data-nooklie-android] body .site-navigation a:active > svg { transform: scale(.91); }
+  html[data-nooklie-android] .android-dock-handle:not([hidden]) {
+    position: fixed;
+    z-index: 65;
+    inset: auto auto 0 50%;
+    transform: translateX(-50%);
+    display: grid;
+    place-items: start center;
+    padding-top: 8px;
+    width: 82px;
+    height: 30px;
+    border-radius: 16px 16px 0 0;
+    background: var(--android-dock);
+    box-shadow: 0 -2px 18px #0002;
+    color: var(--ui-muted);
+    touch-action: none;
+    animation: nooklie-android-menu-in 180ms var(--android-ease);
+  }
+  html[data-nooklie-android] body:has(.nookdocs-writing, .nookdocs-studio, .profile-editor-page) .android-dock-handle {
+    display: none;
+  }
+  html[data-nooklie-android] .android-dock-handle::before {
+    content: "";
+    width: 25px;
+    height: 3px;
+    border-radius: 4px;
+    background: currentColor;
+  }
+  html[data-nooklie-android] .site-drawer[open] {
+    animation: nooklie-android-drawer-in 250ms var(--android-ease);
+  }
+  html[data-nooklie-android] .site-drawer[open]::backdrop {
+    animation: nooklie-android-backdrop-in 200ms ease-out;
+  }
+  html[data-nooklie-android] .site-navigation a { -webkit-tap-highlight-color: transparent; }
+}
+
+@keyframes nooklie-android-drawer-in { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes nooklie-android-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes nooklie-android-menu-in { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-nooklie-android] :is(.site-drawer[open], .android-dock-handle, .android-notification-options-panel) { animation: none; }
+  html[data-nooklie-android] .site-drawer[open]::backdrop { animation: none; }
+  html[data-nooklie-android] :is(.site-navigation, .site-navigation a > svg, [data-android-back],
+    [data-android-notification-open], [data-android-notification-read]) { transition: none; }
+}

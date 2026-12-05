@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nooklie</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0}
+body{background:linear-gradient(135deg,#ff5fa2 0%,#8a2457 50%,#0e0a0e 100%) fixed;display:flex;align-items:center;justify-content:center;overflow:hidden;-webkit-tap-highlight-color:transparent}
+svg{width:min(70vw,360px);height:auto;overflow:visible}
+.wrap{transform-origin:400px 530px;animation:pop .9s cubic-bezier(.34,1.56,.64,1) both}
+.float{animation:float 3.2s ease-in-out .9s infinite}
+.shadow{transform-origin:400px 575px;animation:sh 3.2s ease-in-out .9s infinite;opacity:.25}
+@keyframes pop{0%{opacity:0;transform:scale(.5) translateY(40px)}60%{opacity:1}100%{opacity:1;transform:scale(1) translateY(0)}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+@keyframes sh{0%,100%{transform:scale(1);opacity:.25}50%{transform:scale(.85);opacity:.15}}
+@media (prefers-reduced-motion:reduce){.wrap{animation:none}.float,.shadow{animation:none}}
+body:target .wrap,body:target .float,body:target .shadow{animation:none}
+</style>
+</head>
+<body id="reduced-motion">
+<svg viewBox="150 220 500 400" aria-label="Nooklie">
+  <ellipse class="shadow" cx="400" cy="580" rx="140" ry="12" fill="#000"/>
+  <g class="wrap">
+    <g class="float">
+      <path fill="#fff" d="M290 530A81 81 0 0 1 290 368A113 113 0 0 1 512 368H518A81 81 0 0 1 518 530Z"/>
+    </g>
+  </g>
+</svg>
+</body>
+</html>
