@@ -54,6 +54,10 @@ export async function GET(request: Request) {
   try {
     const params = new URL(request.url).searchParams;
     const bucket = params.get('bucket') || '';
+    const variant = params.get('variant');
+    const poster = variant === 'poster' && bucket === 'nook-media';
+    const width = poster ? 480 : variant === 'cover' && bucket === 'story-covers' ? 480
+      : variant === 'feed' && bucket === 'nook-media' ? 960 : 0;
     const path = params.get('path') || '';
     if (!buckets.has(bucket) || !path || path.length > 1500 ||
         path.split('/').some(part => part === '..' || part === '.') || /[\\\u0000]/.test(path)) {
@@ -127,18 +131,62 @@ export async function GET(request: Request) {
         headers.set('Accept-Ranges','bytes');
         const range = request.headers.get('range');
         if (!range) {
+          if (poster && mime !== 'image/gif') {
+            await stored.body.cancel();
+            return unavailable();
+          }
+          const preview = Boolean(sharp.versions?.vips) && (poster || width && thumbnailTypes.has(mime)) && stored.size <= 5 * 1024 * 1024;
+          const tag = preview && stored.httpEtag ? clientTag(poster ? -width : width, stored.httpEtag) : stored.httpEtag;
           if (revalidatable.has(bucket) && mime.startsWith('image/') && safeHistoricalTypes.has(mime)
               && storageTagPattern.test(stored.httpEtag)) {
             headers.set('Cache-Control', browserCache);
-            headers.set('ETag', stored.httpEtag);
+            headers.set('ETag', tag);
             const validators = request.headers.get('if-none-match')?.split(',') ?? [];
             if (validators.some(value => {
               const tag = value.trim().replace(/^W\//, '');
-              return tag === '*' || tag === stored.httpEtag;
+              return tag === '*' || tag === (headers.get('ETag') || '').replace(/^W\//, '');
             })) {
               await stored.body.cancel();
               return new Response(null, { status: 304, headers });
             }
+          }
+          if (preview) {
+            const cacheKey = (poster ? -width : width) + ':' + bucket + '/' + path;
+            const cached = thumbnails.get(cacheKey);
+            if (cached?.sourceTag && cached.sourceTag === stored.httpEtag) {
+              await stored.body.cancel();
+              rememberThumbnail(cacheKey, cached.sourceTag, cached.bytes);
+              headers.set('Content-Type', 'image/webp');
+              headers.set('Content-Length', String(cached.bytes.length));
+              return new Response(new Uint8Array(cached.bytes), { headers });
+            }
+            const bytes = Buffer.from(new Uint8Array(await (await stored.blob()).arrayBuffer()));
+            try {
+              const image = sharp(bytes, { limitInputPixels: 25_000_000, pages: 1 });
+              const metadata = await image.metadata();
+              if (poster || (metadata.pages ?? 1) === 1 && !bytes.includes('acTL')) {
+                const result = await image.autoOrient()
+                  .resize({ width, height: width * 2, fit: 'inside', withoutEnlargement: true })
+                  .webp({ quality: 76, effort: 2 }).toBuffer();
+                if (poster || result.length < bytes.length) {
+                  if (stored.httpEtag) rememberThumbnail(cacheKey, stored.httpEtag, result);
+                  headers.set('Content-Type', 'image/webp');
+                  headers.set('Content-Length', String(result.length));
+                  return new Response(new Uint8Array(result), { headers });
+                }
+              }
+            } catch {
+              // Older Workers may serve the original image when encoding is unavailable.
+              headers.delete('ETag');
+              headers.set('Cache-Control', privateHeaders['Cache-Control']);
+            }
+            if (poster) return unavailable();
+            headers.set('Content-Length', String(bytes.length));
+            return new Response(new Uint8Array(bytes), { headers });
+          }
+          if (poster) {
+            await stored.body.cancel();
+            return unavailable();
           }
           headers.set('Content-Length',String(stored.size));
           return new Response(stored.body,{headers});
@@ -177,10 +225,8 @@ export async function GET(request: Request) {
     if (error) throw error;
     if (allowed !== true) return new Response(null, { status: 404, headers: privateHeaders });
 
-    const variant = params.get('variant');
-    const width = variant === 'cover' && bucket === 'story-covers' ? 480
-      : variant === 'feed' && bucket === 'nook-media' ? 960
-      : 0;
+    // The historical pipeline serves motion formats in their original form.
+    if (poster) return new Response(null, { status: 404, headers: privateHeaders });
     const range = request.headers.get('range');
     const rangeMatch = range?.match(rangePattern);
     const eligible = !range && revalidatable.has(bucket);

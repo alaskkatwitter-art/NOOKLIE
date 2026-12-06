@@ -11,6 +11,7 @@ import AccountPreferences from '@/components/AccountPreferences';
 import UsernameChange from '@/components/UsernameChange';
 import AccountDeletion from '@/components/AccountDeletion';
 import AccountBadge from '@/components/AccountBadge';
+import MotionPreferences from '@/components/MotionPreferences';
 import BrowserNotifications from '@/components/BrowserNotifications';
 import {contentMediaUrl} from '@/lib/security/content-media';
 import Link from 'next/link';
@@ -390,6 +391,7 @@ export default function ConfiguracoesPage() {
 
               <div className="divide-y divide-white/6">
                 {profile && <BrowserNotifications />}
+                <MotionPreferences />
                 <div className="flex items-center justify-between gap-5 px-6 py-5">
                   <div>
                     <h3 className="text-sm font-semibold">

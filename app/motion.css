@@ -1,0 +1,135 @@
+:root {
+  --nook-motion-press: 150ms;
+  --nook-motion-tab: 175ms;
+  --nook-motion-panel: 230ms;
+  --nook-motion-spring: 310ms;
+  --nook-motion-reward: 350ms;
+  --nook-motion-enter: cubic-bezier(.2,.8,.2,1);
+  --nook-motion-exit: cubic-bezier(.4,0,.65,.45);
+  --nook-motion-spring-ease: cubic-bezier(.2,1.45,.35,1);
+}
+
+.nook-skeleton, .feed-progressive-media[data-ready="false"] {
+  background: color-mix(in srgb, var(--ui-text) 8%, var(--ui-surface));
+}
+
+.feed-viewport-row { min-width: 0; }
+.feed-viewport-row[data-mounted="false"] { border-bottom: 1px solid var(--ui-border); }
+.feed-viewport-row > .feed-post { height: auto; }
+.feed-progressive-media { min-width: 0; }
+.feed-progressive-media[data-ready="false"] { min-height: min(32dvh, 15rem); border-radius: 12px; }
+.feed-progressive-media > img { opacity: 0; }
+.feed-progressive-media[data-ready="true"] > img { opacity: 1; transition: opacity var(--nook-motion-press) var(--nook-motion-enter); }
+.feed-progressive-media:has(> .sr-only) { min-height: 0; aspect-ratio: 16 / 9; }
+
+:where(button:not(:disabled), summary, .site-navigation a, .Shell-icon) {
+  transition: scale var(--nook-motion-press) var(--nook-motion-enter);
+}
+:where(button:not(:disabled), summary, .site-navigation a, .Shell-icon):active { scale: .97; }
+:where(button, summary, a):focus-visible { scroll-margin-block: 1rem; }
+
+@keyframes nook-enter-panel { from { translate: 0 10px; opacity: .9; } }
+@keyframes nook-enter-sheet { from { translate: 0 100%; } }
+@keyframes nook-enter-drawer { from { translate: -100% 0; } }
+@keyframes nook-enter-backdrop { from { opacity: 0; } }
+@keyframes nook-settle-control { 0% { scale: .91; } 60% { scale: 1.06; } 100% { scale: 1; } }
+@keyframes nook-room-breathe { 50% { scale: 1.012; } }
+@keyframes nook-indicate-save { 50% { opacity: .60; } }
+
+dialog[open]:not(.site-drawer) { animation: nook-enter-panel var(--nook-motion-panel) var(--nook-motion-enter); }
+dialog[open]::backdrop {
+  animation: nook-enter-backdrop var(--nook-motion-panel) var(--nook-motion-enter);
+  background: rgb(8 5 12 / 66%);
+  backdrop-filter: none;
+}
+.site-drawer[open]:not([data-nook-dragging]) { animation: nook-enter-drawer var(--nook-motion-panel) var(--nook-motion-enter); }
+.site-drawer[data-nook-dragging] { touch-action: pan-y; }
+[data-motion-arrive] { animation: nook-enter-panel var(--nook-motion-tab) var(--nook-motion-enter); }
+[data-motion-lift] { animation: nook-settle-control var(--nook-motion-spring) var(--nook-motion-spring-ease); }
+[data-motion-reward] { animation: nook-settle-control var(--nook-motion-reward) var(--nook-motion-spring-ease); }
+[data-motion-saving] { animation: nook-indicate-save 1.1s ease-in-out infinite; }
+[data-nook-playing="true"] .nr-character { transform-box: fill-box; transform-origin: center bottom; animation: nook-room-breathe 3.4s ease-in-out infinite; }
+[data-motion-gesture] { touch-action: pan-y; }
+.nook-sheet-handle { display: none; }
+@media (max-width: 700px) {
+  dialog[data-motion-sheet][open]:not([data-nook-dragging]) { animation: nook-enter-sheet var(--nook-motion-panel) var(--nook-motion-enter); }
+  .nook-sheet-handle:not([hidden]) {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    min-height: 36px;
+    touch-action: none;
+  }
+  .nook-sheet-handle::before {
+    content: '';
+    width: 2.5rem;
+    height: .25rem;
+    border-radius: 99px;
+    background: var(--ui-muted);
+  }
+  body[data-nook-reader] .site-navigation:not(:focus-within) { translate: 0 calc(100% + 20px); }
+  .site-navigation { transition: translate var(--nook-motion-panel) var(--nook-motion-enter); }
+  body[data-nook-reader][data-nook-nav-visible] .site-navigation { translate: 0; }
+}
+:root[data-nook-background] *, :root[data-nook-background] *::before, :root[data-nook-background] *::after { animation-play-state: paused !important; }
+:root[data-nook-quiet] :is([data-motion-decor], [data-nook-playing="true"] .nr-character) { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; }
+  :is(dialog, [data-motion-arrive], [data-motion-lift], [data-motion-reward], [data-motion-saving],
+      .feed-progressive-media > img, .site-navigation, button, summary) { animation: none !important; transition: none !important; }
+  dialog::backdrop { animation: none !important; }
+  :where(button, summary, a):active { scale: none; }
+}
+.nook-nav-reveal { display: none; }
+.site-shell { touch-action: pan-y pinch-zoom; }
+.site-drawer { touch-action: pan-y pinch-zoom; }
+[data-nook-dragging] { animation: none !important; }
+@media (max-width: 700px) {
+  body[data-nook-reader]:not([data-nook-nav-visible]) .nook-nav-reveal {
+    display: grid;
+    position: fixed;
+    z-index: 36;
+    place-items: center;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    min-width: 56px;
+    min-height: 44px;
+    color: var(--ui-accent);
+    background: var(--ui-surface);
+    border: 1px solid var(--ui-border);
+    border-radius: 999px;
+    touch-action: none;
+  }
+}
+.feed-progressive-media > img[hidden] { display: none !important; }
+@media (max-width: 700px) {
+  .site-navigation { backdrop-filter: none; background: var(--ui-surface); }
+}
+@keyframes nook-cloud-response {
+  0% { scale: .90; }
+  48% { scale: 1.16; }
+  78% { scale: .98; }
+  100% { scale: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-action-pop] > svg {
+    animation: nook-cloud-response var(--nook-motion-spring) var(--nook-motion-enter);
+  }
+  [data-motion-active][aria-pressed="true"] { animation: nook-settle-control var(--nook-motion-tab) var(--nook-motion-enter); }
+  .motion-mood-cloud { animation: nook-settle-control var(--nook-motion-spring) var(--nook-motion-spring-ease); }
+  :root[data-nook-quiet] :is([data-action-pop] > svg, .motion-mood-cloud, [data-motion-reward]) { animation: none; }
+}
+:where(dialog[data-motion-sheet], .nook-composer, .profile-popover) { color: var(--ui-text); }
+@media (max-width: 700px) {
+  dialog[data-motion-sheet][open] {
+    inset: auto 0 0;
+    margin: 0 auto;
+    width: min(100%, 38rem);
+    max-width: none;
+    max-height: 85dvh;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+}

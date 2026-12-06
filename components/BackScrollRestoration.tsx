@@ -22,12 +22,15 @@ export default function BackScrollRestoration() {
       if (restoring || renderedPath.current !== window.location.pathname) return;
       const state = window.history.state ?? {};
       if (state.nookScroll?.top === window.scrollY && state.nookScroll?.left === window.scrollX) return;
-      window.history.replaceState({ ...state, nookScroll: { top: window.scrollY, left: window.scrollX } }, '');
+      const feedRow = renderedPath.current === '/feed'
+        ? document.elementFromPoint(window.innerWidth / 2, 120)?.closest<HTMLElement>('[data-feed-row]') : null;
+      const anchor = feedRow ? { row: feedRow.dataset.feedRow, screenTop: feedRow.getBoundingClientRect().top } : undefined;
+      window.history.replaceState({ ...state, nookScroll: { top: window.scrollY, left: window.scrollX, anchor } }, '');
       lastWrite = performance.now();
     }
 
     function onScroll() {
-      if (performance.now() - lastWrite > 150) remember();
+      if (performance.now() - lastWrite > 350) remember();
     }
 
     function cancel() {
@@ -38,6 +41,7 @@ export default function BackScrollRestoration() {
     function restore(event: PopStateEvent) {
       cancel();
       const top = event.state?.__vinext_scrollY ?? event.state?.nookScroll?.top;
+      const anchor = event.state?.nookScroll?.anchor;
       const left = event.state?.__vinext_scrollX ?? event.state?.nookScroll?.left ?? 0;
       if (typeof top !== 'number' || !Number.isFinite(top) || top < 0) return;
       restoring = true;
@@ -47,12 +51,16 @@ export default function BackScrollRestoration() {
       function waitForContent() {
         if (window.location.href !== href) return cancel();
         const root = document.scrollingElement;
+        const item = destination === '/feed' && typeof anchor?.row === 'string'
+          ? document.querySelector('[data-feed-row="' + CSS.escape(anchor.row) + '"]') : null;
         const ready = renderedPath.current === destination && root &&
           !document.querySelector('main[data-scroll-pending]') &&
-          root.scrollHeight - root.clientHeight >= top - 1;
+          (item || root.scrollHeight - root.clientHeight >= top - 1);
         readyFrames = ready ? readyFrames + 1 : 0;
         if (readyFrames >= 2 || performance.now() >= deadline) {
-          window.scrollTo({ top, left, behavior: 'instant' });
+          const anchoredTop = item && Number.isFinite(anchor.screenTop)
+            ? window.scrollY + item.getBoundingClientRect().top - anchor.screenTop : top;
+          window.scrollTo({ top: anchoredTop, left, behavior: 'instant' });
           return cancel();
         }
         frame = requestAnimationFrame(waitForContent);

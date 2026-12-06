@@ -13,6 +13,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.util.Log;
 import android.webkit.CookieManager;
 
 import org.json.JSONArray;
@@ -31,20 +32,27 @@ public final class DeviceNotificationJob extends JobService {
     private final HashMap<JobParameters, Thread> running = new HashMap<>();
 
     static void schedule(Context context) {
-        if (!context.getSystemService(NotificationManager.class).areNotificationsEnabled()) return;
+        NotificationManager notifications = context.getSystemService(NotificationManager.class);
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);
+        if (notifications == null || scheduler == null || !notifications.areNotificationsEnabled()) return;
+
         ComponentName service = new ComponentName(context, DeviceNotificationJob.class);
-        if (scheduler.getPendingJob(PERIODIC) == null) {
-            scheduler.schedule(new JobInfo.Builder(PERIODIC, service)
-                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                    .setPersisted(true)
-                    .setPeriodic(15 * 60 * 1000L)
-                    .build());
-        }
-        if (scheduler.getPendingJob(FOREGROUND) == null) {
-            scheduler.schedule(new JobInfo.Builder(FOREGROUND, service)
-                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                    .build());
+        try {
+            if (scheduler.getPendingJob(PERIODIC) == null) {
+                scheduler.schedule(new JobInfo.Builder(PERIODIC, service)
+                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                        .setPersisted(true)
+                        .setPeriodic(15 * 60 * 1000L)
+                        .build());
+            }
+            if (scheduler.getPendingJob(FOREGROUND) == null) {
+                scheduler.schedule(new JobInfo.Builder(FOREGROUND, service)
+                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                        .build());
+            }
+        } catch (SecurityException | IllegalStateException error) {
+            // Device alerts are optional while the in-app notifications page stays available.
+            Log.w("NooklieNotifications", "Unable to schedule device alerts", error);
         }
     }
 
@@ -54,8 +62,15 @@ public final class DeviceNotificationJob extends JobService {
             try {
                 refresh();
             } catch (NooklieApi.ApiError error) {
-                if (error.status == 401) clearNotifications();
-                else retry = error.status >= 500;
+                if (error.status == 401) {
+                    try {
+                        clearNotifications();
+                    } catch (SecurityException revoked) {
+                        Log.w("NooklieNotifications", "Unable to clear device alerts", revoked);
+                    }
+                } else {
+                    retry = error.status >= 500;
+                }
             } catch (Exception error) {
                 retry = true;
             }
@@ -120,7 +135,7 @@ public final class DeviceNotificationJob extends JobService {
             Intent open = new Intent(this, PlatformActivity.class)
                     .setData(Uri.parse("nooklie-notice://item/" + Uri.encode(id)))
                     .putExtra(PlatformActivity.PATH, path)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             PendingIntent tap = PendingIntent.getActivity(this, id.hashCode(), open,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             String preview = item.getString("body");

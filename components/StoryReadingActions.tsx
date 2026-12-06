@@ -1,5 +1,6 @@
 'use client';
 
+import { feedback } from '@/lib/motion/system';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import ReadingListForm from './ReadingListForm';
@@ -44,6 +45,7 @@ export default function StoryReadingActions({ storyId }: { storyId: string }) {
     dialog.current?.close();
     if (menu.current) menu.current.open = false;
     setNotice(message);
+    feedback();
   }
 
   return <div>
@@ -67,7 +69,8 @@ export default function StoryReadingActions({ storyId }: { storyId: string }) {
         {error && <p role="alert" className="p-2 text-ui-accent">{error} {needsLogin && <Link className="underline" href="/login">Entrar</Link>}</p>}
       </div>
     </details>
-    <dialog ref={dialog} className="nook-dialog" aria-label="Adicionar a uma lista de leitura">
+    <dialog ref={dialog} className="nook-dialog" data-motion-sheet aria-label="Adicionar a uma lista de leitura">
+      <button type="button" className="nook-sheet-handle" aria-label="Fechar lista de leitura" onClick={() => dialog.current?.close()} />
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="text-lg font-bold">Listas de leitura</h2>
         <button type="button" onClick={() => dialog.current?.close()} className="p-2 text-sm">Fechar</button>
@@ -81,6 +84,6 @@ export default function StoryReadingActions({ storyId }: { storyId: string }) {
       <h3 className="mb-3 font-semibold">Criar uma lista</h3>
       <ReadingListForm storyId={storyId} onCreated={() => finish('Lista criada e história adicionada.')} />
     </dialog>
-    {notice && <p role="status" className="absolute right-4 mt-2 rounded bg-[#1b101a] p-2 text-xs text-ui-accent">{notice}</p>}
+    {notice && <p role="status" data-motion-lift className="absolute right-4 mt-2 rounded bg-[var(--ui-surface)] p-2 text-xs text-ui-accent">{notice}</p>}
   </div>;
 }

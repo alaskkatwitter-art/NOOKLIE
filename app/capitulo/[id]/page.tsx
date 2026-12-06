@@ -197,6 +197,7 @@ export default function CapituloPage() {
     }
 
     let cancelled = false;
+    const controller = new AbortController();
 
     async function loadChapter() {
       try {
@@ -207,6 +208,7 @@ export default function CapituloPage() {
           `/api/chapters/${id}`,
           {
             cache: 'no-store',
+            signal: controller.signal,
           }
         );
 
@@ -411,6 +413,7 @@ export default function CapituloPage() {
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [id]);
 
@@ -850,15 +853,16 @@ export default function CapituloPage() {
 
   if (loading) {
     return (
-      <main data-scroll-pending className="min-h-screen bg-[#0d0d0d] text-white flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-ui-accent">
-            Carregando capítulo...
-          </p>
-
-          <p className="text-xs text-gray-600 mt-2">
-            Aguarde um instante.
-          </p>
+      <main data-scroll-pending className="chapter-reader-page min-h-screen">
+        <span role="status" className="sr-only">Carregando capítulo…</span>
+        <div className="mx-auto max-w-3xl space-y-8 px-6 pb-20 pt-10 sm:px-10" aria-hidden="true">
+          <div className="nook-skeleton h-4 w-1/4 rounded" />
+          <div className="nook-skeleton h-9 w-3/4 rounded" />
+          {[1, 2, 3, 4].map(paragraph => <div key={paragraph} className="space-y-4">
+            <div className="nook-skeleton h-3 w-full rounded" />
+            <div className="nook-skeleton h-3 w-11/12 rounded" />
+            <div className="nook-skeleton h-3 w-3/4 rounded" />
+          </div>)}
         </div>
       </main>
     );
@@ -938,7 +942,7 @@ export default function CapituloPage() {
   const storyTitle = storyInfo && storyInfo.id === chapter.story_id ? storyInfo.title : undefined;
 
   return (
-    <main className="chapter-reader-page min-h-screen">
+    <main data-motion-arrive className="chapter-reader-page min-h-screen">
       <div className="reader-surface" data-reader-theme={reader.preferences.theme} data-reading-width={wideReading ? 'wide' : 'standard'} style={{
         '--reader-font': readerFontFamily(reader.preferences),
         '--reader-size': `${reader.preferences.fontSize / 16}rem`,
@@ -1007,13 +1011,13 @@ export default function CapituloPage() {
         {(previousChapter || nextChapter || (nextBook && chapter.published)) && (
           <nav className="chapter-reader-navigation" aria-label="Navegação entre capítulos">
             {previousChapter && (
-              <Link href={`/capitulo/${previousChapter.id}`} className="chapter-reader-step">
+              <Link prefetch={false} data-motion-prefetch href={`/capitulo/${previousChapter.id}`} className="chapter-reader-step">
                 <ChevronLeft size={20} aria-hidden="true" />
                 <span><small>Capítulo anterior</small>{previousChapter.title || `Capítulo ${previousChapter.chapter_number}`}</span>
               </Link>
             )}
             {nextChapter ? (
-              <Link href={`/capitulo/${nextChapter.id}`} className="chapter-reader-step" data-next>
+              <Link prefetch={false} data-motion-prefetch href={`/capitulo/${nextChapter.id}`} className="chapter-reader-step" data-next>
                 <span><small>Próximo capítulo</small>{nextChapter.title || `Capítulo ${nextChapter.chapter_number}`}</span>
                 <ChevronRight size={20} aria-hidden="true" />
               </Link>

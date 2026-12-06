@@ -7,7 +7,7 @@
         android:shortcutShortLabel="@string/native_reader_shortcut">
         <intent
             android:action="app.nooklie.reader.OPEN_READER"
-            android:targetPackage="app.nooklie.reader.preview"
+            android:targetPackage="@string/shortcut_target_package"
             android:targetClass="app.nooklie.reader.ReaderActivity" />
     </shortcut>
 </shortcuts>

@@ -6,22 +6,37 @@ export default function ReadingProgressTracker({ chapterId, storyId }: { chapter
   useEffect(()=>{
     const controller=new AbortController();
     let account='';let enabled=false;let restoring=true;let alive=true;let last=Date.now();let visibleSeconds=0;let wasVisible=document.visibilityState==='visible';let latestPosition=0;
+    let session = crypto.randomUUID();
+    let activityDay = readingDay();
     let lastScheduled = '';
     let queue=Promise.resolve();let timer:ReturnType<typeof setTimeout>|undefined;
     const element=document.querySelector<HTMLElement>('.chapter-content');
     function position(){if(!element?.isConnected)return latestPosition;const rect=element.getBoundingClientRect();const distance=Math.max(1,element.offsetHeight-window.innerHeight+100);latestPosition=Math.min(1,Math.max(0,(100-rect.top)/distance));return latestPosition;}
-    function updateTime(){const now=Date.now();if(wasVisible)visibleSeconds+=Math.min(10,(now-last)/1000);last=now;wasVisible=document.visibilityState==='visible';}
+    function readingDay() {
+      return new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    }
+    function updateTime() {
+      const now = Date.now();
+      const today = readingDay();
+      if (today !== activityDay) {
+        activityDay = today;
+        visibleSeconds = 0;
+        session = crypto.randomUUID();
+      }
+      if (wasVisible) visibleSeconds += Math.min(10, Math.max(0, (now - last) / 1000));
+      last = now;
+      wasVisible = document.visibilityState === 'visible';
+    }
     function save(){
       updateTime();if(!enabled||restoring||!account)return;
       const savedPosition = Math.round(position() * 10000);
       const seconds = Math.min(86400, Math.floor(visibleSeconds));
-      // The server persists position and whether the 30-second threshold was met.
-      const key = [new Date().toISOString().slice(0, 10), savedPosition, seconds >= 30].join(':');
+      const key = [session, savedPosition, seconds].join(':');
       if (key === lastScheduled) return;
       lastScheduled = key;
       const body = JSON.stringify({
         chapter_id: chapterId, story_id: storyId,
-        percent: savedPosition / 100, position: savedPosition, read_seconds: seconds,
+        percent: savedPosition / 100, position: savedPosition, read_seconds: seconds, read_session: session,
       });
       queue = queue.then(async () => {
         try {
@@ -51,7 +66,10 @@ export default function ReadingProgressTracker({ chapterId, storyId }: { chapter
       if(alive)setStatus(data.progress?'Leitura retomada. Seu progresso será salvo.':'Seu progresso será salvo nesta conta.');
     }catch{if(!controller.signal.aborted&&alive)setStatus('Sincronização indisponível. Reabra o capítulo para tentar novamente.');}finally{restoring=false;}}
     void restore();
-    function scroll(){if(!restoring)position();if(timer)clearTimeout(timer);timer=setTimeout(save,2500);}
+    function scroll(){
+      if(restoring || timer) return;
+      timer=setTimeout(()=>{timer=undefined;save();},2500);
+    }
     function visibility(){updateTime();if(document.visibilityState==='hidden')save();}
     const interval=setInterval(()=>{updateTime();if(document.visibilityState==='visible')save();},10000);
     window.addEventListener('scroll',scroll,{passive:true});window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',visibility);

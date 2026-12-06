@@ -206,3 +206,27 @@
 .nr-scene[data-rug='blue-stripes'] .nr-rug { background: repeating-linear-gradient(90deg,#727dab 0 12%,#aab2d2 12% 17%); }
 .nr-scene[data-lamp='mushroom'] .nr-lamp i { background: #c46a66; border-radius: 65% 65% 14% 14%; }
 .nr-scene[data-plant='lavender'] .nr-plant i { background: #a08cbd; }
+
+.nr-scene .nr-scene-control {
+  position: absolute;
+  z-index: 2;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: .65rem;
+  background: transparent;
+  cursor: pointer;
+}
+.nr-scene-control[data-object="lamp"] { left: 56%; top: 44%; width: 13%; height: 27%; }
+.nr-scene-control[data-object="plant"] { left: 9%; top: 51%; width: 17%; height: 27%; }
+.nr-scene-control[data-object="print"] { left: 50%; top: 17%; width: 15%; height: 27%; }
+.nr-scene-control[data-object="rug"] { left: 35%; top: 78%; width: 29%; height: 16%; }
+.nr-scene .nr-scene-control:focus-visible { outline: 2px solid #fff7ec; outline-offset: .2rem; }
+@media (hover: hover) {
+  .nr-scene .nr-scene-control:hover { border-color: #fff7ec8c; }
+}
+.nr-lamp::before { opacity: .74; transition: opacity var(--nook-motion-panel) var(--nook-motion-enter); }
+.nr-scene:has(.nr-scene-control[data-object="lamp"]:is(:hover, :focus-visible)) .nr-lamp::before { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .nr-lamp::before { transition: none; }
+}

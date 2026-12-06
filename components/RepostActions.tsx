@@ -1,4 +1,5 @@
 "use client";
+import { feedback } from '@/lib/motion/system';
 import { useId, useRef, useState } from "react";
 import { Repeat2, X } from "lucide-react";
 import { lazy, Suspense } from 'react';
@@ -41,6 +42,7 @@ export default function RepostActions({ postId }: { postId: string }) {
       if (response.status === 401) throw Error('Entre na sua conta para nooklar.');
       if (!response.ok) throw Error('Não foi possível atualizar seu RT.');
       setNookled(!nookled);
+      feedback();
       setAnimate(true);
       dialog.current?.close();
       window.dispatchEvent(new Event('nooklie:simple-reposts-changed'));
@@ -65,6 +67,7 @@ export default function RepostActions({ postId }: { postId: string }) {
       </button>
       <dialog
         ref={dialog}
+        data-motion-sheet
         aria-labelledby={titleId}
         className="nook-dialog nook-repost-dialog"
         onClose={() => setOpened(false)}
@@ -73,6 +76,7 @@ export default function RepostActions({ postId }: { postId: string }) {
         }}
       >
         {opened && <>
+        <button type="button" className="nook-sheet-handle" aria-label="Fechar opções de Nooklar" onClick={() => dialog.current?.close()} />
         <header className="flex items-center gap-3 border-b border-[var(--ui-border)] pb-3">
           <h2 id={titleId} className="min-w-0 flex-1 text-base font-bold">Nooklar</h2>
           <button type="button" onClick={() => dialog.current?.close()} aria-label="Fechar" className="nook-composer-tool">

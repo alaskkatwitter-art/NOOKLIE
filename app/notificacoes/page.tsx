@@ -122,11 +122,11 @@ export default function NotificationsPage() {
     {initialLoading && <div className="mt-5 divide-y divide-white/10">
       <span role="status" className="sr-only">Carregando suas notificações…</span>
       {[1, 2, 3].map(item => <div key={item} aria-hidden="true" className="flex gap-3 py-5">
-        <div className="bg-ui-accent/10 size-11 shrink-0 rounded-full" />
+        <div className="nook-skeleton size-11 shrink-0 rounded-full" />
         <div className="w-full space-y-3">
-          <div className="bg-ui-accent/10 h-4 w-3/5 rounded" />
-          <div className="bg-ui-accent/10 h-3 w-4/5 rounded" />
-          <div className="bg-ui-accent/10 h-3 w-20 rounded" />
+          <div className="nook-skeleton h-4 w-3/5 rounded" />
+          <div className="nook-skeleton h-3 w-4/5 rounded" />
+          <div className="nook-skeleton h-3 w-20 rounded" />
         </div>
       </div>)}
     </div>}

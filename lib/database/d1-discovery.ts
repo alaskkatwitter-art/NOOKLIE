@@ -18,6 +18,19 @@ const visibility = `WITH viewer AS (SELECT profile_id,user_id FROM d1_social_act
         (b.blocker_id=v.profile_id AND b.blocked_id=p.id) OR (b.blocker_id=p.id AND b.blocked_id=v.profile_id))
   )`;
 
+function readingEntries(db: NooklieD1, hash: string, limit: number) {
+  return db.prepare(visibility + ` SELECT s.id,s.title,s.cover_url,s.cover_orientation,c.id AS chapter_id,c.title AS chapter_title,
+    c.chapter_number,rp.progress_percent,rp.position,rp.updated_at FROM reading_progress rp
+    JOIN viewer v ON v.profile_id=rp.user_id JOIN visible s ON s.id=rp.story_id
+    JOIN chapters c ON c.id=rp.chapter_id AND c.story_id=s.id AND c.published=1
+    WHERE rp.hidden_from_home=0
+    ORDER BY julianday(rp.updated_at) DESC,s.id LIMIT ?2`).bind(hash,limit);
+}
+
+export async function d1LatestReading(db: NooklieD1, hash: string) {
+  return readingEntries(db, hash, 1).first<ReadingEntry>();
+}
+
 export async function d1Discovery(db: NooklieD1, hash: string): Promise<DiscoveryHome | null> {
   const profile = await db.prepare(`SELECT p.id,p.username,p.display_name,p.avatar_url,p.display_verified AS verified,p.is_official,
     p.moderation_hidden_at,coalesce(f.favorite_fandoms,'[]') AS favorites
@@ -47,12 +60,7 @@ export async function d1Discovery(db: NooklieD1, hash: string): Promise<Discover
     FROM visible s JOIN d1_profiles_with_badges p ON p.id=s.author_id LEFT JOIN metrics m ON m.story_id=s.id`;
   const [stories, progress, affinity, events] = await Promise.all([
     db.prepare(query).bind(hash).all<StoryRow>(),
-    db.prepare(visibility + ` SELECT s.id,s.title,s.cover_url,s.cover_orientation,c.id AS chapter_id,c.title AS chapter_title,
-      c.chapter_number,rp.progress_percent,rp.position,rp.updated_at FROM reading_progress rp
-      JOIN viewer v ON v.profile_id=rp.user_id JOIN visible s ON s.id=rp.story_id
-      JOIN chapters c ON c.id=rp.chapter_id AND c.story_id=s.id AND c.published=1
-      WHERE rp.hidden_from_home=0
-      ORDER BY julianday(rp.updated_at) DESC,s.id LIMIT 6`).bind(hash).all<ReadingEntry>(),
+    readingEntries(db, hash, 6).all<ReadingEntry>(),
     db.prepare(visibility + ` SELECT t.slug FROM reading_progress rp JOIN viewer v ON v.profile_id=rp.user_id
       JOIN story_tags st ON st.story_id=rp.story_id JOIN tags t ON t.id=st.tag_id
       JOIN tag_categories tc ON tc.id=t.category_id WHERE tc.slug='genre'

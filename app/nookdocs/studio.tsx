@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
+import { nookdocsWordCount } from '@/lib/nookdocs-word-count';
+import { useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Archive, ArrowLeft, Download, History, MessageSquare, MoreVertical, NotebookPen, Share2, Upload } from 'lucide-react';
 import EditorialEditor from '@/components/EditorialEditor';
 import type { DocumentCard, DocumentDraft, DocumentMember, DocumentVersion, NookDocument } from '@/lib/database/d1-nookdocs';
@@ -352,22 +353,25 @@ export default function Studio({ name, accountId, initialDocument }: { name: str
     return String(result.url);
   }
 
-  const words = draft?.body.trim().match(/\S+/g)?.length ?? 0;
-  const byId = new Map(documents.map(entry => [entry.id, entry]));
-  const offlineIds = new Set(copies.map(entry => entry.id));
-  const entries: DocumentCard[] = section === 'offline'
-    ? copies.map(copy => ({ ...byId.get(copy.id), ...copy, access: 'owner', preview: byId.get(copy.id)?.preview ?? '', archived: 0, revision: 0 }))
-    : documents.filter(entry => section === 'archive' ? Boolean(entry.archived) :
-      !entry.archived && (section !== 'shared' || entry.access !== 'owner'));
-  const visible = entries.filter(entry => entry.title.toLocaleLowerCase('pt-BR').includes(query.trim().toLocaleLowerCase('pt-BR')))
-    .sort((a, b) => {
+  const delayedText = useDeferredValue(draft?.body ?? '');
+  const words = useMemo(() => nookdocsWordCount(delayedText), [delayedText]);
+  const offlineIds = useMemo(() => new Set(copies.map(entry => entry.id)), [copies]);
+  const visible = useMemo(() => {
+    const byId = new Map(documents.map(entry => [entry.id, entry]));
+    const entries: DocumentCard[] = section === 'offline'
+      ? copies.map(copy => ({ ...byId.get(copy.id), ...copy, access: 'owner', preview: byId.get(copy.id)?.preview ?? '', archived: 0, revision: 0 }))
+      : documents.filter(entry => section === 'archive' ? Boolean(entry.archived) :
+        !entry.archived && (section !== 'shared' || entry.access !== 'owner'));
+    const search = query.trim().toLocaleLowerCase('pt-BR');
+    return entries.filter(entry => entry.title.toLocaleLowerCase('pt-BR').includes(search)).sort((a, b) => {
       const order = sort === 'title' ? a.title.localeCompare(b.title, 'pt-BR') :
         (sort === 'recent' && (recent[b.id] ?? 0) - (recent[a.id] ?? 0)) || b.updated_at.localeCompare(a.updated_at);
       return reverse ? -order : order;
     });
+  }, [copies, documents, query, recent, reverse, section, sort]);
   const editing = Boolean(opened && draft);
   return (
-    <main className={editing
+    <main data-motion-arrive={editing || undefined} className={editing
       ? 'nookdocs-studio nookdocs-writing fixed inset-x-0 top-0 z-[100] flex h-dvh flex-col overflow-hidden bg-[var(--ui-bg)] text-[var(--ui-text)]'
       : 'nookdocs-studio min-h-screen bg-[var(--ui-bg)] text-[var(--ui-text)]'} onKeyDown={event => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='s' && opened) {
@@ -393,7 +397,7 @@ export default function Studio({ name, accountId, initialDocument }: { name: str
             <input aria-label="Título do documento" value={draft.title} maxLength={160} disabled={busy || !writable}
               onChange={event => setDraft(current => current && { ...current, title: event.target.value })}
               className="min-w-0 flex-1 rounded-lg bg-transparent px-2 py-2 text-lg font-bold focus-visible:outline-ui-accent sm:text-xl" />
-            {writable && <button type="button" className={button} onClick={() => void save()} disabled={busy || !dirty || !draft.title.trim()}>
+            {writable && <button type="button" className={button} data-motion-saving={busy || undefined} onClick={() => void save()} disabled={busy || !dirty || !draft.title.trim()}>
               {busy ? 'Salvando…' : dirty ? 'Salvar' : 'Salvo'}
             </button>}
             {!opened.archived && <button type="button" className={button} onClick={() => setPanel(panel === 'comments' ? null : 'comments')}

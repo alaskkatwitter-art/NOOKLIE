@@ -244,7 +244,7 @@ export default function HistoriaPage() {
       <section className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
         <div data-story-cover={story.cover_orientation} className="story-summary grid grid-cols-[5rem_minmax(0,1fr)] items-start gap-x-4 gap-y-4 rounded-3xl border border-white/10 p-4 min-[380px]:grid-cols-[6rem_minmax(0,1fr)] sm:p-7 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-9 lg:p-9">
           <div className="contents lg:flex lg:flex-col lg:gap-4">
-            <div data-cover-orientation={story.cover_orientation} className="story-summary-cover relative col-start-1 row-span-2 row-start-1 flex aspect-[2/3] w-full items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-[#29172b] shadow-xl lg:rounded-2xl">
+            <div data-motion-cover={story.id} data-cover-orientation={story.cover_orientation} className="story-summary-cover relative col-start-1 row-span-2 row-start-1 flex aspect-[2/3] w-full items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-[#29172b] shadow-xl lg:rounded-2xl">
               {story.cover_url ? (
                 <img
                   src={contentMediaUrl(story.cover_url)}

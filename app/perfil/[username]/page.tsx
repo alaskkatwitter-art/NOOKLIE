@@ -1,4 +1,5 @@
 'use client';
+import { feedback } from '@/lib/motion/system';
 import { HeartHandshake } from 'lucide-react';
 import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import ReadingListImage from '@/components/ReadingListImage';
@@ -6,6 +7,7 @@ import { SpotifyCard } from '@/components/SpotifyLink';
 import type { SpotifyLink } from '@/lib/spotify/link';
 import { PostMentions } from '@/components/PostMention';
 import { wallMessageLimit, type WallMessage } from '@/lib/social/wall-messages';
+import ProgressivePostImage from '@/components/ProgressivePostImage';
 import FeedVideo from '@/components/FeedVideo';
 import PostRevisions from '@/components/PostRevisions';
 import ProfileStats from '@/components/ProfileStats';
@@ -461,16 +463,6 @@ export default function PublicProfilePage() {
     setFollowLoading,
   ] = useState(false);
 
-  const touchStartX =
-    useRef<number | null>(
-      null
-    );
-
-  const activeIndex =
-    TAB_ORDER.indexOf(
-      activeTab
-    );
-
   useEffect(() => {
     if (!username) {
       setLoading(false);
@@ -738,6 +730,7 @@ export default function PublicProfilePage() {
         );
       }
 
+      feedback();
       setRequested(Boolean(data.requested));
       setIsFollowing(
         data.following ??
@@ -794,76 +787,35 @@ export default function PublicProfilePage() {
     );
   }
 
-  function handleTouchStart(
-    event: React.TouchEvent
-  ) {
-    touchStartX.current =
-      event.touches[0]?.clientX ??
-      null;
-  }
-
-  function handleTouchEnd(
-    event: React.TouchEvent
-  ) {
-    if (
-      touchStartX.current ===
-      null
-    ) {
-      return;
+  const gesturePanel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = gesturePanel.current;
+    if (!element) return;
+    function swipe(event: Event) {
+      const direction = (event as CustomEvent).detail === 'next' ? 1 : -1;
+      const tab = TAB_ORDER[TAB_ORDER.indexOf(activeTab) + direction];
+      if (tab) switchTab(tab);
     }
+    element.addEventListener('nooklie:swipe', swipe);
+    return () => element.removeEventListener('nooklie:swipe', swipe);
+  });
 
-    const endX =
-      event.changedTouches[0]
-        ?.clientX;
-
-    if (
-      typeof endX !==
-      'number'
-    ) {
-      touchStartX.current =
-        null;
-      return;
-    }
-
-    const delta =
-      endX -
-      touchStartX.current;
-
-    touchStartX.current =
-      null;
-
-    if (
-      Math.abs(delta) < 60
-    ) {
-      return;
-    }
-
-    if (delta < 0) {
-      goToTab(
-        activeIndex + 1
-      );
-    } else {
-      goToTab(
-        activeIndex - 1
-      );
-    }
-  }
 
   if (loading) {
     return (
       <main data-social-page="profile" data-scroll-pending className="min-h-screen bg-[#0d0a0d] text-white">
         <div className="mx-auto w-full max-w-5xl px-4 py-8">
           <div className="overflow-hidden rounded-3xl border border-white/10 bg-[#151015]">
-            <div className="h-48 animate-pulse bg-white/5" />
+            <div className="h-48 nook-skeleton" />
 
             <div className="px-6 pb-7">
-              <div className="-mt-14 h-28 w-28 animate-pulse rounded-full border-4 border-[#151015] bg-white/10" />
+              <div className="-mt-14 h-28 w-28 nook-skeleton rounded-full border-4 border-[#151015] bg-white/10" />
 
-              <div className="mt-5 h-7 w-48 animate-pulse rounded bg-white/10" />
+              <div className="mt-5 h-7 w-48 nook-skeleton rounded bg-white/10" />
 
-              <div className="mt-3 h-4 w-32 animate-pulse rounded bg-white/5" />
+              <div className="mt-3 h-4 w-32 nook-skeleton rounded bg-white/5" />
 
-              <div className="mt-5 h-16 max-w-xl animate-pulse rounded bg-white/5" />
+              <div className="mt-5 h-16 max-w-xl nook-skeleton rounded bg-white/5" />
             </div>
           </div>
         </div>
@@ -1066,7 +1018,7 @@ export default function PublicProfilePage() {
                         tab
                       )
                     }
-                    aria-pressed={activeTab === tab}
+                    aria-pressed={activeTab === tab} data-motion-active
                     className={`rounded-xl px-2 py-3 text-[10px] font-black uppercase tracking-wide transition sm:px-4 sm:text-xs ${
                       activeTab ===
                       tab
@@ -1087,12 +1039,8 @@ export default function PublicProfilePage() {
 
         <div
           className="mt-5 overflow-hidden"
-          onTouchStart={
-            handleTouchStart
-          }
-          onTouchEnd={
-            handleTouchEnd
-          }
+          ref={gesturePanel}
+          data-motion-gesture="profile"
         >
           <div
             className="flex transition-transform duration-300 ease-out"
@@ -1104,7 +1052,7 @@ export default function PublicProfilePage() {
 
             {/* HISTÓRIAS */}
 
-            {activeTab === 'stories' && (<section className="profile-tab-panel w-full shrink-0 px-0.5">
+            {activeTab === 'stories' && (<section data-motion-arrive className="profile-tab-panel w-full shrink-0 px-0.5">
               <div className="mx-auto mb-5 flex w-full max-w-2xl flex-wrap gap-2" role="group" aria-label="Filtrar obras no perfil">
                 {([['', 'Todas'], ['original', 'Originais'], ['fanfic', 'Fanfics']] as const).map(([kind, label]) => (
                   <button type="button" key={kind} aria-pressed={storyFilter === kind} onClick={() => setStoryFilter(kind)} className="min-h-11 rounded-full border border-ui-accent/20 px-4 text-sm font-semibold text-ui-accent aria-pressed:bg-ui-action aria-pressed:text-ui-on-action">{label}</button>
@@ -1290,13 +1238,7 @@ export default function PublicProfilePage() {
                                         }
                                         className="min-w-0"
                                       >
-                                        <img
-                                          src={
-                                            contentMediaUrl(media.media_url)
-                                          }
-                                          alt=""
-                                          className="max-h-[340px] w-full object-contain"
-                                        />
+                                        <ProgressivePostImage key={media.media_url} url={media.media_url} animated={media.media_type === 'gif'} />
                                       </div>
                                     )
                                   )}
@@ -1334,7 +1276,7 @@ export default function PublicProfilePage() {
 
             {/* LISTAS */}
 
-            {activeTab === 'lists' && (<section className="profile-tab-panel w-full shrink-0 px-0.5">
+            {activeTab === 'lists' && (<section data-motion-arrive className="profile-tab-panel w-full shrink-0 px-0.5">
               {isSelf && <Link href="/listas-de-leitura" className="mb-4 inline-flex min-h-11 items-center gap-2 px-2 text-sm font-semibold text-ui-accent">Organizar minhas listas</Link>}
               {readingLists.length ===
               0 ? (
@@ -1368,8 +1310,8 @@ export default function PublicProfilePage() {
               )}
             </section>)}
 
-            {activeTab === 'reposts' && <section className="profile-tab-panel w-full shrink-0 px-0.5"><Republicados profileId={user.id} own={isSelf} /></section>}
-            <section hidden={activeTab !== 'about'} className="profile-tab-panel w-full shrink-0 px-0.5"><div className="profile-about profile-themed-surface"><h2>Sobre {getDisplayName(user)}</h2><p>{user.bio || 'Este usuário ainda não adicionou uma bio.'}</p>{user.staff_badges?.map((badge, index) => <p key={index}><strong>{badge.title}</strong> · {badge.description}</p>)}</div></section>
+            {activeTab === 'reposts' && <section data-motion-arrive className="profile-tab-panel w-full shrink-0 px-0.5"><Republicados profileId={user.id} own={isSelf} /></section>}
+            <section hidden={activeTab !== 'about'} data-motion-arrive className="profile-tab-panel w-full shrink-0 px-0.5"><div className="profile-about profile-themed-surface"><h2>Sobre {getDisplayName(user)}</h2><p>{user.bio || 'Este usuário ainda não adicionou uma bio.'}</p>{user.staff_badges?.map((badge, index) => <p key={index}><strong>{badge.title}</strong> · {badge.description}</p>)}</div></section>
           </div>
         </div>
         </>}

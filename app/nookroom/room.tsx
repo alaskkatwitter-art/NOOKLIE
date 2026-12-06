@@ -1,5 +1,6 @@
 'use client';
 
+import { feedback } from '@/lib/motion/system';
 import Link from 'next/link';
 import { BookOpen, CalendarDays, Check, Gift, LampDesk, Leaf, Link2, LockKeyhole, NotebookPen, Paintbrush, Share2, ShoppingBag, Sparkles, X } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -53,6 +54,7 @@ export default function Room({ initial }: { initial: RoomState }) {
       }
       if (!response.ok || !data.room) throw Error(data.error || 'O NookRoom está indisponível.');
       setNotice(action.action === 'save' ? 'Decoração salva.' : 'Recompensa resgatada.');
+      feedback(action.action === 'claim' ? 'reward' : 'action');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Tente novamente em instantes.');
     } finally {
@@ -105,7 +107,7 @@ export default function Room({ initial }: { initial: RoomState }) {
 
     <div className="nr-layout">
       <section className="nr-card nr-preview" aria-label="Prévia do seu quarto">
-        <RoomScene decor={draft} cover={room.covers.find(item => item.id === draft.bookArt)} />
+        <RoomScene decor={draft} cover={room.covers.find(item => item.id === draft.bookArt)} onSelect={setSlot} />
         <div className="nr-preview-note"><LockKeyhole size={15} aria-hidden="true" /> Só você vê a sua decoração.</div>
       </section>
       <section className="nr-card nr-editor" aria-labelledby="nr-editor-title">
@@ -176,8 +178,9 @@ export default function Room({ initial }: { initial: RoomState }) {
       </div>
     </section>
 
-    <dialog className="nr-card nr-shop-dialog" ref={previewDialog} aria-labelledby="nr-preview-title" onClose={() => setPreview(null)}>
+    <dialog className="nr-card nr-shop-dialog" data-motion-sheet ref={previewDialog} aria-labelledby="nr-preview-title" onClose={() => setPreview(null)}>
       {preview && previewItem && <div>
+        <button type="button" className="nook-sheet-handle" aria-label="Fechar prévia" onClick={() => previewDialog.current?.close()} />
         <header className="nr-dialog-heading">
           <div><h2 id="nr-preview-title">{previewItem.name}</h2><p>Prévia no seu quarto</p></div>
           <button type="button" className="nr-quiet" aria-label="Fechar prévia" onClick={() => previewDialog.current?.close()}><X size={20} aria-hidden="true" /></button>
@@ -213,7 +216,7 @@ export default function Room({ initial }: { initial: RoomState }) {
             <p>{mission.description}</p>
             <div className="nr-progress"><progress max={mission.goal} value={progress} aria-label={'Progresso em ' + mission.title} /><span>{progress} / {mission.goal}</span></div>
             <p className="nr-reward"><Gift size={15} aria-hidden="true" /> {reward}</p>
-            {claimed ? <span className="nr-claimed"><Check size={17} aria-hidden="true" /> Resgatada este mês</span>
+            {claimed ? <span className="nr-claimed" data-motion-reward><Check size={17} aria-hidden="true" /> Resgatada este mês</span>
               : progress >= mission.goal
                 ? <button className="nr-primary" type="button" disabled={busy} onClick={() => void change({ action: 'claim', mission: mission.id, month: room.month })}>Resgatar recompensa</button>
                 : mission.href
