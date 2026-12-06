@@ -1025,13 +1025,15 @@ export default function PublicProfilePage() {
 
 
             </div>
-            {!restricted && <SpotifyCard value={user.spotify_link} label="Música do perfil" />}
-            {!restricted && user.mood && <p className="mt-2 break-words text-sm text-ui-accent"><strong>Mood</strong> · {user.mood}</p>}
-            {isSelf && <Link href="/configuracoes#idade-e-mood" className="inline-flex min-h-10 items-center text-xs font-semibold text-ui-accent">
-              {user.mood ? 'Editar mood' : 'Adicionar mood'}
-            </Link>}
+            {(!restricted && (user.spotify_link || user.mood) || isSelf) && <div className="profile-header-extras">
+              {!restricted && <SpotifyCard value={user.spotify_link} label="Música do perfil" />}
+              {!restricted && user.mood && <p className="mt-2 break-words text-sm text-ui-accent"><strong>Mood</strong> · {user.mood}</p>}
+              {isSelf && <Link href="/configuracoes#idade-e-mood" className="inline-flex min-h-10 items-center text-xs font-semibold text-ui-accent">
+                {user.mood ? 'Editar mood' : 'Adicionar mood'}
+              </Link>}
+            </div>}
             {!restricted && <ProfileStats profileId={user.id} stories={stories.length} posts={posts.length} onViewPosts={() => switchTab('nook')} counts={{followers_count:followersCount,following_count:followingCount}}/>}
-            {!isSelf&&<div className="mt-4 flex items-center justify-end gap-2"><ProfileActions profileId={user.id} username={user.username}/></div>}
+            {!isSelf&&<div className="profile-header-extras mt-4 flex items-center justify-end gap-2"><ProfileActions profileId={user.id} username={user.username}/></div>}
           </div>
         </section>
         {restricted && <p role="status" className="mt-6 rounded-3xl border border-ui-accent/20 bg-ui-accent/5 p-8 text-sm text-white/60">O conteúdo deste perfil está restrito. Em contas privadas, apenas seguidores aprovados têm acesso. Se você bloqueou esta pessoa, use o menu de três pontos para gerenciar o bloqueio.</p>}

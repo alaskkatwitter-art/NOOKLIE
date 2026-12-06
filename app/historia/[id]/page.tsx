@@ -291,9 +291,11 @@ export default function HistoriaPage() {
               {workLabels && (
                 <p className="mb-2 wrap-anywhere text-xs font-semibold text-ui-accent sm:text-sm">{workLabels}</p>
               )}
-              <h1 className="wrap-anywhere text-2xl leading-tight font-bold tracking-tight text-[var(--ui-text)] sm:text-4xl lg:text-5xl">
-                {story.title}
-              </h1>
+              <div className="story-summary-heading">
+                <h1 className="min-w-0 wrap-anywhere text-2xl leading-tight font-bold tracking-tight text-[var(--ui-text)] sm:text-4xl lg:text-5xl">
+                  {story.title}
+                </h1>
+              </div>
               {!!story.coauthors?.length && <p className="mt-2 flex flex-wrap items-baseline gap-x-2 text-sm text-white/75">
                 <span>Em coautoria com</span>
                 {story.coauthors.map(person => <Link key={person.id} href={`/perfil/${encodeURIComponent(person.username)}`}

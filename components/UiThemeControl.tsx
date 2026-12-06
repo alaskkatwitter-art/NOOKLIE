@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { Check, ChevronDown, Moon, Sun } from 'lucide-react';
-import { baseUiThemes, decorativeUiThemes, getUiTheme, setDocumentUiTheme, uiThemeStorageKey } from '@/lib/appearance/ui-themes';
+import { baseUiThemes, decorativeUiThemes, getUiTheme, rememberUiTheme, setDocumentUiTheme, uiThemeStorageKey } from '@/lib/appearance/ui-themes';
 
 function apply(value: string | null) {
   setDocumentUiTheme(value);
@@ -27,12 +27,8 @@ function getCurrentTheme() {
 }
 
 function selectTheme(value: string) {
-  try {
-    localStorage.setItem(uiThemeStorageKey, value);
-  } catch {
-    // Browsers can block storage while still allowing the theme in this tab.
-  }
-  apply(value);
+  rememberUiTheme(value);
+  window.dispatchEvent(new Event(uiThemeStorageKey));
 }
 
 export default function UiThemeControl() {

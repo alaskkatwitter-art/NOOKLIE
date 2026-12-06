@@ -1,6 +1,7 @@
 "use client";
 
 import { SetVideoAutoplay } from '@/components/VideoAutoplayPreference';
+import { restoreDocumentUiTheme } from '@/lib/appearance/ui-themes';
 import UiThemeControl from '@/components/UiThemeControl';
 import { HolidayLogo } from "@/components/HolidayArtwork";
 import AccountBadge from '@/components/AccountBadge';
@@ -8,7 +9,7 @@ import { fetchAuthSummary } from '@/lib/auth/client-summary';
 import { contentMediaUrl } from "@/lib/security/content-media";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useContext, useEffect, useRef, useState } from "react";
+import { Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Bell,
   ArrowLeft,
@@ -129,6 +130,11 @@ function DrawerGroup({ label, icon: Icon, items, onNavigate }: {
 export default function SiteNavigation() {
   const pathname = usePathname();
   const router = useRouter();
+  useLayoutEffect(() => { restoreDocumentUiTheme(); }, [pathname]);
+  useEffect(() => {
+    window.addEventListener('pageshow', restoreDocumentUiTheme);
+    return () => window.removeEventListener('pageshow', restoreDocumentUiTheme);
+  }, []);
   const setVideoAutoplay = useContext(SetVideoAutoplay);
   const drawer = useRef<HTMLDialogElement>(null);
   const profileMenu = useRef<HTMLDetailsElement>(null);
