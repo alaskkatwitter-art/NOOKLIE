@@ -1,5 +1,6 @@
 export const duration = { press: 150, tab: 175, panel: 230, page: 260, spring: 310, reward: 350 };
 export const easing = {
+  drawer: 'cubic-bezier(.22,.61,.36,1)',
   enter: 'cubic-bezier(.2,.8,.2,1)',
   exit: 'cubic-bezier(.4,0,.65,.45)',
   spring: 'cubic-bezier(.2,1.45,.35,1)',

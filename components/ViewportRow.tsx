@@ -1,7 +1,25 @@
 'use client';
 
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { observeViewport } from './viewport-observer';
+
+const rowMeasurements = new Map<Element, (height: number) => void>();
+let rowObserver: ResizeObserver | undefined;
+
+function observeRowHeight(element: HTMLElement, onHeight: (height: number) => void) {
+  rowObserver ??= new ResizeObserver(entries => {
+    for (const entry of entries) {
+      const height = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
+      if (height > 0) rowMeasurements.get(entry.target)?.(height);
+    }
+  });
+  rowMeasurements.set(element, onHeight);
+  rowObserver.observe(element, { box: 'border-box' });
+  return () => {
+    rowObserver?.unobserve(element);
+    rowMeasurements.delete(element);
+  };
+}
 
 export default function ViewportRow({ children, estimate, initiallyMounted, rowKey }: {
   children: ReactNode;
@@ -10,7 +28,6 @@ export default function ViewportRow({ children, estimate, initiallyMounted, rowK
   initiallyMounted: boolean;
 }) {
   const row = useRef<HTMLDivElement>(null);
-  const height = useRef(0);
   const [near, setNear] = useState(initiallyMounted);
   const [focused, setFocused] = useState(false);
   const [interacted, setInteracted] = useState(false);
@@ -22,20 +39,16 @@ export default function ViewportRow({ children, estimate, initiallyMounted, rowK
     return observeViewport(element, '900px 0px', setNear);
   }, []);
 
-  useLayoutEffect(() => {
-    if (!mounted || !row.current) return;
+  useEffect(() => {
     const element = row.current;
-    height.current = element.offsetHeight;
-    const observer = new ResizeObserver(entries => {
-      const measured = entries[0]?.borderBoxSize?.[0]?.blockSize ?? element.offsetHeight;
-      if (measured > 0) height.current = measured;
+    if (!mounted || !element || typeof ResizeObserver === 'undefined') return;
+    return observeRowHeight(element, measured => {
+      element.style.setProperty('--nook-row-height', `${measured}px`);
     });
-    observer.observe(element);
-    return () => observer.disconnect();
   }, [mounted]);
 
   return <div ref={row} className="feed-viewport-row" data-mounted={mounted} data-feed-row={rowKey}
-    role="listitem" style={mounted ? undefined : { minHeight: height.current || estimate }}
+    role="listitem" style={mounted ? undefined : { minHeight: `var(--nook-row-height, ${estimate}px)` }}
     tabIndex={mounted && !focused ? undefined : 0}
     aria-label={mounted ? undefined : 'Publicação'}
     onFocus={() => setFocused(true)}
