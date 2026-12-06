@@ -1,5 +1,6 @@
 'use client';
 
+import { feedback } from '@/lib/motion/system';
 import { profilePhotoType } from '@/lib/profile/photo-client';
 import { optimizeJpegUpload } from '@/lib/media/optimize-jpeg-client';
 import { feedImageTypes, feedVideoTypes, maxFeedUploadBytes } from '@/lib/social/attachments';
@@ -337,6 +338,7 @@ export default function NookPostComposer({
        * não usamos handleClose() aqui porque publishing ainda
        * está como true. Resetamos diretamente antes de fechar.
        */
+      feedback();
       resetComposer();
       onClose();
       onPublished?.();

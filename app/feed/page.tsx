@@ -5,6 +5,9 @@ import LiteraryEventHighlight from '@/components/LiteraryEventHighlight';
 import QuotedReply from '@/components/QuotedReply';
 import AnimatedProfileImage from '@/components/AnimatedProfileImage';
 import type { ProfileAnimation } from '@/lib/profile/animation';
+import { feedback as touchFeedback } from '@/lib/motion/system';
+import ViewportRow from '@/components/ViewportRow';
+import ProgressivePostImage from '@/components/ProgressivePostImage';
 import FeedVideo from '@/components/FeedVideo';
 import SantaHat from './SantaHat';
 import { feedImageTypes, maxFeedUploadBytes } from '@/lib/social/attachments';
@@ -31,7 +34,7 @@ import {
   useState,
 } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Share2, Plus, Repeat2, CalendarDays, Sparkles } from 'lucide-react';
 import { PostMention } from '@/components/PostMention';
 import EditorialShortcut from '@/components/EditorialShortcut';
@@ -655,7 +658,7 @@ function getPostMedia(post: Post): Media[] {
         id: 'legacy',
         post_id: post.id,
         media_url: post.image_url,
-        media_type: 'image',
+        media_type: /\.gif(?:$|[?&#])/i.test(post.image_url) ? 'gif' : 'image',
         created_at: post.created_at,
       },
     ];
@@ -805,6 +808,7 @@ function StoryViewer({
   const currentStory = userStories[currentIndex] ?? story;
   const [paused, setPaused] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
+  const storyGesture = useRef<HTMLDivElement>(null);
   const [sound, setSound] = useState(false);
   const [interacting, setInteracting] = useState(false);
   const [reply, setReply] = useState('');
@@ -835,9 +839,32 @@ function StoryViewer({
   }, [open, onClose, goNext, goPrevious]);
 
   useEffect(() => {
-    if (!currentStory || paused || interacting || currentStory.poll || currentStory.link_url || currentStory.media_type === 'video') return;
-    const timer = window.setTimeout(goNext, 6500);
-    return () => window.clearTimeout(timer);
+    const element = storyGesture.current;
+    if (!element) return;
+    function swipe(event: Event) {
+      if ((event as CustomEvent).detail === 'next') goNext();
+      else goPrevious();
+    }
+    element.addEventListener('nooklie:swipe', swipe);
+    return () => element.removeEventListener('nooklie:swipe', swipe);
+  }, [goNext, goPrevious]);
+
+  useEffect(() => {
+    if (!currentStory || paused || interacting || currentStory.poll || currentStory.link_url) return;
+    let timer: number | undefined;
+    const player = video.current;
+    function update() {
+      window.clearTimeout(timer);
+      if (document.hidden) player?.pause();
+      else if (player) void player.play().catch(() => {});
+      else timer = window.setTimeout(goNext, 6500);
+    }
+    update();
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', update);
+    };
   }, [currentStory, goNext, interacting, paused]);
 
   function togglePause() {
@@ -877,7 +904,7 @@ function StoryViewer({
   }
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/90 p-4 backdrop-blur-md">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/90 p-4">
       <button
         type="button"
         onClick={onClose}
@@ -887,7 +914,7 @@ function StoryViewer({
         <CloseIcon />
       </button>
 
-      <div className="relative flex h-[min(820px,92vh)] w-full max-w-[430px] overflow-hidden rounded-[30px] border border-white/10 bg-[#100c11] shadow-[0_30px_120px_rgba(0,0,0,0.65)]">
+      <div ref={storyGesture} data-motion-gesture="stories" className="relative flex h-[min(820px,92vh)] w-full max-w-[430px] overflow-hidden rounded-[30px] border border-white/10 bg-[#100c11] shadow-[0_30px_120px_rgba(0,0,0,0.65)]">
         <div className="absolute left-4 right-4 top-4 z-20 flex gap-1.5">
           {userStories.map(
             (item, index) => (
@@ -942,7 +969,7 @@ function StoryViewer({
           {isMood ? (
             <div className="flex w-full flex-col items-center gap-4 px-8 text-center">
               <p className="text-sm font-semibold text-white/75">Mood do dia</p>
-              <StoryMoodBubble className="max-w-full px-5 py-3 text-lg">{currentStory.thought}</StoryMoodBubble>
+              <StoryMoodBubble className="max-w-full px-5 py-3 text-lg motion-mood-cloud">{currentStory.thought}</StoryMoodBubble>
               <Avatar profile={currentStory.user} size="large" />
             </div>
           ) : currentStory.media_type === 'video' ? (
@@ -974,14 +1001,14 @@ function StoryViewer({
             type="button"
             onClick={goPrevious}
             className="absolute inset-y-0 left-0 z-10 w-1/3"
-            aria-label="Story anterior"
+            data-story-step aria-label="Story anterior"
           />
 
           <button
             type="button"
             onClick={goNext}
             className="absolute inset-y-0 right-0 z-10 w-1/3"
-            aria-label="Próximo story"
+            data-story-step aria-label="Próximo story"
           />
 
           {previous && (
@@ -989,7 +1016,7 @@ function StoryViewer({
               type="button"
               onClick={goPrevious}
               className="absolute left-3 top-1/2 z-30 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/30 text-2xl text-white backdrop-blur-sm transition hover:bg-black/50"
-              aria-label="Story anterior"
+              data-story-step aria-label="Story anterior"
             >
               ‹
             </button>
@@ -1000,7 +1027,7 @@ function StoryViewer({
               type="button"
               onClick={goNext}
               className="absolute right-3 top-1/2 z-30 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/30 text-2xl text-white backdrop-blur-sm transition hover:bg-black/50"
-              aria-label="Próximo story"
+              data-story-step aria-label="Próximo story"
             >
               ›
             </button>
@@ -1223,9 +1250,7 @@ function PostMedia({
     <div className={`mt-3 ${media.length > 1 ? 'grid grid-cols-2 items-start gap-2' : ''}`}>
       {media.map(item => item.media_type === 'video'
         ? <FeedVideo key={item.id} id={item.id} />
-        : <img key={item.id} loading="lazy" decoding="async" alt=""
-            src={contentMediaUrl(item.media_url, expanded ? undefined : 'feed')}
-            className="nook-post-image" />
+        : <ProgressivePostImage key={item.media_url} url={item.media_url} animated={item.media_type === 'gif'} expanded={expanded} />
       )}
     </div>
   );
@@ -1301,7 +1326,7 @@ function CommentItem({ comment, children, replyCount, onReply, onChange }: {
           <span className="text-xs text-white/55">{formatPostDateTime(comment.created_at)}</span>
         </div>
         <PostBody body={comment.content} compact />
-        {comment.image_url && <img loading="lazy" src={contentMediaUrl(comment.image_url, 'feed')} alt="Imagem anexada à resposta" className="mt-3 max-h-80 w-full rounded-xl object-contain" />}
+        {comment.image_url && <div className="mt-3"><ProgressivePostImage key={comment.image_url} url={comment.image_url} alt="Imagem anexada à resposta" /></div>}
         <div className="feed-reply-actions">
           <button type="button" aria-label="Responder" onClick={() => onReply(comment)}>
             <CommentIcon />{replyCount > 0 && <span>{replyCount}</span>}
@@ -1503,6 +1528,7 @@ const FeedPost = memo(function FeedPost({
         );
       }
 
+      touchFeedback();
       if (
         typeof data.reacted ===
         'boolean'
@@ -1594,6 +1620,7 @@ const FeedPost = memo(function FeedPost({
         );
       }
 
+      touchFeedback();
       onPostUpdated(post.id, {
         saved:
           Boolean(data.saved),
@@ -1636,6 +1663,7 @@ const FeedPost = memo(function FeedPost({
       }
 
       if (data.comment) {
+        touchFeedback();
         setComments(
           (current) => [
             ...current,
@@ -2656,8 +2684,27 @@ function FeedSearchLocation({ onChange }: { onChange: (open: boolean) => void })
   return null;
 }
 
+const FeedTimeline = memo(function FeedTimeline({ posts, viewerId, onPostUpdated }: {
+  posts: Post[];
+  viewerId?: string;
+  onPostUpdated: (id: string, changes: Partial<Post>) => void;
+}) {
+  return <div className="feed-post-list" role="list">
+    {posts.map((post, index) => {
+      const key = post.repost?.id || post.id;
+      return <ViewportRow key={key} rowKey={key} initiallyMounted={index < 6}
+        estimate={post.media?.length || post.image_url ? 410 : 210}>
+        <FeedPost post={post} viewerId={viewerId} onPostUpdated={onPostUpdated} />
+      </ViewportRow>;
+    })}
+  </div>;
+});
+
 export default function FeedPage() {
+  const router = useRouter();
   const detailDialog = useRef<HTMLDialogElement>(null);
+  const detailFromNotification = useRef(false);
+  const detailClosingFromHistory = useRef(false);
   const [detailPost, setDetailPost] = useState<Post | null>(null);
   const [detailError, setDetailError] = useState('');
   const [detailLoading, setDetailLoading] = useState(false);
@@ -2676,7 +2723,8 @@ export default function FeedPage() {
   const [quoteBody, setQuoteBody] = useState('');
   useEffect(() => {
     let controller: AbortController | undefined;
-    async function open(id: string) {
+    async function open(id: string, fromNotification: boolean) {
+      detailFromNotification.current = fromNotification;
       controller?.abort();
       const request = new AbortController();
       controller = request;
@@ -2684,10 +2732,6 @@ export default function FeedPage() {
       setDetailError('');
       setDetailPost(null);
       if (!detailDialog.current?.open) detailDialog.current?.showModal();
-      const url = new URL(window.location.href);
-      if (url.searchParams.get('post') !== id) url.searchParams.delete('reply');
-      url.searchParams.set('post', id);
-      window.history.replaceState(window.history.state, '', url);
       try {
         const response = await fetch('/api/nook-posts/detail?id=' + encodeURIComponent(id), { cache: 'no-store', signal: request.signal });
         const data = await response.json();
@@ -2699,11 +2743,36 @@ export default function FeedPage() {
         if (!request.signal.aborted) setDetailLoading(false);
       }
     }
-    const handler = (event: Event) => void open((event as CustomEvent<string>).detail);
-    const cancel = () => controller?.abort();
     const dialog = detailDialog.current;
+    const cancel = () => controller?.abort();
+    function openFromFeed(event: Event) {
+      const id = (event as CustomEvent<string>).detail;
+      const url = new URL(window.location.href);
+      const alreadyOpen = Boolean(dialog?.open);
+      url.searchParams.delete(notificationReturnParam);
+      url.searchParams.delete('reply');
+      url.searchParams.set('post', id);
+      if (url.hash.startsWith('#post-')) url.hash = '';
+      const previous = window.history.state;
+      const state = { nookFeed: previous?.nookFeed, nookScroll: previous?.nookScroll };
+      if (alreadyOpen) window.history.replaceState({ ...state, nookFeedDetail: previous?.nookFeedDetail }, '', url);
+      else window.history.pushState({ ...state, nookFeedDetail: true }, '', url);
+      void open(id, false);
+    }
+    function syncDetail() {
+      if (window.location.pathname !== '/feed') return;
+      const url = new URL(window.location.href);
+      const post = url.searchParams.get('post') || url.hash.match(/^#post-(.+)$/)?.[1];
+      if (post) {
+        void open(post, url.searchParams.get(notificationReturnParam) === 'notificacoes');
+      } else if (dialog?.open) {
+        detailClosingFromHistory.current = true;
+        dialog.close();
+      }
+    }
     dialog?.addEventListener('close', cancel);
-    window.addEventListener('nooklie:open-post', handler);
+    window.addEventListener('nooklie:open-post', openFromFeed);
+    window.addEventListener('popstate', syncDetail);
     const url = new URL(window.location.href);
     const tag = normalizeHashtag(url.searchParams.get('tag') || '');
     const feedHistory = window.history.state?.nookFeed;
@@ -2714,8 +2783,7 @@ export default function FeedPage() {
     const club = url.searchParams.get('clube');
     if (club && /^[0-9a-f-]{36}$/i.test(club)) setActiveClub(club);
     setActiveTag(tag);
-    const post = url.searchParams.get('post') || url.hash.match(/^#post-(.+)$/)?.[1];
-    if (post) void open(post);
+    syncDetail();
     const quotePost = url.searchParams.get('quotePost');
     const quoteReply = url.searchParams.get('quoteReply');
     if (quotePost && quoteReply && [quotePost, quoteReply].every(value => /^[0-9a-f-]{36}$/i.test(value))) {
@@ -2728,7 +2796,12 @@ export default function FeedPage() {
       url.searchParams.delete('quoteReply');
       window.history.replaceState(window.history.state, '', url);
     }
-    return () => { cancel(); dialog?.removeEventListener('close', cancel); window.removeEventListener('nooklie:open-post', handler); };
+    return () => {
+      cancel();
+      dialog?.removeEventListener('close', cancel);
+      window.removeEventListener('nooklie:open-post', openFromFeed);
+      window.removeEventListener('popstate', syncDetail);
+    };
   }, []);
 
   const [posts, setPosts] =
@@ -2736,6 +2809,7 @@ export default function FeedPage() {
   const [feedCursor, setFeedCursor] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const feedRequest = useRef<AbortController | null>(null);
+  const loadedTimeline = useRef<{ key: string; pages: number; cursor: string | null } | null>(null);
 
   const [
     currentUser,
@@ -3000,10 +3074,16 @@ export default function FeedPage() {
     feedRequest.current?.abort();
     const controller = new AbortController();
     feedRequest.current = controller;
+    const key = JSON.stringify([feedScope, activeTag, activeClub]);
+    const currentTimeline = loadedTimeline.current?.key === key ? loadedTimeline.current : null;
+    const background = !before && Boolean(currentTimeline);
     setLoadingOlder(Boolean(before));
-    setRefreshing(showRefresh);
-    setLoading(!before && !showRefresh);
-    if (!before && !showRefresh) setFeedCursor(null);
+    setRefreshing(background);
+    setLoading(!before && !background);
+    if (!before && !background) {
+      setFeedCursor(null);
+      setPosts([]);
+    }
     setError('');
 
     try {
@@ -3012,7 +3092,7 @@ export default function FeedPage() {
       if (activeClub) params.set('club',activeClub);
       else if (feedScope === 'following') params.set('scope', 'following');
       let cursor = before;
-      const total = before || showRefresh ? 1 : restorePages.current;
+      const total = before || showRefresh || background ? 1 : restorePages.current;
       const incoming: Post[] = [];
       let nextCursor: string | null = null;
       let pages = 0;
@@ -3034,24 +3114,31 @@ export default function FeedPage() {
         }
         cursor = nextCursor;
       }
+      const postKey = (post: Post) => post.repost?.id || post.id;
+      const fresh = [...new Map(incoming.map(post => [postKey(post), post])).values()];
+      const newestPageKeys = new Set(fresh.map(postKey));
+      const lastFreshKey = fresh.length ? postKey(fresh[fresh.length - 1]) : undefined;
+      // Keep the older pages and their cursor while the first page overlaps them.
+      const keepOlder = background && currentTimeline && currentTimeline.pages > 1 && nextCursor && lastFreshKey;
       setPosts(current => {
-        const seen = new Set(before ? current.map(post => post.repost?.id || post.id) : []);
-        const fresh = incoming.filter(post => {
-          const key = post.repost?.id || post.id;
-          if (seen.has(key)) return false;
-          seen.add(key);
-          return true;
-        });
-        return before ? [...current, ...fresh] : fresh;
+        if (before) {
+          const existingKeys = new Set(current.map(postKey));
+          return [...current, ...fresh.filter(post => !existingKeys.has(postKey(post)))];
+        }
+        if (!keepOlder) return fresh;
+        const overlap = current.findIndex(post => postKey(post) === lastFreshKey);
+        const older = overlap === -1 ? current : current.slice(overlap + 1);
+        return [...fresh, ...older.filter(post => !newestPageKeys.has(postKey(post)))];
       });
+      const pageCount = before ? (currentTimeline?.pages ?? 1) + 1 : keepOlder ? currentTimeline.pages : pages;
+      const cursorToLoad = keepOlder ? currentTimeline.cursor : nextCursor;
+      loadedTimeline.current = { key, pages: pageCount, cursor: cursorToLoad };
       const state = window.history.state;
-      const prior = state?.nookFeed;
-      const priorPages = prior?.scope === feedScope && prior?.tag === activeTag ? Number(prior.pages) || 1 : 1;
       restorePages.current = 1;
       if (window.location.pathname === '/feed') {
-        window.history.replaceState({ ...state, nookFeed: { tag: activeTag, scope: feedScope, pages: before ? priorPages + 1 : pages } }, '');
+        window.history.replaceState({ ...state, nookFeed: { tag: activeTag, scope: feedScope, pages: pageCount } }, '');
       }
-      setFeedCursor(nextCursor);
+      setFeedCursor(cursorToLoad);
     } catch (err) {
       if (!controller.signal.aborted) {
         setError(err instanceof Error ? err.message : 'Não foi possível carregar o Feed.');
@@ -3286,30 +3373,24 @@ export default function FeedPage() {
           <h2 className="sr-only">Publicações da comunidade</h2>
           {loading ? (
             <div className="w-full space-y-5">
-              {[1, 2, 3].map(
-                (item) => (
-                  <div
-                    key={item}
-                    className="animate-pulse rounded-[26px] border border-white/[0.06] bg-white/[0.025] p-6"
-                  >
-                    <div className="flex gap-3">
-                      <div className="h-11 w-11 rounded-full bg-white/[0.06]" />
-
-                      <div className="flex-1">
-                        <div className="h-3 w-32 rounded bg-white/[0.06]" />
-
-                        <div className="mt-2 h-2 w-20 rounded bg-white/[0.04]" />
-                      </div>
+              <span className="sr-only" role="status">Carregando publicações…</span>
+              {[1, 2, 3].map(item => <article key={item} aria-hidden="true" className="feed-post">
+                <div className="feed-post-content">
+                  <div className="flex items-center gap-3">
+                    <div className="nook-skeleton size-11 rounded-full" />
+                    <div className="space-y-2">
+                      <div className="nook-skeleton h-3 w-32 rounded" />
+                      <div className="nook-skeleton h-2 w-20 rounded" />
                     </div>
-
-                    <div className="mt-5 h-4 w-4/5 rounded bg-white/[0.05]" />
-
-                    <div className="mt-3 h-4 w-3/5 rounded bg-white/[0.04]" />
-
-                    <div className="mt-5 h-32 rounded-2xl bg-white/[0.04]" />
                   </div>
-                )
-              )}
+                  <div className="nook-skeleton mt-5 h-3 w-4/5 rounded" />
+                  <div className="nook-skeleton mt-3 h-3 w-3/5 rounded" />
+                  {item === 2 && <div className="nook-skeleton mt-4 aspect-video rounded-xl" />}
+                  <div className="feed-post-actions">
+                    {[1, 2, 3, 4].map(action => <span key={action} className="nook-skeleton mx-auto size-5 rounded-full" />)}
+                  </div>
+                </div>
+              </article>)}
             </div>
           ) : posts.length === 0 ? (
             <div className="flex min-h-[45vh] items-center justify-center rounded-[26px] border border-white/[0.06] bg-white/[0.015]">
@@ -3331,20 +3412,7 @@ export default function FeedPage() {
               </div>
             </div>
           ) : (
-            <div className="feed-post-list">
-              {posts.map(
-                (post) => (
-                  <FeedPost
-                    key={post.repost?.id||post.id}
-                    post={post}
-                    viewerId={currentUser?.id}
-                    onPostUpdated={
-                      updatePost
-                    }
-                  />
-                )
-              )}
-            </div>
+            <FeedTimeline posts={posts} viewerId={currentUser?.id} onPostUpdated={updatePost} />
           )}
           {!loading && feedCursor && (
             <button
@@ -3385,15 +3453,28 @@ export default function FeedPage() {
         )}
       </Suspense>
 
-      <dialog ref={detailDialog} className="nook-dialog feed-detail" aria-labelledby="feed-detail-title" onClose={() => {
-        const url = new URL(window.location.href);
-        if (url.searchParams.get(notificationReturnParam) === 'notificacoes') {
-          window.location.assign(notificationsPath);
+      <dialog ref={detailDialog} data-motion-sheet className="nook-dialog feed-detail" aria-labelledby="feed-detail-title" onClose={() => {
+        if (detailClosingFromHistory.current) {
+          detailClosingFromHistory.current = false;
           return;
         }
-        url.searchParams.delete('post'); url.searchParams.delete('reply'); url.hash = '';
+        if (detailFromNotification.current) {
+          detailFromNotification.current = false;
+          router.replace(notificationsPath);
+          return;
+        }
+        if (window.history.state?.nookFeedDetail) {
+          window.history.back();
+          return;
+        }
+        const url = new URL(window.location.href);
+        url.searchParams.delete('post');
+        url.searchParams.delete('reply');
+        url.searchParams.delete(notificationReturnParam);
+        if (url.hash.startsWith('#post-')) url.hash = '';
         window.history.replaceState(window.history.state, '', url);
       }}>
+        <button type="button" className="nook-sheet-handle" aria-label="Fechar publicação" onClick={() => detailDialog.current?.close()} />
         <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-white/10 bg-[#1b121c] p-3">
           <button type="button" onClick={() => detailDialog.current?.close()} className="min-h-11 rounded-full border border-white/15 px-4 text-sm">← Voltar</button>
           <h2 id="feed-detail-title" className="font-bold">Publicação</h2>

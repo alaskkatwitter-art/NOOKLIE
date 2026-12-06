@@ -366,7 +366,7 @@ export default function SiteNavigation() {
       {!pathname.startsWith("/editar-historia/") && !pathname.endsWith("/novo-capitulo") && <nav aria-label="Navegação principal" className="site-navigation">
         {links.map(([href, label, Icon]) => (
           <Link
-            key={href}
+            key={href} prefetch={false} data-motion-prefetch
             href={href}
             aria-current={pathname === href ? "page" : undefined}
           >
@@ -375,6 +375,8 @@ export default function SiteNavigation() {
           </Link>
         ))}
       </nav>}
+      {pathname.startsWith('/capitulo/') && <button type="button" className="nook-nav-reveal" aria-label="Mostrar navegação principal"
+        onClick={() => document.dispatchEvent(new Event('nooklie:show-navigation'))}><Menu size={20} aria-hidden="true" /></button>}
       <dialog
         ref={drawer}
         aria-labelledby="site-menu-title"
