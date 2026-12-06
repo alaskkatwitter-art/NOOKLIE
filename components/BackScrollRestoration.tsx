@@ -18,19 +18,25 @@ export default function BackScrollRestoration() {
     const previous = window.history.scrollRestoration;
     window.history.scrollRestoration = 'manual';
 
-    function remember() {
+    function savePosition(includeAnchor: boolean) {
       if (restoring || renderedPath.current !== window.location.pathname) return;
       const state = window.history.state ?? {};
-      if (state.nookScroll?.top === window.scrollY && state.nookScroll?.left === window.scrollX) return;
-      const feedRow = renderedPath.current === '/feed'
+      const isFeed = renderedPath.current === '/feed';
+      const samePosition = state.nookScroll?.top === window.scrollY && state.nookScroll?.left === window.scrollX;
+      if (samePosition && (!includeAnchor || !isFeed || state.nookScroll.anchor)) return;
+      const feedRow = includeAnchor && isFeed
         ? document.elementFromPoint(window.innerWidth / 2, 120)?.closest<HTMLElement>('[data-feed-row]') : null;
       const anchor = feedRow ? { row: feedRow.dataset.feedRow, screenTop: feedRow.getBoundingClientRect().top } : undefined;
       window.history.replaceState({ ...state, nookScroll: { top: window.scrollY, left: window.scrollX, anchor } }, '');
       lastWrite = performance.now();
     }
 
+    function remember() {
+      savePosition(true);
+    }
+
     function onScroll() {
-      if (performance.now() - lastWrite > 350) remember();
+      if (performance.now() - lastWrite > 350) savePosition(false);
     }
 
     function cancel() {

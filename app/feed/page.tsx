@@ -2703,6 +2703,8 @@ const FeedTimeline = memo(function FeedTimeline({ posts, viewerId, onPostUpdated
 export default function FeedPage() {
   const router = useRouter();
   const detailDialog = useRef<HTMLDialogElement>(null);
+  const detailFromNotification = useRef(false);
+  const detailClosingFromHistory = useRef(false);
   const [detailPost, setDetailPost] = useState<Post | null>(null);
   const [detailError, setDetailError] = useState('');
   const [detailLoading, setDetailLoading] = useState(false);
@@ -2721,7 +2723,8 @@ export default function FeedPage() {
   const [quoteBody, setQuoteBody] = useState('');
   useEffect(() => {
     let controller: AbortController | undefined;
-    async function open(id: string) {
+    async function open(id: string, fromNotification: boolean) {
+      detailFromNotification.current = fromNotification;
       controller?.abort();
       const request = new AbortController();
       controller = request;
@@ -2729,10 +2732,6 @@ export default function FeedPage() {
       setDetailError('');
       setDetailPost(null);
       if (!detailDialog.current?.open) detailDialog.current?.showModal();
-      const url = new URL(window.location.href);
-      if (url.searchParams.get('post') !== id) url.searchParams.delete('reply');
-      url.searchParams.set('post', id);
-      window.history.replaceState(window.history.state, '', url);
       try {
         const response = await fetch('/api/nook-posts/detail?id=' + encodeURIComponent(id), { cache: 'no-store', signal: request.signal });
         const data = await response.json();
@@ -2744,11 +2743,36 @@ export default function FeedPage() {
         if (!request.signal.aborted) setDetailLoading(false);
       }
     }
-    const handler = (event: Event) => void open((event as CustomEvent<string>).detail);
-    const cancel = () => controller?.abort();
     const dialog = detailDialog.current;
+    const cancel = () => controller?.abort();
+    function openFromFeed(event: Event) {
+      const id = (event as CustomEvent<string>).detail;
+      const url = new URL(window.location.href);
+      const alreadyOpen = Boolean(dialog?.open);
+      url.searchParams.delete(notificationReturnParam);
+      url.searchParams.delete('reply');
+      url.searchParams.set('post', id);
+      if (url.hash.startsWith('#post-')) url.hash = '';
+      const previous = window.history.state;
+      const state = { nookFeed: previous?.nookFeed, nookScroll: previous?.nookScroll };
+      if (alreadyOpen) window.history.replaceState({ ...state, nookFeedDetail: previous?.nookFeedDetail }, '', url);
+      else window.history.pushState({ ...state, nookFeedDetail: true }, '', url);
+      void open(id, false);
+    }
+    function syncDetail() {
+      if (window.location.pathname !== '/feed') return;
+      const url = new URL(window.location.href);
+      const post = url.searchParams.get('post') || url.hash.match(/^#post-(.+)$/)?.[1];
+      if (post) {
+        void open(post, url.searchParams.get(notificationReturnParam) === 'notificacoes');
+      } else if (dialog?.open) {
+        detailClosingFromHistory.current = true;
+        dialog.close();
+      }
+    }
     dialog?.addEventListener('close', cancel);
-    window.addEventListener('nooklie:open-post', handler);
+    window.addEventListener('nooklie:open-post', openFromFeed);
+    window.addEventListener('popstate', syncDetail);
     const url = new URL(window.location.href);
     const tag = normalizeHashtag(url.searchParams.get('tag') || '');
     const feedHistory = window.history.state?.nookFeed;
@@ -2759,8 +2783,7 @@ export default function FeedPage() {
     const club = url.searchParams.get('clube');
     if (club && /^[0-9a-f-]{36}$/i.test(club)) setActiveClub(club);
     setActiveTag(tag);
-    const post = url.searchParams.get('post') || url.hash.match(/^#post-(.+)$/)?.[1];
-    if (post) void open(post);
+    syncDetail();
     const quotePost = url.searchParams.get('quotePost');
     const quoteReply = url.searchParams.get('quoteReply');
     if (quotePost && quoteReply && [quotePost, quoteReply].every(value => /^[0-9a-f-]{36}$/i.test(value))) {
@@ -2773,7 +2796,12 @@ export default function FeedPage() {
       url.searchParams.delete('quoteReply');
       window.history.replaceState(window.history.state, '', url);
     }
-    return () => { cancel(); dialog?.removeEventListener('close', cancel); window.removeEventListener('nooklie:open-post', handler); };
+    return () => {
+      cancel();
+      dialog?.removeEventListener('close', cancel);
+      window.removeEventListener('nooklie:open-post', openFromFeed);
+      window.removeEventListener('popstate', syncDetail);
+    };
   }, []);
 
   const [posts, setPosts] =
@@ -3426,12 +3454,24 @@ export default function FeedPage() {
       </Suspense>
 
       <dialog ref={detailDialog} data-motion-sheet className="nook-dialog feed-detail" aria-labelledby="feed-detail-title" onClose={() => {
-        const url = new URL(window.location.href);
-        if (url.searchParams.get(notificationReturnParam) === 'notificacoes') {
+        if (detailClosingFromHistory.current) {
+          detailClosingFromHistory.current = false;
+          return;
+        }
+        if (detailFromNotification.current) {
+          detailFromNotification.current = false;
           router.replace(notificationsPath);
           return;
         }
-        url.searchParams.delete('post'); url.searchParams.delete('reply'); url.hash = '';
+        if (window.history.state?.nookFeedDetail) {
+          window.history.back();
+          return;
+        }
+        const url = new URL(window.location.href);
+        url.searchParams.delete('post');
+        url.searchParams.delete('reply');
+        url.searchParams.delete(notificationReturnParam);
+        if (url.hash.startsWith('#post-')) url.hash = '';
         window.history.replaceState(window.history.state, '', url);
       }}>
         <button type="button" className="nook-sheet-handle" aria-label="Fechar publicação" onClick={() => detailDialog.current?.close()} />

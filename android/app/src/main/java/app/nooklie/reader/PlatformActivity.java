@@ -217,7 +217,14 @@ public final class PlatformActivity extends Activity {
             public void onPageCommitVisible(WebView view, String url) {
                 if (pageLoad.committed(url)) {
                     clearRetry();
-                    if (launchAnimation != null) launchAnimation.pageReady();
+                    if (launchAnimation != null && launchAnimation.isShowing()) {
+                        view.postVisualStateCallback(0, new WebView.VisualStateCallback() {
+                            @Override
+                            public void onComplete(long requestId) {
+                                if (view == web) launchAnimation.pageReady();
+                            }
+                        });
+                    }
                 }
             }
 

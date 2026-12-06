@@ -42,8 +42,17 @@ dialog[open]::backdrop {
   background: rgb(8 5 12 / 66%);
   backdrop-filter: none;
 }
-.site-drawer[open]:not([data-nook-dragging]) { animation: nook-enter-drawer var(--nook-motion-panel) var(--nook-motion-enter); }
-.site-drawer[data-nook-dragging] { touch-action: pan-y; }
+.site-drawer[open]:not([data-nook-gesture-open]) { animation: nook-enter-drawer var(--nook-motion-panel) var(--nook-motion-enter); }
+.site-drawer[data-nook-gesture-open]::backdrop {
+  animation: none;
+  opacity: var(--nook-drawer-progress, 1);
+}
+.site-drawer[data-nook-settling]::backdrop {
+  transition: opacity var(--nook-motion-panel) cubic-bezier(.22,.61,.36,1);
+}
+@media (max-width: 700px) {
+  .site-drawer[open] { box-shadow: 8px 0 24px rgb(0 0 0 / 28%); }
+}
 [data-motion-arrive] { animation: nook-enter-panel var(--nook-motion-tab) var(--nook-motion-enter); }
 [data-motion-lift] { animation: nook-settle-control var(--nook-motion-spring) var(--nook-motion-spring-ease); }
 [data-motion-reward] { animation: nook-settle-control var(--nook-motion-reward) var(--nook-motion-spring-ease); }
@@ -81,7 +90,9 @@ dialog[open]::backdrop {
   :where(button, summary, a):active { scale: none; }
 }
 .nook-nav-reveal { display: none; }
-.site-shell { touch-action: pan-y pinch-zoom; }
+@media (max-width: 700px) {
+  body, .site-shell { touch-action: pan-y pinch-zoom; }
+}
 .site-drawer { touch-action: pan-y pinch-zoom; }
 [data-nook-dragging] { animation: none !important; }
 @media (max-width: 700px) {
