@@ -7,7 +7,7 @@ export const metadata = {
   description: 'Baixe o APK beta oficial do Nooklie e leve suas histórias para o Android.',
 };
 
-const apk = '/downloads/Nooklie-0.9.0-Beta.apk';
+const apk = '/downloads/Nooklie-0.9.2-Beta.apk';
 
 export default function AndroidDownloadPage() {
   return (
@@ -20,7 +20,7 @@ export default function AndroidDownloadPage() {
           <a href={apk} download className={styles.download}>
             <ArrowDownToLine size={20} aria-hidden="true" /> Baixar APK do Nooklie
           </a>
-          <p className={styles.details}>Versão 0.9.0 · 1,4 MB · Android 8 ou superior</p>
+          <p className={styles.details}>Versão 0.9.2 · Android 8 ou superior</p>
         </div>
         <div className={styles.art} aria-hidden="true">
           <Sparkles className={styles.spark} size={34} />
@@ -39,7 +39,7 @@ export default function AndroidDownloadPage() {
           <ol>
             <li>Baixe o APK pelo botão acima no seu celular Android.</li>
             <li>Abra o arquivo em <strong>Downloads</strong>.</li>
-            <li>Siga as instruções do Android para instalar e abrir o Nooklie.</li>
+            <li>Siga as instruções do Android para instalar ou atualizar o Nooklie.</li>
           </ol>
         </section>
         <section className={styles.card} aria-labelledby="security-title">
