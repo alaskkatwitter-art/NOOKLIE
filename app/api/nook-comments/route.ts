@@ -1,3 +1,4 @@
+import { notifyFeedMentions } from '@/lib/database/d1-mentions';
 import { randomUUID } from 'node:crypto';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
@@ -129,6 +130,7 @@ export async function POST(request: Request) {
         return respond({ error: 'Resposta indisponível.' }, 404);
       }
       uploaded = [];
+      await notifyFeedMentions(db, hash, content, postId, comment.id);
       const [created] = await feed.replyCards(hash,postId,comment.id);
       return respond({ comment: { ...created, parent_id: parentId } }, 201);
     }

@@ -1,5 +1,6 @@
 'use client';
 
+import { countChapterWords } from '@/lib/stories/reading-labels';
 import { profilePhotoAccept, profilePhotoType } from '@/lib/profile/photo-client';
 import { AlignJustify } from 'lucide-react';
 import ChapterTextTools, { replaceTypedSymbol, type TextReplacement } from '@/components/ChapterTextTools';
@@ -2140,7 +2141,7 @@ export default function EditarHistoriaPage() {
         }
 
         .chapter-editor p {
-          margin: 0 0 1.25rem;
+          margin: 0;
         }
 
         .chapter-editor h2 {
@@ -2292,6 +2293,7 @@ export default function EditarHistoriaPage() {
           </button>
 
           <div className="flex items-center gap-2">
+            {chapter && <span className="text-sm text-[var(--ui-muted)]">{countChapterWords(chapterBody).toLocaleString('pt-BR')} palavras</span>}
             {chapter && (
               <button
                 type="button"
@@ -2337,7 +2339,9 @@ export default function EditarHistoriaPage() {
           </div>
         )}
 
-        {!chapter ? (
+        {!chapter && selectedChapterId && !error ? (
+          <p role="status" className="py-16 text-center text-[var(--ui-muted)]">Carregando capítulo…</p>
+        ) : !chapter ? (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[220px_minmax(0,1fr)_300px]">
             <aside className="xl:sticky xl:top-24 xl:self-start">
               <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4">
@@ -2710,7 +2714,7 @@ export default function EditarHistoriaPage() {
           </div>
         ) : (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
-            <aside className="lg:sticky lg:top-24 lg:self-start space-y-4">
+            <aside className="order-2 space-y-4 lg:order-none lg:sticky lg:top-24 lg:self-start">
               <SpotifyField label="Trilha deste capítulo" value={chapterSpotifyUrl} onChange={setChapterSpotifyUrl} saved={chapter.spotify_link} />
               <ChapterBannerEditor key={chapter.id} chapterId={chapter.id} value={chapter.banner_url||null} onChange={banner=>setChapter(old=>old?{...old,banner_url:banner}:old)}/>
               <ChapterPolls key={chapter.id} chapterId={chapter.id} editor />

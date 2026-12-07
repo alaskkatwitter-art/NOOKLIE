@@ -41,7 +41,7 @@ export async function GET(request: Request) {
       if (!session) return NextResponse.json({ authenticated: false, user: null }, { status: 401, headers });
       const summaryFields = 'id, username, display_name, avatar_url, avatar_animation, display_verified AS verified, is_official, video_autoplay';
       const fields = summary ? summaryFields : `${summaryFields}, bio, pronouns, cover_url, theme_color, is_private,
-        header_layout, avatar_position, cover_animation, spotify_link`;
+        header_layout, avatar_position, cover_animation, spotify_link, full_height_cover`;
       const profile = await db.prepare(`SELECT ${fields} FROM d1_profiles_with_badges WHERE user_id = ?`)
         .bind(session.user_id).first<Record<string, unknown>>();
       if (!profile) return NextResponse.json({ authenticated: false, user: null }, { status: 401, headers });
@@ -122,7 +122,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const fields = 'id, username, display_name, bio, avatar_url, cover_url, theme_color, is_private, verified, is_official, header_layout, avatar_position, video_autoplay';
+    const fields = 'id, username, display_name, bio, avatar_url, cover_url, theme_color, is_private, verified, is_official, header_layout, avatar_position, video_autoplay, full_height_cover';
     const profiles = supabase.from('profiles');
     const selection = summary
       ? profiles.select(`${fields}, avatar_animation`)

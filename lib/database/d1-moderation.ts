@@ -10,6 +10,10 @@ export function d1Moderation(db:NooklieD1){
   if(!r.success)throw new Error('Administrative action failed');return{id:eventId};}
  const actor='SELECT user_id FROM d1_mod_actor WHERE token_hash=?1';
  function scoped(department:string,manage=false){return `(EXISTS(SELECT 1 FROM d1_mod_actor WHERE token_hash=?1 AND is_root=1) OR EXISTS(SELECT 1 FROM d1_mod_grants WHERE token_hash=?1 AND department_id=${department} AND code IN(${manage?"'moderation.manage'":"'moderation.view','moderation.manage'"})))`;}
+ const canReadSupportTicket = `EXISTS(SELECT 1 FROM d1_mod_actor WHERE token_hash=?1 AND is_root=1)
+  OR (t.department_id IN(SELECT id FROM departments WHERE slug='moderacao' AND status='active')
+    AND ${scoped('t.department_id')})`;
+
  return {
   async report(hash:string,reportId:string,kind:'profile'|'post'|'story',contentId:string,reason:string,details=''){session(hash);id(reportId);id(contentId);text(details,0,3000);
    if(!['profile','post','story'].includes(kind)||!['harassment','spam','inappropriate','copyright','safety','other'].includes(reason))throw new Error('Invalid report');
@@ -51,20 +55,23 @@ export function d1Moderation(db:NooklieD1){
    return command(hash,eventId,'review_report',reportId,{status,notes:notes.trim(),action});},
   async warn(hash:string,eventId:string,kind:string,sourceId:string,reason:string){text(reason,10,2000);if(!['report','support','chat'].includes(kind))throw new Error('Invalid warning source');return command(hash,eventId,'warn',sourceId,{source:kind,reason:reason.trim()});},
   async setAccountStatus(hash:string,eventId:string,userId:string,status:string,reason=''){text(reason,0,1000);if(!['active','suspended'].includes(status))throw new Error('Invalid status');return command(hash,eventId,'account_status',userId,{status,reason:reason.trim()});},
-  async submitTicket(hash:string,ticketId:string,category:string,subject:string,details:string,targetUsername:string|null=null){session(hash);id(ticketId);text(subject,3,120);text(details,10,5000);
+  async submitTicket(hash:string,ticketId:string,category:string,subject:string,details:string,targetUsername:string|null=null,hasAttachment=false){session(hash);id(ticketId);text(subject,3,120);text(details,10,5000);
    if(!['help','feedback','safety','appeal'].includes(category)||(targetUsername!==null&&!/^[a-z0-9_]{3,30}$/.test(targetUsername)))throw new Error('Invalid support ticket');
-   return db.prepare(`INSERT INTO support_tickets(id,reporter_id,target_user_id,department_id,category,subject,details)
-    SELECT ?2,a.user_id,p.user_id,d.id,?3,?4,?5 FROM d1_mod_actor a JOIN departments d ON d.slug='moderacao' AND d.status='active'
+   return db.prepare(`INSERT INTO support_tickets(id,reporter_id,target_user_id,department_id,category,subject,details,has_attachment)
+    SELECT ?2,a.user_id,p.user_id,d.id,?3,?4,?5,?7 FROM d1_mod_actor a JOIN departments d ON d.slug='moderacao' AND d.status='active'
     LEFT JOIN profiles p ON p.username=?6 WHERE a.token_hash=?1 AND(?6 IS NULL OR p.user_id IS NOT NULL)
     AND(SELECT count(*) FROM support_tickets t WHERE t.reporter_id=a.user_id AND julianday(t.created_at)>julianday('now','-1 hour'))<10 RETURNING id`)
-    .bind(hash,ticketId,category,subject.trim(),details.trim(),targetUsername).first<{id:string}>();},
-  async myTickets(hash:string){session(hash);const r=await db.prepare(`SELECT id,category,subject,details,status,response,created_at,updated_at FROM support_tickets WHERE reporter_id=(${actor}) ORDER BY created_at DESC,id LIMIT 50`).bind(hash).all<Record<string,unknown>>();if(!r.success)throw new Error('Support unavailable');return r.results;},
+    .bind(hash,ticketId,category,subject.trim(),details.trim(),targetUsername,Number(hasAttachment)).first<{id:string}>();},
+  async myTickets(hash:string){session(hash);const r=await db.prepare(`SELECT id,category,subject,details,status,response,created_at,updated_at,has_attachment FROM support_tickets WHERE reporter_id=(${actor}) ORDER BY created_at DESC,id LIMIT 50`).bind(hash).all<Record<string,unknown>>();if(!r.success)throw new Error('Support unavailable');return r.results;},
   async tickets(hash:string){session(hash);const r=await db.prepare(`SELECT t.*, reporter.username AS reporter, target.username AS target
    FROM support_tickets t LEFT JOIN profiles reporter ON reporter.user_id=t.reporter_id
    LEFT JOIN profiles target ON target.user_id=t.target_user_id
-   WHERE (EXISTS(SELECT 1 FROM d1_mod_actor WHERE token_hash=?1 AND is_root=1)
-     OR (t.department_id IN(SELECT id FROM departments WHERE slug='moderacao' AND status='active')
-       AND ${scoped('t.department_id')})) ORDER BY t.created_at DESC,t.id LIMIT 200`).bind(hash).all<Record<string,unknown>>();if(!r.success)throw new Error('Support unavailable');return r.results.map(({reporter,target,...row})=>({...row,reporter:reporter??undefined,target:target??undefined}));},
+   WHERE ${canReadSupportTicket} ORDER BY t.created_at DESC,t.id LIMIT 200`).bind(hash).all<Record<string,unknown>>();if(!r.success)throw new Error('Support unavailable');return r.results.map(({reporter,target,...row})=>({...row,reporter:reporter??undefined,target:target??undefined}));},
+  async ticketAttachment(hash:string,ticketId:string) {
+    session(hash);id(ticketId);
+    return db.prepare(`SELECT t.id FROM support_tickets t WHERE t.id=?2 AND t.has_attachment=1
+      AND (t.reporter_id=(${actor}) OR (${canReadSupportTicket}))`).bind(hash,ticketId).first<{id:string}>();
+  },
   async reviewTicket(hash:string,eventId:string,ticketId:string,status:string,notes='',response=''){text(notes,0,8000);text(response,0,3000);if(!['in_review','resolved','dismissed'].includes(status))throw new Error('Invalid decision');return command(hash,eventId,'support_review',ticketId,{status,notes,response});},
   async assignRole(hash:string,eventId:string,userId:string,roleId:string){id(userId);return command(hash,eventId,'assign_role',roleId,{user:userId});},
   async removeRole(hash:string,eventId:string,membershipId:string,reason=''){text(reason,0,1000);return command(hash,eventId,'remove_role',membershipId,{reason:reason.trim()});},

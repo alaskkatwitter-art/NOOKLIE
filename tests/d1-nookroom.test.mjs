@@ -87,7 +87,12 @@ test('NookRoom counts real activities, grants once per month, and keeps decorati
   chapter.run('own-chapter', 'own', month.start);
   reading.run('own', month.startDay);
 
-  assert.deepEqual({ ...(await owner.state()).progress }, { read: 3, save: 2, write: 1, invite: 0 });
+  assert.deepEqual({ ...(await owner.state()).progress }, { read: 3, save: 2, write: 1, invite: 0, reading_days: 2, votes: 0 });
+  const vote = sqlite.prepare("INSERT INTO chapter_likes(chapter_id,user_id,created_at) VALUES(?,'owner',?)");
+  for (const id of ['chapter-a', 'chapter-b', 'own-chapter']) vote.run(id, month.start);
+  assert.equal((await owner.state()).progress.votes, 2);
+  assert.equal(await owner.claim('votes', month.key), false);
+  vote.run('chapter-c', month.start);
   assert.equal(await owner.claim('read', '2000-01'), false);
   assert.deepEqual(await Promise.all([owner.claim('read', month.key), owner.claim('read', month.key)]), [true, true]);
   assert.equal(await owner.claim('save', month.key), true);
@@ -100,6 +105,7 @@ test('NookRoom counts real activities, grants once per month, and keeps decorati
   assert.equal(validDecoration(decorated, rewarded), true);
   assert.equal(await owner.save(decorated, rewarded.revision), true);
   assert.equal(await owner.save(defaultDecor, rewarded.revision), false);
+  assert.equal(await owner.claim('votes', month.key), true);
   assert.deepEqual((await owner.state()).decor, decorated);
   assert.deepEqual((await guest.state()).decor, defaultDecor);
 });

@@ -90,6 +90,7 @@ export async function PATCH(request: Request) {
       pronouns?: string | null;
       theme_color?: string;
       header_layout?: ProfileHeaderLayout;
+      full_height_cover?: boolean;
       avatar_position?: ProfileAvatarPosition;
     } = {};
 
@@ -175,6 +176,13 @@ export async function PATCH(request: Request) {
       updates.header_layout = body.header_layout;
     }
 
+    if (Object.hasOwn(body, 'full_height_cover')) {
+      if (typeof body.full_height_cover !== 'boolean') {
+        return NextResponse.json({ error: 'Formato de capa inválido.' }, { status: 400 });
+      }
+      updates.full_height_cover = body.full_height_cover;
+    }
+
     if (Object.hasOwn(body, 'avatar_position')) {
       if (!isProfileAvatarPosition(body.avatar_position)) {
         return NextResponse.json({ error: 'Posição do avatar inválida.' }, { status: 400 });
@@ -212,12 +220,12 @@ export async function PATCH(request: Request) {
     if (db && actor) {
       const entries = Object.entries(updates);
       const values = entries.map(([column, value]) =>
-        column === 'spotify_link' && value !== null ? JSON.stringify(value) : value);
+        typeof value === 'boolean' ? Number(value) : column === 'spotify_link' && value !== null ? JSON.stringify(value) : value);
       const profile = await db.prepare(`UPDATE profiles SET ${entries.map(([column]) => column + '=?').join(',')}
         WHERE id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?)
         RETURNING id,username,display_name,bio,pronouns,avatar_url,cover_url,theme_color,
           (SELECT bp.display_verified FROM d1_profiles_with_badges bp WHERE bp.id=profiles.id) AS verified,is_official,
-          header_layout,avatar_position,spotify_link`).bind(...values, actor.hash).first<{
+          header_layout,avatar_position,spotify_link,full_height_cover`).bind(...values, actor.hash).first<{
             verified: number; is_official: number; spotify_link: string | null;
           }>();
       if (!profile) return NextResponse.json({ error: 'Não foi possível atualizar seu perfil.' }, { status: 500 });
@@ -233,7 +241,7 @@ export async function PATCH(request: Request) {
         .update(updates)
         .eq('user_id', userId)
         .select(
-          'id, username, display_name, bio, avatar_url, cover_url, theme_color, verified, is_official, header_layout, avatar_position, spotify_link'
+          'id, username, display_name, bio, avatar_url, cover_url, theme_color, verified, is_official, header_layout, avatar_position, spotify_link, full_height_cover'
         )
         .single();
 

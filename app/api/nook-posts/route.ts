@@ -1,3 +1,4 @@
+import { notifyFeedMentions } from '@/lib/database/d1-mentions';
 import { boundedFormData } from '@/lib/security/bounded-form-data';
 import { getMediaBucket } from '@/lib/media/r2-binding';
 import { imageMatchesType } from '@/lib/security/uploads';
@@ -441,6 +442,7 @@ export async function POST(request: Request) {
       const post = await feed.createPublication(hash, postId, { body: text, origin, image, story: storyId, news: newsSlug, tags });
       if (!post && cardPath) await bucket?.delete(['nook-media/' + cardPath]);
       if (!post) return NextResponse.json({ error: 'Publicação indisponível ou história sem permissão.' }, { status: 403 });
+      await notifyFeedMentions(db, hash, text, postId);
       return NextResponse.json({ post: { ...post, pinned: Boolean(post.pinned), author: await feed.author(userId),
         media: [], reaction_counts: {}, user_reactions: [], comments_count: 0 } }, { status: 201 });
     }

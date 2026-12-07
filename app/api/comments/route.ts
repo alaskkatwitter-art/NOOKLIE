@@ -65,6 +65,7 @@ const { data: comments, error } = await supabase
   .select(`
     id,
     chapter_id,
+    chapter_media_id,
     user_id,
     body,
     selected_text,
@@ -131,6 +132,10 @@ const chapterId = body.chapter_id;
 const commentBody = body.body;
 const selectedText = body.selected_text || null;
 const parentId = body.parent_comment_id || null;
+const chapterMediaId = body.chapter_media_id ?? null;
+if (chapterMediaId !== null && (
+  typeof chapterMediaId !== 'string' || !uuid.test(chapterMediaId) || selectedText || parentId
+)) return NextResponse.json({ error: 'Imagem de comentário inválida.' }, { status: 400 });
 
 const startOffset =
   typeof body.start_offset === 'number'
@@ -176,7 +181,7 @@ if (db && actor) {
   }
   const reader = d1Reader(db,isReaderPreferences);
   const saved = await reader.postComment(actor.hash,{
-    id:randomUUID(),chapterId,body:commentBody,parentId,stickerId,selectedText,startOffset,
+    id:randomUUID(),chapterId,body:commentBody,parentId,stickerId,selectedText,startOffset,chapterMediaId,
   });
   if (!saved) return reply({error:'Capítulo ou comentário de origem indisponível.'},404);
   if (stickerId) await db.prepare(`UPDATE user_stickers SET last_used_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
@@ -215,6 +220,11 @@ if (parentId !== null) {
   if (parent.error) throw parent.error;
   if (!parent.data) return NextResponse.json({error: 'O comentário original não está disponível neste capítulo.'}, {status: 404});
 }
+if (chapterMediaId !== null) {
+  const media = await supabase.from('chapter_media').select('id').eq('id', chapterMediaId).eq('chapter_id', chapterId).maybeSingle();
+  if (media.error) throw media.error;
+  if (!media.data) return NextResponse.json({ error: 'Imagem indisponível.' }, { status: 404 });
+}
 let sticker = null;
 
 if (stickerId) {
@@ -241,6 +251,7 @@ const { data: comment, error } = await supabase
   .from('comments')
   .insert({
     chapter_id: chapterId,
+      chapter_media_id: chapterMediaId,
     user_id: userId,
     body: commentBody.trim(),
     selected_text: selectedText,
@@ -251,6 +262,7 @@ const { data: comment, error } = await supabase
   .select(`
     id,
     chapter_id,
+    chapter_media_id,
     user_id,
     body,
     selected_text,

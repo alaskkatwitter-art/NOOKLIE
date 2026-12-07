@@ -1,3 +1,4 @@
+import { notifyFeedMentions } from '@/lib/database/d1-mentions';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { d1FollowActor, d1FollowState } from '@/lib/database/d1-follow-http';
 import { d1Auth } from '@/lib/database/d1-auth';
@@ -160,6 +161,7 @@ export async function POST(request: Request) {
       }
       const quote = await feed.createQuote(d1Actor.hash, publicationId, target, comment, extractHashtags(comment), storyId, newsSlug);
       if (!quote) return new NextResponse(null, { status: 404 });
+      await notifyFeedMentions(db, d1Actor.hash, comment, quote.id);
       return NextResponse.json({ saved: true, quote_id: quote.id }, { status: 201, headers: privateHeaders });
     }
     if (!actor) return new NextResponse(null, { status: 401 });

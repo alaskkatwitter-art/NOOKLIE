@@ -66,6 +66,7 @@ export async function GET(
           cover_animation,
           header_layout,
           avatar_position,
+          full_height_cover,
           verified,
           is_official,
           is_private,
@@ -108,7 +109,7 @@ export async function GET(
       return NextResponse.json({
         user: { id: profile.id, username: profile.username, display_name: profile.display_name,
           bio: profile.bio, avatar_url: profile.avatar_url, cover_url: profile.cover_url,
-          header_layout: profile.header_layout, avatar_position: profile.avatar_position,
+          header_layout: profile.header_layout, avatar_position: profile.avatar_position, full_height_cover: profile.full_height_cover,
           is_private: profile.is_private, verified: profile.verified, is_official: profile.is_official },
         is_self: viewerId === profile.id, restricted: true, stories: [], posts: [], reading_lists: [], fic_clubs: [],
       }, { headers: { 'Cache-Control': 'no-store, private', Vary: 'Cookie' } });

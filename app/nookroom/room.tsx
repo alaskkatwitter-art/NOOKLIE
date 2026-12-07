@@ -6,7 +6,7 @@ import { useRef, useState } from 'react';
 import RoomScene from './scene';
 import { avatarSlots, decorAccess, decorCatalog, missions, roomMonthLabel, roomSlots, slotNames, slots, type Decor, type MissionId, type RoomState, type Slot } from '@/lib/community/nookroom';
 
-const icons = { read: BookOpen, save: Gift, write: NotebookPen, invite: Link2 };
+const icons = { read: BookOpen, save: Gift, write: NotebookPen, invite: Link2, reading_days: BookOpen, votes: Gift };
 
 export default function Room({ initial }: { initial: RoomState }) {
   const [room, setRoom] = useState(initial);

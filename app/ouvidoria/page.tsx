@@ -8,6 +8,7 @@ type Ticket = {
   status: string;
   response: string;
   created_at: string;
+  has_attachment?: boolean | number;
 };
 const labels: Record<string, string> = {
   pending: "Recebido",
@@ -54,19 +55,12 @@ export default function Ombudsman() {
             setBusy(true);
             setError("");
             try {
-              const r = await fetch("/api/support", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  category: f.get("category"),
-                  subject: f.get("subject"),
-                  details: f.get("details"),
-                  target_username: String(f.get("target") || "")
-                    .trim()
-                    .replace(/^@/, "")
-                    .toLowerCase(),
-                }),
-              });
+              f.set('target_username', String(f.get('target') || '').trim().replace(/^@/, '').toLowerCase());
+              const attachment = f.get('attachment');
+              if (attachment instanceof File && attachment.size > 3 * 1024 * 1024) {
+                throw Error('A imagem deve ter até 3 MB.');
+              }
+              const r = await fetch('/api/support', { method: 'POST', body: f });
               const d = await r.json().catch(() => null);
               if (!r.ok)
                 throw Error(
@@ -115,6 +109,10 @@ export default function Ombudsman() {
             />
           </label>
           <label className="nook-field">
+            Captura de tela ou imagem (opcional, até 3 MB)
+            <input type="file" name="attachment" accept="image/png,image/jpeg,image/webp" className="nook-input" />
+          </label>
+          <label className="nook-field">
             Username envolvido, se houver
             <input
               name="target"
@@ -160,6 +158,7 @@ export default function Ombudsman() {
                 </summary>
                 <p className="nook-muted mt-4 whitespace-pre-wrap">
                   {t.details}
+                  {!!t.has_attachment && <a className="mt-2 block text-ui-accent underline" href={`/api/support/attachment/${t.id}`} target="_blank" rel="noreferrer">Ver imagem anexada</a>}
                 </p>
                 {t.response && (
                   <div className="mt-4 border-t border-white/10 pt-4">

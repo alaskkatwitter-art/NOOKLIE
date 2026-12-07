@@ -527,3 +527,18 @@ body:has(.nookdocs-studio) > footer {display:none;}
   background-image: radial-gradient(ellipse at 12% 88%, var(--ui-glow), transparent 55%),
     repeating-linear-gradient(135deg, transparent 0 20px, var(--ui-glow) 21px, transparent 22px 33px);
 }
+
+
+.story-content-warnings {
+  color: var(--ui-text);
+  border-color: var(--ui-border);
+  background: var(--ui-surface);
+}
+.profile-editor-details { min-inline-size: 0; grid-template-columns: minmax(0, 1fr); }
+.profile-editor-details input, .profile-editor-details textarea { width: 100%; min-width: 0; }
+.profile-header-extras { overflow-wrap: anywhere; }
+.profile-header-extras > * { min-width: 0; max-width: 100%; }
+
+.profile-reference-header[data-full-height-cover] > .profile-banner {
+  height: max(24rem, 80svh);
+}

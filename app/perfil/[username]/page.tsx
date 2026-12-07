@@ -60,6 +60,7 @@ type User = {
   is_official?: boolean;
   donation_supporter?: boolean;
   mood?: string | null;
+  full_height_cover?: boolean | number;
   staff_group?: AccountBadgeFlags['staff_group'];
   staff_badges?: { title: string; description: string }[];
 };
@@ -461,15 +462,7 @@ export default function PublicProfilePage() {
     setFollowLoading,
   ] = useState(false);
 
-  const touchStartX =
-    useRef<number | null>(
-      null
-    );
-
-  const activeIndex =
-    TAB_ORDER.indexOf(
-      activeTab
-    );
+  const tabTouch = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     if (!username) {
@@ -777,76 +770,21 @@ export default function PublicProfilePage() {
     if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url);
   }
 
-  function goToTab(
-    index: number
-  ) {
-    const safeIndex =
-      Math.max(
-        0,
-        Math.min(
-          TAB_ORDER.length - 1,
-          index
-        )
-      );
-
-    switchTab(
-      TAB_ORDER[safeIndex]
-    );
+  function startTabSwipe(event: React.TouchEvent) {
+    const touch = event.touches.length === 1 ? event.touches[0] : null;
+    tabTouch.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
   }
 
-  function handleTouchStart(
-    event: React.TouchEvent
-  ) {
-    touchStartX.current =
-      event.touches[0]?.clientX ??
-      null;
-  }
-
-  function handleTouchEnd(
-    event: React.TouchEvent
-  ) {
-    if (
-      touchStartX.current ===
-      null
-    ) {
-      return;
-    }
-
-    const endX =
-      event.changedTouches[0]
-        ?.clientX;
-
-    if (
-      typeof endX !==
-      'number'
-    ) {
-      touchStartX.current =
-        null;
-      return;
-    }
-
-    const delta =
-      endX -
-      touchStartX.current;
-
-    touchStartX.current =
-      null;
-
-    if (
-      Math.abs(delta) < 60
-    ) {
-      return;
-    }
-
-    if (delta < 0) {
-      goToTab(
-        activeIndex + 1
-      );
-    } else {
-      goToTab(
-        activeIndex - 1
-      );
-    }
+  function finishTabSwipe(event: React.TouchEvent) {
+    const start = tabTouch.current;
+    tabTouch.current = null;
+    const touch = event.changedTouches[0];
+    if (!start || !touch || event.touches.length) return;
+    const x = touch.clientX - start.x;
+    const y = touch.clientY - start.y;
+    if (Math.abs(x) < 72 || Math.abs(x) < Math.abs(y) * 2) return;
+    const next = TAB_ORDER[TAB_ORDER.indexOf(activeTab) + (x < 0 ? 1 : -1)];
+    if (next) switchTab(next);
   }
 
   if (loading) {
@@ -924,6 +862,7 @@ export default function PublicProfilePage() {
         <section
           className="profile-reference-header"
           data-profile-layout={user.header_layout ?? 'classic'}
+          data-full-height-cover={user.full_height_cover && user.cover_url ? '' : undefined}
           data-collection-background={user.collection_background || undefined}
           data-avatar-position={user.avatar_position ?? 'left'}
         >
@@ -1040,7 +979,8 @@ export default function PublicProfilePage() {
         {!restricted && <>
         {/* ABAS */}
 
-        <div className="profile-reference-tabs">
+        <div className="profile-reference-tabs touch-pan-y" onTouchStart={startTabSwipe}
+          onTouchEnd={finishTabSwipe} onTouchCancel={() => { tabTouch.current = null; }}>
           <div role="group" aria-label="Seções do perfil">
             {TAB_ORDER.map(
               (tab) => {
@@ -1083,25 +1023,8 @@ export default function PublicProfilePage() {
           </div>
         </div>
 
-        {/* CONTEÚDO COM SWIPE */}
-
-        <div
-          className="mt-5 overflow-hidden"
-          onTouchStart={
-            handleTouchStart
-          }
-          onTouchEnd={
-            handleTouchEnd
-          }
-        >
-          <div
-            className="flex transition-transform duration-300 ease-out"
-            style={{
-              width: '100%',
-              transform: 'none',
-            }}
-          >
-
+        <div className="mt-5 overflow-clip">
+          <div>
             {/* HISTÓRIAS */}
 
             {activeTab === 'stories' && (<section className="profile-tab-panel w-full shrink-0 px-0.5">

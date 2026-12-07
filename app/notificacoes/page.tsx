@@ -85,7 +85,7 @@ export default function NotificationsPage() {
     try {
       const response = await fetch('/api/notifications', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(id ? { id, section } : { all: true, section }),
+        body: JSON.stringify(id ? { id, section } : { all: true }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Não foi possível marcar como lida.');
@@ -117,7 +117,7 @@ export default function NotificationsPage() {
     </nav>}
     {!needsLogin && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-5">
       <div role="group" aria-label="Filtrar notificações" className="flex gap-2">{([['all','Todas'],['unread','Não lidas']] as const).map(([value,label]) => <button key={value} type="button" aria-pressed={filter===value} onClick={() => setFilter(value)} className={`min-h-11 rounded-full border px-4 text-sm ${filter===value ? 'border-ui-accent/50 bg-ui-accent/15 text-ui-accent' : 'border-white/15 text-white/65 hover:bg-white/5'}`}>{label}{value==='unread' && !initialLoading && <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-xs">{unread}</span>}</button>)}</div>
-      {unread > 0 && <button type="button" disabled={loading || busy} onClick={() => void markRead()} className="flex min-h-11 items-center gap-2 text-sm text-ui-accent disabled:opacity-40"><CheckCheck size={17} aria-hidden="true"/>Marcar todas como lidas</button>}
+      {!initialLoading && !error && <button type="button" disabled={loading || busy} onClick={() => void markRead()} className="flex min-h-11 items-center gap-2 text-sm text-ui-accent disabled:opacity-40"><CheckCheck size={17} aria-hidden="true"/>Marcar todas como lidas</button>}
     </div>}
     {initialLoading && <div className="mt-5 divide-y divide-white/10">
       <span role="status" className="sr-only">Carregando suas notificações…</span>

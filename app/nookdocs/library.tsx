@@ -82,8 +82,7 @@ export default function Library(props: Props) {
             props.onQuery(event.target.value);
           }} placeholder="Pesquisar documentos" aria-label="Pesquisar documentos" />
         </label>
-        <button type="button" className="nookdocs-avatar" aria-label={'Configurações de ' + props.name}
-          onClick={() => choose('settings')}>{[...props.name][0]?.toLocaleUpperCase('pt-BR')}</button>
+
       </div>
     </header>
 
@@ -104,7 +103,7 @@ export default function Library(props: Props) {
           <Link prefetch={false} href="/labs/nookstudio" onClick={() => drawer.current?.close()}>
             <NotebookPen size={20} />NookStudio
           </Link>
-          {sections.slice(2).map(([id, label, Icon]) => <button key={id} type="button"
+          {sections.slice(2, -1).map(([id, label, Icon]) => <button key={id} type="button"
             aria-current={props.section === id ? 'page' : undefined} onClick={() => choose(id)}><Icon size={20} />{label}</button>)}
         </nav>
         <Link href="/escrever" prefetch={false} className="nookdocs-return" onClick={() => drawer.current?.close()}>
@@ -190,6 +189,10 @@ export default function Library(props: Props) {
           </div>}
       </>}
     </div>
+    <nav aria-label="Preferências do NookDocs" className="nookdocs-bottom-settings">
+      <button type="button" className="discovery-secondary" aria-current={props.section === 'settings' ? 'page' : undefined}
+        onClick={() => { choose('settings'); window.scrollTo(0, 0); }}><Settings size={18} /> Configurações</button>
+    </nav>
     {props.section === 'documents' && <button className="nookdocs-create" type="button" aria-label="Novo documento" title="Novo documento"
       disabled={props.busy} onClick={() => props.onOpen()}><Plus size={30} /></button>}
   </>;

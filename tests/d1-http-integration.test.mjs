@@ -2363,10 +2363,10 @@ test('D1 reading preference hides both AI signals before catalog and detail read
     assert.deepEqual(await titles(), ['clean', 'cover', 'original', 'work']);
     assert.equal((await toggle(peer.user, true)).status, 409);
     assert.equal((await toggle(f.user, true)).status, 200);
-    assert.deepEqual(await titles(), ['clean', 'original']);
+    assert.deepEqual(await titles(), ['clean']);
     assert.equal((await details(stories[0].id, '?editor=1')).status, 404);
     assert.equal((await chapter(stories[1].chapter)).status, 404);
-    assert.equal((await details(stories[2].id)).status, 200);
+    assert.equal((await details(stories[2].id)).status, 404);
     f.sqlite.prepare("INSERT INTO user_notifications(id,user_id,notification_type,title,href) VALUES('ai-chapter',?,'chapter_release','Título',?)")
       .run(f.user, '/capitulo/' + stories[1].chapter);
     assert.equal(f.sqlite.prepare('SELECT count(*) AS count FROM reader_hidden_notifications').get().count, 1);
@@ -3065,4 +3065,77 @@ test('Correio Literário uses accepted unblocked chats, recipient consent and un
     else process.env.CHAT_ENCRYPTION_KEY_V2 = oldKey;
     f.sqlite.close();
   }
+});
+
+test('D1 Ouvidoria accepts a private screenshot and rejects another account', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    f.sqlite.exec("INSERT INTO departments(id,name,slug) VALUES('moderation','Moderação','moderacao')");
+    const support = f.load(root + '/app/api/support/route.ts');
+    const attachment = f.load(root + '/app/api/support/attachment/[id]/route.ts');
+    const form = new FormData();
+    form.set('category', 'help');
+    form.set('subject', 'Erro no leitor');
+    form.set('details', 'A tela fechou durante a leitura.');
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAd0boU0AAAAASUVORK5CYII=', 'base64');
+    form.set('attachment', new File([png], 'tela.png', { type: 'image/png' }));
+    const response = await support.POST(new Request('https://preview.invalid/api/support', {
+      method: 'POST', headers: { origin: 'https://preview.invalid' }, body: form,
+    }));
+    assert.equal(response.status, 201);
+    const { id } = await response.json();
+    const read = () => attachment.GET(f.request('/api/support/attachment/' + id), { params: Promise.resolve({ id }) });
+    assert.deepEqual(Buffer.from(await (await read()).arrayBuffer()), png);
+    assert.equal((await (await support.GET()).json()).tickets[0].has_attachment, 1);
+    f.setToken(peer.hash);
+    assert.equal((await read()).status, 404);
+    f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES(?)').run(peer.user);
+    assert.equal((await read()).status, 200);
+    f.setToken(null);
+    assert.equal((await read()).status, 404);
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 feed mentions notify one eligible recipient and respect blocks', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const { notifyFeedMentions } = f.load(root + '/lib/database/d1-mentions.ts');
+    const post = '55000000-0000-4000-8000-000000000020';
+    const link = 'https://example.invalid/@http_peer';
+    f.sqlite.prepare('INSERT INTO nook_posts(id,user_id,body) VALUES(?,?,?)').run(post, f.profile, 'Post');
+    await notifyFeedMentions(f.db, f.hash, link, post);
+    const recipients = () => f.sqlite.prepare("SELECT user_id FROM user_notifications WHERE notification_type='nook_post_mention'").all().map(row => row.user_id);
+    assert.deepEqual(recipients(), []);
+    await notifyFeedMentions(f.db, f.hash, 'Olá, @HTTP_PEER e @http_peer, de @http_reader.', post);
+    assert.deepEqual(recipients(), [peer.user]);
+    f.sqlite.prepare('DELETE FROM user_notifications WHERE user_id=?').run(peer.user);
+    f.sqlite.prepare('INSERT INTO chat_blocks(blocker_id,blocked_id) VALUES(?,?)').run(peer.profile, f.profile);
+    await notifyFeedMentions(f.db, f.hash, '@http_peer', post);
+    assert.deepEqual(recipients(), []);
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 comments can attach a chapter image only to its own chapter', async () => {
+  const f = fixture();
+  try {
+    const story = '55000000-0000-4000-8000-000000000030';
+    const chapter = '55000000-0000-4000-8000-000000000031';
+    const other = '55000000-0000-4000-8000-000000000032';
+    const media = '55000000-0000-4000-8000-000000000033';
+    f.sqlite.prepare("INSERT INTO stories(id,author_id,title) VALUES(?,?,'Livro')").run(story,f.profile);
+    const insert = f.sqlite.prepare("INSERT INTO chapters(id,story_id,chapter_number,title,body,published,publication_status) VALUES(?,?,?,'Capítulo','Corpo',1,'published')");
+    insert.run(chapter,story,1);
+    insert.run(other,story,2);
+    f.sqlite.prepare("INSERT INTO chapter_media(id,chapter_id,media_url,media_type) VALUES(?,?,?,'image')").run(media,chapter,'https://example.invalid/imagem.png');
+    const route = f.load(root + '/app/api/comments/route.ts');
+    const comment = chapter_id => route.POST(f.request('/api/comments','POST',{ chapter_id, chapter_media_id: media, body: 'Adorei a imagem.' }));
+    assert.equal((await comment(other)).status, 404);
+    const created = await comment(chapter);
+    assert.equal(created.status, 201);
+    assert.equal((await created.json()).comment.chapter_media_id, media);
+    const list = await route.GET(f.request('/api/comments?chapter_id=' + chapter));
+    assert.equal((await list.json()).comments[0].chapter_media_id, media);
+  } finally { f.sqlite.close(); }
 });

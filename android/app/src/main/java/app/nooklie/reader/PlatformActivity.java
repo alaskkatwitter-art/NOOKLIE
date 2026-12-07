@@ -268,6 +268,8 @@ public final class PlatformActivity extends Activity {
                 + "const drawer = document.querySelector('.site-drawer[open]');"
                 + "const close = drawer?.querySelector('button[aria-label=\"Fechar menu\"]');"
                 + "if (close) { close.click(); return true; }"
+                + "const post = document.querySelector('.feed-detail[open]');"
+                + "if (post) { post.close(); return true; }"
                 + "const options = document.querySelector('.android-notification-options[open]');"
                 + "if (options) { options.open = false; return true; }"
                 + "return false;"

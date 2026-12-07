@@ -6,6 +6,7 @@ import { ShieldCheck } from "lucide-react";
 import ModerationPanel from "@/app/admin/ModerationPanel";
 import WarningAction from "@/components/WarningAction";
 type Ticket = {
+  has_attachment?: boolean | number;
   id: string;
   subject: string;
   details: string;
@@ -147,6 +148,7 @@ export default function ModerationWorkspace({
               </summary>
               <p className="mt-4 text-sm whitespace-pre-wrap break-words">
                 {t.details}
+                {!!t.has_attachment && <a className="mt-2 block text-ui-accent underline" href={`/api/support/attachment/${t.id}`} target="_blank" rel="noreferrer">Ver imagem anexada</a>}
               </p>
               {t.target && (
                 <p className="nook-muted mt-3">Perfil envolvido: @{t.target}</p>

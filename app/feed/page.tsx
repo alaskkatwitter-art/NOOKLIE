@@ -5,6 +5,7 @@ import LiteraryEventHighlight from '@/components/LiteraryEventHighlight';
 import QuotedReply from '@/components/QuotedReply';
 import AnimatedProfileImage from '@/components/AnimatedProfileImage';
 import type { ProfileAnimation } from '@/lib/profile/animation';
+import { useFeedHidden } from '@/lib/social/feed-visibility';
 import { feedback as touchFeedback } from '@/lib/motion/system';
 import ViewportRow from '@/components/ViewportRow';
 import ProgressivePostImage from '@/components/ProgressivePostImage';
@@ -2701,6 +2702,21 @@ const FeedTimeline = memo(function FeedTimeline({ posts, viewerId, onPostUpdated
 });
 
 export default function FeedPage() {
+  const hidden = useFeedHidden();
+  if (hidden) return <Suspense fallback={null}><HiddenFeed /></Suspense>;
+  return <FeedShell />;
+}
+
+function HiddenFeed() {
+  const query = useSearchParams();
+  if (query.has('post') || (typeof location !== 'undefined' && location.hash.startsWith('#post-'))) return <FeedShell />;
+  return <main className="nook-page">
+    <h1>Feed oculto</h1>
+    <Link href="/configuracoes" className="discovery-secondary mt-4">Alterar nas configurações</Link>
+  </main>;
+}
+
+function FeedShell() {
   const router = useRouter();
   const detailDialog = useRef<HTMLDialogElement>(null);
   const detailFromNotification = useRef(false);
@@ -2754,8 +2770,9 @@ export default function FeedPage() {
       url.searchParams.set('post', id);
       if (url.hash.startsWith('#post-')) url.hash = '';
       const previous = window.history.state;
-      const state = { nookFeed: previous?.nookFeed, nookScroll: previous?.nookScroll };
-      if (alreadyOpen) window.history.replaceState({ ...state, nookFeedDetail: previous?.nookFeedDetail }, '', url);
+      const state = { ...previous };
+      const android = document.documentElement.hasAttribute('data-nooklie-android');
+      if (alreadyOpen || android) window.history.replaceState(state, '', url);
       else window.history.pushState({ ...state, nookFeedDetail: true }, '', url);
       void open(id, false);
     }
@@ -3458,12 +3475,13 @@ export default function FeedPage() {
           detailClosingFromHistory.current = false;
           return;
         }
-        if (detailFromNotification.current) {
+        const android = document.documentElement.hasAttribute('data-nooklie-android');
+        if (detailFromNotification.current && !android) {
           detailFromNotification.current = false;
           router.replace(notificationsPath);
           return;
         }
-        if (window.history.state?.nookFeedDetail) {
+        if (window.history.state?.nookFeedDetail && !android) {
           window.history.back();
           return;
         }
@@ -3472,7 +3490,7 @@ export default function FeedPage() {
         url.searchParams.delete('reply');
         url.searchParams.delete(notificationReturnParam);
         if (url.hash.startsWith('#post-')) url.hash = '';
-        window.history.replaceState(window.history.state, '', url);
+        window.history.replaceState({ ...window.history.state, nookFeedDetail: undefined }, '', url);
       }}>
         <button type="button" className="nook-sheet-handle" aria-label="Fechar publicação" onClick={() => detailDialog.current?.close()} />
         <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-white/10 bg-[#1b121c] p-3">

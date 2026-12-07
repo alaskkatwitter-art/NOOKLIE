@@ -16,6 +16,7 @@ function fixture() {
   for(const file of ['0001_auth_foundation.sql','0002_profiles_social_permissions.sql','0003_books_reading.sql','0004_comments_reader_beta.sql','0025_team_display_verification.sql','0032_story_cover_orientation.sql']) {
     sqlite.exec(readFileSync(new URL('../d1/migrations/'+file,import.meta.url),'utf8'));
   }
+  sqlite.exec('ALTER TABLE comments ADD COLUMN chapter_media_id TEXT REFERENCES chapter_media(id) ON DELETE SET NULL');
   const db={prepare(sql){let params=[];return {
     bind(...values){params=values;return this;},
     async first(){return sqlite.prepare(sql).get(...params)??null;},

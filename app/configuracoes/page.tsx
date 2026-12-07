@@ -6,6 +6,7 @@ import PasswordChange from './PasswordChange';
 import { NooklieCloud } from "@/components/NooklieCloud";
 import { SetVideoAutoplay } from '@/components/VideoAutoplayPreference';
 import UiThemeControl from '@/components/UiThemeControl';
+import FeedPreference from '@/components/FeedPreference';
 import AiFanfictionPreference from '@/components/AiFanfictionPreference';
 import AccountPreferences from '@/components/AccountPreferences';
 import UsernameChange from '@/components/UsernameChange';
@@ -449,6 +450,7 @@ export default function ConfiguracoesPage() {
 
               <UiThemeControl />
                 <AiFanfictionPreference />
+                <FeedPreference />
             </section>
 
             <section className="overflow-hidden rounded-[2rem] border border-white/8 bg-white/[0.025]">

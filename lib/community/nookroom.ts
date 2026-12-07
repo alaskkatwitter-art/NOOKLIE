@@ -85,6 +85,8 @@ export const defaultDecor: Decor = {
 export const missions = [
   { id: 'read', title: 'Mais uma página', description: 'Registre leitura em 3 histórias diferentes de outras pessoas.', goal: 3, slot: 'wall', item: 'moon', href: '/explorar' },
   { id: 'save', title: 'Um lugar na estante', description: 'Adicione 2 histórias diferentes de outras pessoas às suas listas de leitura.', goal: 2, slot: 'rug', item: 'petal', href: '/biblioteca' },
+  { id: 'reading_days', title: 'Ritual de leitura', description: 'Leia histórias de outras pessoas em 5 dias diferentes neste mês.', goal: 5, slot: 'rug', item: 'blue-stripes', href: '/biblioteca' },
+  { id: 'votes', title: 'Aplausos para a história', description: 'Curta 3 capítulos de histórias de outras pessoas neste mês.', goal: 3, slot: 'plant', item: 'lavender', href: '/explorar' },
   { id: 'write', title: 'História ao mundo', description: 'Publique um capítulo novo de uma das suas histórias.', goal: 1, slot: 'lamp', item: 'star', href: '/minhas-historias' },
   { id: 'invite', title: 'Portas abertas', description: 'Compartilhe seu convite. A missão avança quando outra conta confirma a visita pelo link.', goal: 1, slot: 'plant', item: 'flowers', href: null },
 ] as const;

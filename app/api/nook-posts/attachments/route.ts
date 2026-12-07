@@ -1,3 +1,4 @@
+import { notifyFeedMentions } from '@/lib/database/d1-mentions';
 import { d1Feed, d1ShareableStory } from '@/lib/database/d1-feed';
 import { randomUUID } from 'node:crypto';
 import { getSessionTokenHash } from '@/lib/auth/session';
@@ -68,6 +69,7 @@ export async function POST(request: Request) {
         return respond({ error: quoteId ? 'A publicação original está indisponível.' : 'A história escolhida está indisponível.' }, 404);
       }
       uploaded = [];
+      await notifyFeedMentions(db, hash, text, id);
       return respond({ post: { id } }, 201);
     }
     const result = await chatDb.rpc('create_feed_media_post', {

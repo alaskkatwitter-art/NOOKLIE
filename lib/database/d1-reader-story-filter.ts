@@ -9,11 +9,11 @@ export async function readerHidesAiFanfiction(db: NooklieD1, hash: string | null
 // Readers use this scoped adapter on catalog and detail reads. Editing and moderation
 // continue using the unfiltered database.
 export function withoutAiFanfiction(db: NooklieD1, includeUnreleased = false): NooklieD1 {
-  const relations = includeUnreleased ? /\b(FROM|JOIN) (released_stories|stories)\b/gi : /\b(FROM|JOIN) (released_stories)\b/gi;
+  const relations = includeUnreleased ? /\b(FROM|JOIN)\s+(released_stories|stories)\b/gi : /\b(FROM|JOIN)\s+(released_stories)\b/gi;
   return {
     prepare(sql) {
       return db.prepare(sql.replace(relations, (_, clause: string, table: string) =>
-        `${clause} (SELECT * FROM ${table} WHERE story_kind='original' OR (work_has_ai=0 AND cover_has_ai=0))`));
+        `${clause} (SELECT * FROM ${table} WHERE COALESCE(work_has_ai,0)=0 AND COALESCE(cover_has_ai,0)=0)`));
     },
     batch: db.batch.bind(db),
   };

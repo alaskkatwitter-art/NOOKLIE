@@ -8,6 +8,7 @@ import ChapterBanner from '@/components/ChapterBanner';
 import AccountBadge from '@/components/AccountBadge';
 import Link from 'next/link';
 import { BookOpen, ChevronLeft, ChevronRight, List, Maximize2, Minimize2, X } from 'lucide-react';
+import { countChapterWords, readingLabels } from '@/lib/stories/reading-labels';
 import { chapterKinds, type ChapterKind, type SeriesBook } from '@/lib/stories/metadata';
 import {contentMediaUrl} from '@/lib/security/content-media';
 import {
@@ -68,6 +69,7 @@ type Comment = {
   selected_text: string | null;
   start_offset: number | null;
   parent_comment_id: string | null;
+  chapter_media_id?: string | null;
   sticker_id: string | null;
   created_at: string;
   profiles?: {
@@ -129,7 +131,7 @@ export default function CapituloPage() {
 
   const contentsDialog = useRef<HTMLDialogElement>(null);
 
-  const [commentFilter, setCommentFilter] = useState<'all' | 'general' | 'selection'>('all');
+  const [commentFilter, setCommentFilter] = useState<'all' | 'general' | 'selection' | 'image'>('all');
   const [commentOrder, setCommentOrder] = useState<'newest' | 'oldest'>('newest');
   const [selectedText, setSelectedText] =
     useState('');
@@ -312,7 +314,7 @@ export default function CapituloPage() {
           setNextBook(current >= 0 && data.story?.status === 'Concluída' ? books[current + 1] ?? null : null);
           setChapters(
             Array.isArray(data.chapters)
-              ? data.chapters
+              ? data.chapters.filter((entry: Chapter) => entry.published || entry.id === id)
               : []
           );
         }
@@ -467,8 +469,17 @@ export default function CapituloPage() {
     }
   }
 
+  const [commentImageId, setCommentImageId] = useState<string | null>(null);
+
+  function commentOnImage(image: ChapterMedia) {
+    openGeneralComment();
+    setCommentImageId(image.id);
+    window.setTimeout(() => document.querySelector<HTMLTextAreaElement>('[data-comment-composer]')?.focus(), 0);
+  }
+
   function openGeneralComment() {
     setReplyingToComment(null);
+    setCommentImageId(null);
     setCommentMode('general');
     setSelectedText('');
     setSelectionOffset(null);
@@ -480,6 +491,7 @@ export default function CapituloPage() {
 
   function openSelectionComment({ start, quote }: { start: number; quote: string }) {
     setReplyingToComment(null);
+    setCommentImageId(null);
     setCommentMode('selection');
     setSelectedText(quote);
     setSelectionOffset(start);
@@ -497,6 +509,7 @@ export default function CapituloPage() {
     setSelectionOffset(null);
     setShowStickers(false);
     setSelectedSticker(null);
+    setCommentImageId(null);
     setCommentMode('general');
 
     window
@@ -610,6 +623,7 @@ export default function CapituloPage() {
       const payload = {
         chapter_id: id,
         parent_comment_id: replyingToComment?.id || null,
+        chapter_media_id: commentImageId,
 
         body:
           commentText.trim() ||
@@ -931,9 +945,16 @@ export default function CapituloPage() {
     for (const reply of (repliesByParent.get(comment.id) ?? []).sort(byTime)) addThread(reply, depth + 1);
   }
   comments.filter(comment => (!comment.parent_comment_id || !commentIds.has(comment.parent_comment_id)) &&
-    (commentFilter === 'all' || Boolean(comment.selected_text) === (commentFilter === 'selection')))
+    (commentFilter === 'all' ||
+      (comment.chapter_media_id ? commentFilter === 'image' : comment.selected_text ? commentFilter === 'selection' : commentFilter === 'general')))
     .sort((a, b) => commentOrder === 'newest' ? byTime(b, a) : byTime(a, b))
     .forEach(comment => addThread(comment, 0));
+
+  const labels = readingLabels(chapters);
+  function chapterLabel(entry: Chapter) {
+    const kind = entry.entry_kind;
+    return labels.get(entry.id)?.label ?? (kind && kind !== 'chapter' ? chapterKinds[kind] : `Capítulo ${entry.chapter_number}`);
+  }
 
   const storyTitle = storyInfo && storyInfo.id === chapter.story_id ? storyInfo.title : undefined;
 
@@ -954,7 +975,7 @@ export default function CapituloPage() {
           )}
 
           <header className="chapter-heading">
-            <p>{chapter.entry_kind && chapter.entry_kind !== 'chapter' ? chapterKinds[chapter.entry_kind] : `Capítulo ${chapter.chapter_number}`}</p>
+            <p>{chapterLabel(chapter)} · {countChapterWords(chapter.body ?? '').toLocaleString('pt-BR')} palavras</p>
             <h1>{chapter.title}</h1>
             {error && <p role="alert" className="mt-4">{error}</p>}
           </header>
@@ -985,13 +1006,19 @@ export default function CapituloPage() {
           <InlineCommentMarkers comments={comments} onOpen={setActiveCommentGroup}>{renderChapterBody()}</InlineCommentMarkers>
         </section>
 
-        {sortedMedia.length > 0 && (
+        {media.length > 0 && (
           <section className="chapter-reader-media" aria-label="Imagens do capítulo">
-            {sortedMedia.map((item) => {
+            {[...media].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map((item, index) => {
               const url = getMediaUrl(item);
 
               return url && (
-                <img key={item.id} src={contentMediaUrl(url)} alt="" className="mx-auto h-auto max-h-[600px] max-w-full rounded-xl object-contain" />
+                <figure id={`imagem-${item.id}`} key={item.id} className="mx-auto my-4 max-w-full">
+                  {sortedMedia.some(image => image.id === item.id) &&
+                    <img src={contentMediaUrl(url)} alt={`Imagem ${index + 1} do capítulo`} className="mx-auto h-auto max-h-[600px] max-w-full rounded-xl object-contain" />}
+                  <figcaption className="mt-2 text-center">
+                    <button className="discovery-secondary" type="button" onClick={() => commentOnImage(item)}>Comentar na imagem {index + 1}</button>
+                  </figcaption>
+                </figure>
               );
             })}
           </section>
@@ -1009,12 +1036,12 @@ export default function CapituloPage() {
             {previousChapter && (
               <Link href={`/capitulo/${previousChapter.id}`} className="chapter-reader-step">
                 <ChevronLeft size={20} aria-hidden="true" />
-                <span><small>Capítulo anterior</small>{previousChapter.title || `Capítulo ${previousChapter.chapter_number}`}</span>
+                <span><small>Capítulo anterior</small>{previousChapter.title || chapterLabel(previousChapter)}</span>
               </Link>
             )}
             {nextChapter ? (
               <Link href={`/capitulo/${nextChapter.id}`} className="chapter-reader-step" data-next>
-                <span><small>Próximo capítulo</small>{nextChapter.title || `Capítulo ${nextChapter.chapter_number}`}</span>
+                <span><small>Próximo capítulo</small>{nextChapter.title || chapterLabel(nextChapter)}</span>
                 <ChevronRight size={20} aria-hidden="true" />
               </Link>
             ) : nextBook && chapter.published && (
@@ -1112,8 +1139,8 @@ export default function CapituloPage() {
               </div>
 
               <textarea
+                aria-label={commentImageId ? 'Comentário na imagem' : 'Seu comentário'}
                 data-comment-composer
-                aria-label="Texto do comentário ou resposta"
                 value={commentText}
                 onChange={(event) =>
                   setCommentText(
@@ -1664,7 +1691,7 @@ export default function CapituloPage() {
             </label>
           </div>
           <div role="group" aria-label="Tipo de comentário" className="mb-5 flex flex-wrap gap-2">
-            {([['all', 'Todos'], ['general', 'Do capítulo'], ['selection', 'Por trecho']] as const).map(([value, label]) =>
+            {([['all', 'Todos'], ['general', 'Do capítulo'], ['selection', 'Por trecho'], ['image', 'Em imagens']] as const).map(([value, label]) =>
               <button key={value} type="button" className="nook-choice" aria-pressed={commentFilter === value}
                 onClick={() => setCommentFilter(value)}>{label}</button>
             )}
@@ -1694,15 +1721,11 @@ export default function CapituloPage() {
                 ({ comment, depth }) => (
                   <div
                     key={comment.id}
-                    style={{ marginInlineStart: Math.min(depth, 2) * 12 }}
-                    className="
-                      rounded-2xl
-                      bg-white/5
-                      border
-                      border-white/10
-                      p-5
-                    "
+                    id={`comentario-${comment.id}`}
+                    style={{ marginInlineStart: Math.min(depth, 3) * 14 }}
+                    className={depth ? 'border-l-2 border-ui-accent/40 bg-white/[0.025] px-3 py-3' : 'rounded-xl border border-white/10 bg-white/5 p-4'}
                   >
+                    {comment.chapter_media_id && <a href={`#imagem-${comment.chapter_media_id}`} className="mb-2 inline-block text-sm text-ui-accent underline">Comentário em imagem</a>}
                     {comment.selected_text && (
                       <div
                         className="
@@ -1875,7 +1898,7 @@ export default function CapituloPage() {
                       }}
                       className="chapter-contents-item"
                     >
-                      <span aria-hidden="true">{item.chapter_number}</span>
+                      <span>{labels.get(item.id)?.badge}</span>
                       <span>{item.title}</span>
                     </button>
                   </li>

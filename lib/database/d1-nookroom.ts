@@ -15,6 +15,13 @@ const totals = `WITH ${viewer}, totals AS (
      WHERE s.author_id=v.profile_id AND c.published=1
        AND julianday(coalesce(c.original_published_at,c.created_at))>=julianday(?5)
        AND julianday(coalesce(c.original_published_at,c.created_at))<julianday(?6)) AS write,
+    (SELECT count(DISTINCT e.activity_day) FROM story_daily_engagement e JOIN released_stories s ON s.id=e.story_id
+     WHERE e.reader_id=v.profile_id AND s.author_id<>v.profile_id AND e.read=1
+       AND e.activity_day>=?3 AND e.activity_day<?4) AS reading_days,
+    (SELECT count(*) FROM chapter_likes l JOIN chapters c ON c.id=l.chapter_id AND c.published=1
+     JOIN released_stories s ON s.id=c.story_id JOIN profiles p ON p.user_id=v.user_id
+     WHERE l.user_id IN (v.user_id,p.id) AND s.author_id<>v.profile_id
+       AND julianday(l.created_at)>=julianday(?5) AND julianday(l.created_at)<julianday(?6)) AS votes,
     (SELECT count(*) FROM nookroom_invitation_visits i WHERE i.owner_id=v.user_id AND i.month=?2) AS invite
   FROM viewer v
 )`;
@@ -48,7 +55,7 @@ export async function d1Nookroom(db: NooklieD1, hash: string) {
       if (!room) throw Error('Cannot open NookRoom');
       const saved: Decor = JSON.parse(room.decor);
       const [progress, records, covers] = await Promise.all([
-        db.prepare(`${totals} SELECT read,save,write,invite FROM totals`).bind(...dates).first<RoomState['progress']>(),
+        db.prepare(`${totals} SELECT read,save,write,invite,reading_days,votes FROM totals`).bind(...dates).first<RoomState['progress']>(),
         claims(),
         db.prepare(`WITH ${viewer} SELECT s.id,s.title,s.cover_url FROM released_stories s
           JOIN viewer v ON v.profile_id=s.author_id WHERE length(s.cover_url)>0

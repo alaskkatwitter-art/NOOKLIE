@@ -9,12 +9,13 @@ import { SpotifyCard } from '@/components/SpotifyLink';
 import type { SpotifyLink } from '@/lib/spotify/link';
 import AccountBadge from '@/components/AccountBadge';
 import Link from 'next/link';
-import { chapterKinds, ChapterKind, SeriesBook, storyFormats, storyKinds } from '@/lib/stories/metadata';
+import { ChapterKind, SeriesBook, storyFormats, storyKinds } from '@/lib/stories/metadata';
 import {contentMediaUrl} from '@/lib/security/content-media';
 import ShareStory from '@/components/ShareStory';
 import StoryConnections from '@/components/StoryConnections';
 import StoryReadingActions from '@/components/StoryReadingActions';
 import StorySynopsis from '@/components/StorySynopsis';
+import { chapterPlainText, countChapterWords, readingLabels } from '@/lib/stories/reading-labels';
 import { BookOpen } from 'lucide-react';
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -41,6 +42,7 @@ type Chapter = {
   story_id: string;
   chapter_number: number;
   title: string;
+  body?: string;
   published: boolean;
   created_at: string;
 };
@@ -85,6 +87,25 @@ export default function HistoriaPage() {
 
   const [story, setStory] = useState<Story | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+
+  const [likePending, setLikePending] = useState(false);
+  const [likeError, setLikeError] = useState('');
+  const [showPreview, setShowPreview] = useState(false);
+
+  async function toggleStoryLike(storyId: string) {
+    setLikePending(true);
+    setLikeError('');
+    try {
+      const response = await fetch(`/api/stories/${storyId}/like`, { method: 'POST' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Não foi possível atualizar a curtida.');
+      setStory(current => current?.id === storyId ? { ...current, likes: data.likes, liked: data.liked } : current);
+    } catch (error) {
+      setLikeError(error instanceof Error ? error.message : 'Não foi possível atualizar a curtida.');
+    } finally {
+      setLikePending(false);
+    }
+  }
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -232,6 +253,9 @@ export default function HistoriaPage() {
     : undefined;
   const readingChapterId = savedChapter?.id ?? firstChapterId;
   const chapterCount = `${publishedChapters.length} ${publishedChapters.length === 1 ? 'capítulo' : 'capítulos'}`;
+  const labels = readingLabels(publishedChapters);
+  const words = publishedChapters.reduce((total, chapter) => total + countChapterWords(chapter.body ?? ''), 0);
+  const preview = chapterPlainText(publishedChapters[0]?.body ?? '').replace(/\s+/g, ' ').trim();
   const workLabels = [
     story.story_kind && storyKinds[story.story_kind],
     story.feedback_preference || story.fandom || story.series_name ||
@@ -317,7 +341,7 @@ export default function HistoriaPage() {
                   <dl className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-ui-accent/80 sm:text-sm">
                     <div><dt>Visitas registradas</dt><dd className="font-bold text-white">{formatCount.format(story.views_count)}</dd></div>
                     <div><dt>Leitores únicos</dt><dd className="font-bold text-white">{formatCount.format(story.readers_count)}</dd></div>
-                    <div><dt>Curtidas</dt><dd className="font-bold text-white">{formatCount.format(story.likes)}</dd></div>
+                    <div><dt>Palavras publicadas</dt><dd className="font-bold text-white">{formatCount.format(words)}</dd></div>
                   </dl>
                   <p className="mt-2 text-xs text-white/55">Uma visita por conta e por dia. Leitores são contas com leitura registrada.</p>
                 </section>
@@ -350,12 +374,18 @@ export default function HistoriaPage() {
               )}
 
               {(story.has_content_warnings || story.content_warnings) && (
-                <section aria-labelledby="avisos-obra" className="mt-5 rounded-xl border border-amber-300/25 bg-amber-300/5 p-3 text-sm text-amber-100">
+                <section aria-labelledby="avisos-obra" className="story-content-warnings mt-5 rounded-xl border p-3 text-sm">
                   <h2 id="avisos-obra" className="font-semibold">Avisos de conteúdo e gatilhos</h2>
                   <p className="mt-2 wrap-anywhere whitespace-pre-wrap">{story.content_warnings || 'O autor sinalizou temas sensíveis sem detalhar os avisos.'}</p>
                 </section>
               )}
 
+              {likeError && <p role="alert" className="mt-3 text-sm text-[var(--ui-text)]">{likeError}</p>}
+              {showPreview && preview && <section className="story-content-warnings mt-4 rounded-xl border p-4" aria-label="Prévia da história"
+                onCopy={event => event.preventDefault()} onCut={event => event.preventDefault()}>
+                <h2 className="mb-2 font-semibold">{publishedChapters[0].title || labels.get(firstChapterId!)?.label}</h2>
+                <p className="leading-7">{preview.slice(0, 700)}{preview.length > 700 ? '…' : ''}</p>
+              </section>}
               {readingChapterId && (
                 <div className="mt-5 flex flex-wrap items-start gap-2">
                   <Link
@@ -365,6 +395,12 @@ export default function HistoriaPage() {
                     <BookOpen size={18} aria-hidden="true" />
                     {savedChapter ? 'Continuar leitura' : 'Começar a ler'}
                   </Link>
+                  <button type="button" className="discovery-secondary" aria-pressed={story.liked}
+                    disabled={likePending} onClick={() => void toggleStoryLike(story.id)}>
+                    <NooklieCloud size={18} /> {story.liked ? 'Curtida' : 'Curtir história'} · {formatCount.format(story.likes)}
+                  </button>
+                  {preview && <button type="button" className="discovery-secondary" aria-expanded={showPreview}
+                    onClick={() => setShowPreview(value => !value)}>{showPreview ? 'Fechar prévia' : 'Ler prévia'}</button>}
                   <StoryReadingActions storyId={story.id} />
                   <ShareStory storyId={story.id} />
                   {currentUserId && story.story_kind !== 'original' && <StoryConnections key={story.id} mode="gift" storyId={story.id} />}
@@ -409,7 +445,7 @@ export default function HistoriaPage() {
             </div>
 
             <span className="text-sm text-white/30">
-              {chapterCount} capítulos{story.chapter_votes_count != null && ' · ' + formatCount.format(story.chapter_votes_count) + ' votos nos capítulos'}
+              {chapterCount}{story.chapter_votes_count != null && ' · ' + formatCount.format(story.chapter_votes_count) + ' votos nos capítulos'}
             </span>
           </div>
 
@@ -444,8 +480,8 @@ export default function HistoriaPage() {
           ) : (
             <div className="space-y-3">
               {publishedChapters.map((chapter) => (
+                <div key={chapter.id} className="relative">
                 <button
-                  key={chapter.id}
                   type="button"
                   onClick={() =>
                     router.push(
@@ -456,12 +492,12 @@ export default function HistoriaPage() {
                 >
                   <div className="flex min-w-0 items-center gap-4">
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-ui-accent/10 text-sm font-semibold text-ui-accent">
-                      {chapter.chapter_number}
+                      {labels.get(chapter.id)?.badge}
                     </div>
 
                     <div className="min-w-0">
                       <p className="mb-1 text-xs text-white/30">
-                        {chapter.entry_kind && chapter.entry_kind !== 'chapter' ? chapterKinds[chapter.entry_kind] : `Capítulo ${chapter.chapter_number}`}
+                        {labels.get(chapter.id)?.label}
                       </p>
 
                       <h3 className="truncate font-medium text-white/80 transition group-hover:text-ui-accent">
@@ -477,6 +513,9 @@ export default function HistoriaPage() {
                     →
                   </span>
                 </button>
+                {isOwner && <Link href={`/editar-historia/${story.id}?chapter=${chapter.id}`}
+                  className="ml-5 inline-flex min-h-11 items-center text-sm font-semibold text-ui-accent">Editar capítulo</Link>}
+                </div>
               ))}
             </div>
           )}

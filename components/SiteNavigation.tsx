@@ -1,6 +1,7 @@
 "use client";
 
 import { SetVideoAutoplay } from '@/components/VideoAutoplayPreference';
+import { useFeedHidden } from '@/lib/social/feed-visibility';
 import { restoreDocumentUiTheme } from '@/lib/appearance/ui-themes';
 import UiThemeControl from '@/components/UiThemeControl';
 import { HolidayLogo } from "@/components/HolidayArtwork";
@@ -128,12 +129,25 @@ function DrawerGroup({ label, icon: Icon, items, onNavigate }: {
 }
 
 export default function SiteNavigation() {
+  const feedHidden = useFeedHidden();
   const pathname = usePathname();
   const router = useRouter();
   useLayoutEffect(() => { restoreDocumentUiTheme(); }, [pathname]);
   useEffect(() => {
+    const documentTheme = new MutationObserver(restoreDocumentUiTheme);
+    documentTheme.observe(document.documentElement, {
+      attributes: true, attributeFilter: ['data-ui-theme', 'data-ui-preset'],
+    });
+    function onResume() {
+      if (!document.hidden) restoreDocumentUiTheme();
+    }
     window.addEventListener('pageshow', restoreDocumentUiTheme);
-    return () => window.removeEventListener('pageshow', restoreDocumentUiTheme);
+    document.addEventListener('visibilitychange', onResume);
+    return () => {
+      documentTheme.disconnect();
+      window.removeEventListener('pageshow', restoreDocumentUiTheme);
+      document.removeEventListener('visibilitychange', onResume);
+    };
   }, []);
   const setVideoAutoplay = useContext(SetVideoAutoplay);
   const drawer = useRef<HTMLDialogElement>(null);
@@ -225,9 +239,12 @@ export default function SiteNavigation() {
     );
     document.addEventListener("click", closeProfile);
     document.addEventListener("keydown", escape);
+    window.addEventListener("pageshow", refreshNotifications);
     void load();
+    if (pathname === "/notificacoes") void refreshNotifications();
     return () => {
       controller.abort();
+      window.removeEventListener("pageshow", refreshNotifications);
       document.removeEventListener("click", closeProfile);
       document.removeEventListener("keydown", escape);
       window.removeEventListener(
@@ -364,7 +381,7 @@ export default function SiteNavigation() {
       </header>
       <Suspense fallback={null}><NotificationsBackLink /></Suspense>
       {!pathname.startsWith("/editar-historia/") && !pathname.endsWith("/novo-capitulo") && <nav aria-label="Navegação principal" className="site-navigation">
-        {links.map(([href, label, Icon]) => (
+        {links.filter(([href]) => !feedHidden || href !== "/feed").map(([href, label, Icon]) => (
           <Link
             key={href} prefetch={false} data-motion-prefetch
             href={href}
@@ -421,7 +438,7 @@ export default function SiteNavigation() {
           </span>
         </div>
         <nav aria-label="Mais áreas" className="drawer-links">
-          <DrawerGroup label="Feed e itens salvos" icon={MessageCircle} items={feedLinks} onNavigate={() => closeDrawer(drawer.current)} />
+          <DrawerGroup label={feedHidden ? "Itens salvos" : "Feed e itens salvos"} icon={MessageCircle} items={feedHidden ? feedLinks.filter(([href]) => !href.startsWith("/feed")) : feedLinks} onNavigate={() => closeDrawer(drawer.current)} />
           {drawerLinks.map(([href, label, Icon]) => (
             <Link prefetch={false}
               href={href}

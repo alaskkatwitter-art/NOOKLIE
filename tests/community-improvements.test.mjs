@@ -20,7 +20,10 @@ function load(path, modules) {
     },
   ).outputText;
   new Function('require', 'exports', code)(
-    (name) => modules[name] || require(name),
+    (name) => {
+      if (name === '@/lib/database/d1-mentions') return { notifyFeedMentions: unusedModule };
+      return modules[name] || require(name);
+    },
     exports,
   );
   return exports;

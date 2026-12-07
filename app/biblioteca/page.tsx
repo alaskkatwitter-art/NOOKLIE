@@ -205,6 +205,7 @@ export default function BibliotecaPage() {
 
   const [error, setError] =
     useState('');
+  const [editingLibrary, setEditingLibrary] = useState(false);
   const [view, setView] = useState<LibraryView>('grid');
   const [filter, setFilter] = useState<LibraryFilter>('all');
   const [readingDetailsAvailable, setReadingDetailsAvailable] = useState(true);
@@ -585,6 +586,8 @@ export default function BibliotecaPage() {
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-xl font-black text-white">Histórias salvas</h2>
+            {!!items.length && <button className="library-filter mt-2" type="button" aria-pressed={editingLibrary}
+              onClick={() => setEditingLibrary(value => !value)}>{editingLibrary ? 'Concluir edição' : 'Editar biblioteca'}</button>}
           </div>
           <div className="library-view-options" role="group" aria-label="Visualização da biblioteca">
             <button type="button" aria-pressed={view === 'grid'} onClick={() => changeView('grid')}><LayoutGrid size={16} aria-hidden="true" /> Grade</button>
@@ -720,10 +723,10 @@ export default function BibliotecaPage() {
                     <option value="">{status && !item.reading_status ? readingStatuses[status] + ' (automático)' : 'Automático'}</option>
                     {Object.entries(readingStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
-                  <button type="button" className="library-resume" disabled={savingStatus !== null}
+                  {editingLibrary && <button type="button" className="library-resume" disabled={savingStatus !== null}
                     aria-label={`Retirar ${item.story_title} da biblioteca`} onClick={() => void removeStory(item.story_id)}>
                     Retirar da biblioteca
-                  </button>
+                  </button>}
                   {item.chapter_id && status !== 'completed' && (
                     <Link href={`/capitulo/${item.chapter_id}`} className="library-resume">
                       Continuar · {Math.round(item.progress_percent ?? 0)}%

@@ -3,6 +3,7 @@ import type { NooklieD1 } from './d1';
 export interface D1CommentInput {
   id: string; chapterId: string; body: string; parentId?: string | null;
   stickerId?: string | null; selectedText?: string | null;
+  chapterMediaId?: string | null;
   startOffset?: number | null; endOffset?: number | null;
 }
 
@@ -35,7 +36,7 @@ export function d1Reader(db: NooklieD1, validPreferences: (value: unknown) => bo
       session(hash);if(!Number.isInteger(limit)||limit<1||limit>200)throw new Error('Invalid page size');
       if(after!==null&&(typeof after.createdAt!=='string'||!Number.isFinite(Date.parse(after.createdAt))||typeof after.id!=='string'))throw new Error('Invalid cursor');
       const result=await db.prepare(reader+` SELECT c.id,c.chapter_id,c.user_id,c.body,c.selected_text,c.start_offset,c.end_offset,
-        c.parent_comment_id,c.created_at,c.sticker_id,p.username,p.display_name,p.avatar_url,p.display_verified AS verified,p.is_official,
+        c.parent_comment_id,c.created_at,c.sticker_id,c.chapter_media_id,p.username,p.display_name,p.avatar_url,p.display_verified AS verified,p.is_official,
         st.image_url AS sticker_url FROM visible_comments c JOIN d1_profiles_with_badges p ON p.id=c.user_id
         LEFT JOIN user_stickers st ON st.id=c.sticker_id
         WHERE c.chapter_id=?2 AND (?4 IS NULL OR c.created_at>?4 OR (c.created_at=?4 AND c.id>?5))
@@ -45,25 +46,26 @@ export function d1Reader(db: NooklieD1, validPreferences: (value: unknown) => bo
     async commentById(hash: string, id: string) {
       session(hash);
       return db.prepare(reader + ` SELECT c.id,c.chapter_id,c.user_id,c.body,c.selected_text,c.start_offset,
-        c.parent_comment_id,c.created_at,c.sticker_id,
+        c.parent_comment_id,c.created_at,c.sticker_id,c.chapter_media_id,
         p.username,p.display_name,p.avatar_url,p.display_verified AS verified,p.is_official,st.image_url AS sticker_url
         FROM visible_comments c JOIN d1_profiles_with_badges p ON p.id=c.user_id LEFT JOIN user_stickers st ON st.id=c.sticker_id
         WHERE c.id=?2`).bind(hash,id).first<Record<string,unknown>>();
     },
     async postComment(hash: string, input: D1CommentInput) {
       session(hash);
-      const {id,chapterId,body,parentId=null,stickerId=null,selectedText=null,startOffset=null,endOffset=null}=input;
+      const {id,chapterId,body,parentId=null,stickerId=null,selectedText=null,startOffset=null,endOffset=null,chapterMediaId=null}=input;
       if(typeof body!=='string'||body.length>10000||(!body.trim()&&!stickerId)
         ||(selectedText!==null&&(typeof selectedText!=='string'||selectedText.length>10000))
         ||(startOffset!==null&&(!Number.isSafeInteger(startOffset)||startOffset<0))
         ||(endOffset!==null&&(!Number.isSafeInteger(endOffset)||endOffset<0||startOffset===null||endOffset<startOffset))) {
         throw new Error('Invalid comment');
       }
-      return db.prepare(reader+` INSERT INTO comments(id,chapter_id,user_id,body,parent_comment_id,sticker_id,selected_text,start_offset,end_offset)
-        SELECT ?2,r.id,v.profile_id,?4,?5,?6,?7,?8,?9 FROM readable r JOIN viewer v
+      return db.prepare(reader+` INSERT INTO comments(id,chapter_id,user_id,body,parent_comment_id,sticker_id,selected_text,start_offset,end_offset,chapter_media_id)
+        SELECT ?2,r.id,v.profile_id,?4,?5,?6,?7,?8,?9,?10 FROM readable r JOIN viewer v
         WHERE r.id=?3 AND (?5 IS NULL OR EXISTS(SELECT 1 FROM visible_comments p WHERE p.id=?5 AND p.chapter_id=r.id))
+          AND (?10 IS NULL OR EXISTS(SELECT 1 FROM chapter_media m WHERE m.id=?10 AND m.chapter_id=r.id))
           AND (?6 IS NULL OR EXISTS(SELECT 1 FROM user_stickers st WHERE st.id=?6 AND st.user_id=v.profile_id)) RETURNING id`)
-        .bind(hash,id,chapterId,body.trim(),parentId,stickerId,selectedText,startOffset,endOffset).first<{id:string}>();
+        .bind(hash,id,chapterId,body.trim(),parentId,stickerId,selectedText,startOffset,endOffset,chapterMediaId).first<{id:string}>();
     },
     async likeComment(hash: string, id: string) {
       session(hash);

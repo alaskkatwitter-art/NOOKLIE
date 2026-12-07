@@ -38,10 +38,9 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ account: user.userId, items }, { headers: noStore });
       }
       if (summary) {
-        const count = await db.prepare(`SELECT count(*) AS unread_count FROM (
-          SELECT n.read_at FROM user_notifications n JOIN d1_social_actors a ON a.user_id=n.user_id
-          WHERE a.token_hash=? AND ${showsNotification}${sectionSql} ORDER BY n.created_at DESC,n.id DESC LIMIT 50
-        ) WHERE read_at IS NULL`).bind(user.sessionTokenHash).first<{ unread_count: number }>();
+        const count = await db.prepare(`SELECT count(*) AS unread_count
+          FROM user_notifications n JOIN d1_social_actors a ON a.user_id=n.user_id
+          WHERE a.token_hash=? AND n.read_at IS NULL AND ${showsNotification}${sectionSql}`).bind(user.sessionTokenHash).first<{ unread_count: number }>();
         return NextResponse.json({ unread_count: count?.unread_count ?? 0 }, { headers: noStore });
       }
       const result = await db.prepare(`SELECT n.id,n.notification_type,n.title,n.body,n.href,n.created_at,n.read_at,n.actor_id,
@@ -50,7 +49,7 @@ export async function GET(request: NextRequest) {
           'is_official',json(CASE WHEN p.is_official THEN 'true' ELSE 'false' END)) END AS actor
         FROM user_notifications n JOIN d1_social_actors a ON a.user_id=n.user_id
         LEFT JOIN d1_profiles_with_badges p ON p.id=n.actor_id AND p.moderation_hidden_at IS NULL
-        WHERE a.token_hash=? AND ${showsNotification}${sectionSql} ORDER BY n.created_at DESC,n.id DESC LIMIT 50`).bind(user.sessionTokenHash)
+        WHERE a.token_hash=? AND ${showsNotification}${sectionSql} ORDER BY (n.read_at IS NULL) DESC,n.created_at DESC,n.id DESC LIMIT 50`).bind(user.sessionTokenHash)
         .all<{read_at:string|null;actor:string|null}>();
       if (!result.success) throw Error('Unable to read notifications');
       const unread_count = result.results.filter(item => !item.read_at).length;
