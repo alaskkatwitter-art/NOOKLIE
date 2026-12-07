@@ -78,6 +78,8 @@ export async function PATCH(request: Request) {
     const account = '(SELECT user_id FROM d1_social_actors WHERE token_hash=?1)';
     const isOwner = `owner_id=${account}`;
     const match = 'WHERE id=?2 AND revision=?3';
+    const canEdit = `archived=0 AND (${isOwner} OR EXISTS(SELECT 1 FROM nookdocs_shares
+      WHERE document_id=?2 AND user_id=${account} AND permission='edit'))`;
     const access = await ctx.db.prepare(`SELECT ${accessExpression} AS access FROM nookdocs_documents d
       ${grantJoin} WHERE d.id=?2 AND ${permitted}`).bind(ctx.actor.user_id,input.id).first<{access:NookDocument['access']}>();
     if (!access || access.access==='read') return reply({ error:'Você tem apenas acesso de leitura a este documento.' },403);
@@ -94,9 +96,15 @@ export async function PATCH(request: Request) {
           !Number.isSafeInteger(goal) || goal < 0 || goal > 1000000) return reply({ error: 'Confira os campos do documento.' }, 400);
       document = await ctx.db.prepare(`UPDATE nookdocs_documents SET title=?4,body=?5,notes=?6,word_goal=?7,alignment=coalesce(?8,alignment),
         revision=revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
-        ${match} AND archived=0 AND (${isOwner} OR EXISTS(SELECT 1 FROM nookdocs_shares
-          WHERE document_id=?2 AND user_id=${account} AND permission='edit')) RETURNING ${documentFields}`)
+        ${match} AND ${canEdit} RETURNING ${documentFields}`)
         .bind(...bindings, title.trim(), body, notes, goal, alignment ?? null).first<NookDocument>();
+      if (!document && input.retry === true) {
+        // A lost response may leave the client retrying a write that already committed.
+        document = await ctx.db.prepare(`SELECT ${documentFields} FROM nookdocs_documents
+          WHERE id=?2 AND revision=?3+1 AND ${canEdit} AND
+          title=?4 AND body=?5 AND notes=?6 AND word_goal=?7 AND alignment=?8`)
+          .bind(...bindings, title.trim(), body, notes, goal, alignment ?? null).first<NookDocument>();
+      }
     }
     return document ? reply({ document:{ ...document,access:access.access } }) : reply({ error: 'Documento indisponível ou atualizado em outra aba.' }, 409);
   } catch {

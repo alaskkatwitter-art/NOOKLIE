@@ -2739,8 +2739,8 @@ test('NookDocs enforces private documents, collaboration, comment access, and re
       new Request('https://preview.invalid'+imageRoot, { method:'POST', headers:{ origin, 'Content-Type':'image/png' }, body }),
       { params:Promise.resolve({ documentId:document.id }) },
     );
-    const save = (revision, alignment) => route.PATCH(f.request('/api/nookdocs','PATCH',{
-      id:document.id,revision,title:'Primeiro manuscrito',body:'## Cena um\n\nUma história inédita.',notes:'Planejamento privado',word_goal:500,alignment,
+    const save = (revision, alignment, retry) => route.PATCH(f.request('/api/nookdocs','PATCH',{
+      id:document.id,revision,title:'Primeiro manuscrito',body:'## Cena um\n\nUma história inédita.',notes:'Planejamento privado',word_goal:500,alignment,retry,
     }));
     const grant = permission => sharing.POST(f.request('/api/nookdocs/sharing','POST',{ id:document.id,username:'docs_guest',permission }));
     assert.equal(document.alignment,'left');
@@ -2749,6 +2749,10 @@ test('NookDocs enforces private documents, collaboration, comment access, and re
     const aligned = await (await read()).json();
     assert.equal(aligned.document.alignment,'justify');
     assert.equal(aligned.versions[0].alignment,'left');
+    const repeated = await save(document.revision, 'justify', true);
+    assert.equal(repeated.status, 200);
+    assert.equal((await repeated.json()).document.revision, aligned.document.revision);
+    assert.equal((await save(document.revision, 'left', true)).status, 409);
     const [card] = (await (await list()).json()).documents;
     assert.equal(card.preview,aligned.document.body);
     assert.equal(card.revision,aligned.document.revision);
