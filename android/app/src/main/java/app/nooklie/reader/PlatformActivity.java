@@ -44,6 +44,7 @@ public final class PlatformActivity extends Activity {
     private long lastHaptic;
     private final PageLoadState pageLoad = new PageLoadState();
     private LinearLayout root;
+    private String openedNotice;
     private WebView web;
     private SiteAppearance appearance;
     private SiteDownloads downloads;
@@ -115,6 +116,7 @@ public final class PlatformActivity extends Activity {
         }
         Bundle savedWeb = state == null ? null : state.getBundle("web");
         if (savedWeb == null || web.restoreState(savedWeb) == null) {
+            openedNotice = notificationId(getIntent());
             String path = getIntent().getStringExtra(PATH);
             loadPath(path == null ? "/" : path);
         }
@@ -240,7 +242,10 @@ public final class PlatformActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 if (view != web) return;
-                if (isPlatform(Uri.parse(url))) appearance.applyFallback(view);
+                if (isPlatform(Uri.parse(url))) {
+                    appearance.applyFallback(view);
+                    markOpenedNotice(view);
+                }
                 if (isPlatform(Uri.parse(url))) {
                     prepareNotifications(Uri.parse(url));
                     WidgetSnapshots.refresh(PlatformActivity.this, false);
@@ -297,10 +302,29 @@ public final class PlatformActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        openedNotice = notificationId(intent);
         String path = intent.getStringExtra(PATH);
         if (path == null) return;
         if (web == null) attachWebView();
         loadPath(path);
+    }
+
+    private String notificationId(Intent intent) {
+        Uri uri = intent.getData();
+        if (uri == null || !"nooklie-notice".equals(uri.getScheme()) || !"item".equals(uri.getHost())) return null;
+        String id = uri.getLastPathSegment();
+        return id != null && id.matches("[a-fA-F0-9-]{20,64}") ? id : null;
+    }
+
+    private void markOpenedNotice(WebView view) {
+        if (openedNotice == null) return;
+        String id = org.json.JSONObject.quote(openedNotice);
+        openedNotice = null;
+        view.evaluateJavascript("if(location.origin === 'https://nooklie.app') {"
+                + "fetch('/api/notifications',{method:'PATCH',keepalive:true,"
+                + "headers:{'Content-Type':'application/json'},body:JSON.stringify({id:" + id + "})})"
+                + ".then(r=>{if(r.ok)window.dispatchEvent(new Event('nooklie:notifications-changed'));})"
+                + ".catch(()=>{});}", null);
     }
 
     private void loadPath(String path) {
@@ -308,6 +332,7 @@ public final class PlatformActivity extends Activity {
         String target = path.startsWith("/") && !path.startsWith("//") && isPlatform(uri)
                 ? uri.toString() : NooklieApi.ORIGIN + "/";
         if (!target.equals(web.getUrl())) web.loadUrl(target);
+        else markOpenedNotice(web);
     }
 
     private static boolean isPlatform(Uri uri) {
@@ -384,6 +409,7 @@ public final class PlatformActivity extends Activity {
                 + "const dialogs = document.querySelectorAll('dialog[open]');"
                 + "const dialog = dialogs[dialogs.length - 1];"
                 + "if (dialog) {"
+                + "if (dialog.classList.contains('feed-detail')) { dialog.close(); return true; }"
                 + "if (dialog.requestClose) dialog.requestClose();"
                 + "else if (dialog.dispatchEvent(new Event('cancel', {cancelable:true}))) dialog.close();"
                 + "return true; }"
