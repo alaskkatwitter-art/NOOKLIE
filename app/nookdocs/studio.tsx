@@ -1,5 +1,6 @@
 'use client';
 
+import { nookdocsWordCount } from '@/lib/nookdocs-word-count';
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
 import { Archive, ArrowLeft, Download, History, MessageSquare, MoreVertical, NotebookPen, Share2, Upload } from 'lucide-react';
 import EditorialEditor from '@/components/EditorialEditor';
@@ -352,7 +353,7 @@ export default function Studio({ name, accountId, initialDocument }: { name: str
     return String(result.url);
   }
 
-  const words = draft?.body.trim().match(/\S+/g)?.length ?? 0;
+  const words = nookdocsWordCount(draft?.body ?? '');
   const byId = new Map(documents.map(entry => [entry.id, entry]));
   const offlineIds = new Set(copies.map(entry => entry.id));
   const entries: DocumentCard[] = section === 'offline'

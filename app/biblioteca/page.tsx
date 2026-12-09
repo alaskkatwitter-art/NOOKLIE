@@ -1,6 +1,7 @@
 'use client';
 
 
+import NookReadingStats from '@/components/NookReadingStats';
 import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import { NooklieCloud } from "@/components/NooklieCloud";
 import type { AccountBadgeFlags } from '@/components/AccountBadge';
@@ -553,6 +554,8 @@ export default function BibliotecaPage() {
           </button>
           </div>
         </header>
+
+        <NookReadingStats />
 
         <a href="/leitura-offline.html" className="editorial-action mb-5 inline-flex">
           Leitura offline

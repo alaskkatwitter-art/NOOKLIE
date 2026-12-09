@@ -79,7 +79,7 @@ final class SiteDownloads {
         pending = new Export(bytes, offset);
         try {
             activity.startActivityForResult(intent, SAVE_FILE);
-        } catch (ActivityNotFoundException error) {
+        } catch (ActivityNotFoundException | SecurityException error) {
             pending = null;
             notice("Nenhum aplicativo consegue salvar este arquivo.");
         }

@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="200dp" android:minHeight="96dp" android:minResizeWidth="180dp"
-    android:minResizeHeight="94dp" android:targetCellWidth="4" android:targetCellHeight="2"
-    android:initialLayout="@layout/nook_widget" android:previewLayout="@layout/nook_widget"
-    android:description="@string/widget_room_label" android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen" android:updatePeriodMillis="0" />
+    android:minWidth="112dp" android:minHeight="106dp"
+    android:minResizeWidth="104dp" android:minResizeHeight="100dp"
+    android:maxResizeWidth="330dp" android:maxResizeHeight="335dp"
+    android:targetCellWidth="2" android:targetCellHeight="2"
+    android:initialLayout="@layout/widget_preview_room" android:previewLayout="@layout/widget_preview_room"
+    android:previewImage="@drawable/nooklie_cloud" android:description="@string/widget_room_description"
+    android:configure="app.nooklie.reader.WidgetConfigureActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen" android:updatePeriodMillis="3600000" />
