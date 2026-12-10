@@ -29,6 +29,7 @@ export default async function PublishedArticlePage({ params }: { params: Promise
 
   return <NewsArticleLayout article={article.id} title={article.title} description={article.summary}
     dateTime={article.published_at} dateLabel={dateLabel}>
+    {article.design_credit && <p className="mb-4 break-words text-sm text-[var(--ui-muted)]">Arte por {article.design_credit}</p>}
     <EditorialDocument text={article.body} />
   </NewsArticleLayout>;
 }

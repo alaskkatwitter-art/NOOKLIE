@@ -12,6 +12,7 @@ export type WorkItem = {
   author_id: string;
   title: string;
   summary: string;
+  design_credit: string | null;
   body: string;
   status: WorkStatus;
   review_note: string;
@@ -58,7 +59,7 @@ export function listWork(db: NooklieD1, department: string, page: number, status
 }
 
 export function readWork(db: NooklieD1, department: string, id: string) {
-  return db.prepare(`SELECT id,author_id,title,summary,body,status,review_note,revision
+  return db.prepare(`SELECT id,author_id,title,summary,body,design_credit,status,review_note,revision
     FROM team_work_items WHERE department_id=? AND id=?`).bind(department, id).first<WorkItem>();
 }
 
@@ -76,6 +77,6 @@ export async function publishedNews() {
 export async function publishedArticle(id: string) {
   const db = getD1PreviewDatabase('news');
   if (!db || !/^[0-9a-f-]{36}$/.test(id)) return null;
-  return db.prepare(`SELECT id,title,summary,body,published_at FROM team_work_items
-    WHERE id=? AND status='published'`).bind(id).first<PublishedNews & { body: string }>();
+  return db.prepare(`SELECT id,title,summary,body,design_credit,published_at FROM team_work_items
+    WHERE id=? AND status='published'`).bind(id).first<PublishedNews & { body: string; design_credit: string | null }>();
 }
