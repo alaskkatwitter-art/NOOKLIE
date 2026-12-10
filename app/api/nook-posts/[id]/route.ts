@@ -2,7 +2,7 @@ import { normalizeHashtag } from '@/lib/social/feed-links';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { isPublishedNewsReference } from '@/lib/database/d1-news-reference';
-import { sameOrigin } from '@/lib/chat/server';
+import { sameOrigin, uuid } from '@/lib/chat/server';
 import { NextResponse } from 'next/server';
 import { currentViewerProfileId } from '@/lib/moderation/content-visibility';
 import { createClient } from '@supabase/supabase-js';
@@ -370,9 +370,31 @@ export async function PATCH(
   }
 }
 
-export async function DELETE() {
-  return NextResponse.json(
-    { error: 'A exclusão de postagens está desativada.' },
-    { status: 405, headers: { Allow: 'PATCH, OPTIONS' } },
-  );
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const db = getD1PreviewDatabase('auth');
+  if (!db) return NextResponse.json({ error: 'Exclusão indisponível.' }, {
+    status: 405, headers: { Allow: 'PATCH, OPTIONS' },
+  });
+  if (!sameOrigin(request)) return NextResponse.json({ error: 'Origem não permitida.' }, { status: 403 });
+  const { id } = await params;
+  if (!uuid.test(id)) return NextResponse.json({ error: 'Publicação inválida.' }, { status: 400 });
+  const hash = await getSessionTokenHash();
+  if (!hash) return NextResponse.json({ error: 'Entre para excluir uma publicação.' }, { status: 401 });
+  try {
+    const result = await db.prepare(`WITH target AS MATERIALIZED (
+      SELECT p.id,p.nookread_id,p.user_id FROM nook_posts p
+      JOIN d1_social_actors a ON a.profile_id=p.user_id
+      WHERE a.token_hash=?1 AND p.id=?2 AND p.moderation_hidden_at IS NULL
+    ) DELETE FROM nook_posts
+      WHERE moderation_hidden_at IS NULL AND EXISTS(SELECT 1 FROM target t
+        WHERE t.user_id=nook_posts.user_id AND (t.id=nook_posts.id
+          OR (t.nookread_id=t.id AND t.id=nook_posts.nookread_id)))
+      RETURNING id`).bind(hash,id.toLowerCase()).all<{id:string}>();
+    if (!result.success) throw Error('Unable to delete publication');
+    return result.results.length
+      ? NextResponse.json({ deleted: result.results.map(row => row.id) })
+      : NextResponse.json({ error: 'Publicação indisponível.' }, { status: 404 });
+  } catch {
+    return NextResponse.json({ error: 'Não foi possível excluir a publicação.' }, { status: 503 });
+  }
 }

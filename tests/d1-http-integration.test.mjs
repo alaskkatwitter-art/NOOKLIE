@@ -505,8 +505,6 @@ test('D1 preview creates feed publications and reads nested replies', async () =
     const postParams = { params: Promise.resolve({ id: post.id }) };
     const edited = await postRoute.PATCH(f.request('/api/nook-posts/' + post.id, 'PATCH', { body: 'Texto editado' }), postParams);
     assert.equal((await edited.json()).post.body, 'Texto editado');
-    const refused = await postRoute.DELETE(f.request('/api/nook-posts/' + post.id, 'DELETE'), postParams);
-    assert.equal(refused.status, 405);
     assert.equal(f.sqlite.prepare('SELECT body FROM nook_posts WHERE id=?').get(post.id).body, 'Texto editado');
     assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM nook_comments WHERE post_id=?').get(post.id).n, 2);
     const remove = () => reply.DELETE(f.request('/api/nook-posts/comments/' + parentId, 'DELETE'),
@@ -519,6 +517,17 @@ test('D1 preview creates feed publications and reads nested replies', async () =
     assert.equal(remaining.length,1);
     assert.equal(remaining[0].parent_id,null);
     assert.equal(remaining[0].content,'Segunda resposta');
+    const deletePost = () => postRoute.DELETE(f.request('/api/nook-posts/' + post.id, 'DELETE'), postParams);
+    f.setToken(null);
+    assert.equal((await deletePost()).status,401);
+    const visitor = addMigrationPeer(f);
+    f.setToken(visitor.hash);
+    assert.equal((await deletePost()).status,404);
+    f.setToken(f.hash);
+    assert.equal((await deletePost()).status,200);
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM nook_posts WHERE id=?').get(post.id).n,0);
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM nook_comments WHERE post_id=?').get(post.id).n,0);
+
 
   } finally {
     f.sqlite.close();
@@ -3230,6 +3239,10 @@ test('NookReads publishes every part atomically and retries without duplicates',
     const posts = (await (await feed.GET(f.request('/api/feed'))).json()).posts;
     assert.equal(posts.length,1);
     assert.deepEqual(posts[0].nookread,[{id,position:1},{id:rows[1].id,position:2}]);
+    const deletion = f.load(root + '/app/api/nook-posts/[id]/route.ts');
+    const removed = await deletion.DELETE(f.request('/api/nook-posts/'+id,'DELETE'),{params:Promise.resolve({id})});
+    assert.equal(removed.status,200);
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM nook_posts WHERE nookread_id=?').get(id).n,0);
   } finally { f.sqlite.close(); }
 });
 
