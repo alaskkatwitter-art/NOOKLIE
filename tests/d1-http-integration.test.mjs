@@ -1703,7 +1703,7 @@ test('D1 admin access and post detail respect session and account permissions', 
     const request = f.request('/api/nook-posts/detail?id=' + id);
     assert.equal((await (await admin.GET()).json()).allowed, false);
     f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES (?)').run(f.user);
-    assert.deepEqual(await (await admin.GET()).json(), { allowed: true, moderation_allowed: true, workspace_allowed: false });
+    assert.deepEqual(await (await admin.GET()).json(), { allowed: true, moderation_allowed: true, workspace_allowed: true });
     const post = await detail.GET(request);
     assert.equal(post.status, 200);
     assert.equal((await post.json()).post.author.id, f.profile);
@@ -3230,5 +3230,46 @@ test('NookReads publishes every part atomically and retries without duplicates',
     const posts = (await (await feed.GET(f.request('/api/feed'))).json()).posts;
     assert.equal(posts.length,1);
     assert.deepEqual(posts[0].nookread,[{id,position:1},{id:rows[1].id,position:2}]);
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 art credits are gated by verification and read back from the feed', async () => {
+  const f = fixture();
+  try {
+    const route = f.load(root+'/app/api/nook-posts/route.ts');
+    const post = () => route.POST(f.request('/api/nook-posts','POST',{body:'Arte nova',design_credit:' @artista '}));
+    assert.equal((await post()).status,403);
+    const verified = '5685e19f-3d1e-4551-918d-036f7fa78aee';
+    const hash = 'f'.repeat(64);
+    f.sqlite.prepare("INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,'verified_art','pw','art-key')").run(verified);
+    f.sqlite.prepare("INSERT INTO profiles(id,user_id,username) VALUES(?,?,'verified_art')").run(verified,verified);
+    f.sqlite.prepare("INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES('art-session',?,?,'2099-01-01')").run(verified,hash);
+    f.setToken(hash);
+    assert.equal((await post()).status,201);
+    const timeline = f.load(root+'/app/api/feed/route.ts');
+    const [created] = (await (await timeline.GET(f.request('/api/feed'))).json()).posts;
+    assert.equal(created.design_credit,'@artista');
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 workspace grants audit administrator, target and action atomically', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    f.sqlite.exec("INSERT INTO departments(id,name,slug) VALUES('team-audit','Equipe','team-audit'); INSERT INTO team_roles(id,department_id,name) VALUES('audit-role','team-audit','Integrante');");
+    f.sqlite.prepare("INSERT INTO team_memberships(id,user_id,department_id,role_id,status) VALUES('audit-member',?,'team-audit','audit-role','active')").run(peer.user);
+    f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES(?)').run(f.user);
+    const route = f.load(root+'/app/api/team/access/route.ts');
+    const update = granted => route.POST(f.request('/api/team/access','POST',{userId:peer.user,granted}));
+    f.setToken(peer.hash);
+    assert.equal((await update(true)).status,403);
+    f.setToken(f.hash);
+    assert.equal((await update(true)).status,200);
+    assert.equal((await update(false)).status,200);
+    const audit = f.sqlite.prepare("SELECT actor_user_id,subject_id,action FROM admin_audit_log WHERE subject_type='team_workspace_access' ORDER BY action").all();
+    assert.deepEqual(audit.map(row=>[row.actor_user_id,row.subject_id,row.action]),[
+      [f.user,peer.user,'workspace_access_granted'],
+      [f.user,peer.user,'workspace_access_revoked'],
+    ]);
   } finally { f.sqlite.close(); }
 });

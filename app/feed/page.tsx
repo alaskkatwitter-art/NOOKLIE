@@ -110,6 +110,7 @@ type Comment = {
 
 type Post = {
   has_revisions?: number | boolean;
+  design_credit?: string | null;
   nookread?: { id: string; position: number }[];
   quote?: QuotedPost | null;
   repost?: {id:string;comment:string|null;created_at:string;author:Profile};
@@ -1884,6 +1885,7 @@ const FeedPost = memo(function FeedPost({
             edited={Boolean(post.has_revisions)} onSaved={body => onPostUpdated(post.id, { body, has_revisions: true })} />
         </Suspense>}
         <PostBody body={post.body} wordLimit={expanded ? undefined : 80} />
+        {post.design_credit && <p className="mt-2 break-words text-xs text-[var(--ui-muted)]">Arte por {post.design_credit}</p>}
         {post.nookread?.length ? <nav className="mt-3 flex flex-wrap items-center gap-2" aria-label="Partes do NookReads">
           <strong className="text-sm text-ui-accent">NookReads</strong>
           {post.nookread.map(part => <button key={part.id} type="button" className="discovery-secondary"

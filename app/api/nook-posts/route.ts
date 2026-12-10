@@ -365,6 +365,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'A imagem do cartão precisa ser um PNG de até 1 MB.' }, { status: 400 });
     }
     const body = form ? { body: form.get('body') } : await request.json();
+    const credit = typeof body.design_credit === 'string' ? body.design_credit.trim() : '';
+    if (credit.length > 120) return NextResponse.json({error:'Use até 120 caracteres para o crédito da arte.'},{status:400});
+    if (credit && (!db || !hash || !(await d1Feed(db).author(userId))?.verified)) {
+      return NextResponse.json({error:'O campo de crédito está disponível para perfis verificados.'},{status:403});
+    }
     const origin = body.origin ?? 'feed';
     if (origin !== 'feed' && origin !== 'mural') {
       return NextResponse.json({ error: 'Origem da publicação inválida.' }, { status: 400 });
@@ -439,7 +444,7 @@ export async function POST(request: Request) {
         }
       }
       const image = cardPath ? '/api/content-media?' + new URLSearchParams({ bucket:'nook-media',path:cardPath }) : imageUrl;
-      const post = await feed.createPublication(hash, postId, { body: text, origin, image, story: storyId, news: newsSlug, tags });
+      const post = await feed.createPublication(hash, postId, { body: text, origin, image, story: storyId, news: newsSlug, tags, designCredit: credit || null });
       if (!post && cardPath) await bucket?.delete(['nook-media/' + cardPath]);
       if (!post) return NextResponse.json({ error: 'Publicação indisponível ou história sem permissão.' }, { status: 403 });
       await notifyFeedMentions(db, hash, text, postId);

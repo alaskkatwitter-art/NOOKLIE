@@ -12,7 +12,7 @@ function authorJson(alias: 'a' | 'reposter' | 'quoted_author') {
 
 type FeedRow = {
   id: string; user_id: string; body: string; image_url: string | null; story_id: string | null;
-  news_slug: string | null; pinned: number; created_at: string; updated_at: string;
+  news_slug: string | null; design_credit: string | null; pinned: number; created_at: string; updated_at: string;
   author_json: string; media_json: string; reactions_json: string; selected_json: string;
   repost_json: string | null; quote_json: string | null; quote_post_id: string | null; comments_count: number; saved: number;
   nookread_json: string | null;
@@ -92,7 +92,7 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
       SELECT * FROM recent_posts UNION ALL SELECT * FROM recent_reposts
       ORDER BY event_time DESC, event_key DESC LIMIT ?5
     )
-    SELECT p.id,p.user_id,p.body,p.image_url,p.story_id,p.news_slug,p.pinned,p.created_at,p.updated_at,
+    SELECT p.id,p.user_id,p.body,p.image_url,p.story_id,p.news_slug,p.design_credit,p.pinned,p.created_at,p.updated_at,
       CASE WHEN p.nookread_id IS NOT NULL THEN (
         SELECT json_group_array(json_object('id',part.id,'position',part.nookread_position))
         FROM (SELECT id,nookread_position FROM nook_posts WHERE nookread_id=p.nookread_id AND user_id=p.user_id

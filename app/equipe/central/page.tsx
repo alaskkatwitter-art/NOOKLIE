@@ -21,7 +21,7 @@ export default async function TeamWorkspacePage({
   const { area, item, page: pageParam, modelo, nomeacao, status, escopo } = await searchParams;
   const page = pageParam && /^[1-9][0-9]{0,5}$/.test(pageParam) ? Number(pageParam) : 1;
   const owner = isWorkspaceOwner(workspace.staff);
-  const managing = owner && area === 'acessos';
+  const managing = workspace.staff.isPlatformAdmin && area === 'acessos';
   const department = managing ? undefined : (workspace.departments.find(entry => entry.slug === area) ?? workspace.departments[0]);
   const moderation = department?.slug === 'moderacao';
   const statusFilter = workStatuses.find(value => value === status) as WorkStatus | undefined;
@@ -54,7 +54,7 @@ export default async function TeamWorkspacePage({
         {department && <p className="mt-2 text-sm text-[var(--ui-muted)]">{department.name}</p>}
       </header>
       <nav aria-label="Departamentos" className="mb-6 flex flex-wrap gap-2">
-        {owner && (
+        {workspace.staff.isPlatformAdmin && (
           <Link href="?area=acessos" aria-current={managing ? 'page' : undefined}
             className="rounded-full border border-ui-accent/40 bg-ui-accent/10 px-4 py-2 text-sm font-bold text-ui-accent hover:bg-ui-accent/20">
             <Settings2 size={16} className="mr-1 inline" aria-hidden="true"/> Gerenciar acessos

@@ -33,6 +33,11 @@ export async function POST(request: Request) {
     const storyId = String(form.get('story_id') ?? '');
     const newsSlug = String(form.get('news_slug') ?? '');
     const quoteId = String(form.get('quote_post_id') ?? '').toLowerCase();
+    const credit = String(form.get('design_credit') ?? '').trim();
+    if (credit.length > 120) return respond({error:'Use até 120 caracteres para o crédito da arte.'},400);
+    if (credit && (quoteId || !db || !(await d1Feed(db).author(actor.profileId))?.verified)) {
+      return respond({error:'O campo de crédito está disponível para publicações de perfis verificados.'},403);
+    }
     if (quoteId && (!uuid.test(quoteId) || origin !== 'feed')) {
       return respond({ error: 'Publicação original inválida.' }, 400);
     }
@@ -56,10 +61,10 @@ export async function POST(request: Request) {
     if (db && hash) {
       const id = randomUUID();
       const tags = [...new Set((text.match(/#[\p{L}\p{N}_-]+/gu) ?? []).map(normalizeHashtag).filter(Boolean))];
-      const post = quoteId ? d1Feed(db).prepareQuote(hash,id,quoteId,text,tags,true,storyId || null,newsSlug || null) : db.prepare(`INSERT INTO nook_posts(id,user_id,body,story_id,news_slug,publication_origin,hashtags)
-        SELECT ?2,a.profile_id,?3,?4,?5,?6,?7 FROM d1_social_actors a WHERE a.token_hash=?1 AND
+      const post = quoteId ? d1Feed(db).prepareQuote(hash,id,quoteId,text,tags,true,storyId || null,newsSlug || null) : db.prepare(`INSERT INTO nook_posts(id,user_id,body,story_id,news_slug,publication_origin,hashtags,design_credit)
+        SELECT ?2,a.profile_id,?3,?4,?5,?6,?7,?8 FROM d1_social_actors a WHERE a.token_hash=?1 AND
         (?4 IS NULL OR EXISTS(${d1ShareableStory.replace('STORY_ID', '?4')}))`)
-        .bind(hash,id,text,storyId || null,newsSlug || null,origin,JSON.stringify(tags));
+        .bind(hash,id,text,storyId || null,newsSlug || null,origin,JSON.stringify(tags),credit || null);
       const media = attachments.media.map((item, position) => db.prepare(`INSERT INTO nook_post_media(id,post_id,media_url,media_type,position)
         SELECT ?2,id,?3,?4,?5 FROM nook_posts WHERE id=?1`).bind(id,randomUUID(),item.media_url,item.media_type,position));
       const result = await db.batch([post,...media]);

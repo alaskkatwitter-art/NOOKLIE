@@ -11,7 +11,7 @@ export function isWorkspaceOwner(staff: Staff) {
 
 export async function workspaceAccess(db: NooklieD1, staff: Staff | null) {
   if (!staff) return false;
-  if (isWorkspaceOwner(staff)) return true;
+  if (staff.isPlatformAdmin) return true;
   if (!staff.memberships.length) return false;
   const grant = await db.prepare('SELECT 1 AS allowed FROM team_workspace_access WHERE user_id=?')
     .bind(staff.userId).first<{ allowed: number }>();
@@ -35,15 +35,21 @@ export async function workspaceMembers(db: NooklieD1) {
   return rows.results;
 }
 
-export async function setWorkspaceAccess(db: NooklieD1, userId: string, granted: boolean) {
+export async function setWorkspaceAccess(db: NooklieD1, hash: string, userId: string, granted: boolean) {
   if (userId === ownerId) return 'unavailable';
-  if (!granted) {
-    const result = await db.prepare('DELETE FROM team_workspace_access WHERE user_id=?').bind(userId).run();
-    return result.success ? 'saved' : 'failed';
-  }
-  const row = await db.prepare(`INSERT INTO team_workspace_access(user_id)
-    SELECT DISTINCT a.id ${activeMemberships} AND a.id=?
-    ON CONFLICT(user_id) DO UPDATE SET user_id=excluded.user_id
-    RETURNING user_id`).bind(userId).first<{ user_id: string }>();
-  return row ? 'saved' : 'unavailable';
+  const actor = `SELECT a.user_id FROM d1_social_actors a JOIN platform_admins p ON p.user_id=a.user_id
+    WHERE a.token_hash=?1`;
+  const change = granted
+    ? `INSERT INTO team_workspace_access(user_id) SELECT DISTINCT a.id ${activeMemberships}
+       AND a.id=?2 AND EXISTS(${actor}) ON CONFLICT(user_id) DO UPDATE SET user_id=excluded.user_id`
+    : `DELETE FROM team_workspace_access WHERE user_id=?2 AND EXISTS(${actor})`;
+  const result = await db.batch([
+    db.prepare(change).bind(hash,userId),
+    db.prepare(`INSERT INTO admin_audit_log(id,actor_user_id,action,subject_type,subject_id,details)
+      SELECT ?3,actor.user_id,?4,'team_workspace_access',?2,json_object('granted',json(?5))
+      FROM (${actor}) actor WHERE changes()>0`)
+      .bind(hash,userId,crypto.randomUUID(),granted ? 'workspace_access_granted' : 'workspace_access_revoked',String(granted)),
+  ]);
+  if (result.some(item => !item.success)) return 'failed';
+  return result[0].meta.changes || !granted ? 'saved' : 'unavailable';
 }

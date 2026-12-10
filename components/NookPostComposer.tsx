@@ -28,7 +28,7 @@ type Props = {
   sharedStory?: boolean;
   initialBody?: string;
   quotePostId?: string;
-  author?: { avatar_url?: string | null; username?: string } | null;
+  author?: { avatar_url?: string | null; username?: string; verified?: boolean } | null;
   onClose: () => void;
   onPublished?: () => void;
 };
@@ -80,6 +80,7 @@ export default function NookPostComposer({
   const mediaInput = useRef<HTMLInputElement>(null);
   const [linkPicker, setLinkPicker] = useState<'story' | 'news' | null>(null);
   const [body, setBody] = useState(initialBody);
+  const [designCredit, setDesignCredit] = useState('');
   const [parts, setParts] = useState<string[]>([]);
   const sequenceId = useRef<string | null>(null);
   const [caret, setCaret] = useState(0);
@@ -210,6 +211,7 @@ export default function NookPostComposer({
    * Limpa completamente o compositor.
    */
   function resetComposer() {
+    setDesignCredit('');
     setParts([]);
     sequenceId.current = null;
     mediaPreparation.current++;
@@ -316,7 +318,7 @@ export default function NookPostComposer({
     setError('');
 
     try {
-      const fields = { origin, body: body.trim(), story_id: storyId || null, news_slug: newsSlug || null, quote_post_id: quotePostId };
+      const fields = { origin, body: body.trim(), story_id: storyId || null, news_slug: newsSlug || null, quote_post_id: quotePostId, design_credit: designCredit.trim() || null };
       const form = new FormData();
       for (const [key, value] of Object.entries(fields)) {
         if (value) form.set(key, value);
@@ -413,6 +415,10 @@ export default function NookPostComposer({
               className="nook-composer-text"
             />
 
+            {author?.verified && !quotePostId && !parts.length && <label className="my-2 block text-sm font-semibold">Crédito da arte
+              <input className="nook-input" maxLength={120} value={designCredit} placeholder="Nome ou @ do designer"
+                onChange={event => setDesignCredit(event.target.value)} />
+            </label>}
             {parts.map((part, index) => <div key={index} className="my-2 rounded-lg border border-[var(--ui-border)] p-3">
               <label className="block text-sm font-semibold">Parte {index + 2} do NookReads
                 <textarea className="nook-composer-text" maxLength={MAX_TEXT} rows={3} value={part} disabled={publishing}
@@ -422,7 +428,7 @@ export default function NookPostComposer({
               <button type="button" className="discovery-secondary" disabled={publishing}
                 onClick={() => setParts(previous => previous.filter((_, position) => position !== index))}>Remover parte</button>
             </div>)}
-            {origin === 'feed' && !quotePostId && !storyId && !newsSlug && !mediaFiles.length && parts.length < 7 &&
+            {origin === 'feed' && !quotePostId && !storyId && !newsSlug && !mediaFiles.length && !designCredit.trim() && parts.length < 7 &&
               <button type="button" className="discovery-secondary my-2" disabled={publishing || preparingMedia}
                 onClick={() => setParts(previous => [...previous, ''])}>
                 {parts.length ? 'Adicionar parte' : 'Criar NookReads'}
