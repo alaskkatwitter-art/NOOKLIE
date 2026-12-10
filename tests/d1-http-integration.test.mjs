@@ -2629,10 +2629,10 @@ test('D1 quoted photo posts keep prior text visible only to readers of the curre
     assert.equal((await edit({ pinned:true })).status,200);
     assert.equal((await edit({ body:'Segunda legenda' })).status,200);
     assert.deepEqual((await (await revisions()).json()).revisions.map(row => row.body),['Primeira legenda','Legenda original']);
-    assert.equal((await post.DELETE()).status,405);
     f.setToken(peer.hash);
     assert.equal((await revisions()).status,200);
     assert.equal((await edit({ body:'Edição de terceiro' })).status,404);
+    assert.equal((await post.DELETE(f.request('/api/nook-posts/'+id,'DELETE'),params)).status,404);
     f.sqlite.prepare('UPDATE profiles SET is_private=1 WHERE id=?').run(f.profile);
     assert.equal((await revisions()).status,404);
     f.sqlite.prepare('INSERT INTO follows(follower_id,following_id) VALUES(?,?)').run(peer.profile,f.profile);
