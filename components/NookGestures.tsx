@@ -62,7 +62,7 @@ export default function NookGestures() {
       const reveal = event.target.closest<HTMLElement>('.nook-nav-reveal');
       const drawer = document.querySelector<HTMLDialogElement>('.site-drawer');
       if (sheet) drag = { ...init, target: sheet, mode: 'sheet' };
-      else if (activeDrawer && x >= 23 && x <= activeDrawer.offsetWidth - 15) {
+      else if (activeDrawer && x >= 23 && (renaissanceNavigation || x <= activeDrawer.offsetWidth - 15)) {
         drag = { ...init, target: activeDrawer, width: activeDrawer.offsetWidth, mode: 'close-drawer' };
       }
       else if (track && (!event.target.closest(nonSwipeControl) || event.target.closest('[data-story-step]'))) {
@@ -169,7 +169,7 @@ export default function NookGestures() {
           resetDrawer(target);
           return;
         }
-        const start = translation(current);
+        const start = renaissanceNavigation && target.style.translate ? target.style.translate : translation(current);
         const destination = close ? '-100% 0' : '0 0';
         settlingDrawer = target;
         target.setAttribute('data-nook-settling', '');

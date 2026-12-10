@@ -297,3 +297,41 @@
 @media (prefers-reduced-motion: reduce) {
   :root[data-nook-renaissance] .renaissance-switch > span { transition: none; }
 }
+
+:root[data-nook-renaissance] .renaissance-like {
+  position: relative;
+  touch-action: manipulation;
+}
+
+:root[data-nook-renaissance] .renaissance-like[aria-pressed="true"] {
+  color: var(--ui-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-nook-renaissance]:not([data-nook-quiet], [data-nook-background]) .renaissance-like[data-action-pop] > svg {
+    animation: renaissance-like-cloud 270ms var(--nook-motion-enter);
+  }
+
+  :root[data-nook-renaissance]:not([data-nook-quiet], [data-nook-background]) .renaissance-like[data-action-pop]::after {
+    content: "";
+    position: absolute;
+    inset: 8px auto auto 10px;
+    width: 30px;
+    height: 26px;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: renaissance-like-ring 300ms var(--nook-motion-enter) both;
+  }
+}
+
+@keyframes renaissance-like-cloud {
+  0% { transform: scale(.88); }
+  52% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+
+@keyframes renaissance-like-ring {
+  from { transform: scale(.5); opacity: .7; }
+  to { transform: scale(1.45); opacity: 0; }
+}

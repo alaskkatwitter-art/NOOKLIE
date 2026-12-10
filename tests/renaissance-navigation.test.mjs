@@ -15,5 +15,7 @@ test('keeps the navigation drawer swipe clear of the system back edge', () => {
   assert.equal(drawerSwipeCanStart(31, 390), false);
   assert.equal(drawerSwipeCanStart(32, 390), true);
   assert.equal(drawerSwipeCanStart(59, 390), true);
-  assert.equal(drawerSwipeCanStart(60, 390), false);
+  assert.equal(drawerSwipeCanStart(112, 390), true);
+  assert.equal(drawerSwipeCanStart(113, 390), false);
+  assert.equal(drawerSwipeCanStart(100, 320), false);
 });

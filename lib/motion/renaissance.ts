@@ -7,5 +7,5 @@ export function gestureIntent(primary: number, cross: number) {
 }
 
 export function drawerSwipeCanStart(x: number, viewportWidth: number) {
-  return x >= 32 && x <= 59 && x < viewportWidth - 32;
+  return x >= 32 && x <= Math.min(112, viewportWidth * 0.30) && x < viewportWidth - 32;
 }
