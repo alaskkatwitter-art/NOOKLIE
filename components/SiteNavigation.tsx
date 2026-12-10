@@ -1,5 +1,7 @@
 "use client";
 
+import { BottomNavigation, BottomNavigationItem } from '@animate-ui/react/primitives/bottom-navigation';
+import { renaissanceNavigation } from '@/lib/motion/renaissance';
 import { SetVideoAutoplay } from '@/components/VideoAutoplayPreference';
 import { useFeedHidden } from '@/lib/social/feed-visibility';
 import { restoreDocumentUiTheme } from '@/lib/appearance/ui-themes';
@@ -47,8 +49,8 @@ function NotificationsBackLink() {
   const search = useSearchParams();
   const pathname = usePathname();
   if (pathname === notificationsPath || search.get(notificationReturnParam) !== 'notificacoes') return null;
-  return <Link prefetch={false} href={notificationsPath} className="inline-flex min-h-11 items-center gap-2 px-4 text-sm font-semibold text-ui-accent hover:underline">
-    <ArrowLeft size={16} aria-hidden="true" /> Voltar às notificações
+  return <Link prefetch={false} href={notificationsPath} aria-label="Voltar às notificações" className="inline-flex min-h-11 items-center gap-2 px-4 text-sm font-semibold text-ui-accent hover:underline">
+    <ArrowLeft size={16} aria-hidden="true" />{!renaissanceNavigation && ' Voltar às notificações'}
   </Link>;
 }
 
@@ -272,6 +274,9 @@ export default function SiteNavigation() {
       setBusy(false);
     }
   }
+  const showNavigation = !pathname.startsWith('/editar-historia/') && !pathname.endsWith('/novo-capitulo');
+  const navigationLinks = links.filter(([href]) => !feedHidden || href !== '/feed');
+  const Navigation = renaissanceNavigation ? BottomNavigation : 'nav';
   return (
     <>
       <header className="site-shell" data-visual-shell={pathname === '/feed' || pathname.startsWith('/chat') || (pathname.startsWith('/perfil/') || pathname.startsWith('/configuracoes/perfil')) ? 'neon' : undefined}>
@@ -281,6 +286,8 @@ export default function SiteNavigation() {
               type="button"
               className="shell-icon"
               aria-label="Abrir menu de navegação"
+              aria-haspopup="dialog"
+              aria-controls="site-menu"
               onClick={() => {
                 const dialog = drawer.current;
                 if (!dialog) return;
@@ -380,21 +387,36 @@ export default function SiteNavigation() {
         </div>
       </header>
       <Suspense fallback={null}><NotificationsBackLink /></Suspense>
-      {!pathname.startsWith("/editar-historia/") && !pathname.endsWith("/novo-capitulo") && <nav aria-label="Navegação principal" className="site-navigation">
-        {links.filter(([href]) => !feedHidden || href !== "/feed").map(([href, label, Icon]) => (
-          <Link
-            key={href} prefetch={false} data-motion-prefetch
-            href={href}
-            aria-current={pathname === href ? "page" : undefined}
-          >
-            <Icon size={20} aria-hidden="true" />
-            <span>{label}</span>
-          </Link>
-        ))}
-      </nav>}
-      {pathname.startsWith('/capitulo/') && <button type="button" className="nook-nav-reveal" aria-label="Mostrar navegação principal"
-        onClick={() => document.dispatchEvent(new Event('nooklie:show-navigation'))}><Menu size={20} aria-hidden="true" /></button>}
+      {showNavigation && (
+        <Navigation
+          id="site-primary-navigation"
+          aria-label="Navegação principal"
+          className="site-navigation"
+          {...(renaissanceNavigation ? { value: pathname } : {})}
+        >
+          {navigationLinks.map(([href, label, Icon]) => {
+            const link = (
+              <Link prefetch={false} data-motion-prefetch href={href} key={href}
+                aria-current={pathname === href ? 'page' : undefined}>
+                <Icon size={20} aria-hidden="true" />
+                <span>{label}</span>
+              </Link>
+            );
+            return renaissanceNavigation
+              ? <BottomNavigationItem key={href} asChild value={href} tapScale={0.96}>{link}</BottomNavigationItem>
+              : link;
+          })}
+        </Navigation>
+      )}
+      {(pathname.startsWith('/capitulo/') || (renaissanceNavigation && pathname.startsWith('/ler/'))) && <button type="button" className="nook-nav-reveal" aria-label="Mostrar navegação principal" aria-controls="site-primary-navigation"
+        onClick={(event) => {
+          document.dispatchEvent(new Event('nooklie:show-navigation'));
+          if (renaissanceNavigation && event.detail === 0) {
+            document.querySelector<HTMLElement>('#site-primary-navigation a')?.focus({ preventScroll: true });
+          }
+        }}><Menu size={20} aria-hidden="true" /></button>}
       <dialog
+        id="site-menu"
         ref={drawer}
         aria-labelledby="site-menu-title"
         className="site-drawer"

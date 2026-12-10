@@ -1,4 +1,5 @@
 'use client';
+import RenaissanceReadingPosition from '@/components/RenaissanceReadingPosition';
 import { SpotifyCard } from '@/components/SpotifyLink';
 import type { SpotifyLink } from '@/lib/spotify/link';
 import ChapterPolls, { type ChapterPoll } from '@/components/ChapterPolls';
@@ -959,13 +960,14 @@ export default function CapituloPage() {
   const storyTitle = storyInfo && storyInfo.id === chapter.story_id ? storyInfo.title : undefined;
 
   return (
-    <main className="chapter-reader-page min-h-screen">
+    <main data-renaissance-screen="reader" className="chapter-reader-page min-h-screen">
       <div className="reader-surface" data-reader-theme={reader.preferences.theme} data-reading-width={wideReading ? 'wide' : 'standard'} style={{
         '--reader-font': readerFontFamily(reader.preferences),
         '--reader-size': `${reader.preferences.fontSize / 16}rem`,
         '--reader-line-height': reader.preferences.lineHeight,
         '--reader-margin': `${reader.preferences.margin / 16}rem`,
       } as CSSProperties}>
+        <RenaissanceReadingPosition />
         <div className="chapter-reader-header">
           {chapter.story_id && (
             <Link href={`/historia/${chapter.story_id}`} className="chapter-story-link">
