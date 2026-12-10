@@ -2859,6 +2859,14 @@ function FeedShell() {
     if (club && /^[0-9a-f-]{36}$/i.test(club)) setActiveClub(club);
     setActiveTag(tag);
     syncDetail();
+    const weeklyQuestion = url.searchParams.get('pergunta-semanal')?.trim().slice(0, 500);
+    if (weeklyQuestion) {
+      const discussion = new URL('/entre-nooks?view=week', url.origin);
+      setQuoteBody(`Pergunta da semana do Entre Nooks\n\n${weeklyQuestion}\n\n${discussion.href}\n\nMinha resposta:\n`);
+      setComposerOpen(true);
+      url.searchParams.delete('pergunta-semanal');
+      window.history.replaceState(window.history.state, '', url);
+    }
     const quotePost = url.searchParams.get('quotePost');
     const quoteReply = url.searchParams.get('quoteReply');
     if (quotePost && quoteReply && [quotePost, quoteReply].every(value => /^[0-9a-f-]{36}$/i.test(value))) {

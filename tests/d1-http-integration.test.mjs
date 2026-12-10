@@ -1855,6 +1855,15 @@ test('Service portfolios upload gallery photos without links and retain profile 
   const context={params:Promise.resolve({profile:f.profile,file:url.split('/').pop()})};
   const loaded=await media.GET(f.request(url),context);assert.equal(loaded.status,200);assert.equal(loaded.headers.get('content-type'),'image/png');
   assert.deepEqual(Buffer.from(await loaded.arrayBuffer()),png);assert.match(loaded.headers.get('cache-control'),/private/);
+  const visibility = hidden => route.POST(f.request('/api/services','POST',{action:'portfolio_visibility',hidden}));
+  assert.equal((await visibility(true)).status,200);
+  assert.equal((await media.GET(f.request(url),context)).status,200);
+  f.setToken(null);
+  assert.equal((await media.GET(f.request(url),context)).status,404);
+  assert.deepEqual((await (await route.GET(f.request('/api/services'))).json()).providers[0].portfolio,[]);
+  assert.equal((await visibility(false)).status,401);
+  f.setToken(f.hash);
+  assert.equal((await visibility(false)).status,200);
   f.setToken(null);assert.equal((await media.GET(f.request(url),context)).status,200);
   f.sqlite.prepare('UPDATE profiles SET is_private=1 WHERE id=?').run(f.profile);
   assert.equal((await media.GET(f.request(url),context)).status,404);

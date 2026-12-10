@@ -46,11 +46,15 @@ export function d1Community(db:NooklieD1) {
    return run(`DELETE FROM nookview_likes WHERE entry_id=?2 AND profile_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?1)`,hash,id);
   },
   async providers(hash:string|null){
-   const rows=await all<{categories:string;portfolio:string}>(viewer+` SELECT sp.*,p.username,p.display_name,p.avatar_url ${providersFrom}
+   const rows=await all<{categories:string;portfolio:string;portfolio_hidden:number}>(viewer+` SELECT sp.*,p.username,p.display_name,p.avatar_url ${providersFrom}
     ORDER BY CASE sp.availability WHEN 'free' THEN 0 WHEN 'external' THEN 1 ELSE 2 END,sp.updated_at DESC,p.username LIMIT 200`,hash);
-   return rows.map(p=>({...p,categories:JSON.parse(p.categories),portfolio:JSON.parse(p.portfolio)}));
+   return rows.map(p=>({...p,categories:JSON.parse(p.categories),portfolio:p.portfolio_hidden ? [] : JSON.parse(p.portfolio)}));
   },
   async myProvider(hash:string){const p=await db.prepare(`SELECT * FROM service_profiles WHERE profile_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?)`).bind(hash).first<{categories:string;portfolio:string}>();return p?{...p,categories:JSON.parse(p.categories),portfolio:JSON.parse(p.portfolio)}:null;},
+  async setPortfolioHidden(hash:string, hidden:boolean){
+   return run(`UPDATE service_profiles SET portfolio_hidden=?2
+    WHERE profile_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?1)`,hash,Number(hidden));
+  },
   async saveProvider(hash:string,data:{headline:string;bio:string;categories:string[];availability:string;contact:string;portfolio:object[]}){
    return run(`INSERT INTO service_profiles(profile_id,headline,bio,categories,availability,contact_url,portfolio)
     SELECT profile_id,?2,?3,?4,?5,?6,?7 FROM d1_social_actors WHERE token_hash=?1

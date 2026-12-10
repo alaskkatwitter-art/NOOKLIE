@@ -358,6 +358,9 @@ function Week() {
   return data ? <article className={`${styles.tile} ${styles.question}`} id="entre-nooks-conversation">
     <span className={styles.tileIcon}><MessageCircle size={22} /></span>
     <p className={styles.kicker}>Pergunta da semana</p><Heading title={data.question} />
+    <Link className={styles.secondary} href={'/feed?pergunta-semanal=' + encodeURIComponent(data.question)}>
+      Responder no feed
+    </Link>
     <Conversation key={data.monday} label="Sua resposta" messages={data.messages} send={async(body,reply)=>{
       await request(api,{action:'say',body,reply});reload();
     }} />

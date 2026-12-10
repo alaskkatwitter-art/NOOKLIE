@@ -775,6 +775,18 @@ export default function PublicProfilePage() {
     tabTouch.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
   }
 
+  function trackTabSwipe(event: React.TouchEvent) {
+    const start = tabTouch.current;
+    const touch = event.touches.length === 1 ? event.touches[0] : null;
+    if (!start || !touch) {
+      tabTouch.current = null;
+      return;
+    }
+    const horizontal = Math.abs(touch.clientX - start.x);
+    const vertical = Math.abs(touch.clientY - start.y);
+    if (vertical > 12 && vertical >= horizontal) tabTouch.current = null;
+  }
+
   function finishTabSwipe(event: React.TouchEvent) {
     const start = tabTouch.current;
     tabTouch.current = null;
@@ -980,7 +992,7 @@ export default function PublicProfilePage() {
         {/* ABAS */}
 
         <div className="profile-reference-tabs touch-pan-y" onTouchStart={startTabSwipe}
-          onTouchEnd={finishTabSwipe} onTouchCancel={() => { tabTouch.current = null; }}>
+          onTouchMove={trackTabSwipe} onTouchEnd={finishTabSwipe} onTouchCancel={() => { tabTouch.current = null; }}>
           <div role="group" aria-label="Seções do perfil">
             {TAB_ORDER.map(
               (tab) => {

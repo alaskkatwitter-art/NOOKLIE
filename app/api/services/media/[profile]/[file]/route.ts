@@ -14,9 +14,12 @@ export async function GET(_request:Request,{params}:Context){
   const url='/api/services/media/'+profile+'/'+file,path=portfolioMediaPath(url,profile);
   if(!path)return unavailable();
   const db=getD1PreviewDatabase('auth');if(!db)return unavailable();
-  const access=await d1FollowState(db,await getSessionTokenHash(),profile);
+  const hash=await getSessionTokenHash();
+  const access=await d1FollowState(db,hash,profile);
   if(!access?.allowed)return unavailable();
-  const row=await db.prepare('SELECT portfolio FROM service_profiles WHERE profile_id=?').bind(profile).first<{portfolio:string}>();
+  const row=await db.prepare(`SELECT portfolio FROM service_profiles WHERE profile_id=?1 AND
+    (portfolio_hidden=0 OR profile_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?2))`)
+    .bind(profile,hash).first<{portfolio:string}>();
   if(!row||!JSON.parse(row.portfolio).some((item:{image?:string})=>item.image===url))return unavailable();
   const image=await getMediaBucket()?.get(path);if(!image)return unavailable();
   const ext=file.split('.').pop();
