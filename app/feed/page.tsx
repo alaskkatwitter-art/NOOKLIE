@@ -1273,17 +1273,45 @@ function PostMedia({
    COMMENTS
 ========================================================= */
 
-function CommentItem({ comment, children, replyCount, onReply, onChange }: {
+function CommentItem({ comment, children, replyCount, canManage, onReply, onChange, onRemoved }: {
   comment: Comment;
   children?: React.ReactNode;
   replyCount: number;
   onReply: (comment: Comment) => void;
   onChange: (comment: Comment) => void;
+  onRemoved: () => void;
+  canManage: boolean;
 }) {
   const [pending, setPending] = useState(false);
   const [animateSave, setAnimateSave] = useState(false);
   const [animateLike, setAnimateLike] = useState(false);
   const [error, setError] = useState('');
+
+  const [draft, setDraft] = useState<string | null>(null);
+
+  async function manageReply(remove: boolean) {
+    if (pending || (remove && !window.confirm('Excluir sua resposta?'))) return;
+    setPending(true);
+    setError('');
+    try {
+      const response = await fetch('/api/nook-posts/comments/' + encodeURIComponent(comment.id), {
+        method: remove ? 'DELETE' : 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: comment.id, content: draft }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error);
+      if (remove) onRemoved();
+      else {
+        onChange({ ...comment, ...data.comment });
+        setDraft(null);
+      }
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Não foi possível gerenciar a resposta.');
+    } finally {
+      setPending(false);
+    }
+  }
 
   async function toggle(action: 'like' | 'save') {
     const enabled = action === 'like' ? !comment.liked : !comment.saved;
@@ -1338,7 +1366,19 @@ function CommentItem({ comment, children, replyCount, onReply, onChange }: {
           </Link> : <span>Usuário</span>}
           <span className="text-xs text-white/55">{formatPostDateTime(comment.created_at)}</span>
         </div>
-        <PostBody body={comment.content} compact />
+        {draft === null ? <PostBody body={comment.content} compact /> :
+          <form className="mt-2 space-y-2" onSubmit={event => { event.preventDefault(); void manageReply(false); }}>
+            <label className="grid gap-1">Editar resposta
+              <textarea className="nook-input" maxLength={2000} value={draft}
+                onChange={event => setDraft(event.target.value)} />
+            </label>
+            <button className="discovery-secondary mr-2" disabled={pending || (!draft.trim() && !comment.image_url)}>Salvar</button>
+            <button type="button" className="discovery-secondary" disabled={pending} onClick={() => setDraft(null)}>Cancelar</button>
+          </form>}
+        {canManage && draft === null && <div className="mt-2 flex gap-3 text-xs">
+          <button type="button" disabled={pending} onClick={() => setDraft(comment.content)}>Editar</button>
+          <button type="button" disabled={pending} onClick={() => void manageReply(true)}>Excluir</button>
+        </div>}
         {comment.image_url && <div className="mt-3"><ProgressivePostImage key={comment.image_url} url={comment.image_url} alt="Imagem anexada à resposta" /></div>}
         <div className="feed-reply-actions">
           <button type="button" aria-label="Responder" onClick={() => onReply(comment)}>
@@ -1741,6 +1781,12 @@ const FeedPost = memo(function FeedPost({
   function renderComment(comment: Comment, depth = 0): React.ReactNode {
     const replies = commentsByParent.get(comment.id) || [];
     return <CommentItem key={comment.id} comment={comment} replyCount={replies.length}
+      canManage={Boolean(viewerId && viewerId === comment.author?.id)}
+      onRemoved={() => {
+        setComments(current => current.filter(item => item.id !== comment.id).map(item =>
+          item.parent_id === comment.id ? { ...item, parent_id: comment.parent_id } : item));
+        setReplyingTo(current => current?.id === comment.id ? null : current);
+      }}
       onChange={updated => setComments(current => current.map(item => item.id === updated.id ? updated : item))}
       onReply={target => { setReplyingTo(target); replyInput.current?.focus(); }}>
       {replies.length > 0 && <div className={depth < 2 ? 'feed-replies-nested' : 'feed-replies-flat'}>

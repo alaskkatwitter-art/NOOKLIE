@@ -129,6 +129,10 @@ export async function POST(request: Request) {
         ? genreValue.trim()
         : '';
 
+    if (genre.length > 80) {
+      return NextResponse.json({ error: 'O gênero deve ter até 80 caracteres.' }, { status: 400 });
+    }
+
     const rating =
       typeof ratingValue === 'string'
         ? ratingValue.trim()
@@ -322,6 +326,7 @@ export async function POST(request: Request) {
     if (db && actor) {
       const data = {
         ...emptyStoryMetadata,...storyMetadata,title,description:description || null,status,rating:rating || null,
+        primary_genre:genre,
         cover_url:coverUrl,cover_orientation:orientation,spotify_link:music.spotify_link ? JSON.stringify(music.spotify_link) : null,
       };
       const columns = Object.keys(data);

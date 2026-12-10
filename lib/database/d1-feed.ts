@@ -96,6 +96,17 @@ export function d1Feed(db: NooklieD1) {
     SELECT ?2,p.id,v.profile_id,?4,?5,?6 FROM visible p JOIN viewer v WHERE p.id=?3
     AND(?5 IS NULL OR EXISTS(SELECT 1 FROM replies c WHERE c.id=?5 AND c.post_id=p.id)) RETURNING id`)
     .bind(hash,id,postId,body.trim(),parent,image).first<{id:string}>();},
+  async deleteOwnReply(hash: string, id: string) {
+   session(hash);
+   const owned = 'SELECT id,parent_id FROM nook_comments WHERE id=?2 AND author_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?1)';
+   const results = await db.batch([
+     db.prepare(`UPDATE nook_comments SET parent_id=(SELECT parent_id FROM (${owned}))
+       WHERE parent_id IN (SELECT id FROM (${owned}))`).bind(hash,id),
+     db.prepare(`DELETE FROM nook_comments WHERE id IN (SELECT id FROM (${owned}))`).bind(hash,id),
+   ]);
+   if (results.some(result => !result.success)) throw Error('Reply deletion failed');
+   return Boolean(results[1].meta.changes);
+  },
   async applyReplyAction(hash: string, id: string, action: 'like'|'save', enabled: boolean, reactionId: string) {
    session(hash);
    if (!await db.prepare(context + ' SELECT id FROM replies WHERE id=?2').bind(hash,id).first()) return false;

@@ -80,10 +80,12 @@ export default function Ombudsman() {
           <h2 className="text-lg font-bold">Como podemos ajudar?</h2>
           <label className="nook-field">
             Tipo de relato
-            <select name="category" className="nook-input">
+            <select name="category" className="nook-input" required defaultValue="">
+              <option value="" disabled>Selecione o tipo de relato</option>
               <option value="help">Preciso de ajuda</option>
               <option value="feedback">Sugestão ou opinião</option>
-              <option value="safety">Convivência e segurança</option>
+              <option value="safety">Denúncia</option>
+              <option value="bug">Aviso de bug</option>
               <option value="appeal">Revisão de uma decisão</option>
             </select>
           </label>

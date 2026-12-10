@@ -496,6 +496,16 @@ test('D1 preview creates feed publications and reads nested replies', async () =
     assert.equal(refused.status, 405);
     assert.equal(f.sqlite.prepare('SELECT body FROM nook_posts WHERE id=?').get(post.id).body, 'Texto editado');
     assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM nook_comments WHERE post_id=?').get(post.id).n, 2);
+    const remove = () => reply.DELETE(f.request('/api/nook-posts/comments/' + parentId, 'DELETE'),
+      { params: Promise.resolve({ id: parentId }) });
+    f.setToken(null);
+    assert.equal((await remove()).status,401);
+    f.setToken(f.hash);
+    assert.equal((await remove()).status,200);
+    const remaining = f.sqlite.prepare('SELECT parent_id,content FROM nook_comments WHERE post_id=?').all(post.id);
+    assert.equal(remaining.length,1);
+    assert.equal(remaining[0].parent_id,null);
+    assert.equal(remaining[0].content,'Segunda resposta');
 
   } finally {
     f.sqlite.close();
@@ -1572,6 +1582,7 @@ test('D1 story details edit metadata, restrict drafts and require password for d
       const data=new FormData();
       data.set('title','Depois');
       data.set('tags','Aventura');
+      data.set('genre','Romance');
       data.set('allows_download','true');
       return new Request('https://preview.invalid/api/story',{method:'PUT',body:data});
     };
@@ -1593,6 +1604,8 @@ test('D1 story details edit metadata, restrict drafts and require password for d
     assert.equal(changed.status,200);
     const changedStory=(await changed.json()).story;
     assert.equal(changedStory.cover_orientation,'landscape');
+    assert.equal(changedStory.genre,'Romance');
+    assert.equal((await (await route.GET(f.request('/story'),params)).json()).story.genre,'Romance');
     assert.equal(changedStory.tags[0].name,'Aventura');
     assert.equal(changedStory.cover_url,ownerBody.story.cover_url);
     const summary=await (await route.GET(f.request('/story?summary=1'),params)).json();
@@ -3091,7 +3104,7 @@ test('D1 Ouvidoria accepts a private screenshot and rejects another account', as
     const support = f.load(root + '/app/api/support/route.ts');
     const attachment = f.load(root + '/app/api/support/attachment/[id]/route.ts');
     const form = new FormData();
-    form.set('category', 'help');
+    form.set('category', 'bug');
     form.set('subject', 'Erro no leitor');
     form.set('details', 'A tela fechou durante a leitura.');
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAd0boU0AAAAASUVORK5CYII=', 'base64');
@@ -3103,7 +3116,9 @@ test('D1 Ouvidoria accepts a private screenshot and rejects another account', as
     const { id } = await response.json();
     const read = () => attachment.GET(f.request('/api/support/attachment/' + id), { params: Promise.resolve({ id }) });
     assert.deepEqual(Buffer.from(await (await read()).arrayBuffer()), png);
-    assert.equal((await (await support.GET()).json()).tickets[0].has_attachment, 1);
+    const [ticket] = (await (await support.GET()).json()).tickets;
+    assert.equal(ticket.has_attachment, 1);
+    assert.equal(ticket.is_bug_report, 1);
     f.setToken(peer.hash);
     assert.equal((await read()).status, 404);
     f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES(?)').run(peer.user);

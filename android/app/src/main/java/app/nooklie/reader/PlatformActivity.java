@@ -2,6 +2,7 @@ package app.nooklie.reader;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
@@ -25,7 +26,8 @@ import androidx.webkit.WebMessageCompat;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
-import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.Collections;
 import java.util.Locale;
 
@@ -179,7 +181,11 @@ public final class PlatformActivity extends Activity {
                     upload = null;
                 }
                 try {
-                    startActivityForResult(params.createIntent(), PICK_FILE);
+                    Intent picker = params.createIntent();
+                    picker.addCategory(Intent.CATEGORY_OPENABLE);
+                    picker.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,
+                            params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+                    startActivityForResult(picker, PICK_FILE);
                     upload = callback;
                     return true;
                 } catch (ActivityNotFoundException error) {
@@ -247,14 +253,22 @@ public final class PlatformActivity extends Activity {
         } else if (requestCode == PICK_FILE && upload != null) {
             ValueCallback<Uri[]> callback = upload;
             upload = null;
-            Uri[] result = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
-            if (result != null) {
-                result = Arrays.stream(result)
-                        .filter(uri -> "content".equalsIgnoreCase(uri.getScheme()))
-                        .toArray(Uri[]::new);
+            Set<Uri> selected = new LinkedHashSet<>();
+            if (resultCode == RESULT_OK && data != null) {
+                ClipData files = data.getClipData();
+                if (files != null) {
+                    for (int index = 0; index < files.getItemCount(); index++) {
+                        addSelectedFile(selected, files.getItemAt(index).getUri());
+                    }
+                }
+                addSelectedFile(selected, data.getData());
             }
-            callback.onReceiveValue(result == null || result.length == 0 ? null : result);
+            callback.onReceiveValue(selected.isEmpty() ? null : selected.toArray(new Uri[0]));
         }
+    }
+
+    private static void addSelectedFile(Set<Uri> files, Uri uri) {
+        if (uri != null && "content".equalsIgnoreCase(uri.getScheme())) files.add(uri);
     }
 
     @Override

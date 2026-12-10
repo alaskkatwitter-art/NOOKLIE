@@ -56,13 +56,13 @@ export function d1Moderation(db:NooklieD1){
   async warn(hash:string,eventId:string,kind:string,sourceId:string,reason:string){text(reason,10,2000);if(!['report','support','chat'].includes(kind))throw new Error('Invalid warning source');return command(hash,eventId,'warn',sourceId,{source:kind,reason:reason.trim()});},
   async setAccountStatus(hash:string,eventId:string,userId:string,status:string,reason=''){text(reason,0,1000);if(!['active','suspended'].includes(status))throw new Error('Invalid status');return command(hash,eventId,'account_status',userId,{status,reason:reason.trim()});},
   async submitTicket(hash:string,ticketId:string,category:string,subject:string,details:string,targetUsername:string|null=null,hasAttachment=false){session(hash);id(ticketId);text(subject,3,120);text(details,10,5000);
-   if(!['help','feedback','safety','appeal'].includes(category)||(targetUsername!==null&&!/^[a-z0-9_]{3,30}$/.test(targetUsername)))throw new Error('Invalid support ticket');
-   return db.prepare(`INSERT INTO support_tickets(id,reporter_id,target_user_id,department_id,category,subject,details,has_attachment)
-    SELECT ?2,a.user_id,p.user_id,d.id,?3,?4,?5,?7 FROM d1_mod_actor a JOIN departments d ON d.slug='moderacao' AND d.status='active'
+   if(!['help','feedback','safety','appeal','bug'].includes(category)||(targetUsername!==null&&!/^[a-z0-9_]{3,30}$/.test(targetUsername)))throw new Error('Invalid support ticket');
+   return db.prepare(`INSERT INTO support_tickets(id,reporter_id,target_user_id,department_id,category,subject,details,has_attachment,is_bug_report)
+    SELECT ?2,a.user_id,p.user_id,d.id,?3,?4,?5,?7,?8 FROM d1_mod_actor a JOIN departments d ON d.slug='moderacao' AND d.status='active'
     LEFT JOIN profiles p ON p.username=?6 WHERE a.token_hash=?1 AND(?6 IS NULL OR p.user_id IS NOT NULL)
     AND(SELECT count(*) FROM support_tickets t WHERE t.reporter_id=a.user_id AND julianday(t.created_at)>julianday('now','-1 hour'))<10 RETURNING id`)
-    .bind(hash,ticketId,category,subject.trim(),details.trim(),targetUsername,Number(hasAttachment)).first<{id:string}>();},
-  async myTickets(hash:string){session(hash);const r=await db.prepare(`SELECT id,category,subject,details,status,response,created_at,updated_at,has_attachment FROM support_tickets WHERE reporter_id=(${actor}) ORDER BY created_at DESC,id LIMIT 50`).bind(hash).all<Record<string,unknown>>();if(!r.success)throw new Error('Support unavailable');return r.results;},
+    .bind(hash,ticketId,category === 'bug' ? 'help' : category,subject.trim(),details.trim(),targetUsername,Number(hasAttachment),Number(category === 'bug')).first<{id:string}>();},
+  async myTickets(hash:string){session(hash);const r=await db.prepare(`SELECT id,category,subject,details,status,response,created_at,updated_at,has_attachment,is_bug_report FROM support_tickets WHERE reporter_id=(${actor}) ORDER BY created_at DESC,id LIMIT 50`).bind(hash).all<Record<string,unknown>>();if(!r.success)throw new Error('Support unavailable');return r.results;},
   async tickets(hash:string){session(hash);const r=await db.prepare(`SELECT t.*, reporter.username AS reporter, target.username AS target
    FROM support_tickets t LEFT JOIN profiles reporter ON reporter.user_id=t.reporter_id
    LEFT JOIN profiles target ON target.user_id=t.target_user_id

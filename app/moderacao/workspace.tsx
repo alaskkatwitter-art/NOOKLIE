@@ -7,6 +7,8 @@ import ModerationPanel from "@/app/admin/ModerationPanel";
 import WarningAction from "@/components/WarningAction";
 type Ticket = {
   has_attachment?: boolean | number;
+  is_bug_report?: boolean | number;
+  category: string;
   id: string;
   subject: string;
   details: string;
@@ -45,6 +47,7 @@ export default function ModerationWorkspace({
 }) {
   const [watchTarget, setWatchTarget] = useState<string>();
   const [tab, setTab] = useState("reports");
+  const [ticketFilter, setTicketFilter] = useState('all');
   const [tickets, setTickets] = useState<Ticket[]>([]),
     [chats, setChats] = useState<ChatReport[]>([]),
     [error, setError] = useState(""),
@@ -88,6 +91,9 @@ export default function ModerationWorkspace({
       setBusy(false);
     }
   }
+  const visibleTickets = tickets.filter(ticket => ticketFilter === 'all' || (
+    (ticket.is_bug_report ? 'bug' : ticket.category) === ticketFilter
+  ));
   return (
     <main className="nook-page">
       <p className="nook-eyebrow">Cuidar da comunidade</p>
@@ -134,10 +140,21 @@ export default function ModerationWorkspace({
       ) : tab === "support" ? (
         <section className="space-y-4">
           {canAccessTriage && <button type="button" className="nook-primary" onClick={() => setTab('triage')}>Votar nas sugestões da Ouvidoria</button>}
-          {!tickets.length && (
+          <label className="nook-field max-w-xs">
+            Tipo de relato
+            <select className="nook-input" value={ticketFilter} onChange={event => setTicketFilter(event.target.value)}>
+              <option value="all">Todos</option>
+              <option value="safety">Denúncias</option>
+              <option value="feedback">Sugestões</option>
+              <option value="bug">Avisos de bug</option>
+              <option value="help">Pedidos de ajuda</option>
+              <option value="appeal">Pedidos de revisão</option>
+            </select>
+          </label>
+          {!visibleTickets.length && (
             <p className="nook-card nook-muted">Nenhum relato na ouvidoria.</p>
           )}
-          {tickets.map((t) => (
+          {visibleTickets.map((t) => (
             <details className="nook-card" key={t.id}>
               <summary>
                 <span className="text-base font-bold">{t.subject}</span>
