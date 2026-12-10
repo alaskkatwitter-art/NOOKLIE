@@ -164,6 +164,7 @@ export default function SiteNavigation() {
     profileMenu.current?.removeAttribute("open");
     closeDrawer(drawer.current);
     const controller = new AbortController();
+    let notificationRequest = 0;
     async function load() {
       // This only retains navigation labels. Every protected endpoint still
       // validates the current session and permissions on the server.
@@ -180,15 +181,12 @@ export default function SiteNavigation() {
         setUser(response.ok && data.authenticated ? data.user : null);
         setVideoAutoplay(response.ok && data.authenticated ? data.user?.video_autoplay !== false : true);
         if (response.ok && data.authenticated) {
-          const [access, notifications] = await Promise.all([
+          const [access] = await Promise.all([
             fetch("/api/admin/access", {
               cache: "no-store",
               signal: controller.signal,
             }),
-            fetch("/api/notifications?summary=1", {
-              cache: "no-store",
-              signal: controller.signal,
-            }),
+            refreshNotifications(),
           ]);
           const permissions = access.ok ? await access.json() : null;
           if (!controller.signal.aborted) {
@@ -196,8 +194,6 @@ export default function SiteNavigation() {
             setTeamWorkspace(Boolean(permissions?.workspace_allowed));
             setAdmin(Boolean(permissions?.allowed));
           }
-          const result = notifications.ok ? await notifications.json() : null;
-          if (!controller.signal.aborted) setUnread(result?.unread_count || 0);
           lastLoaded.current = Date.now();
         } else {
           if (!authTransition && response.status === 401) lastLoaded.current = Date.now();
@@ -221,13 +217,14 @@ export default function SiteNavigation() {
       if (event.key === "Escape") profileMenu.current?.removeAttribute("open");
     }
     async function refreshNotifications() {
+      const revision = ++notificationRequest;
       try {
         const response = await fetch("/api/notifications?summary=1", {
           cache: "no-store",
           signal: controller.signal,
         });
         const data = response.ok ? await response.json() : null;
-        if (!controller.signal.aborted && data)
+        if (!controller.signal.aborted && revision === notificationRequest && data)
           setUnread(data.unread_count || 0);
       } catch {
         /* A later navigation retries the badge update. */

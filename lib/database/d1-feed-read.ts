@@ -48,8 +48,16 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
   function follows() {
     return following ? `AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = v.profile_id AND f.following_id = p.user_id)` : '';
   }
+  const hideMarkedStories = `AND (v.hide_ai=0 OR NOT EXISTS (
+    SELECT 1 FROM stories s WHERE s.id IN (p.story_id,
+      (SELECT q.story_id FROM nook_posts q WHERE q.id=p.quote_post_id))
+      AND (s.work_has_ai=1 OR s.cover_has_ai=1)
+  ))`;
   const result = await db.prepare(`
-    WITH viewer AS (SELECT (SELECT profile_id FROM d1_social_actors WHERE token_hash = ?1) AS profile_id),
+    WITH viewer AS (SELECT
+      (SELECT profile_id FROM d1_social_actors WHERE token_hash=?1) AS profile_id,
+      EXISTS(SELECT 1 FROM d1_social_actors a JOIN reader_ai_filters f ON f.user_id=a.user_id
+        WHERE a.token_hash=?1) AS hide_ai),
     authors AS NOT MATERIALIZED (
       SELECT p.id, p.reposts_private FROM profiles p JOIN auth_accounts u ON u.id = p.user_id CROSS JOIN viewer v
       WHERE p.moderation_hidden_at IS NULL AND u.account_status = 'active'
@@ -66,7 +74,7 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
         AND (p.quote_post_id IS NULL OR a.reposts_private = 0 OR a.id = v.profile_id)
         AND (${postTime}, p.id) < (?2, ?3)
         ${reposts?.post ? 'AND 0' : ''} ${profile ? 'AND p.quote_post_id IS NOT NULL AND p.user_id = ' + profile : ''}
-        ${tagFilter} ${postFilter} ${ownerFilter} ${follows()} ${clubFilter}
+        ${ownProfileId ? '' : hideMarkedStories} ${tagFilter} ${postFilter} ${ownerFilter} ${follows()} ${clubFilter}
       ORDER BY event_time DESC, p.id DESC LIMIT ?5
     ), recent_reposts AS (
       SELECT r.post_id, 'repost:' || r.id AS event_key, ${repostTime} AS event_time, r.id AS repost_id
@@ -77,7 +85,7 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
         AND (rep.reposts_private = 0 OR rep.id = v.profile_id)
         AND (${repostTime}, r.id) < (?2, ?4)
         ${profile ? 'AND r.user_id = ' + profile : ''}
-        ${tagFilter} ${repostTarget}
+        ${hideMarkedStories} ${tagFilter} ${repostTarget}
       ORDER BY event_time DESC, r.id DESC LIMIT ?5
     ), page AS (
       SELECT * FROM recent_posts UNION ALL SELECT * FROM recent_reposts

@@ -2404,10 +2404,19 @@ test('D1 reading preference hides both AI signals before catalog and detail read
       assert.equal(response.status, 200);
       return (await response.json()).stories.map(row => row.title).sort();
     };
+    const posts = stories.map((story, i) => {
+      const id = '77000000-0000-4000-8000-00000000003' + i;
+      f.sqlite.prepare('INSERT INTO nook_posts(id,user_id,body,story_id) VALUES(?,?,?,?)')
+        .run(id,peer.profile,story.name,story.id);
+      return id;
+    });
+    const timeline = async () => (await (await route('feed').GET(f.request('/api/feed'))).json()).posts;
     assert.deepEqual(await titles(), ['clean', 'cover', 'original', 'work']);
+    assert.equal((await timeline()).length,4);
     assert.equal((await toggle(peer.user, true)).status, 409);
     assert.equal((await toggle(f.user, true)).status, 200);
     assert.deepEqual(await titles(), ['clean']);
+    assert.deepEqual((await timeline()).map(post => post.id),[posts[3]]);
     assert.equal((await details(stories[0].id, '?editor=1')).status, 404);
     assert.equal((await chapter(stories[1].chapter)).status, 404);
     assert.equal((await details(stories[2].id)).status, 404);
