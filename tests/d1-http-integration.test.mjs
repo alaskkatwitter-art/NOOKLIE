@@ -1228,6 +1228,27 @@ test('D1 literary events support editing, image access, enrollment and deactivat
   } finally { f.sqlite.close(); }
 });
 
+test('D1 Nookulture can manage events without platform administration', async () => {
+  const f = fixture();
+  try {
+    const account = 'fef49e1b-a494-4bb7-af84-68ffa23bcc36';
+    const hash = 'f'.repeat(64);
+    f.sqlite.prepare("INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,'nookulture-test','pw','culture-key')").run(account);
+    f.sqlite.prepare("INSERT INTO profiles(id,user_id,username) VALUES(?,?,'nookulture-test')").run(account,account);
+    f.sqlite.prepare("INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES('culture-session',?,?,'2099-01-01')").run(account,hash);
+    const route = f.load(root+'/app/api/events/route.ts');
+    const create = () => route.POST(f.request('/api/events','POST',{action:'create',title:'Evento',description:'Descrição',
+      starts_at:'2098-01-01',ends_at:'2099-01-01'}));
+    assert.equal((await create()).status,403);
+    f.setToken(hash);
+    assert.equal((await create()).status,201);
+    assert.equal((await (await route.GET(f.request('/api/events'))).json()).can_manage,true);
+    assert.equal(f.sqlite.prepare('SELECT display_verified FROM d1_profiles_with_badges WHERE user_id=?').get(account).display_verified,1);
+    const admin = f.load(root+'/app/api/admin/access/route.ts');
+    assert.equal((await (await admin.GET()).json()).allowed,false);
+  } finally { f.sqlite.close(); }
+});
+
 test('D1 stickers save and list media separately for each profile', async () => {
   const f = fixture();
   try {
