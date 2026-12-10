@@ -161,7 +161,7 @@ export default function EventList() {
                       </button>
                     )}
                   </header>
-                  {event.active && <EventParticipants eventId={event.id} />}
+                  {event.active && <EventParticipants eventId={event.id} canRemove={admin} />}
                   {(content.format || content.eligibility || content.entry_limit) && (
                     <dl className="grid gap-3 rounded-xl border border-white/10 p-4 text-sm sm:grid-cols-3">
                       {[

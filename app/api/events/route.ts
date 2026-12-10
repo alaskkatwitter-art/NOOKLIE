@@ -389,6 +389,21 @@ export async function POST(request: Request) {
     }
     const body = parseJson(await request.text(), 5000);
     if (!body) return problem('Dados inválidos.');
+    if (body.action === 'remove_entry') {
+      if (!db || !actor?.admin) return problem('Apenas a administração pode retirar inscrições.', 403);
+      if (typeof body.event_id !== 'string' || !uuid.test(body.event_id) ||
+          typeof body.story_id !== 'string' || !uuid.test(body.story_id) ||
+          typeof body.reason !== 'string' || !body.reason.trim() || body.reason.length > 500) {
+        return problem('Informe o motivo da retirada em até 500 caracteres.');
+      }
+      const removed = await db.prepare(`INSERT INTO event_entry_removals(event_id,story_id,removed_by,reason)
+        SELECT x.event_id,x.story_id,a.user_id,?4 FROM story_event_entries x
+        CROSS JOIN d1_social_actors a WHERE x.event_id=?2 AND x.story_id=?3
+        AND a.token_hash=?1 AND ${adminCheck}
+        ON CONFLICT DO NOTHING RETURNING story_id`)
+        .bind(actor.hash,body.event_id.toLowerCase(),body.story_id.toLowerCase(),body.reason.trim()).first();
+      return removed ? json({ removed: true }) : problem('Inscrição indisponível.', 404);
+    }
     if (body.action === 'enter') {
       if(typeof body.event_id!=='string'||!uuid.test(body.event_id)||typeof body.story_id!=='string'||!uuid.test(body.story_id))return NextResponse.json({error:'Selecione o evento e uma obra sua.'},{status:400,headers:privateHeaders});
       if (db && actor) {
@@ -397,6 +412,7 @@ export async function POST(request: Request) {
           JOIN d1_social_actors a ON a.profile_id=s.author_id AND a.token_hash=?1
           WHERE e.id=?2 AND e.active=1 AND julianday(e.starts_at)<=julianday('now')
           AND julianday(e.ends_at)>julianday('now')
+          AND NOT EXISTS(SELECT 1 FROM event_entry_removals r WHERE r.event_id=e.id AND r.story_id=s.id)
           ON CONFLICT(event_id,story_id) DO UPDATE SET story_id=excluded.story_id RETURNING story_id`)
           .bind(actor.hash,body.event_id.toLowerCase(),body.story_id.toLowerCase()).first();
         return result ? json({saved:true}) : problem('Evento indisponível ou obra não pertence a esta conta.',403);

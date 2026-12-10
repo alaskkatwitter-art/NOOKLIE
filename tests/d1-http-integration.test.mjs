@@ -1172,6 +1172,16 @@ test('D1 literary events support editing, image access, enrollment and deactivat
     const enroll = () => route.POST(f.request('/api/events','POST',{action:'enter',event_id:id,story_id:story}));
     assert.equal((await enroll()).status,200);
     assert.equal((await enroll()).status,200);
+    const remove = () => route.POST(f.request('/api/events','POST',{
+      action:'remove_entry',event_id:id,story_id:story,reason:'Fora dos requisitos do evento',
+    }));
+    assert.equal((await remove()).status,403);
+    f.setToken(f.hash);
+    assert.equal((await remove()).status,200);
+    assert.equal(f.sqlite.prepare('SELECT removed_by FROM event_entry_removals WHERE event_id=?').get(id).removed_by,f.user);
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM story_event_entries WHERE event_id=?').get(id).n,0);
+    f.setToken(peer.hash);
+    assert.equal((await enroll()).status,403);
     f.setToken(f.hash);
     assert.equal((await route.PATCH(f.request('/api/events','PATCH',{id,active:false}))).status,200);
     f.setToken(null);

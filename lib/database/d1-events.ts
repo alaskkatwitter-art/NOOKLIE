@@ -19,7 +19,8 @@ export function d1Events(db:NooklieD1) {
    return db.prepare(`UPDATE story_events SET active=?5,revision=?4 WHERE id=?2 AND revision=?3 AND EXISTS(${admin}) RETURNING id`).bind(hash,id,expected,revision,active?1:0).first<{id:string}>();},
   async enter(hash:string,eventId:string,storyId:string){session(hash);return db.prepare(visible+` INSERT INTO story_event_entries(event_id,story_id)
    SELECT e.id,s.id FROM story_events e JOIN works s ON s.id=?3 WHERE e.id=?2 AND e.active=1 AND julianday(e.starts_at)<=julianday('now') AND julianday(e.ends_at)>julianday('now')
-   AND s.author_id=(SELECT profile_id FROM viewer) ON CONFLICT DO NOTHING RETURNING story_id`).bind(hash,eventId,storyId).first<{story_id:string}>();},
+   AND s.author_id=(SELECT profile_id FROM viewer)
+   AND NOT EXISTS(SELECT 1 FROM event_entry_removals r WHERE r.event_id=e.id AND r.story_id=s.id) ON CONFLICT DO NOTHING RETURNING story_id`).bind(hash,eventId,storyId).first<{story_id:string}>();},
   async withdraw(hash:string,eventId:string,storyId:string){session(hash);return db.prepare(`DELETE FROM story_event_entries WHERE event_id=?2 AND story_id=?3 AND EXISTS(SELECT 1 FROM stories s JOIN d1_social_actors a ON a.profile_id=s.author_id WHERE s.id=?3 AND a.token_hash=?1) RETURNING story_id`).bind(hash,eventId,storyId).first<{story_id:string}>();},
   async entries(hash: string | null, eventId: string, after: [string, string] | null = null, limit = 200) {
    session(hash);
