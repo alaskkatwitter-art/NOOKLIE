@@ -5,7 +5,7 @@ import { BookOpen } from 'lucide-react';
 import AppointmentAgreement from './AppointmentAgreement';
 import type { CandidateAgreement } from '@/lib/team/agreement';
 import type { ApplicationInterview } from '@/lib/admin/interview';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 
 type Question = { id: string; prompt: string; required?: boolean };
 type Opportunity = {
@@ -64,6 +64,15 @@ export default function OpportunitiesPage() {
   }
 
   useEffect(() => { void load(); }, []);
+  const openedCandidate = useRef('');
+  useEffect(() => {
+    const target = window.location.hash.slice(1);
+    if (!target.startsWith('candidatura-') || target === openedCandidate.current) return;
+    const card = document.getElementById(target);
+    if (!card) return;
+    openedCandidate.current = target;
+    card.scrollIntoView({ block: 'start' });
+  }, [applications]);
 
   async function submit(event: FormEvent<HTMLFormElement>, opportunity: Opportunity) {
     event.preventDefault();
@@ -177,10 +186,14 @@ export default function OpportunitiesPage() {
 
         {applications.length > 0 && <section id="minhas-candidaturas" className="mt-12 scroll-mt-20">
           <h2 className="text-xl font-bold sm:text-2xl">Minhas candidaturas</h2>
-          <div className="mt-4 space-y-3">{applications.map((application) => <article key={application.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#191219] p-4">
+          <div className="mt-4 space-y-3">{applications.map((application) => <article key={application.id} id={'candidatura-' + application.id} className="scroll-mt-24 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#191219] p-4">
             <div><p className="font-bold">{application.opportunity?.title || 'Oportunidade'}</p><p className="mt-1 text-xs text-white/40">{application.opportunity?.department?.name || 'Nooklie'} · enviada em {formatDate(application.created_at)}</p></div>
             <div className="flex items-center gap-2"><span className="rounded-full border border-ui-accent/20 px-3 py-2 text-xs font-semibold text-ui-accent">{application.agreement?.accepted_at ? 'Cargo confirmado' : application.agreement?.declined_at ? 'Nomeação recusada' : application.agreement ? 'Aguardando assinatura' : application.interview && application.status === 'in_review' ? 'Fase ' + application.interview.phase : statusLabel[application.status] || application.status}</span>
               {['submitted', 'in_review'].includes(application.status) && <button disabled={busy} type="button" onClick={() => void cancel(application)} className="rounded-full border border-white/10 px-3 py-2 text-xs text-white/50 hover:text-white">Cancelar inscrição</button>}</div>
+            {application.agreement && !application.agreement.declined_at && <p className="w-full rounded-xl border border-ui-accent/20 bg-ui-accent/5 p-3 text-sm leading-relaxed">
+              Entre em contato em particular com a chefia do seu departamento assim que receber a aprovação.
+              Mantenha a aprovação em sigilo e aguarde as orientações da chefia antes de dar avisos ou atuar em nome da equipe.
+            </p>}
             {application.agreement && <AppointmentAgreement id={application.id} agreement={application.agreement} refresh={load} />}
             {application.interview && <div className="w-full rounded-xl border border-ui-accent/20 bg-ui-accent/5 p-4">
               <h3 className="font-bold text-ui-accent">Fase {application.interview.phase} · {application.interview.title}</h3>

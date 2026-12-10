@@ -1411,6 +1411,11 @@ test('D1 application review requires a private agreement before activating a rol
     assert.match(await copy.text(),/Aceite registrado.*@http_peer/);
     assert.equal(f.sqlite.prepare('SELECT user_id FROM team_memberships WHERE role_id=?').get(role).user_id,peer.user);
     assert.equal(f.sqlite.prepare("SELECT count(*) AS n FROM user_notifications WHERE notification_type='application_agreement'").get().n,1);
+    const welcome = f.sqlite.prepare("SELECT user_id,body,href FROM user_notifications WHERE notification_type='application_agreement'").get();
+    assert.equal(welcome.user_id,peer.user);
+    assert.match(welcome.body,/chefia do departamento/);
+    assert.match(welcome.body,/sigilo/);
+    assert.equal(welcome.href,'/oportunidades#candidatura-'+application);
     assert.equal(f.sqlite.prepare("SELECT count(*) AS n FROM admin_audit_log WHERE action='application.agreement_signed'").get().n,1);
     f.setToken(f.hash);
     assert.equal((await (await route.GET(request('GET'))).json()).applications[0].can_announce,1);
