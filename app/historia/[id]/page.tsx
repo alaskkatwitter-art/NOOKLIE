@@ -1,4 +1,5 @@
 "use client";
+import ReportContentButton from '@/components/ReportContentButton';
 import { StoryQuestionBoxes } from '@/app/entre-nooks/QuestionBoxes';
 import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import { NooklieCloud } from "@/components/NooklieCloud";
@@ -406,6 +407,8 @@ export default function HistoriaPage() {
                   {currentUserId && story.story_kind !== 'original' && <StoryConnections key={story.id} mode="gift" storyId={story.id} />}
                 </div>
               )}
+
+              {!isOwner && <ReportContentButton key={story.id} storyId={story.id} />}
 
               {currentUserId && publishedChapters.length > 0 && (
                 story.allows_download ? (

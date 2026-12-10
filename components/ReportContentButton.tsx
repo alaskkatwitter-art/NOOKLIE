@@ -2,7 +2,10 @@
 
 import { useState } from 'react';
 
-export default function ReportProfileButton({ profileId }: { profileId: string }) {
+export default function ReportContentButton(props: { profileId: string } | { storyId: string }) {
+  const content = 'storyId' in props
+    ? { type: 'story', id: props.storyId, label: 'Denunciar obra à Ouvidoria' }
+    : { type: 'profile', id: props.profileId, label: 'Denunciar perfil' };
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('other');
   const [details, setDetails] = useState('');
@@ -16,7 +19,7 @@ export default function ReportProfileButton({ profileId }: { profileId: string }
       const response = await fetch('/api/reports', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content_type: 'profile', content_id: profileId, reason, details }),
+        body: JSON.stringify({ content_type: content.type, content_id: content.id, reason, details }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Não foi possível enviar a denúncia.');
@@ -29,7 +32,7 @@ export default function ReportProfileButton({ profileId }: { profileId: string }
 
   return (
     <div className="mt-4">
-      <button type="button" onClick={() => { setOpen((value) => !value); setError(''); }} className="text-xs font-semibold text-white/35 underline decoration-white/20 underline-offset-4 hover:text-white/70">Denunciar perfil</button>
+      <button type="button" onClick={() => { setOpen((value) => !value); setError(''); }} className="text-xs font-semibold text-white/35 underline decoration-white/20 underline-offset-4 hover:text-white/70">{content.label}</button>
       {message && <p role="status" className="mt-2 text-xs text-green-300">{message}</p>}
       {error && <p role="alert" className="mt-2 text-xs text-red-300">{error}</p>}
       {open && <div className="mt-3 max-w-md space-y-3 rounded-2xl border border-white/10 bg-[#191219] p-4">

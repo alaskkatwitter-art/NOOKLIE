@@ -36,7 +36,7 @@ import {
 } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Share2, Plus, Repeat2, CalendarDays, Sparkles } from 'lucide-react';
+import { Share2, Plus, Repeat2, CalendarDays, Sparkles, RefreshCw } from 'lucide-react';
 import { PostMention } from '@/components/PostMention';
 import EditorialShortcut from '@/components/EditorialShortcut';
 import { useNearViewport } from '@/components/useNearViewport';
@@ -2847,6 +2847,20 @@ function FeedShell() {
     null
   );
 
+  const mutedWordsKey = currentUser ? 'nooklie:feed-muted-words:' + currentUser.id : '';
+  const [mutedWords, setMutedWords] = useState({ key: '', value: '' });
+  const visibleMutedWords = mutedWords.key === mutedWordsKey ? mutedWords.value : '';
+  const [mutedWordsError, setMutedWordsError] = useState('');
+
+  useEffect(() => {
+    if (!mutedWordsKey) return;
+    try {
+      setMutedWords({ key: mutedWordsKey, value: localStorage.getItem(mutedWordsKey) ?? '' });
+    } catch {
+      setMutedWordsError('As preferências deste dispositivo estão indisponíveis.');
+    }
+  }, [mutedWordsKey]);
+
   const [
     stories,
     setStories,
@@ -3305,6 +3319,17 @@ function FeedShell() {
     );
   }, []);
 
+  const visiblePosts = useMemo(() => {
+    const normalizeWords = (value: string) => ' ' + value.normalize('NFD')
+      .replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR').replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
+    const terms = visibleMutedWords.split(/[,\n]/).map(normalizeWords).filter(term => term.trim());
+    if (!terms.length) return posts;
+    return posts.filter(post => {
+      const content = normalizeWords([post.body, post.quote?.body, post.repost?.comment].filter(Boolean).join(' '));
+      return !terms.some(term => content.includes(term));
+    });
+  }, [posts, visibleMutedWords]);
+
   return (
     <main data-social-page="feed" data-scroll-pending={loading || activeTag === null ? '' : undefined} className="feed-page min-h-screen text-white">
 
@@ -3374,6 +3399,32 @@ function FeedShell() {
         <nav className="feed-timeline-tabs" aria-label="Explorar publicações"><button type="button" aria-pressed={!activeClub && feedScope === 'all'} onClick={() => switchFeedScope('all')}>Feed</button><button type="button" aria-pressed={!activeClub && feedScope === 'following'} onClick={() => switchFeedScope('following')}>Seguindo</button><Link prefetch={false} href="/explorar">Descobrir</Link>
           {pinnedClubs.map(club => <a key={club.id} href={`/feed?clube=${club.id}`} aria-current={activeClub===club.id ? 'page' : undefined}>{club.name}</a>)}
           <Link prefetch={false} href="/clubes">Clubes</Link></nav>
+        <button type="button" className="discovery-secondary my-3 inline-flex items-center gap-2"
+          disabled={loading || refreshing} onClick={() => void loadFeed(true)}>
+          <RefreshCw size={16} aria-hidden="true" />
+          {refreshing ? 'Atualizando…' : 'Atualizar feed'}
+        </button>
+        {mutedWordsKey && <details className="my-3 rounded-lg border border-[var(--ui-border)] p-3">
+          <summary className="cursor-pointer font-semibold">Palavras silenciadas</summary>
+          <form key={mutedWordsKey + ':' + visibleMutedWords} className="mt-3 space-y-2" onSubmit={event => {
+            event.preventDefault();
+            const value = String(new FormData(event.currentTarget).get('words') ?? '').trim();
+            try {
+              localStorage.setItem(mutedWordsKey, value);
+              setMutedWords({ key: mutedWordsKey, value });
+              setMutedWordsError('');
+            } catch {
+              setMutedWordsError('Não foi possível salvar as palavras silenciadas neste dispositivo.');
+            }
+          }}>
+            <label className="grid gap-1 text-sm">Separe palavras ou expressões por vírgulas.
+              <textarea className="nook-input" name="words" maxLength={1000} rows={2}
+                placeholder="IA, inteligência artificial" defaultValue={visibleMutedWords} />
+            </label>
+            <button className="discovery-secondary" type="submit">Salvar filtro</button>
+            {mutedWordsError && <p role="alert" className="text-sm">{mutedWordsError}</p>}
+          </form>
+        </details>}
         {activeTag && <Link href="/feed" className="my-3 inline-flex rounded-full border border-ui-accent/30 px-3 py-2 text-sm text-ui-accent">#{activeTag} · Limpar filtro</Link>}
           <div>
 
@@ -3421,6 +3472,8 @@ function FeedShell() {
                 </div>
               </article>)}
             </div>
+          ) : visiblePosts.length === 0 && posts.length > 0 ? (
+            <p role="status" className="my-5 text-sm text-[var(--ui-muted)]">As publicações carregadas contêm palavras silenciadas.</p>
           ) : posts.length === 0 ? (
             <div className="flex min-h-[45vh] items-center justify-center rounded-[26px] border border-white/[0.06] bg-white/[0.015]">
               <div className="max-w-md px-6 text-center">
@@ -3441,7 +3494,7 @@ function FeedShell() {
               </div>
             </div>
           ) : (
-            <FeedTimeline posts={posts} viewerId={currentUser?.id} onPostUpdated={updatePost} />
+            <FeedTimeline posts={visiblePosts} viewerId={currentUser?.id} onPostUpdated={updatePost} />
           )}
           {!loading && feedCursor && (
             <button

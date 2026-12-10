@@ -16,5 +16,9 @@ export default async function PublicPoliciesPage() {
     <p className="mt-4 text-sm leading-7 text-white/75">Liberdade criativa, respeito e cuidado com a autoria. Conheça as regras gerais de publicação e convivência, incluindo a identificação do uso de inteligência artificial.</p>
     <p className="mt-3 text-xs text-white/65">{document ? 'Atualizada em ' + new Date(document.published_at).toLocaleDateString('pt-BR',{dateStyle:'long',timeZone:'America/Sao_Paulo'}) : 'Versão 1.0 · Publicada em 2 de novembro de 2026'}</p>
     </div><div className="mt-8 border-t border-white/10 pt-5">{document ? <EditorialDocument text={document.body} /> : <PolicyDocumentBody content={publicRules} />}</div>
+      <section className="mt-6 border-t border-white/10 pt-5" aria-labelledby="regras-selos">
+      <h2 id="regras-selos" className="text-xl font-bold">Selos oficiais do Nooklie</h2>
+      <p className="mt-2 text-sm leading-7 text-white/75">É proibido forjar ou tentar imitar um selo oficial do Nooklie para aparentar verificação, cargo ou autoridade na plataforma.</p>
+    </section>
   </article></main>;
 }

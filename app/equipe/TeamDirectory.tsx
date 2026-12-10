@@ -45,8 +45,8 @@ export default function TeamDirectory({ groups }: { groups: Group[] }) {
     {!visible.length && <p role="status" className="text-sm text-[var(--ui-muted)]">{groups.length ? 'Nenhum integrante encontrado.' : 'A equipe ainda não tem perfis públicos disponíveis.'}</p>}
     {visible.map(group => <section key={group.id} className="space-y-3">
       <h2 className="text-xl font-bold">{group.name}</h2>
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {group.members.map(member => <li key={member.username + ':' + member.role} className="min-w-0">
+      <ul className="flex snap-x gap-3 overflow-x-auto pb-3">
+        {group.members.map(member => <li key={member.username + ':' + member.role} className="w-[min(18rem,80vw)] shrink-0 snap-start">
           <Link href={'/perfil/' + encodeURIComponent(member.username)}
             className="group flex h-full items-center gap-3 rounded-2xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-4 transition hover:border-ui-accent/60 motion-safe:hover:-translate-y-0.5">
             {member.avatar_url ? <img src={contentMediaUrl(member.avatar_url)} alt="" loading="lazy" className="size-12 shrink-0 rounded-full object-cover" /> :

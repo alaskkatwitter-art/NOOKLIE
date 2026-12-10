@@ -520,7 +520,17 @@ test('D1 preview saves library items, reads owned lists and marks notifications 
     assert.equal(created.status,201);
     const listId = (await created.json()).id;
     assert.deepEqual((await (await lists.GET(f.request('/api/reading-lists?id='+listId))).json()).order,[story]);
+    assert.equal((await lists.PATCH(f.request('/api/reading-lists','PATCH',{
+      listId, action:'details', name:'Novo nome', description:'Nova descrição',
+    }))).status,200);
+    const edited = (await (await lists.GET(f.request('/api/reading-lists?id='+listId))).json()).list;
+    assert.equal(edited.description,'Nova descrição');
+    assert.equal(edited.name,'Novo nome');
     assert.equal((await lists.DELETE(f.request('/api/reading-lists','DELETE',{listId,storyId:story}))).status,200);
+    assert.equal((await lists.DELETE(f.request('/api/reading-lists','DELETE',{listId}))).status,200);
+    assert.equal((await lists.GET(f.request('/api/reading-lists?id='+listId))).status,404);
+    const libraryId = f.sqlite.prepare("SELECT id FROM reading_lists WHERE name='Biblioteca'").get().id;
+    assert.equal((await lists.DELETE(f.request('/api/reading-lists','DELETE',{listId:libraryId}))).status,404);
     assert.equal((await library.DELETE(f.request('/api/library','DELETE',{story_id:story}))).status,200);
     assert.deepEqual((await (await library.GET()).json()).items,[]);
 
