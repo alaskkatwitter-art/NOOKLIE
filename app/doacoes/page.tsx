@@ -22,7 +22,7 @@ export default async function DonationsPage() {
   const configuredUrl = URL.parse(process.env.NOOKLIE_DONATION_URL ?? '');
   const donationUrl = configuredUrl?.protocol === 'https:' && !configuredUrl.username && !configuredUrl.password ? configuredUrl.href : null;
 
-  return <main className="discovery-home px-4 py-12 sm:py-20">
+  return <main data-renaissance-screen="support" className="discovery-home px-4 py-12 sm:py-20">
     <section className="mx-auto max-w-2xl rounded-3xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-6 sm:p-10">
       <HeartHandshake size={36} className="text-ui-accent" aria-hidden="true" />
       <h1 className="mt-5 text-3xl font-bold sm:text-4xl">Doação voluntária</h1>

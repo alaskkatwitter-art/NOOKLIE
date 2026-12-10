@@ -367,7 +367,7 @@ export default function Studio({ name, accountId, initialDocument }: { name: str
     });
   const editing = Boolean(opened && draft);
   return (
-    <main className={editing
+    <main data-renaissance-screen="docs" className={editing
       ? 'nookdocs-studio nookdocs-writing fixed inset-x-0 top-0 z-[100] flex h-dvh flex-col overflow-hidden bg-[var(--ui-bg)] text-[var(--ui-text)]'
       : 'nookdocs-studio min-h-screen bg-[var(--ui-bg)] text-[var(--ui-text)]'} onKeyDown={event => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='s' && opened) {

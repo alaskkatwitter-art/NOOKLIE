@@ -80,3 +80,220 @@
     min-height: 48px;
   }
 }
+
+/* Shared surfaces keep the palette of each active Nooklie theme. */
+:root[data-nook-renaissance] [data-renaissance-screen] {
+  --renaissance-surface: var(--ui-surface);
+  --renaissance-raised: var(--ui-surface-raised);
+  --renaissance-radius: 20px;
+  --renaissance-gap: clamp(.75rem, 2vw, 1.25rem);
+}
+
+:root[data-nook-renaissance] [data-renaissance-screen] :where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--profile-theme-accent, var(--ui-accent));
+  outline-offset: 3px;
+}
+
+:root[data-nook-renaissance] :is(.editorial-feed-header, .editorial-library-header) {
+  border-radius: var(--renaissance-radius);
+  padding: clamp(1rem, 3vw, 1.65rem);
+}
+
+:root[data-nook-renaissance] .renaissance-segments {
+  gap: .3rem;
+  padding: .3rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 16px;
+  background: var(--renaissance-surface);
+}
+
+:root[data-nook-renaissance] .renaissance-segments > :is(button, a) {
+  min-height: 44px;
+  border-radius: 11px;
+  transition: background-color var(--nook-motion-press), color var(--nook-motion-press);
+}
+
+:root[data-nook-renaissance] .renaissance-segments > :is([aria-current="page"], [aria-pressed="true"]) {
+  background: var(--ui-action);
+  color: var(--ui-on-action);
+}
+
+:root[data-nook-renaissance] [data-renaissance-screen="profile"] .profile-reference-tabs {
+  border: 1px solid var(--profile-theme-border, var(--ui-border));
+  border-radius: 17px;
+  padding: .3rem;
+}
+
+:root[data-nook-renaissance] [data-renaissance-screen="profile"] .profile-reference-tabs button {
+  border-radius: 12px;
+  font-size: clamp(.55rem, 2.55vw, .82rem);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:root[data-nook-renaissance] [data-renaissance-screen="profile"] .profile-reference-tabs button::after {
+  display: none;
+}
+
+:root[data-nook-renaissance] .renaissance-notification-list {
+  display: grid;
+  gap: .5rem;
+}
+
+:root[data-nook-renaissance] .renaissance-notification-list > article {
+  border-radius: 14px;
+}
+
+:root[data-nook-renaissance] .renaissance-notification-list > article:not([data-severity]) {
+  border: 1px solid var(--ui-border);
+  background-color: var(--renaissance-surface);
+}
+
+:root[data-nook-renaissance] .renaissance-notification-list > article[data-unread]:not([data-severity]) {
+  background-color: var(--renaissance-raised);
+  border-color: color-mix(in srgb, var(--ui-accent) 33%, var(--ui-border));
+}
+
+:root[data-nook-renaissance] .renaissance-notification-list :is(time, article p) { color: var(--ui-muted); }
+
+:root[data-nook-renaissance] .renaissance-feedback > p {
+  margin-block-start: 1rem;
+  padding: .65rem .85rem;
+  border-inline-start: 2px solid var(--ui-accent);
+  border-radius: 8px;
+  background: var(--renaissance-raised);
+  font-size: .9rem;
+}
+
+:root[data-nook-renaissance] .renaissance-reading-position {
+  height: 3px;
+  border-radius: 99px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+:root[data-nook-renaissance] .renaissance-reading-position > div {
+  height: 100%;
+  border-radius: inherit;
+  background: currentColor;
+  opacity: .55;
+  transform-origin: left center;
+}
+
+:root[data-nook-renaissance] [data-renaissance-screen="reader"] .chapter-reader-control {
+  min-height: 44px;
+}
+
+:root[data-nook-renaissance] .renaissance-ambient { display: none; }
+
+:root[data-nook-renaissance] [data-renaissance-screen="docs"] :is(.nookdocs-card-menu summary, .nookdocs-view button) {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+:root[data-nook-renaissance] [data-renaissance-screen="docs"] .nookdocs-card {
+  background: var(--renaissance-surface);
+}
+
+:root[data-nook-renaissance] [data-renaissance-screen="docs"] .nookdocs-writing-menu {
+  width: min(18rem, calc(100vw - 2rem));
+  padding: .5rem;
+  border-radius: 12px;
+  box-shadow: var(--nook-nav-shadow);
+}
+
+:root[data-nook-renaissance] .renaissance-team-areas a {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  min-height: 44px;
+  border-radius: 12px;
+  background-color: var(--renaissance-surface);
+}
+
+:root[data-nook-renaissance] .renaissance-team-areas a[aria-current="page"] {
+  background-color: var(--ui-action);
+  color: var(--ui-on-action);
+}
+
+:root[data-nook-renaissance] [data-renaissance-screen="support"] > section {
+  border-radius: var(--renaissance-radius);
+}
+
+@media (min-width: 880px) {
+  :root[data-nook-renaissance] .renaissance-settings-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--renaissance-gap);
+    align-items: start;
+  }
+
+  :root[data-nook-renaissance] .renaissance-settings-grid > * { margin-block: 0; }
+  :root[data-nook-renaissance] .renaissance-settings-grid > :not(section),
+  :root[data-nook-renaissance] .renaissance-settings-grid > section:has([data-renaissance-full]),
+  :root[data-nook-renaissance] .renaissance-settings-grid > section[id] { grid-column: 1 / -1; }
+}
+
+:root[data-nook-renaissance] .renaissance-settings-grid > section:not(:has([data-renaissance-full])) {
+  border-color: var(--ui-border);
+  border-radius: var(--renaissance-radius);
+  background: var(--renaissance-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-nook-renaissance] .renaissance-feedback p { opacity: 1 !important; }
+  :root[data-nook-renaissance] .renaissance-segments > * { transition: none; }
+}
+
+:root[data-nook-renaissance] .renaissance-reading-position {
+  position: sticky;
+  z-index: 2;
+  top: calc(var(--site-shell-height) + env(safe-area-inset-top));
+  width: min(calc(100% - 2 * var(--reader-gutter, 1rem)), 54rem);
+  margin: 0 auto .75rem;
+  pointer-events: none;
+}
+
+:root[data-nook-renaissance] .renaissance-switch {
+  min-width: 48px;
+  min-height: 44px;
+  flex: none;
+  background: transparent;
+}
+
+:root[data-nook-renaissance] .renaissance-switch::before {
+  content: "";
+  position: absolute;
+  inset: 8px 0;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--renaissance-raised);
+}
+
+:root[data-nook-renaissance] .renaissance-switch[aria-pressed="true"]::before { background: var(--ui-action); }
+
+:root[data-nook-renaissance] .renaissance-switch > span {
+  top: 12px;
+  left: 4px;
+  background: var(--ui-muted);
+  transition: transform var(--nook-motion-press) var(--nook-motion-enter);
+}
+
+:root[data-nook-renaissance] .renaissance-switch[aria-pressed="true"] > span {
+  transform: translateX(20px);
+  background: var(--ui-on-action);
+}
+
+:root[data-nook-renaissance] [data-renaissance-screen="feed"] .feed-detail {
+  border-color: var(--ui-border);
+  background: var(--renaissance-surface);
+  border-start-start-radius: var(--renaissance-radius);
+  border-start-end-radius: var(--renaissance-radius);
+}
+
+:root[data-nook-renaissance] [data-renaissance-screen="feed"] .feed-timeline-tabs :is([aria-pressed="true"], [aria-current="page"]) {
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-nook-renaissance] .renaissance-switch > span { transition: none; }
+}

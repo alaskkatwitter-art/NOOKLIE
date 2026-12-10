@@ -174,7 +174,7 @@ function Toggle({
 }: {
   enabled: boolean;
   onChange: () => void;
-  label?: string;
+  label: string;
 }) {
   return (
     <button
@@ -182,7 +182,7 @@ function Toggle({
       onClick={onChange}
       aria-pressed={enabled}
       aria-label={label}
-      className={`relative h-7 w-12 rounded-full transition ${
+      className={`renaissance-switch relative h-7 w-12 rounded-full transition ${
         enabled ? 'bg-ui-action' : 'bg-white/10'
       }`}
     >
@@ -279,7 +279,7 @@ export default function ConfiguracoesPage() {
     'Usuário';
 
   return (
-    <main className="min-h-screen overflow-x-hidden bg-[#080609] text-white">
+    <main data-renaissance-screen="settings" className="min-h-screen overflow-x-hidden bg-[#080609] text-white">
       <header className="border-b border-white/8 bg-[#0c090d]/95">
         <div className="mx-auto flex h-20 max-w-5xl items-center justify-between px-5">
           <Link
@@ -300,9 +300,9 @@ export default function ConfiguracoesPage() {
       </header>
 
       <div className="relative mx-auto max-w-5xl px-5 py-10 md:py-14">
-        <div className="pointer-events-none absolute -left-40 top-0 h-[32rem] w-[32rem] rounded-full bg-ui-accent/10 blur-3xl" />
+        <div className="renaissance-ambient pointer-events-none absolute -left-40 top-0 h-[32rem] w-[32rem] rounded-full bg-ui-accent/10 blur-3xl" />
 
-        <div className="pointer-events-none absolute -right-40 top-32 h-[30rem] w-[30rem] rounded-full bg-ui-accent/8 blur-3xl" />
+        <div className="renaissance-ambient pointer-events-none absolute -right-40 top-32 h-[30rem] w-[30rem] rounded-full bg-ui-accent/8 blur-3xl" />
 
         <section className="relative">
           <div className="mb-10">
@@ -315,7 +315,7 @@ export default function ConfiguracoesPage() {
             </p>
           </div>
 
-          <div className="space-y-5">
+          <div className="renaissance-settings-grid space-y-5">
             {preferencesError&&<p role="alert"className="mb-4 text-sm text-rose-200">{preferencesError}</p>}
             <section className="overflow-hidden rounded-[2rem] border border-white/8 bg-white/[0.025]">
               <div className="flex items-center gap-3 border-b border-white/8 px-6 py-5">
@@ -406,6 +406,7 @@ export default function ConfiguracoesPage() {
                   </div>
 
                   <Toggle
+                    label="Atualizações de histórias"
                     enabled={chapterNotifications}
                     onChange={() =>
                       setChapterNotifications((value) => !value)
@@ -425,6 +426,7 @@ export default function ConfiguracoesPage() {
                   </div>
 
                   <Toggle
+                    label="Interações sociais"
                     enabled={socialNotifications}
                     onChange={() =>
                       setSocialNotifications((value) => !value)
@@ -480,6 +482,7 @@ export default function ConfiguracoesPage() {
                   </div>
 
                   <Toggle
+                    label="Perfil privado"
                     enabled={privateProfile}
                     onChange={() =>
                       setPrivateProfile((value) => !value)
@@ -501,6 +504,7 @@ export default function ConfiguracoesPage() {
               <div className="p-6">
                 <button
                   type="button"
+                  data-renaissance-full
                   onClick={handleSave}
                   disabled={saving||!preferencesReady}
                   className="w-full rounded-2xl bg-gradient-to-r from-ui-action to-ui-action-end px-6 py-3.5 text-sm font-black text-ui-on-action transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-50"

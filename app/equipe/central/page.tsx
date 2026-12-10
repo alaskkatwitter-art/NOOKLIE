@@ -47,13 +47,13 @@ export default async function TeamWorkspacePage({
     : journal && !item && modelo === 'cargos' ? roleGuideArticle : undefined;
 
   return (
-    <main className="mx-auto min-h-screen max-w-6xl px-4 py-8 text-[var(--ui-text)] sm:px-8">
+    <main data-renaissance-screen="team" className="mx-auto min-h-screen max-w-6xl px-4 py-8 text-[var(--ui-text)] sm:px-8">
       <header className="mb-7 rounded-3xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-5 sm:p-7">
         <Link href="/equipe" className="text-sm font-semibold text-ui-accent hover:underline">Equipe do Nooklie</Link>
         <h1 className="mt-2 flex items-center gap-3 text-3xl font-black sm:text-4xl"><BriefcaseBusiness className="text-ui-accent" aria-hidden="true" /> Central da Equipe</h1>
         {department && <p className="mt-2 text-sm text-[var(--ui-muted)]">{department.name}</p>}
       </header>
-      <nav aria-label="Departamentos" className="mb-6 flex flex-wrap gap-2">
+      <nav aria-label="Departamentos" className="renaissance-team-areas mb-6 flex flex-wrap gap-2">
         {owner && (
           <Link href="?area=acessos" aria-current={managing ? 'page' : undefined}
             className="rounded-full border border-ui-accent/40 bg-ui-accent/10 px-4 py-2 text-sm font-bold text-ui-accent hover:bg-ui-accent/20">

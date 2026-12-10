@@ -1,4 +1,5 @@
 'use client';
+import { renaissanceNavigation } from '@/lib/motion/renaissance';
 import { HeartHandshake } from 'lucide-react';
 import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import ReadingListImage from '@/components/ReadingListImage';
@@ -462,7 +463,7 @@ export default function PublicProfilePage() {
     setFollowLoading,
   ] = useState(false);
 
-  const tabTouch = useRef<{ x: number; y: number } | null>(null);
+  const tabTouch = useRef<{ x: number; y: number; fromButton: boolean } | null>(null);
 
   useEffect(() => {
     if (!username) {
@@ -772,7 +773,10 @@ export default function PublicProfilePage() {
 
   function startTabSwipe(event: React.TouchEvent) {
     const touch = event.touches.length === 1 ? event.touches[0] : null;
-    tabTouch.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
+    const onSystemEdge = touch && (touch.clientX < 24 || touch.clientX > window.innerWidth - 24);
+    const fromButton = event.target instanceof Element && Boolean(event.target.closest('button'));
+    tabTouch.current = touch && !(renaissanceNavigation && onSystemEdge)
+      ? { x: touch.clientX, y: touch.clientY, fromButton } : null;
   }
 
   function finishTabSwipe(event: React.TouchEvent) {
@@ -782,7 +786,8 @@ export default function PublicProfilePage() {
     if (!start || !touch || event.touches.length) return;
     const x = touch.clientX - start.x;
     const y = touch.clientY - start.y;
-    if (Math.abs(x) < 72 || Math.abs(x) < Math.abs(y) * 2) return;
+    const minimumSwipe = renaissanceNavigation && start.fromButton ? 96 : 72;
+    if (Math.abs(x) < minimumSwipe || Math.abs(x) < Math.abs(y) * 2) return;
     const next = TAB_ORDER[TAB_ORDER.indexOf(activeTab) + (x < 0 ? 1 : -1)];
     if (next) switchTab(next);
   }
@@ -852,7 +857,7 @@ export default function PublicProfilePage() {
   }
 
   return (
-    <main data-social-page="profile" data-profile-theme={theme ? '' : undefined}
+    <main data-renaissance-screen="profile" data-social-page="profile" data-profile-theme={theme ? '' : undefined}
       style={{ ...(theme ? profileThemeVariables(theme) : {}), ...coverColors } as CSSProperties}
       className="profile-reference min-h-screen text-white">
       <div className="profile-reference-inner mx-auto w-full max-w-5xl">

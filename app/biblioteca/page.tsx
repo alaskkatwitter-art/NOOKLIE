@@ -494,10 +494,10 @@ export default function BibliotecaPage() {
   ======================================================= */
 
   return (
-    <main className="min-h-screen overflow-x-hidden bg-[#080609] text-white">
+    <main data-renaissance-screen="library" className="min-h-screen overflow-x-hidden bg-[#080609] text-white">
       {/* BACKGROUND */}
 
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
+      <div className="renaissance-ambient pointer-events-none fixed inset-0 overflow-hidden">
         <div className="absolute -left-40 top-[-180px] h-[500px] w-[500px] rounded-full bg-ui-accent/[0.08] blur-[130px]" />
 
         <div className="absolute right-[-180px] top-[25%] h-[500px] w-[500px] rounded-full bg-ui-accent/[0.045] blur-[140px]" />
@@ -589,7 +589,7 @@ export default function BibliotecaPage() {
             {!!items.length && <button className="library-filter mt-2" type="button" aria-pressed={editingLibrary}
               onClick={() => setEditingLibrary(value => !value)}>{editingLibrary ? 'Concluir edição' : 'Editar biblioteca'}</button>}
           </div>
-          <div className="library-view-options" role="group" aria-label="Visualização da biblioteca">
+          <div className="library-view-options renaissance-segments" role="group" aria-label="Visualização da biblioteca">
             <button type="button" aria-pressed={view === 'grid'} onClick={() => changeView('grid')}><LayoutGrid size={16} aria-hidden="true" /> Grade</button>
             <button type="button" aria-pressed={view === 'shelf'} onClick={() => changeView('shelf')}><LibraryBig size={16} aria-hidden="true" /> Estante</button>
             <button type="button" aria-pressed={view === 'spines'} onClick={() => changeView('spines')}><BookOpen size={16} aria-hidden="true" /> Lombadas</button>
