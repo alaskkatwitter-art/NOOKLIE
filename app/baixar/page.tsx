@@ -7,7 +7,7 @@ export const metadata = {
   description: 'Baixe o APK beta oficial do Nooklie e leve suas histórias para o Android.',
 };
 
-const apk = '/downloads/Nooklie-0.9.2-Beta.apk';
+const apk = '/downloads/Nooklie-0.9.3-Beta.apk';
 
 export default function AndroidDownloadPage() {
   return (
@@ -20,7 +20,7 @@ export default function AndroidDownloadPage() {
           <a href={apk} download className={styles.download}>
             <ArrowDownToLine size={20} aria-hidden="true" /> Baixar APK do Nooklie
           </a>
-          <p className={styles.details}>Versão 0.9.2 · Android 8 ou superior</p>
+          <p className={styles.details}>Versão 0.9.3 · Android 8 ou superior</p>
         </div>
         <div className={styles.art} aria-hidden="true">
           <Sparkles className={styles.spark} size={34} />

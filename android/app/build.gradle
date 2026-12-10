@@ -4,14 +4,15 @@ plugins {
 
 android {
     namespace 'app.nooklie.reader'
-    compileSdk 35
+    def publicBeta = providers.gradleProperty('nookliePublicBeta').orNull == 'true'
+    compileSdk publicBeta ? 36 : 35
 
     defaultConfig {
-        applicationId 'app.nooklie.reader.preview'
+        applicationId publicBeta ? 'app.nooklie.reader.preview.alertfix' : 'app.nooklie.reader.preview'
         minSdk 26
-        targetSdk 35
-        versionCode 7
-        versionName '0.7'
+        targetSdk publicBeta ? 36 : 35
+        versionCode publicBeta ? 14 : 7
+        versionName publicBeta ? '0.9.3' : '0.7'
     }
 
     compileOptions {
