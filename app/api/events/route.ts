@@ -225,6 +225,7 @@ async function saveEvent(request: Request, accountId: string, editing: boolean,
       !validOption(details.eligibility, eventEligibility) ||
       !validOption(details.entry_limit, eventEntryLimits) ||
       !validText(details.instructions, eventTextLimit) || !validText(details.rules, eventTextLimit) ||
+      (details.designCredit !== undefined && !validText(details.designCredit, 120)) ||
       !Array.isArray(details.topics) || details.topics.length > eventMaxTopics ||
       !Array.isArray(details.images) || details.images.length > eventMaxImages) {
     return problem('Confira as seções e imagens do evento.');
@@ -295,6 +296,7 @@ async function saveEvent(request: Request, accountId: string, editing: boolean,
       entry_limit: details.entry_limit,
       instructions: details.instructions.trim(),
       rules: details.rules.trim(),
+      designCredit: typeof details.designCredit === 'string' ? details.designCredit.trim() : '',
       topics,
       images,
     },

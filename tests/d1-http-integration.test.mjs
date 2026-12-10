@@ -187,10 +187,23 @@ test('D1 preview edits and revokes encrypted chat messages within two hours', as
     const insert = f.sqlite.prepare("INSERT INTO chat_messages(id,thread_id,sender_id,body_cipher,cipher_version,created_at) VALUES(?,?,?,?,2,?)");
     insert.run(message, thread, f.profile, encrypted, new Date().toISOString());
     insert.run(expired, thread, f.profile, encrypted, '2020-01-01T00:00:00Z');
+    f.sqlite.prepare(`INSERT INTO user_notifications(id,user_id,notification_type,title,href)
+      VALUES('chat-test-notice',?,'chat_message','Mensagem',?)`).run(f.user,'/chat?thread='+thread);
+    const preferences = f.load(root + '/app/api/chat/preferences/route.ts');
+    const mute = muted => preferences.PATCH(f.request('/api/chat/preferences','PATCH',{thread,muted}));
+    const notices = f.load(root + '/app/api/notifications/route.ts');
+    const count = async () => (await (await notices.GET(f.request('/api/notifications?summary=1'))).json()).unread_count;
+    assert.equal(await count(),1);
+    assert.equal((await mute(true)).status,200);
+    assert.equal(await count(),0);
+    assert.equal((await mute(false)).status,200);
+    assert.equal(await count(),1);
     const chat = f.load(root + '/app/api/chat/route.ts');
     const inbox = await chat.GET(f.request('/api/chat'));
     assert.equal(inbox.status, 200);
-    assert.equal((await inbox.json()).threads[0].peer.id, peer);
+    const [threadCard] = (await inbox.json()).threads;
+    assert.equal(threadCard.peer.id, peer);
+    assert.equal(threadCard.unread_count,1);
     const conversation = await chat.GET(f.request('/api/chat?thread=' + thread + '&before=2021-01-01T00:00:00Z'));
     assert.equal(conversation.status, 503, 'ciphertext bound to a different message cannot be opened');
     const latest = await chat.GET(f.request('/api/chat?thread=' + thread + '&before=2019-01-01T00:00:00Z'));
@@ -1148,7 +1161,7 @@ test('D1 literary events support editing, image access, enrollment and deactivat
     f.sqlite.prepare("INSERT INTO chapters(id,story_id,chapter_number,title,body,published) VALUES('event-chapter',?,1,'Capítulo','Texto',1)").run(story);
     const route = f.load(root+'/app/api/events/route.ts');
     const event = {id,title:'Evento',description:'Descrição',starts_at:'2000-01-01',ends_at:'2099-01-01',
-      details:{format:'Mostra literária',eligibility:'',entry_limit:'Ilimitadas',instructions:'Leia',rules:'Regras',topics:[],images:[{alt:'Capa'}]}};
+      details:{format:'Mostra literária',eligibility:'',entry_limit:'Ilimitadas',instructions:'Leia',rules:'Regras',designCredit:'@designer',topics:[],images:[{alt:'Capa'}]}};
     const multipart = (method, body, upload) => {
       const form = new FormData();
       form.set('event',JSON.stringify(body));
@@ -1164,6 +1177,7 @@ test('D1 literary events support editing, image access, enrollment and deactivat
     assert.equal((await route.POST(multipart('POST',event,true))).status,201);
     const list = () => route.GET(f.request('/api/events?evento='+id));
     const saved = (await (await list()).json()).events[0];
+    assert.equal(saved.details.designCredit,'@designer');
     const imageUrl = '/api/events?event='+id+'&image='+saved.details.images[0].id;
     assert.equal((await route.GET(f.request(imageUrl))).status,200);
     assert.equal((await route.PATCH(multipart('PATCH',{...saved,title:'Editado'},false))).status,200);

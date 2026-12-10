@@ -142,10 +142,12 @@ export default function SiteNavigation() {
       if (!document.hidden) restoreDocumentUiTheme();
     }
     window.addEventListener('pageshow', restoreDocumentUiTheme);
+    window.addEventListener('nooklie:android-resume', restoreDocumentUiTheme);
     document.addEventListener('visibilitychange', onResume);
     return () => {
       documentTheme.disconnect();
       window.removeEventListener('pageshow', restoreDocumentUiTheme);
+      window.removeEventListener('nooklie:android-resume', restoreDocumentUiTheme);
       document.removeEventListener('visibilitychange', onResume);
     };
   }, []);

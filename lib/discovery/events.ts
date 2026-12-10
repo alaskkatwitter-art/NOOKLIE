@@ -23,6 +23,7 @@ export type EventDetails = {
   entry_limit: string;
   instructions: string;
   rules: string;
+  designCredit?: string;
   topics: EventTopic[];
   images: EventImage[];
 };

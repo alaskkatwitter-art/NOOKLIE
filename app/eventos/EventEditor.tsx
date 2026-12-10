@@ -109,7 +109,7 @@ export default function EventEditor({ event, busy, onSave, onCancel }: {
       ends_at: endsAt,
       details: {
         format: read('format'), eligibility: read('eligibility'), entry_limit: read('entry_limit'),
-        instructions: read('instructions'), rules: read('rules'),
+        instructions: read('instructions'), rules: read('rules'), designCredit: read('designCredit'),
         topics: topics.map(({ key }) => ({ title: read(key + '-title'), text: read(key + '-text') })),
         images: images.map(image => ({ id: 'saved' in image ? image.saved.id : undefined, alt: image.alt })),
       },
@@ -156,6 +156,10 @@ export default function EventEditor({ event, busy, onSave, onCancel }: {
           <TextField name="description" label="Descrição" initial={content.description} rows={10} />
           <TextField name="instructions" label="Como participar" initial={content.instructions} />
           <TextField name="rules" label="Regras" initial={event ? content.rules : defaultRules} />
+          <label className="block text-sm">Crédito da arte
+            <input name="designCredit" maxLength={120} defaultValue={content.designCredit ?? ''}
+              className={field} placeholder="Nome ou @ de quem fez a arte" />
+          </label>
         </section>
         <section className={box} aria-label="Tópicos extras">
           <h3 className="font-semibold">Tópicos extras</h3>

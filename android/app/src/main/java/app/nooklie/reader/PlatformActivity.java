@@ -48,6 +48,7 @@ public final class PlatformActivity extends Activity {
     private String failedUrl;
     private String currentUrl;
     private boolean notificationPromptShown;
+    private boolean resolvingBack;
 
     @Override
     public void onCreate(Bundle state) {
@@ -277,17 +278,24 @@ public final class PlatformActivity extends Activity {
             finish();
             return;
         }
+        if (resolvingBack) return;
+        resolvingBack = true;
         web.evaluateJavascript("(() => {"
                 + "if (location.origin !== 'https://nooklie.app') return false;"
                 + "const drawer = document.querySelector('.site-drawer[open]');"
                 + "const close = drawer?.querySelector('button[aria-label=\"Fechar menu\"]');"
                 + "if (close) { close.click(); return true; }"
-                + "const post = document.querySelector('.feed-detail[open]');"
-                + "if (post) { post.close(); return true; }"
+                + "const modal = Array.from(document.querySelectorAll('dialog:modal')).at(-1);"
+                + "if (modal) {"
+                + "  if (typeof modal.requestClose === 'function') modal.requestClose();"
+                + "  else if (modal.dispatchEvent(new Event('cancel', { cancelable: true }))) modal.close();"
+                + "  return true;"
+                + "}"
                 + "const options = document.querySelector('.android-notification-options[open]');"
                 + "if (options) { options.open = false; return true; }"
                 + "return false;"
                 + "})()", handled -> {
+            resolvingBack = false;
             if (isFinishing() || isDestroyed() || "true".equals(handled)) return;
             if (web.canGoBack()) web.goBack();
             else finish();
@@ -318,6 +326,7 @@ public final class PlatformActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        web.evaluateJavascript("if(location.origin==='https://nooklie.app') window.dispatchEvent(new Event('nooklie:android-resume'));", null);
         DeviceNotificationJob.schedule(this);
     }
 

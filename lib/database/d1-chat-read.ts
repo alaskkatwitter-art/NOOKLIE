@@ -3,7 +3,9 @@ import type { NooklieD1 } from './d1';
 
 const headers = { 'Cache-Control': 'no-store, private', Vary: 'Cookie' };
 const threadFields = `t.id,t.initiator_id,t.recipient_id,t.member_status AS status,
-  t.kind,t.name,t.avatar_path,t.created_at,t.updated_at`;
+  t.kind,t.name,t.avatar_path,t.created_at,t.updated_at,
+  EXISTS(SELECT 1 FROM chat_thread_mutes m WHERE m.thread_id=t.id
+    AND m.user_id=(SELECT user_id FROM d1_social_actors WHERE token_hash=t.token_hash)) AS muted`;
 const profileFields = `'id',p.id,'username',p.username,'display_name',p.display_name,
   'avatar_url',p.avatar_url,'verified',json(CASE WHEN p.display_verified THEN 'true' ELSE 'false' END),
   'is_official',json(CASE WHEN p.is_official THEN 'true' ELSE 'false' END)`;
@@ -32,6 +34,9 @@ export async function readD1Chat(db: NooklieD1, hash: string | null, request: Re
   const id = params.get('thread');
   if (!id) {
     const rows = await db.prepare(`SELECT ${threadFields},
+      (SELECT count(*) FROM user_notifications n WHERE n.user_id=(
+        SELECT user_id FROM d1_social_actors WHERE token_hash=t.token_hash)
+        AND n.notification_type='chat_message' AND n.read_at IS NULL AND n.href='/chat?thread='||t.id) AS unread_count,
       CASE WHEN p.id IS NULL THEN NULL ELSE json_object(${profileFields}) END AS peer
       FROM d1_chat_access t LEFT JOIN d1_profiles_with_badges p ON t.kind = 'direct'
         AND p.id = CASE WHEN t.initiator_id = t.actor_id THEN t.recipient_id ELSE t.initiator_id END
@@ -106,5 +111,14 @@ export async function readD1Chat(db: NooklieD1, hash: string | null, request: Re
     if (!rows.success) throw Error('Unable to list chat members');
     members = rows.results.map(m => ({ ...m, profile: JSON.parse(m.profile) }));
   }
-  return reply({ me: actor.profile_id, thread: summary, messages, changes, members, has_more: messages.length === 60 });
+  let clearedNotifications = false;
+  if (!params.has('before')) {
+    const read = await db.prepare(`UPDATE user_notifications SET read_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+      WHERE user_id=(SELECT user_id FROM d1_social_actors WHERE token_hash=?1)
+        AND href='/chat?thread='||?2 AND notification_type='chat_message' AND read_at IS NULL`)
+      .bind(hash,id).run();
+    if (!read.success) throw Error('Unable to clear conversation notifications');
+    clearedNotifications = Boolean(read.meta.changes);
+  }
+  return reply({ me: actor.profile_id, thread: summary, messages, changes, members, cleared_notifications: clearedNotifications, has_more: messages.length === 60 });
 }
