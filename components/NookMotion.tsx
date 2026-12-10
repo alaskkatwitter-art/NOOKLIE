@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { renaissanceNavigation } from '@/lib/motion/renaissance';
 import { duration, easing, motionAllowed, motionPreference } from '@/lib/motion/system';
 
 const mainTabs = new Set(['/', '/inicio', '/feed', '/explorar', '/biblioteca', '/escrever', '/notificacoes', '/chat']);
@@ -88,6 +89,7 @@ export default function NookMotion() {
     cover.current = undefined;
     running.current?.cancel();
     if (!motionAllowed()) return;
+    if (renaissanceNavigation && /^\/(?:capitulo|ler|nookdocs|editar-historia)(?:\/|$)|\/novo-capitulo$/.test(path)) return;
     const main = document.querySelector<HTMLElement>('main');
     if (!main?.animate) return;
     const matching = source && source.destination === path && source.expires >= performance.now()
@@ -103,7 +105,7 @@ export default function NookMotion() {
       }
     }
     running.current = main.animate([
-      { translate: tab ? '0 3px' : `${sign * 22}px 0`, opacity: tab ? 0.91 : 0.92 },
+      { translate: tab ? '0 3px' : `${sign * (renaissanceNavigation ? 8 : 22)}px 0`, opacity: tab ? 0.91 : 0.92 },
       { translate: '0 0', opacity: 1 },
     ], { duration: tab ? duration.tab : duration.page, easing: easing.enter });
   }, [path]);

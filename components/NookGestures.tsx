@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
+import { drawerSwipeCanStart, gestureIntent, renaissanceNavigation } from '@/lib/motion/renaissance';
 import { duration, easing, motionAllowed } from '@/lib/motion/system';
 
 type Drag = {
@@ -68,7 +69,9 @@ export default function NookGestures() {
         drag = { ...init, target: track, mode: track.dataset.motionGesture === 'profile' ? 'profile' : 'stories' };
       } else if (reader && reveal) {
         drag = { ...init, target: reveal, mode: 'reveal' };
-      } else if (drawer && !drawer.open && !document.querySelector('dialog[open]') && x >= 24 && x <= 59) {
+      } else if (drawer && !drawer.open && !document.querySelector('dialog[open]') && (renaissanceNavigation
+        ? drawerSwipeCanStart(x, window.innerWidth) && !event.target.closest(nonSwipeControl)
+        : x >= 24 && x <= 59)) {
         drag = { ...init, target: drawer, mode: 'open-drawer' };
       }
     }
@@ -79,11 +82,14 @@ export default function NookGestures() {
       const vertical = drag.mode === 'sheet' || drag.mode === 'reveal';
       const delta = vertical ? dy : dx;
       const cross = vertical ? dx : dy;
-      if (!drag.started && Math.abs(cross) > 14 && Math.abs(cross) > Math.abs(delta)) {
+      const intent = renaissanceNavigation ? gestureIntent(delta, cross) : null;
+      if (!drag.started && (intent
+        ? intent === 'cancel'
+        : Math.abs(cross) > 14 && Math.abs(cross) > Math.abs(delta))) {
         end(event, true);
         return;
       }
-      if (Math.abs(delta) < 9 && !drag.started) return;
+      if (!drag.started && (intent ? intent === 'wait' : Math.abs(delta) < 9)) return;
       const current = drag;
       const drawer = current.mode === 'open-drawer' || current.mode === 'close-drawer';
       if (drawer && !current.started && (current.mode === 'open-drawer' ? dx < 0 : dx > 0)) {

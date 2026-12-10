@@ -1,0 +1,82 @@
+:root[data-nook-renaissance] {
+  --nook-nav-radius: 24px;
+  --nook-nav-item-radius: 17px;
+  --nook-nav-target: 48px;
+  --nook-nav-shadow: 0 6px 22px rgb(0 0 0 / 22%);
+}
+
+:root[data-nook-renaissance] .site-navigation {
+  inset-inline: 0;
+  margin-inline: auto;
+  transform: none;
+  border-radius: var(--nook-nav-radius);
+  background: var(--ui-surface);
+  box-shadow: var(--nook-nav-shadow);
+  backdrop-filter: none;
+  padding: 5px;
+}
+
+[data-nook-renaissance] .site-navigation a {
+  min-height: var(--nook-nav-target);
+  min-width: 0;
+  border-radius: var(--nook-nav-item-radius);
+  color: var(--ui-text);
+  text-shadow: none;
+  transition: color var(--nook-motion-press), background-color var(--nook-motion-press);
+}
+
+[data-nook-renaissance] .site-navigation a:active { scale: none; }
+[data-nook-renaissance] .site-navigation a:not([aria-current]):hover { background: var(--ui-surface-raised); }
+[data-nook-renaissance] .site-navigation a[aria-current="page"] {
+  background: var(--ui-accent);
+  color: var(--ui-accent-text);
+  box-shadow: none;
+}
+
+[data-nook-renaissance] :is(.site-shell, .site-navigation, .site-drawer) :focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+[data-nook-renaissance] .site-drawer {
+  width: min(360px, 90vw);
+  padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  padding-inline-start: env(safe-area-inset-left);
+  overscroll-behavior: contain;
+  box-shadow: var(--nook-nav-shadow);
+  border-start-end-radius: var(--nook-nav-radius);
+  border-end-end-radius: var(--nook-nav-radius);
+}
+
+[data-nook-renaissance] .site-shell {
+  padding-block-start: env(safe-area-inset-top);
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+[data-nook-renaissance] .site-shell .shell-icon,
+[data-nook-renaissance] .site-drawer .shell-icon {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+@media (min-width: 1440px) {
+  :root[data-nook-renaissance] body:has(.feed-page) .site-navigation {
+    inset-inline: 24px auto;
+    margin-inline: 0;
+  }
+}
+
+@media (max-width: 700px) {
+  [data-nook-renaissance] .site-navigation {
+    width: calc(100% - max(20px, env(safe-area-inset-left) + env(safe-area-inset-right) + 16px));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    gap: 2px;
+  }
+
+  [data-nook-renaissance] .site-navigation a {
+    flex-direction: column;
+    gap: 3px;
+    padding: 4px 0;
+    font-size: .65rem;
+    min-height: 48px;
+  }
+}
