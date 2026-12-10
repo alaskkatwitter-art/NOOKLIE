@@ -15,6 +15,7 @@ type FeedRow = {
   news_slug: string | null; pinned: number; created_at: string; updated_at: string;
   author_json: string; media_json: string; reactions_json: string; selected_json: string;
   repost_json: string | null; quote_json: string | null; quote_post_id: string | null; comments_count: number; saved: number;
+  nookread_json: string | null;
   event_time: number; event_key: string; has_revisions: number; staff_observed: number;
 };
 
@@ -74,7 +75,7 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
         AND (p.quote_post_id IS NULL OR a.reposts_private = 0 OR a.id = v.profile_id)
         AND (${postTime}, p.id) < (?2, ?3)
         ${reposts?.post ? 'AND 0' : ''} ${profile ? 'AND p.quote_post_id IS NOT NULL AND p.user_id = ' + profile : ''}
-        ${ownProfileId ? '' : hideMarkedStories} ${tagFilter} ${postFilter} ${ownerFilter} ${follows()} ${clubFilter}
+        ${ownProfileId ? '' : hideMarkedStories} ${postId || tag || profile ? '' : 'AND coalesce(p.nookread_position,1)=1'} ${tagFilter} ${postFilter} ${ownerFilter} ${follows()} ${clubFilter}
       ORDER BY event_time DESC, p.id DESC LIMIT ?5
     ), recent_reposts AS (
       SELECT r.post_id, 'repost:' || r.id AS event_key, ${repostTime} AS event_time, r.id AS repost_id
@@ -92,6 +93,11 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
       ORDER BY event_time DESC, event_key DESC LIMIT ?5
     )
     SELECT p.id,p.user_id,p.body,p.image_url,p.story_id,p.news_slug,p.pinned,p.created_at,p.updated_at,
+      CASE WHEN p.nookread_id IS NOT NULL THEN (
+        SELECT json_group_array(json_object('id',part.id,'position',part.nookread_position))
+        FROM (SELECT id,nookread_position FROM nook_posts WHERE nookread_id=p.nookread_id AND user_id=p.user_id
+          AND moderation_hidden_at IS NULL ORDER BY nookread_position) part
+      ) END AS nookread_json,
       (EXISTS(SELECT 1 FROM d1_community_triage_staff WHERE token_hash=?1)
         AND EXISTS(SELECT 1 FROM moderation_watchlist WHERE profile_id=p.user_id)) AS staff_observed,
       EXISTS(SELECT 1 FROM nook_post_revisions history WHERE history.post_id=p.id) AS has_revisions,
@@ -129,11 +135,12 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
   const last = page.at(-1);
   return {
     posts: page.map(({ author_json, media_json, reactions_json, selected_json, repost_json, quote_json, quote_post_id,
-      event_time, event_key, pinned, saved, staff_observed, ...post }) => ({
+      event_time, event_key, pinned, saved, staff_observed, nookread_json, ...post }) => ({
       ...post, pinned: Boolean(pinned), saved: Boolean(saved), author: JSON.parse(author_json),
       media: JSON.parse(media_json), reaction_counts: JSON.parse(reactions_json), user_reactions: JSON.parse(selected_json),
       ...(quote_post_id ? { quote: quote_json ? quotedPostExcerpt(JSON.parse(quote_json)) : null } : {}),
       ...(repost_json ? { repost: JSON.parse(repost_json) } : {}),
+      ...(nookread_json ? { nookread: JSON.parse(nookread_json) } : {}),
       ...(staff_observed ? { staff_observed: true } : {}),
     })),
     next_cursor: result.results.length > pageSize && last ? last.event_time + ':' + last.event_key : null,

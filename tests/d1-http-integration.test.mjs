@@ -3212,3 +3212,23 @@ test('D1 comments can attach a chapter image only to its own chapter', async () 
     assert.equal((await list.json()).comments[0].chapter_media_id, media);
   } finally { f.sqlite.close(); }
 });
+
+
+test('NookReads publishes every part atomically and retries without duplicates', async () => {
+  const f = fixture();
+  try {
+    const id = '77000000-0000-4000-8000-000000000013';
+    const route = f.load(root + '/app/api/nook-posts/nookreads/route.ts');
+    const send = parts => route.POST(f.request('/api/nook-posts/nookreads','POST',{id,parts}));
+    assert.equal((await send(['First',''])).status,400);
+    assert.equal((await send(['First','Second #writing'])).status,201);
+    assert.equal((await send(['First','Second #writing'])).status,200);
+    const rows = f.sqlite.prepare('SELECT id,body FROM nook_posts WHERE nookread_id=? ORDER BY nookread_position').all(id);
+    assert.equal(rows.length,2);
+    assert.equal(rows[0].id,id);
+    const feed = f.load(root + '/app/api/feed/route.ts');
+    const posts = (await (await feed.GET(f.request('/api/feed'))).json()).posts;
+    assert.equal(posts.length,1);
+    assert.deepEqual(posts[0].nookread,[{id,position:1},{id:rows[1].id,position:2}]);
+  } finally { f.sqlite.close(); }
+});

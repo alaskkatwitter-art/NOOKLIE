@@ -110,6 +110,7 @@ type Comment = {
 
 type Post = {
   has_revisions?: number | boolean;
+  nookread?: { id: string; position: number }[];
   quote?: QuotedPost | null;
   repost?: {id:string;comment:string|null;created_at:string;author:Profile};
   staff_observed?: boolean;
@@ -1883,6 +1884,14 @@ const FeedPost = memo(function FeedPost({
             edited={Boolean(post.has_revisions)} onSaved={body => onPostUpdated(post.id, { body, has_revisions: true })} />
         </Suspense>}
         <PostBody body={post.body} wordLimit={expanded ? undefined : 80} />
+        {post.nookread?.length ? <nav className="mt-3 flex flex-wrap items-center gap-2" aria-label="Partes do NookReads">
+          <strong className="text-sm text-ui-accent">NookReads</strong>
+          {post.nookread.map(part => <button key={part.id} type="button" className="discovery-secondary"
+            aria-current={part.id === post.id ? 'step' : undefined} disabled={part.id === post.id && expanded}
+            onClick={() => window.dispatchEvent(new CustomEvent('nooklie:open-post', { detail: part.id }))}>
+            Parte {part.position}
+          </button>)}
+        </nav> : null}
         {post.story_id && <FeedPreview><LinkedStoryCard storyId={post.story_id} /></FeedPreview>}
         <LinkedNewsCard slug={post.news_slug} />
 
