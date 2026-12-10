@@ -2131,7 +2131,6 @@ export default function EditarHistoriaPage() {
           white-space: pre-wrap;
           word-break: break-word;
           overflow-wrap: anywhere;
-          font: inherit;
         }
 
         .chapter-editor:empty:before {
@@ -2140,8 +2139,14 @@ export default function EditarHistoriaPage() {
           pointer-events: none;
         }
 
-        .chapter-editor p {
+        .chapter-editor p,
+        .chapter-preview p {
           margin: 0;
+        }
+
+        .chapter-editor p + p,
+        .chapter-preview p + p {
+          margin-top: var(--chapter-paragraph-gap, .5em);
         }
 
         .chapter-editor h2 {
@@ -2201,10 +2206,6 @@ export default function EditarHistoriaPage() {
           max-height: 32rem;
           margin: auto;
           object-fit: contain;
-        }
-
-        .chapter-preview p {
-          margin-bottom: 1.25rem;
         }
 
         .chapter-preview h2 {

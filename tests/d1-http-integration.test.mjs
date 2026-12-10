@@ -146,6 +146,7 @@ test('D1 preview chapter GET exposes drafts only to the author and preserves rea
       .run(story, f.profile, 'Test story');
     const insert = f.sqlite.prepare('INSERT INTO chapters (id, story_id, chapter_number, title, body, published, publication_status) VALUES (?, ?, ?, ?, ?, ?, ?)');
     insert.run(first, story, 1, 'First', '<p>Hello</p><script>bad()</script>', 1, 'published');
+    f.sqlite.prepare('UPDATE chapters SET author_notes = ? WHERE id = ?').run('Obrigada pela leitura!', first);
     insert.run(draft, story, 2, 'Draft', '<p>Draft</p>', 0, 'draft');
     insert.run(last, story, 3, 'Last', '<p>Last</p>', 1, 'published');
     const get = id => route.GET(f.request('/api/chapters/' + id), { params: Promise.resolve({ id }) });
@@ -156,6 +157,7 @@ test('D1 preview chapter GET exposes drafts only to the author and preserves rea
     assert.equal(published.status, 200);
     const data = await published.json();
     assert.equal(data.chapter.body, '<p>Hello</p>');
+    assert.equal(data.chapter.author_notes, 'Obrigada pela leitura!');
     assert.equal(data.chapter.published, true);
     assert.equal(data.nextChapter.id, last);
     assert.equal(data.previousChapter, null);

@@ -1188,18 +1188,23 @@ function FeedPreview({ children, placeholder }: { children: ReactNode; placehold
 }
 
 function PostBody({
-  body, compact = false,
+  body, compact = false, wordLimit,
 }: {
   body: string | null;
   compact?: boolean;
+  wordLimit?: number;
 }) {
+  const [showFullText, setShowFullText] = useState(false);
   if (!body) {
     return null;
   }
 
+  const overflowWord = wordLimit ? Array.from(body.matchAll(/\S+/g))[wordLimit] : undefined;
+  const visibleBody = !showFullText && overflowWord ? body.slice(0, overflowWord.index).trimEnd() : body;
+
   return (
     <div className={compact ? "mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--ui-text)]" : "feed-post-body mt-4 whitespace-pre-wrap break-words text-[15px] leading-7 text-white/85"}>
-      {body.split(feedTokenPattern).map((piece, index) => {
+      {visibleBody.split(feedTokenPattern).map((piece, index) => {
         if (index % 2 === 0) return piece;
         if (piece.startsWith('@')) return <PostMention key={index} token={piece} />;
         if (piece.startsWith('#')) return <a key={index} href={'/feed?tag=' + encodeURIComponent(normalizeHashtag(piece))} className="font-semibold text-ui-accent hover:underline">{piece}</a>;
@@ -1227,6 +1232,13 @@ function PostBody({
           {chapter ? 'Ler capítulo no Nooklie' : piece}
         </a>;
       })}
+      {overflowWord && (
+        <button type="button" aria-expanded={showFullText}
+          className="mt-1 block min-h-9 font-semibold text-ui-accent hover:underline"
+          onClick={() => setShowFullText(value => !value)}>
+          {showFullText ? 'Mostrar menos' : 'Mostrar mais'}
+        </button>
+      )}
     </div>
   );
 }
@@ -1824,7 +1836,7 @@ const FeedPost = memo(function FeedPost({
           <PostRevisions postId={post.id} body={post.body} canEdit={viewerId === post.user_id}
             edited={Boolean(post.has_revisions)} onSaved={body => onPostUpdated(post.id, { body, has_revisions: true })} />
         </Suspense>}
-        <PostBody body={post.body} />
+        <PostBody body={post.body} wordLimit={expanded ? undefined : 80} />
         {post.story_id && <FeedPreview><LinkedStoryCard storyId={post.story_id} /></FeedPreview>}
         <LinkedNewsCard slug={post.news_slug} />
 

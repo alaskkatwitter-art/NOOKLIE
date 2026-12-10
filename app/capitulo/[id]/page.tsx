@@ -1026,6 +1026,12 @@ export default function CapituloPage() {
       </div>
 
       <div className="chapter-reader-footer">
+        {chapter.author_notes?.trim() && (
+          <section aria-labelledby="chapter-author-notes" className="chapter-reader-author-notes">
+            <h2 id="chapter-author-notes">Notas do autor</h2>
+            <p>{chapter.author_notes}</p>
+          </section>
+        )}
         {chapter.story_id && chapter.published && <ReadingProgressTracker chapterId={id} storyId={chapter.story_id} />}
         <ChapterHighlights key={id} chapterId={id} body={chapter.body || ''} bodyRef={chapterBodyRef}
           initial={readerData?.highlights ?? null} onComment={openSelectionComment} />
