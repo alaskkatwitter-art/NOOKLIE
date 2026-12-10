@@ -3327,3 +3327,29 @@ test('D1 workspace grants audit administrator, target and action atomically', as
     ]);
   } finally { f.sqlite.close(); }
 });
+
+test('D1 Community can edit the current Entre Nooks question while readers can only view it', async () => {
+  const f = fixture();
+  try {
+    const route = f.load(root + '/app/api/entre-nooks/route.ts');
+    const week = async () => (await (await route.GET(f.request('/api/entre-nooks?view=week'))).json());
+    const original = await week();
+    const save = (date, question) => route.POST(f.request('/api/entre-nooks','POST',{
+      action:'weeklyQuestion',week:date,question,
+    }));
+    assert.equal(original.canManage,false);
+    assert.equal((await save(original.monday,'Qual leitura você indica?')).status,403);
+    f.sqlite.exec("INSERT INTO departments(id,name,slug) VALUES('week-community','Comunidade','comunidade'); INSERT INTO team_roles(id,department_id,name) VALUES('week-role','week-community','Comunidade');");
+    f.sqlite.prepare("INSERT INTO team_memberships(id,user_id,department_id,role_id,status) VALUES('week-member',?,'week-community','week-role','active')").run(f.user);
+    assert.equal((await week()).canManage,true);
+    assert.equal((await save('1900-01-01','Semana antiga')).status,409);
+    assert.equal((await save(original.monday,'Qual leitura você indica?')).status,200);
+    const peer = addMigrationPeer(f);
+    f.setToken(peer.hash);
+    const updated = await week();
+    assert.equal(updated.canManage,false);
+    assert.equal(updated.question,'Qual leitura você indica?');
+    assert.deepEqual(updated.messages,original.messages);
+    assert.equal(f.sqlite.prepare('SELECT updated_by FROM entre_nooks_weekly_questions').get().updated_by,f.user);
+  } finally { f.sqlite.close(); }
+});

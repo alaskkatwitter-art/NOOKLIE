@@ -18,7 +18,7 @@ function fixture() {
   const files = [
     '0001_auth_foundation','0002_profiles_social_permissions','0003_books_reading','0004_comments_reader_beta',
     '0005_feed_events','0006_notification_import_guard','0011_remaining_tables','0016_nookview_services',
-    '0029_reading_and_support','0031_entre_nooks','0032_story_cover_orientation',
+    '0029_reading_and_support','0031_entre_nooks','0032_story_cover_orientation','0072_entre_nooks_weekly_questions',
   ];
   for (const file of files) sqlite.exec(readFileSync(new URL(`../d1/migrations/${file}.sql`,import.meta.url),'utf8'));
   const db = {
@@ -33,6 +33,7 @@ function fixture() {
       return {
         bind(...values) { args = values;return this; },
         async all() { return {success:true,results:query('all')}; },
+        async first() { return query('get') ?? null; },
         async run() { return {success:true,meta:query('run')}; },
       };
     },
