@@ -987,7 +987,12 @@ export default function PublicProfilePage() {
             {!isSelf&&<div className="profile-header-extras mt-4 flex items-center justify-end gap-2"><ProfileActions profileId={user.id} username={user.username}/></div>}
           </div>
         </section>
-        {restricted && <p role="status" className="mt-6 rounded-3xl border border-ui-accent/20 bg-ui-accent/5 p-8 text-sm text-white/60">O conteúdo deste perfil está restrito. Em contas privadas, apenas seguidores aprovados têm acesso. Se você bloqueou esta pessoa, use o menu de três pontos para gerenciar o bloqueio.</p>}
+        {restricted && <div className="mt-6 space-y-3 rounded-3xl border border-ui-accent/20 bg-ui-accent/5 p-6 text-sm text-white/70">
+          <p role="status">O conteúdo deste perfil está restrito.</p>
+          <Link className="discovery-secondary" href={'/perfil/' + encodeURIComponent(user.username) + '/acoes?acao=block&id=' + encodeURIComponent(user.id)}>
+            Gerenciar bloqueio
+          </Link>
+        </div>}
         {!restricted && <>
         {/* ABAS */}
 

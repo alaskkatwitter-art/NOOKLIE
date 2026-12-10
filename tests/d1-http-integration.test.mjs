@@ -784,6 +784,21 @@ test('D1 follow HTTP flow enforces private profile requests and removes follows 
     assert.equal(state.is_following,false);
     assert.equal(state.restricted,true);
     assert.equal(state.follows_you,false);
+    const setBlock = (target, action) => control.POST(f.request('/api/profile/control','POST',{target,action}));
+    const ownBlock = async target => (await (await control.GET(f.request('/api/profile/control?target='+target))).json()).blocked;
+    assert.equal(await ownBlock(peer),true);
+    f.setToken(peerHash);
+    assert.equal(await ownBlock(f.profile),false);
+    assert.equal((await setBlock(f.profile,'block')).status,200);
+    assert.equal(await ownBlock(f.profile),true);
+    f.setToken(f.hash);
+    assert.equal((await setBlock(peer,'unblock')).status,200);
+    assert.equal(await ownBlock(peer),false);
+    assert.equal((await readState(peer)).restricted,true);
+    f.setToken(peerHash);
+    assert.equal(await ownBlock(f.profile),true);
+    assert.equal((await setBlock(f.profile,'unblock')).status,200);
+    assert.equal((await readState(f.profile)).restricted,false);
   } finally {
     f.sqlite.close();
   }

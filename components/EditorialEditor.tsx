@@ -132,7 +132,8 @@ export default function EditorialEditor({ label, value, onChange, readOnly = fal
       : expanded
         ? 'flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--ui-surface)] text-[var(--ui-text)]'
         : 'overflow-hidden rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg)] text-[var(--ui-text)]'}>
-    <div hidden={distractionFree} className={distractionFree ? 'hidden' : 'flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--ui-border)] p-2'}>
+    <div hidden={distractionFree} className={distractionFree ? 'hidden' : 'flex shrink-0 flex-wrap items-center justify-between gap-2 border-[var(--ui-border)] p-2 ' +
+        (expanded ? 'order-1 border-t sm:order-none sm:border-t-0 sm:border-b' : 'border-b')}>
       {!expanded && <strong className="px-2 text-sm">{label}</strong>}
       <div className={expanded ? 'flex min-w-0 items-center gap-1 overflow-x-auto [&>button]:shrink-0' : 'flex flex-wrap items-center gap-1'} aria-label="Ferramentas do editor" role="group">
         {onFontChange && <select aria-label="Fonte do texto" title="Fonte do texto"
@@ -230,6 +231,6 @@ export default function EditorialEditor({ label, value, onChange, readOnly = fal
         className={expanded
           ? 'block min-h-0 w-full flex-1 resize-none bg-transparent px-4 py-5 text-base leading-8 outline-none sm:px-10 sm:text-lg lg:px-16'
           : 'block min-h-72 w-full flex-1 resize-y bg-transparent p-4 leading-7 sm:p-6'} lang="pt-BR" spellCheck={!readOnly} />}
-    <p className="shrink-0 border-t border-[var(--ui-border)] px-4 py-2 text-xs text-[var(--ui-muted)]">{words.toLocaleString('pt-BR')} palavras · {value.length.toLocaleString('pt-BR')} caracteres</p>
+    <p className={'shrink-0 border-t border-[var(--ui-border)] px-4 py-2 text-xs text-[var(--ui-muted)] ' + (expanded ? 'order-2 sm:order-none' : '')}>{words.toLocaleString('pt-BR')} palavras · {value.length.toLocaleString('pt-BR')} caracteres</p>
   </section>;
 }
