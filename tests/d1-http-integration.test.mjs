@@ -3353,3 +3353,24 @@ test('D1 Community can edit the current Entre Nooks question while readers can o
     assert.equal(f.sqlite.prepare('SELECT updated_by FROM entre_nooks_weekly_questions').get().updated_by,f.user);
   } finally { f.sqlite.close(); }
 });
+
+
+test('D1 active Community members create public challenges from Entre Nooks', async () => {
+  const f = fixture();
+  try {
+    const route = f.load(root + '/app/api/writing-challenges/route.ts');
+    const path = '/api/writing-challenges';
+    const list = async () => (await (await route.GET(f.request(path))).json());
+    const create = () => route.POST(f.request(path,'POST',{action:'create',kind:'weekly',genre:'free',
+      title:'Escrita da semana',prompt:'Escreva uma cena curta.',registration:'2098-01-01T12:00',due:'2098-01-08T12:00'}));
+    assert.equal((await list()).organize,false);
+    assert.equal((await create()).status,403);
+    f.sqlite.exec("INSERT INTO departments(id,name,slug) VALUES('challenge-community','Comunidade','comunidade'); INSERT INTO team_roles(id,department_id,name) VALUES('challenge-role','challenge-community','Comunidade');");
+    f.sqlite.prepare("INSERT INTO team_memberships(id,user_id,department_id,role_id,status) VALUES('challenge-member',?,'challenge-community','challenge-role','active')").run(f.user);
+    assert.equal((await list()).organize,true);
+    assert.equal((await create()).status,201);
+    f.sqlite.exec("UPDATE team_roles SET status='archived' WHERE id='challenge-role'");
+    assert.equal((await list()).organize,false);
+    assert.equal((await create()).status,403);
+  } finally { f.sqlite.close(); }
+});
