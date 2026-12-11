@@ -12,6 +12,7 @@ import ProfileStats from '@/components/ProfileStats';
 import AnimatedProfileImage from '@/components/AnimatedProfileImage';
 import type { ProfileAnimation } from '@/lib/profile/animation';
 import ProfileBanner from '@/components/ProfileBanner';
+import { ProfileWinterFrame, ProfileWinterSnow } from '@/components/ProfileWinter';
 import NookPostComposer from '@/components/NookPostComposer';
 import Link from 'next/link';
 import { useCoverPalette } from '@/lib/profile/use-cover-palette';
@@ -863,6 +864,9 @@ export default function PublicProfilePage() {
     );
   }
 
+  // Temporary winter preview for @astriddy. Scope it to the account, even if renamed.
+  const showWinter = !restricted && user.id === 'be272a49-1f7b-49ca-998f-d265029f4b34';
+
   return (
     <main data-social-page="profile" data-profile-theme={theme ? '' : undefined}
       style={{ ...(theme ? profileThemeVariables(theme) : {}), ...coverColors } as CSSProperties}
@@ -878,11 +882,13 @@ export default function PublicProfilePage() {
           data-collection-background={user.collection_background || undefined}
           data-avatar-position={user.avatar_position ?? 'left'}
         >
-          <ProfileBanner cover={user.cover_url} animation={user.cover_animation} />
+          <ProfileBanner cover={user.cover_url} animation={user.cover_animation}>
+            {showWinter && <ProfileWinterSnow />}
+          </ProfileBanner>
 
           <div className="profile-header-details relative px-5 pb-5 sm:px-8">
             <div className="profile-header-row--visitor -mt-14 flex items-end justify-between gap-2 sm:gap-4">
-              <div className="profile-header-avatar shrink-0" data-collection-frame={user.collection_frame || undefined}>
+              <div className="profile-header-avatar shrink-0" data-winter-avatar={showWinter ? '' : undefined} data-collection-frame={user.collection_frame || undefined}>
                 {user.avatar_animation ? (
                   <AnimatedProfileImage poster={user.avatar_url} animation={user.avatar_animation} kind="avatar" alt={getDisplayName(user)}
                     className="size-24 rounded-full border-4 border-[#151015] bg-[#211a21] shadow-xl sm:size-32" />
@@ -905,6 +911,7 @@ export default function PublicProfilePage() {
                       .toUpperCase()}
                   </div>
                 )}
+                {showWinter && <ProfileWinterFrame />}
               </div>
 
               {!isSelf && (
