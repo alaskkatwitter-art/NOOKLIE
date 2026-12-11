@@ -16,6 +16,7 @@ test('New and future catalog articles can be shared while historical posts and r
  const f=fixture();try{
   assert.throws(()=>f.sqlite.prepare("INSERT INTO nook_posts(id,user_id,body,news_slug) VALUES('broken','reader','','convites-e-vagas-moderacao')").run(),/CHECK constraint/);
   f.sqlite.exec(readFileSync(new URL('0015_news_share_links.sql',migrations),'utf8'));
+  f.sqlite.exec(readFileSync(new URL('0070_feed_design_credit.sql',migrations),'utf8'));
   const old=f.sqlite.prepare("SELECT news_slug,legacy_news_slug,updated_at FROM nook_posts WHERE id='old'").get();
   assert.deepEqual({...old},{news_slug:'nooklie-de-volta',legacy_news_slug:null,updated_at:'2026-11-01'});
   assert.equal(f.sqlite.prepare("SELECT count(*) n FROM nook_post_reactions WHERE post_id='old'").get().n,1);

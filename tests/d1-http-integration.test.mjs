@@ -3371,7 +3371,12 @@ test('D1 staff removal of a reported post hides it and preserves the audit recor
     const reviewer = addMigrationPeer(f);
     const post = '11000000-0000-4000-8000-000000000092';
     f.sqlite.exec("INSERT INTO departments(id,name,slug) VALUES('mod-post','Moderação','moderacao')");
-    f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES(?)').run(reviewer.user);
+    f.sqlite.exec(`
+      INSERT INTO permissions(code,name) VALUES('moderation.manage','Gerenciar denúncias') ON CONFLICT DO NOTHING;
+      INSERT INTO team_roles(id,department_id,name) VALUES('post-moderator','mod-post','Moderador');
+      INSERT INTO team_role_permissions(role_id,permission_code) VALUES('post-moderator','moderation.manage');
+    `);
+    f.sqlite.prepare("INSERT INTO team_memberships(id,user_id,department_id,role_id,status) VALUES('post-reviewer',?,'mod-post','post-moderator','active')").run(reviewer.user);
     f.sqlite.prepare("INSERT INTO nook_posts(id,user_id,body) VALUES(?,?,'Publicação de teste')").run(post,f.profile);
     const report = f.load(root+'/app/api/reports/route.ts');
     const reports = f.load(root+'/app/api/admin/reports/route.ts');
@@ -3381,7 +3386,7 @@ test('D1 staff removal of a reported post hides it and preserves the audit recor
     assert.equal(filed.status,201);
     const reportId = f.sqlite.prepare('SELECT id FROM moderation_reports WHERE content_id=?').get(post).id;
     const review = () => reports.PATCH(f.request('/api/admin/reports','PATCH',{
-      id:reportId,status:'resolved',content_action:'hide',notes:'Violação confirmada pela moderação.',confirm:true,
+      id:reportId,status:'resolved',content_action:'hide',internal_notes:'Violação confirmada pela moderação.',confirm:true,
     }));
     f.setToken(f.hash);
     assert.equal((await review()).status,403);
@@ -3393,5 +3398,35 @@ test('D1 staff removal of a reported post hides it and preserves the audit recor
     const audit = f.sqlite.prepare("SELECT actor_user_id,details FROM admin_audit_log WHERE subject_id=? AND action='moderation.report.resolved'").get(reportId);
     assert.equal(audit.actor_user_id,reviewer.user);
     assert.equal(JSON.parse(audit.details).content_action,'hide');
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 Journal publishes and displays the design credit after editorial review', async () => {
+  const f = fixture();
+  try {
+    const editor = addMigrationPeer(f);
+    f.sqlite.exec(`
+      INSERT INTO departments(id,name,slug) VALUES('test-journal','Jornal','jornal-nooklie');
+      INSERT INTO team_roles(id,department_id,name) VALUES('test-writer','test-journal','Redação');
+    `);
+    f.sqlite.prepare("INSERT INTO team_memberships(id,user_id,department_id,role_id,status) VALUES('test-journal-member',?,'test-journal','test-writer','active')").run(f.user);
+    f.sqlite.prepare('INSERT INTO team_workspace_access(user_id) VALUES(?)').run(f.user);
+    f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES(?)').run(editor.user);
+    const work = f.load(root+'/app/api/team/work/route.ts');
+    const { publishedArticle } = f.load(root+'/lib/database/d1-team-work.ts');
+    const submit = (action, data = {}) => work.POST(f.request('/api/team/work','POST',{
+      department:'jornal-nooklie',title:'Edição de teste',summary:'Resumo',body:'Matéria',action,...data,
+    }));
+    const draft = await submit('create',{designCredit:' @artista '});
+    assert.equal(draft.status,201);
+    const { id } = await draft.json();
+    assert.equal(await publishedArticle(id),null);
+    assert.equal((await submit('submit',{id,revision:1})).status,200);
+    assert.equal((await submit('approve',{id,revision:2})).status,403);
+    f.setToken(editor.hash);
+    assert.equal((await submit('approve',{id,revision:2})).status,200);
+    assert.equal((await submit('publish',{id,revision:3})).status,200);
+    f.setToken(null);
+    assert.equal((await publishedArticle(id)).design_credit,'@artista');
   } finally { f.sqlite.close(); }
 });

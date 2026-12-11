@@ -22,6 +22,7 @@ function load(path, modules) {
   new Function('require', 'exports', code)(
     (name) => {
       if (name === '@/lib/database/d1-mentions') return { notifyFeedMentions: unusedModule };
+      if (name === '@/lib/database/d1-news-reference') return load('lib/database/d1-news-reference.ts', modules);
       return modules[name] || require(name);
     },
     exports,
