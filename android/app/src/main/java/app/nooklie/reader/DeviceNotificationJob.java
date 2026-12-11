@@ -113,7 +113,7 @@ public final class DeviceNotificationJob extends JobService {
             JSONObject item = entries.getJSONObject(index);
             String id = item.getString("id");
             seen.add(id);
-            if (!sameAccount || previous.contains(id)) continue;
+            if (previous.contains(id)) continue;
             String path = item.optString("href");
             if (!path.startsWith("/") || path.startsWith("//") || path.indexOf('\\') >= 0) path = "/notificacoes";
             boolean message = "messages".equals(item.optString("section"));

@@ -150,6 +150,7 @@ export default function EventList() {
                 {cover && <EventPicture eventId={event.id} image={cover} className="max-h-96 w-full bg-[#100b12] object-contain" />}
                 <div className="space-y-5 p-4 sm:p-7">
                   <header>
+                    {content.designCredit && <p className="break-words text-xs text-white/70">Arte por {content.designCredit}</p>}
                     <p className="text-sm text-ui-accent">{status}</p>
                     <h2 className="mt-2 break-words text-2xl font-bold">{event.title}</h2>
                     <p className="mt-2 text-sm text-white/65">
@@ -161,7 +162,7 @@ export default function EventList() {
                       </button>
                     )}
                   </header>
-                  {event.active && <EventParticipants eventId={event.id} />}
+                  {event.active && <EventParticipants eventId={event.id} canRemove={admin} />}
                   {(content.format || content.eligibility || content.entry_limit) && (
                     <dl className="grid gap-3 rounded-xl border border-white/10 p-4 text-sm sm:grid-cols-3">
                       {[

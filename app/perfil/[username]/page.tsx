@@ -775,6 +775,18 @@ export default function PublicProfilePage() {
     tabTouch.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
   }
 
+  function trackTabSwipe(event: React.TouchEvent) {
+    const start = tabTouch.current;
+    const touch = event.touches.length === 1 ? event.touches[0] : null;
+    if (!start || !touch) {
+      tabTouch.current = null;
+      return;
+    }
+    const horizontal = Math.abs(touch.clientX - start.x);
+    const vertical = Math.abs(touch.clientY - start.y);
+    if (vertical > 12 && vertical >= horizontal) tabTouch.current = null;
+  }
+
   function finishTabSwipe(event: React.TouchEvent) {
     const start = tabTouch.current;
     tabTouch.current = null;
@@ -975,12 +987,17 @@ export default function PublicProfilePage() {
             {!isSelf&&<div className="profile-header-extras mt-4 flex items-center justify-end gap-2"><ProfileActions profileId={user.id} username={user.username}/></div>}
           </div>
         </section>
-        {restricted && <p role="status" className="mt-6 rounded-3xl border border-ui-accent/20 bg-ui-accent/5 p-8 text-sm text-white/60">O conteúdo deste perfil está restrito. Em contas privadas, apenas seguidores aprovados têm acesso. Se você bloqueou esta pessoa, use o menu de três pontos para gerenciar o bloqueio.</p>}
+        {restricted && <div className="mt-6 space-y-3 rounded-3xl border border-ui-accent/20 bg-ui-accent/5 p-6 text-sm text-white/70">
+          <p role="status">O conteúdo deste perfil está restrito.</p>
+          <Link className="discovery-secondary" href={'/perfil/' + encodeURIComponent(user.username) + '/acoes?acao=block&id=' + encodeURIComponent(user.id)}>
+            Gerenciar bloqueio
+          </Link>
+        </div>}
         {!restricted && <>
         {/* ABAS */}
 
         <div className="profile-reference-tabs touch-pan-y" onTouchStart={startTabSwipe}
-          onTouchEnd={finishTabSwipe} onTouchCancel={() => { tabTouch.current = null; }}>
+          onTouchMove={trackTabSwipe} onTouchEnd={finishTabSwipe} onTouchCancel={() => { tabTouch.current = null; }}>
           <div role="group" aria-label="Seções do perfil">
             {TAB_ORDER.map(
               (tab) => {

@@ -7,6 +7,7 @@ import type { DocumentCard, DocumentDraft, DocumentMember, DocumentVersion, Nook
 import { writingFonts, type WritingFont } from '@/lib/nookdocs-format';
 import Library, { type LibrarySection, type LibrarySort } from './library';
 import { offlineDocuments, type OfflineDocument } from './offline';
+import { prepareDraft, readRecovery, removeRecovery, sameDraft, writeRecovery, type RecoveryCopy } from './recovery';
 
 const endpoint = '/api/nookdocs';
 const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[var(--ui-border)] px-3 text-sm font-semibold hover:bg-ui-accent/10 disabled:opacity-50';
@@ -30,8 +31,8 @@ function draftOf({ title, body, notes, word_goal, alignment }: DocumentDraft): D
   return { title, body, notes, word_goal, alignment };
 }
 
-type Preferences = { font: WritingFont; autosave: boolean; grid: boolean; sort: LibrarySort; reverse: boolean };
-const defaults: Preferences = { font: 'Padrão', autosave: true, grid: true, sort: 'recent', reverse: false };
+type Preferences = { font: WritingFont; grid: boolean; sort: LibrarySort; reverse: boolean };
+const defaults: Preferences = { font: 'Padrão', grid: true, sort: 'recent', reverse: false };
 
 function loadLocal<T>(key: string, fallback: T): T {
   try { return JSON.parse(window.localStorage.getItem(key) ?? 'null') ?? fallback; }
@@ -64,17 +65,44 @@ export default function Studio({ name, accountId, initialDocument }: { name: str
   const [message, setMessage] = useState('');
   const [recent, setRecent] = useState<Record<string, number>>({});
   const [preferences, setPreferences] = useState(defaults);
-  const { font, autosave, sort, reverse, grid } = preferences;
+  const { font, sort, reverse, grid } = preferences;
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [conflict, setConflict] = useState(false);
-  const saveInProgress = useRef(false);
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'retry' | 'blocked' | 'conflict'>('idle');
+  const [saveError, setSaveError] = useState('');
+  const [onDevice, setOnDevice] = useState(false);
+  const [recoveryCopies, setRecoveryCopies] = useState<RecoveryCopy[]>([]);
+  const [focusMode, setFocusMode] = useState(false);
+  const [connected, setConnected] = useState(true);
+  const saveInProgress = useRef<Promise<boolean> | null>(null);
+  const draftRef = useRef<DocumentDraft | null>(null);
+  const documentRef = useRef<NookDocument | null>(null);
+  const recoveryKey = useRef('');
+  const retryCount = useRef(0);
+  const retryDraft = useRef<{ snapshot: DocumentDraft; source: DocumentDraft } | null>(null);
+  const pendingSince = useRef(0);
   const writable = opened?.access !== 'read' && !opened?.archived;
-  const dirty = Boolean(opened && draft &&
-    (draft.title !== opened.title || draft.body !== opened.body || draft.notes !== opened.notes || draft.word_goal !== opened.word_goal ||
-      draft.alignment !== opened.alignment));
+  const dirty = Boolean(opened && draft && !sameDraft(draft, opened));
+  const recoveryPrefix = (id: string) => storage + ':recovery:' + id + ':';
+
+  function edit(patch: Partial<DocumentDraft>) {
+    const current = draftRef.current;
+    const document = documentRef.current;
+    if (!current || !document || document.archived || document.access === 'read') return;
+    const next = { ...current, ...patch };
+    draftRef.current = next;
+    setDraft(next);
+    if (sameDraft(next, document) && !saveInProgress.current && !retryDraft.current) {
+      removeRecovery(recoveryKey.current);
+      pendingSince.current = 0;
+      setOnDevice(false);
+    } else {
+      if (!pendingSince.current) pendingSince.current = Date.now();
+      setOnDevice(writeRecovery(recoveryKey.current, document.revision, next));
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -156,15 +184,26 @@ export default function Studio({ name, accountId, initialDocument }: { name: str
   }, []);
 
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty || onDevice) return;
     function beforeUnload(event: BeforeUnloadEvent) { event.preventDefault(); }
     window.addEventListener('beforeunload', beforeUnload);
     return () => window.removeEventListener('beforeunload', beforeUnload);
-  }, [dirty]);
+  }, [dirty, onDevice]);
 
   function show(document: NookDocument, revisions: DocumentVersion[] = [], collaborators: DocumentMember[] = []) {
+    documentRef.current = document;
+    draftRef.current = draftOf(document);
+    recoveryKey.current = recoveryPrefix(document.id) + crypto.randomUUID();
+    retryCount.current = 0;
+    retryDraft.current = null;
+    pendingSince.current = 0;
     setOpened(document);
-    setDraft(draftOf(document));
+    setDraft(draftRef.current);
+    setOnDevice(false);
+    setSaveState('idle');
+    setSaveError('');
+    setFocusMode(false);
+    setRecoveryCopies(readRecovery(recoveryPrefix(document.id), document));
     setVersions(revisions);
     setPanel(null);
     setMembers(collaborators);
@@ -172,15 +211,15 @@ export default function Studio({ name, accountId, initialDocument }: { name: str
     setExcerpt('');
     setSelectedExcerpt(null);
     setFeedback('');
-    setConflict(false);
   }
 
   function remember({ id, title, updated_at, archived, access, revision, body }: NookDocument) {
     setDocuments(current => [{ id, title, updated_at, archived, access, revision, preview: body.slice(0, 750) }, ...current.filter(entry => entry.id !== id)]);
   }
 
-  async function open(id?: string) {
-    if (busy) return;
+  async function open(id?: string, preserved = false) {
+    if (busy || saveInProgress.current) return;
+    if (dirty && !onDevice && !preserved && !window.confirm('Esta edição ainda está apenas nesta tela. Deseja sair mesmo assim?')) return;
     setBusy(true);
     setError('');
     setMessage('');
@@ -243,65 +282,129 @@ export default function Studio({ name, accountId, initialDocument }: { name: str
     }
   }
 
-  async function save(archived?: boolean, background = false) {
-    if (!opened || !draft || busy || saveInProgress.current) return false;
-    saveInProgress.current = true;
-    if (!background) setBusy(true);
-    setError('');
-    try {
-      const result = await call('', 'PATCH', {
-        id: opened.id, revision: opened.revision, ...(archived === undefined ? draft : { archived }),
-      });
-      if (archived === undefined && dirty) {
-        setVersions(current => [{ ...draftOf(opened), revision: opened.revision, saved_at: opened.updated_at }, ...current].slice(0, 50));
+  function save(archived?: boolean): Promise<boolean> {
+    if (saveInProgress.current) return saveInProgress.current;
+    const document = documentRef.current;
+    const current = draftRef.current;
+    if (!document || !current || busy) return Promise.resolve(false);
+    if (archived === undefined && (document.archived || document.access === 'read')) return Promise.resolve(false);
+    const retry = archived === undefined ? retryDraft.current : null;
+    const source = retry?.source ?? current;
+    const snapshot = retry?.snapshot ?? prepareDraft(current, document);
+    const key = recoveryKey.current;
+    setSaveState('saving');
+    setSaveError('');
+    const request = (async () => {
+      try {
+        const { document: saved } = await call('', 'PATCH', {
+          id: document.id, revision: document.revision,
+          ...(archived === undefined ? { ...snapshot, retry: true } : { archived }),
+        }, AbortSignal.timeout(12000)) as { document?: NookDocument };
+        if (!saved || saved.id !== document.id) throw Error('O servidor não confirmou o salvamento.');
+        if (archived === undefined && saved.revision === document.revision + 1 && !sameDraft(saved, document)) {
+          setVersions(history => [{ ...draftOf(document), revision: document.revision, saved_at: document.updated_at }, ...history].slice(0, 50));
+        }
+        remember(saved);
+        documentRef.current = saved;
+        setOpened(saved);
+        retryCount.current = 0;
+        retryDraft.current = null;
+        pendingSince.current = 0;
+        const latest = draftRef.current;
+        if (latest && (sameDraft(latest, source) || sameDraft(latest, saved))) {
+          draftRef.current = draftOf(saved);
+          setDraft(draftRef.current);
+          removeRecovery(key);
+          setOnDevice(false);
+        } else if (latest) {
+          pendingSince.current = Date.now();
+          setOnDevice(writeRecovery(key, saved.revision, latest));
+        }
+        setSaveState('idle');
+        return true;
+      } catch (failure) {
+        const status = failure instanceof NookDocsError ? failure.status : 0;
+        const transient = status === 0 || status === 408 || status === 429 || status >= 500;
+        retryCount.current++;
+        retryDraft.current = archived === undefined && transient ? { source, snapshot } : null;
+        setSaveState(status === 409 ? 'conflict' : transient ? 'retry' : 'blocked');
+        setSaveError((failure as Error).message);
+        return false;
+      } finally {
+        saveInProgress.current = null;
       }
-      remember(result.document);
-      setOpened(result.document);
-      setConflict(false);
-      setDraft(current => current && (
-        current.title === draft.title && current.body === draft.body && current.notes === draft.notes && current.word_goal === draft.word_goal &&
-        current.alignment === draft.alignment
-          ? draftOf(result.document) : current
-      ));
-      return true;
-    } catch (failure) {
-      setConflict(failure instanceof NookDocsError && failure.status === 409);
-      setError((failure as Error).message);
-      return false;
-    } finally {
-      saveInProgress.current = false;
-      setBusy(false);
-    }
+    })();
+    saveInProgress.current = request;
+    return request;
   }
 
-  const saveInBackground = useEffectEvent(() => { void save(undefined,true); });
+  const saveInBackground = useEffectEvent(() => {
+    if (dirty && writable && !busy && navigator.onLine && (saveState === 'idle' || saveState === 'retry')) void save();
+  });
   useEffect(() => {
-    if (!autosave || !dirty || busy || error || !draft?.title.trim() || !writable) return;
-    const timer = window.setTimeout(() => saveInBackground(),1600);
+    if (!dirty || !writable || busy || !connected || (saveState !== 'idle' && saveState !== 'retry')) return;
+    const delay = saveState === 'retry'
+      ? Math.min(30000, 2000 * 2 ** Math.min(retryCount.current, 4))
+      : Math.max(0, Math.min(1200, 5000 - (Date.now() - pendingSince.current)));
+    const timer = window.setTimeout(() => saveInBackground(), delay);
     return () => window.clearTimeout(timer);
-  },[autosave,dirty,busy,error,draft,opened,writable]);
+  }, [dirty, writable, busy, connected, saveState, draft, opened]);
+
+  useEffect(() => {
+    function online() { setConnected(true); saveInBackground(); }
+    function offline() { setConnected(false); }
+    function visibility() { if (document.visibilityState === 'hidden') saveInBackground(); }
+    const initial = window.setTimeout(() => setConnected(navigator.onLine), 0);
+    window.addEventListener('online', online);
+    window.addEventListener('offline', offline);
+    document.addEventListener('visibilitychange', visibility);
+    return () => {
+      window.clearTimeout(initial);
+      window.removeEventListener('online', online);
+      window.removeEventListener('offline', offline);
+      document.removeEventListener('visibilitychange', visibility);
+    };
+  }, []);
 
   async function close() {
-    if (saveInProgress.current) return;
-    if (dirty) {
-      if (autosave && draft?.title.trim() && writable) {
-        if (!await save()) return;
-      } else if (!window.confirm('Voltar aos documentos e descartar as alterações desta sessão?')) return;
+    if (busy) return;
+    if (dirty && !saveInProgress.current && connected && saveState !== 'conflict') await save();
+    if (saveInProgress.current) await saveInProgress.current;
+    const current = draftRef.current;
+    const document = documentRef.current;
+    if (current && document && !sameDraft(current, document) &&
+        !writeRecovery(recoveryKey.current, document.revision, current)) {
+      setSaveError('Não foi possível guardar a edição neste dispositivo. Baixe uma cópia antes de sair.');
+      return;
     }
+    documentRef.current = null;
+    draftRef.current = null;
     setOpened(null);
     setDraft(null);
-    setConflict(false);
     setError('');
   }
 
-  function download(format: 'md' | 'txt') {
-    if (!draft) return;
+  function download(format: 'md' | 'txt', copy = draft) {
+    if (!copy) return;
     const link = document.createElement('a');
-    const url = URL.createObjectURL(new Blob([draft.body], { type: format==='md' ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8' }));
+    const url = URL.createObjectURL(new Blob([copy.body], { type: format==='md' ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8' }));
     link.href = url;
-    link.download = (draft.title.replace(/[\\/:*?"<>|]/g, '').trim() || 'documento') + '.' + format;
+    link.download = (copy.title.replace(/[\\/:*?"<>|]/g, '').trim() || 'documento') + '.' + format;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function preserveBeforeReplacing() {
+    const current = draftRef.current;
+    const document = documentRef.current;
+    if (!current || !document || sameDraft(current, document)) return true;
+    const prefix = recoveryPrefix(document.id);
+    if (!writeRecovery(prefix + crypto.randomUUID(), document.revision, current)) {
+      setSaveError('Não foi possível guardar a edição atual nesta sessão. Baixe uma cópia antes de substituí-la.');
+      return false;
+    }
+    setRecoveryCopies(readRecovery(prefix, document).filter(copy => copy.key !== recoveryKey.current));
+    return true;
   }
 
   async function importText(file?: File) {
@@ -311,10 +414,13 @@ export default function Studio({ name, accountId, initialDocument }: { name: str
       return;
     }
     try {
+      const bodyBeforeImport = draftRef.current?.body;
       const body = await file.text();
       if (body.length>50000) throw Error('O texto ultrapassa 50.000 caracteres.');
       setError('');
-      setDraft(current => current && { ...current, body });
+      if (documentRef.current?.id !== opened?.id) return;
+      if (draftRef.current?.body !== bodyBeforeImport && !window.confirm('O manuscrito foi alterado enquanto o arquivo era aberto. Deseja substituí-lo?')) return;
+      if (preserveBeforeReplacing()) edit({ body });
     } catch (failure) {
       setError((failure as Error).message);
     }
@@ -366,24 +472,31 @@ export default function Studio({ name, accountId, initialDocument }: { name: str
       return reverse ? -order : order;
     });
   const editing = Boolean(opened && draft);
+  const statusLabel = saveState === 'saving' ? 'Salvando no Nooklie…' :
+    !dirty ? 'Salvo no Nooklie' :
+    saveState === 'conflict' ? 'Existe uma versão mais recente no Nooklie' :
+    !connected || saveState === 'retry' || saveState === 'blocked' ?
+      onDevice ? 'Cópia neste dispositivo · sincronização pendente' : 'Alterações pendentes nesta tela' :
+      'Alterações pendentes';
+
   return (
     <main className={editing
       ? 'nookdocs-studio nookdocs-writing fixed inset-x-0 top-0 z-[100] flex h-dvh flex-col overflow-hidden bg-[var(--ui-bg)] text-[var(--ui-text)]'
       : 'nookdocs-studio min-h-screen bg-[var(--ui-bg)] text-[var(--ui-text)]'} onKeyDown={event => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='s' && opened) {
         event.preventDefault();
-        if (dirty && draft?.title.trim() && writable) void save();
+        if (dirty && writable && saveState !== 'conflict') void save();
       }
     }}>
       {opened && draft ? <div className="flex min-h-0 flex-1 flex-col">
-        {error && <div className="shrink-0 border-b border-[var(--ui-border)] p-3 text-sm">
-          <p role="alert">{error}</p>
-          {conflict && <div className="mt-2 flex flex-wrap gap-2">
+        {(error || saveError) && <div className="shrink-0 border-b border-[var(--ui-border)] p-2 text-sm">
+          <p role="alert">{saveError || error}</p>
+          {dirty && <div className="mt-1 flex flex-wrap gap-2">
             <button type="button" className={button} onClick={() => download('md')}>Baixar minha edição</button>
-            <button type="button" className={button} disabled={busy} onClick={() => {
-              if (dirty && !window.confirm('Abrir a versão atual e descartar as alterações que ainda estão nesta aba?')) return;
-              void open(opened.id);
-            }}>Abrir versão atual</button>
+            {saveState === 'conflict' && <button type="button" className={button} disabled={busy} onClick={() => {
+              if (!onDevice && !writeRecovery(recoveryKey.current, opened.revision, draft)) return;
+              void open(opened.id, true);
+            }}>Abrir versão do Nooklie</button>}
           </div>}
         </div>}
           <header className="flex shrink-0 items-center gap-2 border-b border-[var(--ui-border)] bg-[var(--ui-surface)] p-2 sm:px-4">
@@ -391,14 +504,13 @@ export default function Studio({ name, accountId, initialDocument }: { name: str
               <ArrowLeft size={18} aria-hidden="true" /><span className="hidden sm:inline">Documentos</span>
             </button>
             <input aria-label="Título do documento" value={draft.title} maxLength={160} disabled={busy || !writable}
-              onChange={event => setDraft(current => current && { ...current, title: event.target.value })}
+              onChange={event => edit({ title: event.target.value })}
               className="min-w-0 flex-1 rounded-lg bg-transparent px-2 py-2 text-lg font-bold focus-visible:outline-ui-accent sm:text-xl" />
-            {writable && <button type="button" className={button} onClick={() => void save()} disabled={busy || !dirty || !draft.title.trim()}>
-              {busy ? 'Salvando…' : dirty ? 'Salvar' : 'Salvo'}
-            </button>}
-            {!opened.archived && <button type="button" className={button} onClick={() => setPanel(panel === 'comments' ? null : 'comments')}
+            {writable && <button type="button" className={button} onClick={() => void save()}
+              disabled={busy || !dirty || !connected || saveState === 'saving' || saveState === 'conflict'}>Salvar agora</button>}
+            {!focusMode && !opened.archived && <button type="button" className={button} onClick={() => setPanel(panel === 'comments' ? null : 'comments')}
               aria-label="Comentários por trecho" aria-pressed={panel === 'comments'}><MessageSquare size={17} /></button>}
-            {opened.access === 'owner' && writable && <button type="button" className={button} aria-pressed={panel === 'sharing'}
+            {!focusMode && opened.access === 'owner' && writable && <button type="button" className={button} aria-pressed={panel === 'sharing'}
               aria-label="Compartilhar ou enviar para revisão" onClick={() => setPanel(panel === 'sharing' ? null : 'sharing')}>
               <Share2 size={16} /><span className="hidden sm:inline">Compartilhar</span>
             </button>}
@@ -407,6 +519,10 @@ export default function Studio({ name, accountId, initialDocument }: { name: str
               <div className="nookdocs-writing-menu" onClick={event => {
                 if (event.target instanceof Element && event.target.closest('button')) event.currentTarget.closest('details')?.removeAttribute('open');
               }}>
+                <button type="button" className={button} aria-pressed={focusMode} onClick={() => {
+                  setFocusMode(!focusMode);
+                  setPanel(null);
+                }}>{focusMode ? 'Sair do modo foco' : 'Modo foco'}</button>
                 <button type="button" className={button} aria-pressed={panel === 'notes'}
                   onClick={() => setPanel(panel === 'notes' ? null : 'notes')}><NotebookPen size={16} />Notas e meta</button>
                 <button type="button" className={button} onClick={() => download('md')}><Download size={16} />Markdown</button>
@@ -419,12 +535,33 @@ export default function Studio({ name, accountId, initialDocument }: { name: str
                   }} />
                 </label>}
                 {opened.access!=='read' && <button type="button" className={button} onClick={() => setPanel(panel === 'history' ? null : 'history')} aria-pressed={panel === 'history'}><History size={16} />Histórico</button>}
-                {opened.access==='owner' && <button type="button" className={button} onClick={() => void save(!opened.archived)} disabled={busy || dirty}>
+                {opened.access==='owner' && <button type="button" className={button} onClick={() => void save(!opened.archived)} disabled={busy || dirty || saveState === 'saving'}>
                   <Archive size={16} />{opened.archived ? 'Desarquivar' : 'Arquivar'}
                 </button>}
               </div>
             </details>
           </header>
+          {writable && <p role="status" className="shrink-0 border-b border-[var(--ui-border)] px-3 py-1 text-xs text-[var(--ui-muted)]">
+            {statusLabel}
+          </p>}
+          {recoveryCopies.length > 0 && <details className="max-h-[25dvh] shrink-0 overflow-y-auto border-b border-[var(--ui-border)] px-3 py-2 text-sm">
+            <summary className="cursor-pointer font-semibold">Cópias recuperáveis neste dispositivo ({recoveryCopies.length})</summary>
+            {recoveryCopies.map(copy => <div key={copy.key} className="mt-2 flex flex-wrap items-center gap-2">
+              <span>{copy.draft.title || opened.title} · {new Date(copy.savedAt).toLocaleString('pt-BR')}</span>
+              <button type="button" className={button} onClick={() => download('md', copy.draft)}>Baixar cópia</button>
+              {writable && <button type="button" className={button} disabled={busy || saveState === 'saving' || saveState === 'conflict'}
+                onClick={() => {
+                  if ((dirty || copy.revision !== opened.revision) &&
+                    !window.confirm('Usar esta cópia como a próxima versão? O NookDocs vai sincronizá-la como uma edição.')) return;
+                  if (preserveBeforeReplacing()) edit(copy.draft);
+                }}>Recuperar edição</button>}
+              <button type="button" className={button} onClick={() => {
+                if (!window.confirm('Excluir esta cópia deste dispositivo?')) return;
+                removeRecovery(copy.key);
+                setRecoveryCopies(current => current.filter(entry => entry.key !== copy.key));
+              }}>Excluir cópia</button>
+            </div>)}
+          </details>}
           {panel === 'sharing' && <section className="max-h-[35dvh] shrink-0 overflow-y-auto border-b border-[var(--ui-border)] bg-[var(--ui-surface)] p-4">
             <h2 className="font-semibold">Compartilhar ou enviar para leitura beta</h2>
             <p className="text-sm text-[var(--ui-muted)]">Com edição, a pessoa pode revisar o manuscrito e comentar trechos.</p>
@@ -452,7 +589,7 @@ export default function Studio({ name, accountId, initialDocument }: { name: str
             {excerpt ? <form className="my-3 grid gap-2" onSubmit={submitComment}>
               <blockquote className="border-l-2 border-ui-accent pl-3 text-sm break-words">{excerpt}</blockquote>
               <textarea className={input} name="body" maxLength={2000} required aria-label="Comentário" rows={2} />
-              {dirty && <p className="text-sm">Salve o documento para enviar o comentário.</p>}
+              {dirty && <p className="text-sm">O comentário poderá ser enviado assim que a sincronização terminar.</p>}
               <div className="flex gap-2"><button className={button} disabled={busy || dirty}>Enviar comentário</button>
                 <button type="button" className={button} onClick={() => setExcerpt('')}>Cancelar</button></div>
             </form> : writable && <p className="text-sm text-[var(--ui-muted)]">Selecione um trecho e toque em Comentar seleção.</p>}
@@ -474,35 +611,34 @@ export default function Studio({ name, accountId, initialDocument }: { name: str
             <h2 className="font-semibold">Versões anteriores</h2>
             {versions.length ? <ul className="mt-2 grid gap-2">{versions.map(version => <li key={version.revision} className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ui-border)] py-2">
               <span>{version.title} · {new Date(version.saved_at).toLocaleString('pt-BR')}</span>
-              <button className={button} type="button" disabled={busy || !writable} onClick={() => {
-                if (dirty && !window.confirm('Substituir a edição atual pela versão selecionada?')) return;
-                setDraft(draftOf(version));
-              }}>Restaurar como rascunho</button>
+              <div className="flex flex-wrap gap-2">
+                <button className={button} type="button" onClick={() => download('md', version)}>Baixar versão</button>
+                <button className={button} type="button" disabled={busy || !writable} onClick={() => {
+                  if (!window.confirm('Restaurar esta versão no editor? Ela será sincronizada como uma nova edição.')) return;
+                  if (preserveBeforeReplacing()) edit(draftOf(version));
+                }}>Restaurar versão</button>
+              </div>
             </li>)}</ul> : <p className="mt-2 text-sm text-[var(--ui-muted)]">As versões anteriores aparecem depois da primeira edição salva.</p>}
           </section>}
           {panel === 'notes' && <aside className="grid max-h-[35dvh] shrink-0 gap-3 overflow-y-auto border-b border-[var(--ui-border)] bg-[var(--ui-surface)] p-4">
-              {writable && <label className="flex items-center gap-2 text-sm font-semibold">
-                <input type="checkbox" checked={autosave} onChange={event => prefer({ autosave: event.target.checked })} /> Salvar automaticamente
-              </label>}
               <label className="grid gap-2 text-sm font-semibold">Meta de palavras
                 <input className={input} type="number" min={0} max={1000000} value={draft.word_goal} disabled={busy || !writable}
-                  onChange={event => setDraft({ ...draft, word_goal: Math.max(0, Math.min(1000000, Math.trunc(Number(event.target.value)))) })} />
+                  onChange={event => edit({ word_goal: Math.max(0, Math.min(1000000, Math.trunc(Number(event.target.value)))) })} />
               </label>
               {draft.word_goal > 0 && <><progress className="w-full accent-ui-action" aria-label="Progresso da meta"
                 value={Math.min(words, draft.word_goal)} max={draft.word_goal} /><p className="text-sm">{words} de {draft.word_goal} palavras</p></>}
               <label className="grid gap-2 text-sm font-semibold">Notas de planejamento
                 <textarea className={input} rows={4} maxLength={10000} value={draft.notes} disabled={busy || !writable}
-                  onChange={event => setDraft({ ...draft, notes: event.target.value })} placeholder="Personagens, pesquisa e ideias para a próxima cena" />
+                  onChange={event => edit({ notes: event.target.value })} placeholder="Personagens, pesquisa e ideias para a próxima cena" />
               </label>
           </aside>}
           <EditorialEditor key={opened.id} label="Manuscrito" value={draft.body} readOnly={busy || !writable}
-            expanded alignment={draft.alignment} onAlignmentChange={alignment => setDraft(current => current && { ...current, alignment })}
-            font={font} onFontChange={font => prefer({ font })} uploadImage={writable ? uploadImage : undefined} showImages spelling selectedExcerpt={selectedExcerpt} onComment={writable ? startComment : undefined}
-            onChange={body => setDraft(current => current && { ...current, body })} />
+            expanded alignment={draft.alignment} onAlignmentChange={alignment => edit({ alignment })}
+            font={font} onFontChange={font => prefer({ font })} distractionFree={focusMode} uploadImage={writable ? uploadImage : undefined} showImages spelling selectedExcerpt={selectedExcerpt} onComment={writable ? startComment : undefined}
+            onChange={body => edit({ body })} />
         </div> : <Library name={name} section={section} onSection={selectSection} query={query} onQuery={setQuery}
           sort={sort} onSort={sort => prefer({ sort })} reverse={reverse} onReverse={() => prefer({ reverse: !reverse })}
           grid={grid} onGrid={grid => prefer({ grid })} font={font} onFont={font => prefer({ font })}
-          autosave={autosave} onAutosave={autosave => prefer({ autosave })}
           documents={visible} offlineIds={offlineIds} loading={section === 'offline' ? offlineBusy && !copies.length : loading}
           busy={busy} offlineBusy={offlineBusy} onOpen={id => void open(id)} onArchive={entry => void archiveFromLibrary(entry)}
           onOffline={(entry, remove) => void changeOffline(entry, remove)} message={message} error={error} />}

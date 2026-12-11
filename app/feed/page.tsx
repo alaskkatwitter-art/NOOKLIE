@@ -1,5 +1,6 @@
 'use client';
 
+import ReportContentButton from '@/components/ReportContentButton';
 import { NooklieCloud } from "@/components/NooklieCloud";
 import LiteraryEventHighlight from '@/components/LiteraryEventHighlight';
 import QuotedReply from '@/components/QuotedReply';
@@ -36,7 +37,7 @@ import {
 } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Share2, Plus, Repeat2, CalendarDays, Sparkles } from 'lucide-react';
+import { Share2, Plus, Repeat2, CalendarDays, Sparkles, RefreshCw } from 'lucide-react';
 import { PostMention } from '@/components/PostMention';
 import EditorialShortcut from '@/components/EditorialShortcut';
 import { useNearViewport } from '@/components/useNearViewport';
@@ -110,6 +111,8 @@ type Comment = {
 
 type Post = {
   has_revisions?: number | boolean;
+  design_credit?: string | null;
+  nookread?: { id: string; position: number }[];
   quote?: QuotedPost | null;
   repost?: {id:string;comment:string|null;created_at:string;author:Profile};
   staff_observed?: boolean;
@@ -1188,18 +1191,23 @@ function FeedPreview({ children, placeholder }: { children: ReactNode; placehold
 }
 
 function PostBody({
-  body, compact = false,
+  body, compact = false, wordLimit,
 }: {
   body: string | null;
   compact?: boolean;
+  wordLimit?: number;
 }) {
+  const [showFullText, setShowFullText] = useState(false);
   if (!body) {
     return null;
   }
 
+  const overflowWord = wordLimit ? Array.from(body.matchAll(/\S+/g))[wordLimit] : undefined;
+  const visibleBody = !showFullText && overflowWord ? body.slice(0, overflowWord.index).trimEnd() : body;
+
   return (
     <div className={compact ? "mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--ui-text)]" : "feed-post-body mt-4 whitespace-pre-wrap break-words text-[15px] leading-7 text-white/85"}>
-      {body.split(feedTokenPattern).map((piece, index) => {
+      {visibleBody.split(feedTokenPattern).map((piece, index) => {
         if (index % 2 === 0) return piece;
         if (piece.startsWith('@')) return <PostMention key={index} token={piece} />;
         if (piece.startsWith('#')) return <a key={index} href={'/feed?tag=' + encodeURIComponent(normalizeHashtag(piece))} className="font-semibold text-ui-accent hover:underline">{piece}</a>;
@@ -1227,6 +1235,13 @@ function PostBody({
           {chapter ? 'Ler capítulo no Nooklie' : piece}
         </a>;
       })}
+      {overflowWord && (
+        <button type="button" aria-expanded={showFullText}
+          className="mt-1 block min-h-9 font-semibold text-ui-accent hover:underline"
+          onClick={() => setShowFullText(value => !value)}>
+          {showFullText ? 'Mostrar menos' : 'Mostrar mais'}
+        </button>
+      )}
     </div>
   );
 }
@@ -1261,17 +1276,45 @@ function PostMedia({
    COMMENTS
 ========================================================= */
 
-function CommentItem({ comment, children, replyCount, onReply, onChange }: {
+function CommentItem({ comment, children, replyCount, canManage, onReply, onChange, onRemoved }: {
   comment: Comment;
   children?: React.ReactNode;
   replyCount: number;
   onReply: (comment: Comment) => void;
   onChange: (comment: Comment) => void;
+  onRemoved: () => void;
+  canManage: boolean;
 }) {
   const [pending, setPending] = useState(false);
   const [animateSave, setAnimateSave] = useState(false);
   const [animateLike, setAnimateLike] = useState(false);
   const [error, setError] = useState('');
+
+  const [draft, setDraft] = useState<string | null>(null);
+
+  async function manageReply(remove: boolean) {
+    if (pending || (remove && !window.confirm('Excluir sua resposta?'))) return;
+    setPending(true);
+    setError('');
+    try {
+      const response = await fetch('/api/nook-posts/comments/' + encodeURIComponent(comment.id), {
+        method: remove ? 'DELETE' : 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: comment.id, content: draft }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error);
+      if (remove) onRemoved();
+      else {
+        onChange({ ...comment, ...data.comment });
+        setDraft(null);
+      }
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Não foi possível gerenciar a resposta.');
+    } finally {
+      setPending(false);
+    }
+  }
 
   async function toggle(action: 'like' | 'save') {
     const enabled = action === 'like' ? !comment.liked : !comment.saved;
@@ -1326,7 +1369,19 @@ function CommentItem({ comment, children, replyCount, onReply, onChange }: {
           </Link> : <span>Usuário</span>}
           <span className="text-xs text-white/55">{formatPostDateTime(comment.created_at)}</span>
         </div>
-        <PostBody body={comment.content} compact />
+        {draft === null ? <PostBody body={comment.content} compact /> :
+          <form className="mt-2 space-y-2" onSubmit={event => { event.preventDefault(); void manageReply(false); }}>
+            <label className="grid gap-1">Editar resposta
+              <textarea className="nook-input" maxLength={2000} value={draft}
+                onChange={event => setDraft(event.target.value)} />
+            </label>
+            <button className="discovery-secondary mr-2" disabled={pending || (!draft.trim() && !comment.image_url)}>Salvar</button>
+            <button type="button" className="discovery-secondary" disabled={pending} onClick={() => setDraft(null)}>Cancelar</button>
+          </form>}
+        {canManage && draft === null && <div className="mt-2 flex gap-3 text-xs">
+          <button type="button" disabled={pending} onClick={() => setDraft(comment.content)}>Editar</button>
+          <button type="button" disabled={pending} onClick={() => void manageReply(true)}>Excluir</button>
+        </div>}
         {comment.image_url && <div className="mt-3"><ProgressivePostImage key={comment.image_url} url={comment.image_url} alt="Imagem anexada à resposta" /></div>}
         <div className="feed-reply-actions">
           <button type="button" aria-label="Responder" onClick={() => onReply(comment)}>
@@ -1399,6 +1454,8 @@ const FeedPost = memo(function FeedPost({
 
   const [shareNotice, setShareNotice] = useState('');
   const [saveError, setSaveError] = useState('');
+
+
   const [animateSave, setAnimateSave] = useState(false);
   const [animateLike, setAnimateLike] = useState(false);
 
@@ -1729,6 +1786,12 @@ const FeedPost = memo(function FeedPost({
   function renderComment(comment: Comment, depth = 0): React.ReactNode {
     const replies = commentsByParent.get(comment.id) || [];
     return <CommentItem key={comment.id} comment={comment} replyCount={replies.length}
+      canManage={Boolean(viewerId && viewerId === comment.author?.id)}
+      onRemoved={() => {
+        setComments(current => current.filter(item => item.id !== comment.id).map(item =>
+          item.parent_id === comment.id ? { ...item, parent_id: comment.parent_id } : item));
+        setReplyingTo(current => current?.id === comment.id ? null : current);
+      }}
       onChange={updated => setComments(current => current.map(item => item.id === updated.id ? updated : item))}
       onReply={target => { setReplyingTo(target); replyInput.current?.focus(); }}>
       {replies.length > 0 && <div className={depth < 2 ? 'feed-replies-nested' : 'feed-replies-flat'}>
@@ -1819,12 +1882,22 @@ const FeedPost = memo(function FeedPost({
           </div>
         </div>
 
+        {viewerId && viewerId !== post.user_id && expanded && <ReportContentButton postId={post.id} />}
         {shareNotice && <p role="status" className="text-sm text-ui-accent">{shareNotice}</p>}
         {(Boolean(post.has_revisions) || viewerId === post.user_id) && <Suspense fallback={null}>
           <PostRevisions postId={post.id} body={post.body} canEdit={viewerId === post.user_id}
             edited={Boolean(post.has_revisions)} onSaved={body => onPostUpdated(post.id, { body, has_revisions: true })} />
         </Suspense>}
-        <PostBody body={post.body} />
+        <PostBody body={post.body} wordLimit={expanded ? undefined : 80} />
+        {post.design_credit && <p className="mt-2 break-words text-xs text-[var(--ui-muted)]">Arte por {post.design_credit}</p>}
+        {post.nookread?.length ? <nav className="mt-3 flex flex-wrap items-center gap-2" aria-label="Partes do NookReads">
+          <strong className="text-sm text-ui-accent">NookReads</strong>
+          {post.nookread.map(part => <button key={part.id} type="button" className="discovery-secondary"
+            aria-current={part.id === post.id ? 'step' : undefined} disabled={part.id === post.id && expanded}
+            onClick={() => window.dispatchEvent(new CustomEvent('nooklie:open-post', { detail: part.id }))}>
+            Parte {part.position}
+          </button>)}
+        </nav> : null}
         {post.story_id && <FeedPreview><LinkedStoryCard storyId={post.story_id} /></FeedPreview>}
         <LinkedNewsCard slug={post.news_slug} />
 
@@ -2801,6 +2874,14 @@ function FeedShell() {
     if (club && /^[0-9a-f-]{36}$/i.test(club)) setActiveClub(club);
     setActiveTag(tag);
     syncDetail();
+    const weeklyQuestion = url.searchParams.get('pergunta-semanal')?.trim().slice(0, 500);
+    if (weeklyQuestion) {
+      const discussion = new URL('/entre-nooks?view=week', url.origin);
+      setQuoteBody(`Pergunta da semana do Entre Nooks\n\n${weeklyQuestion}\n\n${discussion.href}\n\nMinha resposta:\n`);
+      setComposerOpen(true);
+      url.searchParams.delete('pergunta-semanal');
+      window.history.replaceState(window.history.state, '', url);
+    }
     const quotePost = url.searchParams.get('quotePost');
     const quoteReply = url.searchParams.get('quoteReply');
     if (quotePost && quoteReply && [quotePost, quoteReply].every(value => /^[0-9a-f-]{36}$/i.test(value))) {
@@ -2834,6 +2915,20 @@ function FeedShell() {
   ] = useState<CurrentUser | null>(
     null
   );
+
+  const mutedWordsKey = currentUser ? 'nooklie:feed-muted-words:' + currentUser.id : '';
+  const [mutedWords, setMutedWords] = useState({ key: '', value: '' });
+  const visibleMutedWords = mutedWords.key === mutedWordsKey ? mutedWords.value : '';
+  const [mutedWordsError, setMutedWordsError] = useState('');
+
+  useEffect(() => {
+    if (!mutedWordsKey) return;
+    try {
+      setMutedWords({ key: mutedWordsKey, value: localStorage.getItem(mutedWordsKey) ?? '' });
+    } catch {
+      setMutedWordsError('As preferências deste dispositivo estão indisponíveis.');
+    }
+  }, [mutedWordsKey]);
 
   const [
     stories,
@@ -3293,6 +3388,17 @@ function FeedShell() {
     );
   }, []);
 
+  const visiblePosts = useMemo(() => {
+    const normalizeWords = (value: string) => ' ' + value.normalize('NFD')
+      .replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR').replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
+    const terms = visibleMutedWords.split(/[,\n]/).map(normalizeWords).filter(term => term.trim());
+    if (!terms.length) return posts;
+    return posts.filter(post => {
+      const content = normalizeWords([post.body, post.quote?.body, post.repost?.comment].filter(Boolean).join(' '));
+      return !terms.some(term => content.includes(term));
+    });
+  }, [posts, visibleMutedWords]);
+
   return (
     <main data-social-page="feed" data-scroll-pending={loading || activeTag === null ? '' : undefined} className="feed-page min-h-screen text-white">
 
@@ -3362,6 +3468,32 @@ function FeedShell() {
         <nav className="feed-timeline-tabs" aria-label="Explorar publicações"><button type="button" aria-pressed={!activeClub && feedScope === 'all'} onClick={() => switchFeedScope('all')}>Feed</button><button type="button" aria-pressed={!activeClub && feedScope === 'following'} onClick={() => switchFeedScope('following')}>Seguindo</button><Link prefetch={false} href="/explorar">Descobrir</Link>
           {pinnedClubs.map(club => <a key={club.id} href={`/feed?clube=${club.id}`} aria-current={activeClub===club.id ? 'page' : undefined}>{club.name}</a>)}
           <Link prefetch={false} href="/clubes">Clubes</Link></nav>
+        <button type="button" className="discovery-secondary my-3 inline-flex items-center gap-2"
+          disabled={loading || refreshing} onClick={() => void loadFeed(true)}>
+          <RefreshCw size={16} aria-hidden="true" />
+          {refreshing ? 'Atualizando…' : 'Atualizar feed'}
+        </button>
+        {mutedWordsKey && <details className="my-3 rounded-lg border border-[var(--ui-border)] p-3">
+          <summary className="cursor-pointer font-semibold">Palavras silenciadas</summary>
+          <form key={mutedWordsKey + ':' + visibleMutedWords} className="mt-3 space-y-2" onSubmit={event => {
+            event.preventDefault();
+            const value = String(new FormData(event.currentTarget).get('words') ?? '').trim();
+            try {
+              localStorage.setItem(mutedWordsKey, value);
+              setMutedWords({ key: mutedWordsKey, value });
+              setMutedWordsError('');
+            } catch {
+              setMutedWordsError('Não foi possível salvar as palavras silenciadas neste dispositivo.');
+            }
+          }}>
+            <label className="grid gap-1 text-sm">Separe palavras ou expressões por vírgulas.
+              <textarea className="nook-input" name="words" maxLength={1000} rows={2}
+                placeholder="IA, inteligência artificial" defaultValue={visibleMutedWords} />
+            </label>
+            <button className="discovery-secondary" type="submit">Salvar filtro</button>
+            {mutedWordsError && <p role="alert" className="text-sm">{mutedWordsError}</p>}
+          </form>
+        </details>}
         {activeTag && <Link href="/feed" className="my-3 inline-flex rounded-full border border-ui-accent/30 px-3 py-2 text-sm text-ui-accent">#{activeTag} · Limpar filtro</Link>}
           <div>
 
@@ -3409,6 +3541,8 @@ function FeedShell() {
                 </div>
               </article>)}
             </div>
+          ) : visiblePosts.length === 0 && posts.length > 0 ? (
+            <p role="status" className="my-5 text-sm text-[var(--ui-muted)]">As publicações carregadas contêm palavras silenciadas.</p>
           ) : posts.length === 0 ? (
             <div className="flex min-h-[45vh] items-center justify-center rounded-[26px] border border-white/[0.06] bg-white/[0.015]">
               <div className="max-w-md px-6 text-center">
@@ -3429,7 +3563,7 @@ function FeedShell() {
               </div>
             </div>
           ) : (
-            <FeedTimeline posts={posts} viewerId={currentUser?.id} onPostUpdated={updatePost} />
+            <FeedTimeline posts={visiblePosts} viewerId={currentUser?.id} onPostUpdated={updatePost} />
           )}
           {!loading && feedCursor && (
             <button

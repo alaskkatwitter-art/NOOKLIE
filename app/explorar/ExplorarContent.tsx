@@ -772,7 +772,7 @@ export default function ExplorarContent() {
                                 {story.tags && story.tags.length > 0 && (
                                   <div className="mt-2 hidden flex-wrap gap-1.5 sm:flex">
                                     {story.tags.slice(0, 5).map((tag) => (
-                                      <Link key={tag.slug} href={`/tag/${encodeURIComponent(tag.slug)}`} className="rounded-full border border-ui-accent/15 bg-ui-accent/5 px-2.5 py-1 text-[10px] font-medium text-ui-accent/80 transition hover:border-ui-accent/40 hover:text-ui-accent">
+                                      <Link key={tag.slug} href={`/tag/${encodeURIComponent(tag.slug)}`} className="max-w-full truncate rounded-full border border-ui-accent/15 bg-ui-accent/5 px-2.5 py-1 text-xs leading-4 font-medium text-ui-accent/80 transition hover:border-ui-accent/40 hover:text-ui-accent" title={tag.name}>
                                         {tag.name}
                                       </Link>
                                     ))}

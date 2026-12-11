@@ -762,6 +762,10 @@ export async function PUT(
         ) || ''
       ).trim();
 
+    if (genre.length > 80) {
+      return NextResponse.json({ error: 'O gênero deve ter até 80 caracteres.' }, { status: 400 });
+    }
+
     const tagNames = [...new Map(
       formData.getAll('tags').flatMap(value => typeof value === 'string' ? value.split(',') : [])
         .map(value => value.trim().replace(/^#+/, '').trim())
@@ -1012,6 +1016,7 @@ export async function PUT(
         ...storyMetadata,
         ...('spotify_link' in music && {spotify_link:music.spotify_link ? JSON.stringify(music.spotify_link) : null}),
         ...(formData.has('title') && {title}),
+        ...(formData.has('genre') && {primary_genre:genre}),
         ...(formData.has('description') && {description:description || null}),
         ...(formData.has('status') && {status:status || null}),
         ...(formData.has('rating') && {rating:rating || null}),
@@ -1040,7 +1045,7 @@ export async function PUT(
           WHERE st.story_id=? ORDER BY t.name,t.id`).bind(id).all(),
       ]);
       if (!row || !updatedTags.success) throw Error('Story unavailable');
-      return NextResponse.json({success:true,story:{...decodeD1Story(row),tags:updatedTags.results},
+      return NextResponse.json({success:true,story:{...decodeD1Story(row),genre:row.primary_genre,tags:updatedTags.results},
         message:'História atualizada com sucesso.'});
     }
 

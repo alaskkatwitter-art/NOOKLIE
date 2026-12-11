@@ -89,7 +89,7 @@ function ProfileControl() {
           ? "Denúncia enviada. A equipe responsável vai analisar o seu relato."
           : block
             ? blocked
-              ? "Perfil desbloqueado."
+              ? "Seu bloqueio foi removido."
               : "Perfil bloqueado. Você não receberá novas mensagens dessa pessoa."
             : muted
               ? "Perfil deixou de estar silenciado."
@@ -150,7 +150,7 @@ function ProfileControl() {
               ) : (
                 <p className="nook-muted">
                   {block
-                    ? "O bloqueio impede a troca de mensagens e o acesso ao conteúdo entre vocês enquanto estiverem conectados. As conexões de seguidores serão removidas. Você pode desbloquear depois."
+                    ? "O bloqueio impede a troca de mensagens e o acesso ao conteúdo entre vocês enquanto estiverem conectados. As conexões de seguidores serão removidas. Cada conta controla o próprio bloqueio. Se a outra pessoa também tiver bloqueado você, a restrição continua até ela remover o bloqueio dela."
                     : "Silenciar esconde as publicações, stories e notificações dessa pessoa, sem deixar de seguir. Ela não será avisada. Você pode desfazer quando quiser."}
                 </p>
               )}

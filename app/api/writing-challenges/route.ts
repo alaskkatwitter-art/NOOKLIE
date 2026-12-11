@@ -2,12 +2,16 @@ import { getSessionTokenHash } from '@/lib/auth/session';
 import { sameOrigin, uuid } from '@/lib/chat/server';
 import { challengeGenres, challengeKinds, type Challenge } from '@/lib/community/writing-challenges';
 import { monthlyWindow } from '@/lib/community/entre-nooks';
-import { teamWorkspace } from '@/lib/database/d1-team-work';
-import { isWorkspaceOwner } from '@/lib/database/d1-team-access';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 
 const reply = (body:object,status=200) => Response.json(body,{ status,headers:{'Cache-Control':'private, no-store'} });
 const actorSql = 'SELECT profile_id FROM d1_social_actors WHERE token_hash=?1';
+const organizerSql = `SELECT a.profile_id FROM d1_social_actors a WHERE a.token_hash=?1
+  AND (EXISTS(SELECT 1 FROM platform_admins pa WHERE pa.user_id=a.user_id)
+    OR EXISTS(SELECT 1 FROM team_memberships m
+      JOIN departments d ON d.id=m.department_id AND d.slug IN ('eventos','comunidade') AND d.status='active'
+      JOIN team_roles r ON r.id=m.role_id AND r.department_id=d.id AND r.status='active'
+      WHERE m.user_id=a.user_id AND m.status='active'))`;
 const see = "(c.kind<>'direct' OR c.recipient_id=v.profile_id OR c.owner_id=v.profile_id)";
 async function actor() {
   const db = getD1PreviewDatabase('auth');
@@ -15,11 +19,6 @@ async function actor() {
   if (!db || !hash) return null;
   const who = await db.prepare(actorSql).bind(hash).first<{ profile_id:string }>();
   return who ? { db,hash,who } : null;
-}
-
-async function canOrganize() {
-  const staff = await teamWorkspace();
-  return Boolean(staff && (isWorkspaceOwner(staff.staff) || staff.departments.some(area => area.slug==='eventos' || area.slug==='comunidade')));
 }
 
 function date(value: unknown) {
@@ -44,7 +43,7 @@ export async function GET(request:Request) {
         LEFT JOIN profiles assigned ON assigned.id=e.assigned_id
         WHERE ${see} AND (?2 IS NULL OR c.id=?2)
         ORDER BY c.created_at DESC,c.id DESC LIMIT 75`).bind(ctx.hash,id).all<Omit<Challenge,'submissions'>>(),
-      canOrganize(),
+      ctx.db.prepare(organizerSql).bind(ctx.hash).first(),
     ]);
     if (!rows.success) throw Error('Cannot read challenges');
     const submissions = id && rows.results.length ? await ctx.db.prepare(`SELECT s.id,s.title,p.username
@@ -58,7 +57,7 @@ export async function GET(request:Request) {
           (blocker_id=v.profile_id AND blocked_id=p.id) OR (blocked_id=v.profile_id AND blocker_id=p.id))
       ORDER BY e.release_at,e.profile_id LIMIT 150`).bind(ctx.hash,id).all<Challenge['submissions'][number]>() : null;
     if (submissions && !submissions.success) throw Error('Cannot read challenge submissions');
-    return reply({ organize,challenges:rows.results.map(row => ({...row,submissions:submissions?.results ?? []})) });
+    return reply({ organize:Boolean(organize),challenges:rows.results.map(row => ({...row,submissions:submissions?.results ?? []})) });
   } catch {
     return reply({ error:'Não foi possível carregar os desafios.' },503);
   }
@@ -92,7 +91,6 @@ export async function POST(request:Request) {
           ON CONFLICT DO NOTHING RETURNING id`).bind(ctx.hash,key,title,prompt,genre,due,month,username).first();
         if (!added) return reply({ error:'Você já enviou um desafio este mês ou a conta está indisponível.' },409);
       } else {
-        if (!await canOrganize()) return reply({ error:'A publicação de desafios exige acesso à equipe responsável.' },403);
         const registration = date(body.registration);
         const mode = body.mode==='simultaneous' ? 'simultaneous' : 'individual';
         const release = mode==='simultaneous' ? date(body.release) : null;
@@ -101,9 +99,9 @@ export async function POST(request:Request) {
           return reply({ error:'O encerramento das inscrições deve vir antes da entrega. A liberação conjunta deve ocorrer na data da entrega ou depois.' },400);
         }
         const added = await ctx.db.prepare(`INSERT INTO writing_challenges(id,owner_id,kind,title,prompt,genre,registration_until,due_at,release_mode,release_at)
-          SELECT ?2,profile_id,?3,?4,?5,?6,?7,?8,?9,?10 FROM (${actorSql}) RETURNING id`)
+          SELECT ?2,profile_id,?3,?4,?5,?6,?7,?8,?9,?10 FROM (${organizerSql}) RETURNING id`)
           .bind(ctx.hash,key,kind,title,prompt,genre,registration,due,mode,release).first();
-        if (!added) return reply({ error:'A sessão foi encerrada.' },401);
+        if (!added) return reply({ error:'A publicação de desafios exige acesso à equipe responsável.' },403);
       }
       return reply({ id:key },201);
     }

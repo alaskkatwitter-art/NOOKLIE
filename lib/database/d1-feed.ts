@@ -35,14 +35,14 @@ export function d1Feed(db: NooklieD1) {
    return db.prepare(`INSERT INTO nook_posts(id,user_id,body,publication_origin) SELECT ?2,profile_id,?3,?4 FROM d1_social_actors WHERE token_hash=?1 RETURNING id`)
     .bind(hash,id,body.trim(),origin).first<{id:string}>();},
   async createPublication(hash: string, id: string, input: {
-    body: string; origin: 'feed' | 'mural'; image: string | null; story: string | null; news: string | null; tags: string[];
+    body: string; origin: 'feed' | 'mural'; image: string | null; story: string | null; news: string | null; tags: string[]; designCredit?: string | null;
   }) {
    session(hash);
-   return db.prepare(`INSERT INTO nook_posts(id,user_id,body,publication_origin,image_url,story_id,news_slug,hashtags)
-     SELECT ?2,a.profile_id,?3,?4,?5,?6,?7,?8 FROM d1_social_actors a WHERE a.token_hash=?1
+   return db.prepare(`INSERT INTO nook_posts(id,user_id,body,publication_origin,image_url,story_id,news_slug,hashtags,design_credit)
+     SELECT ?2,a.profile_id,?3,?4,?5,?6,?7,?8,?9 FROM d1_social_actors a WHERE a.token_hash=?1
      AND (?6 IS NULL OR EXISTS(${d1ShareableStory.replace('STORY_ID', '?6')}))
      RETURNING id,user_id,body,image_url,story_id,news_slug,pinned,created_at,updated_at`)
-     .bind(hash,id,input.body,input.origin,input.image,input.story,input.news,JSON.stringify(input.tags))
+     .bind(hash,id,input.body,input.origin,input.image,input.story,input.news,JSON.stringify(input.tags),input.designCredit ?? null)
      .first<Record<string, unknown>>();
   },
   async author(profileId: string) {
@@ -96,6 +96,17 @@ export function d1Feed(db: NooklieD1) {
     SELECT ?2,p.id,v.profile_id,?4,?5,?6 FROM visible p JOIN viewer v WHERE p.id=?3
     AND(?5 IS NULL OR EXISTS(SELECT 1 FROM replies c WHERE c.id=?5 AND c.post_id=p.id)) RETURNING id`)
     .bind(hash,id,postId,body.trim(),parent,image).first<{id:string}>();},
+  async deleteOwnReply(hash: string, id: string) {
+   session(hash);
+   const owned = 'SELECT id,parent_id FROM nook_comments WHERE id=?2 AND author_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?1)';
+   const results = await db.batch([
+     db.prepare(`UPDATE nook_comments SET parent_id=(SELECT parent_id FROM (${owned}))
+       WHERE parent_id IN (SELECT id FROM (${owned}))`).bind(hash,id),
+     db.prepare(`DELETE FROM nook_comments WHERE id IN (SELECT id FROM (${owned}))`).bind(hash,id),
+   ]);
+   if (results.some(result => !result.success)) throw Error('Reply deletion failed');
+   return Boolean(results[1].meta.changes);
+  },
   async applyReplyAction(hash: string, id: string, action: 'like'|'save', enabled: boolean, reactionId: string) {
    session(hash);
    if (!await db.prepare(context + ' SELECT id FROM replies WHERE id=?2').bind(hash,id).first()) return false;

@@ -30,13 +30,12 @@ async function d1EventActor(db: NooklieD1) {
   const hash = await getSessionTokenHash();
   if (!hash) return null;
   return db.prepare(`SELECT a.user_id AS accountId,a.profile_id AS profileId,
-    a.token_hash AS hash,EXISTS(SELECT 1 FROM platform_admins p WHERE p.user_id=a.user_id) AS admin
+    a.token_hash AS hash,EXISTS(SELECT 1 FROM d1_event_managers m WHERE m.token_hash=a.token_hash) AS canManageEvents
     FROM d1_social_actors a WHERE a.token_hash=?`).bind(hash)
-    .first<{ accountId: string; profileId: string; hash: string; admin: number }>();
+    .first<{ accountId: string; profileId: string; hash: string; canManageEvents: number }>();
 }
 
-const adminCheck = `EXISTS(SELECT 1 FROM d1_social_actors a JOIN platform_admins p ON p.user_id=a.user_id
-  WHERE a.token_hash=?1)`;
+const eventAccess = `EXISTS(SELECT 1 FROM d1_event_managers WHERE token_hash=?1)`;
 
 function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: privateHeaders });
@@ -69,7 +68,7 @@ export async function GET(request: Request) {
         return json({ event });
       }
       const actor = await d1EventActor(db);
-      const canManage = Boolean(actor?.admin);
+      const canManage = Boolean(actor?.canManageEvents);
       const imageId = params.get('image');
       const eventId = params.get(imageId === null ? 'evento' : 'event') || null;
       if (imageId !== null && (!eventId || !uuid.test(eventId) || !uuid.test(imageId))) {
@@ -194,8 +193,8 @@ async function removeImages(paths: string[]) {
 
 async function saveEvent(request: Request, accountId: string, editing: boolean,
   db?: NooklieD1, actor?: NonNullable<Awaited<ReturnType<typeof d1EventActor>>>) {
-  const canManage = db ? Boolean(actor?.admin) : Boolean((await getStaffContext())?.isPlatformAdmin);
-  if (!canManage) return problem('Apenas a administração pode gerenciar eventos.', 403);
+  const canManage = db ? Boolean(actor?.canManageEvents) : Boolean((await getStaffContext())?.isPlatformAdmin);
+  if (!canManage) return problem('Apenas contas autorizadas podem gerenciar eventos.', 403);
   if (Number(request.headers.get('content-length')) > maxFormBytes) {
     return problem('As imagens excedem o tamanho permitido.', 413);
   }
@@ -225,6 +224,7 @@ async function saveEvent(request: Request, accountId: string, editing: boolean,
       !validOption(details.eligibility, eventEligibility) ||
       !validOption(details.entry_limit, eventEntryLimits) ||
       !validText(details.instructions, eventTextLimit) || !validText(details.rules, eventTextLimit) ||
+      (details.designCredit !== undefined && !validText(details.designCredit, 120)) ||
       !Array.isArray(details.topics) || details.topics.length > eventMaxTopics ||
       !Array.isArray(details.images) || details.images.length > eventMaxImages) {
     return problem('Confira as seções e imagens do evento.');
@@ -295,6 +295,7 @@ async function saveEvent(request: Request, accountId: string, editing: boolean,
       entry_limit: details.entry_limit,
       instructions: details.instructions.trim(),
       rules: details.rules.trim(),
+      designCredit: typeof details.designCredit === 'string' ? details.designCredit.trim() : '',
       topics,
       images,
     },
@@ -314,11 +315,11 @@ async function saveEvent(request: Request, accountId: string, editing: boolean,
       const payload = [values.title,values.description,values.starts_at,values.ends_at,revision,JSON.stringify(values.details)];
       const statement = editing
         ? db.prepare(`UPDATE story_events SET title=?3,description=?4,starts_at=?5,ends_at=?6,revision=?7,details=?8
-            WHERE id=?2 AND revision=?9 AND ${adminCheck} RETURNING id`)
+            WHERE id=?2 AND revision=?9 AND ${eventAccess} RETURNING id`)
             .bind(actor.hash,eventId,...payload,stored.data?.revision ?? '')
         : db.prepare(`INSERT INTO story_events(id,title,description,starts_at,ends_at,revision,details,created_by)
             SELECT ?2,?3,?4,?5,?6,?7,?8,a.user_id FROM d1_social_actors a
-            WHERE a.token_hash=?1 AND ${adminCheck} ON CONFLICT(id) DO NOTHING RETURNING id`)
+            WHERE a.token_hash=?1 AND ${eventAccess} ON CONFLICT(id) DO NOTHING RETURNING id`)
             .bind(actor.hash,eventId,...payload);
       const row = await statement.first<{ id: string }>();
       if (!row) return problem('O evento mudou em outra aba. Abra a edição novamente.',409);
@@ -389,6 +390,21 @@ export async function POST(request: Request) {
     }
     const body = parseJson(await request.text(), 5000);
     if (!body) return problem('Dados inválidos.');
+    if (body.action === 'remove_entry') {
+      if (!db || !actor?.canManageEvents) return problem('Apenas contas autorizadas podem retirar inscrições.', 403);
+      if (typeof body.event_id !== 'string' || !uuid.test(body.event_id) ||
+          typeof body.story_id !== 'string' || !uuid.test(body.story_id) ||
+          typeof body.reason !== 'string' || !body.reason.trim() || body.reason.length > 500) {
+        return problem('Informe o motivo da retirada em até 500 caracteres.');
+      }
+      const removed = await db.prepare(`INSERT INTO event_entry_removals(event_id,story_id,removed_by,reason)
+        SELECT x.event_id,x.story_id,a.user_id,?4 FROM story_event_entries x
+        CROSS JOIN d1_social_actors a WHERE x.event_id=?2 AND x.story_id=?3
+        AND a.token_hash=?1 AND ${eventAccess}
+        ON CONFLICT DO NOTHING RETURNING story_id`)
+        .bind(actor.hash,body.event_id.toLowerCase(),body.story_id.toLowerCase(),body.reason.trim()).first();
+      return removed ? json({ removed: true }) : problem('Inscrição indisponível.', 404);
+    }
     if (body.action === 'enter') {
       if(typeof body.event_id!=='string'||!uuid.test(body.event_id)||typeof body.story_id!=='string'||!uuid.test(body.story_id))return NextResponse.json({error:'Selecione o evento e uma obra sua.'},{status:400,headers:privateHeaders});
       if (db && actor) {
@@ -397,6 +413,7 @@ export async function POST(request: Request) {
           JOIN d1_social_actors a ON a.profile_id=s.author_id AND a.token_hash=?1
           WHERE e.id=?2 AND e.active=1 AND julianday(e.starts_at)<=julianday('now')
           AND julianday(e.ends_at)>julianday('now')
+          AND NOT EXISTS(SELECT 1 FROM event_entry_removals r WHERE r.event_id=e.id AND r.story_id=s.id)
           ON CONFLICT(event_id,story_id) DO UPDATE SET story_id=excluded.story_id RETURNING story_id`)
           .bind(actor.hash,body.event_id.toLowerCase(),body.story_id.toLowerCase()).first();
         return result ? json({saved:true}) : problem('Evento indisponível ou obra não pertence a esta conta.',403);
@@ -416,7 +433,7 @@ export async function POST(request: Request) {
       return NextResponse.json({saved:true},{headers:privateHeaders});
     }
     if (body.action !== 'create') return problem('Ação inválida.');
-    if (!(db ? actor?.admin : (await getStaffContext())?.isPlatformAdmin)) return problem('Apenas a administração pode criar eventos.', 403);
+    if (!(db ? actor?.canManageEvents : (await getStaffContext())?.isPlatformAdmin)) return problem('Apenas contas autorizadas podem criar eventos.', 403);
     if (!validText(body.title, 120) || !body.title.trim() || !validText(body.description, 2000) ||
         typeof body.starts_at !== 'string' || typeof body.ends_at !== 'string') {
       return problem('Confira o título, a descrição e o período do evento.');
@@ -428,10 +445,10 @@ export async function POST(request: Request) {
     }
     if (db && actor) {
       const created = await db.prepare(`INSERT INTO story_events(id,title,description,created_by,starts_at,ends_at,revision)
-        SELECT ?2,?3,?4,a.user_id,?5,?6,?7 FROM d1_social_actors a WHERE a.token_hash=?1 AND ${adminCheck}
+        SELECT ?2,?3,?4,a.user_id,?5,?6,?7 FROM d1_social_actors a WHERE a.token_hash=?1 AND ${eventAccess}
         RETURNING id`).bind(actor.hash,randomUUID(),body.title.trim(),body.description.trim(),
           new Date(starts).toISOString(),new Date(ends).toISOString(),randomUUID()).first();
-      return created ? json({saved:true},201) : problem('Apenas a administração pode criar eventos.',403);
+      return created ? json({saved:true},201) : problem('Apenas contas autorizadas podem criar eventos.',403);
     }
     const { error } = await discoveryDb.from('story_events').insert({
       title: body.title.trim(), description: body.description.trim(), created_by: accountId,
@@ -455,14 +472,14 @@ export async function PATCH(request: Request) {
     if (request.headers.get('content-type')?.startsWith('multipart/form-data')) {
       return await saveEvent(request, accountId, true, db, actor ?? undefined);
     }
-    if (!(db ? actor?.admin : (await getStaffContext())?.isPlatformAdmin)) return problem('Acesso restrito.', 403);
+    if (!(db ? actor?.canManageEvents : (await getStaffContext())?.isPlatformAdmin)) return problem('Acesso restrito.', 403);
     const body = parseJson(await request.text(), 500);
     if (!body || typeof body.id !== 'string' || !uuid.test(body.id) || typeof body.active !== 'boolean') {
       return problem('Evento inválido.');
     }
     if (db && actor) {
       const updated = await db.prepare(`UPDATE story_events SET active=?3,revision=?4
-        WHERE id=?2 AND ${adminCheck} RETURNING id`)
+        WHERE id=?2 AND ${eventAccess} RETURNING id`)
         .bind(actor.hash,body.id.toLowerCase(),Number(body.active),randomUUID()).first();
       return updated ? json({saved:true}) : problem('Evento não encontrado.',404);
     }

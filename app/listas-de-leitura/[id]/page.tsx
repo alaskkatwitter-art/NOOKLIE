@@ -2,7 +2,7 @@
 
 import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react';
 import ReadingListImageEditor from '@/components/ReadingListImageEditor';
@@ -26,7 +26,11 @@ function ReadingListDetail({ id }: { id: string }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [newName, setNewName] = useState<string | null>(null);
+  const [newDescription, setNewDescription] = useState('');
+  const router = useRouter();
   const [revision, setRevision] = useState(0);
+  const [library, setLibrary] = useState<Pick<Story, 'id' | 'title'>[] | null>(null);
+  const [selectedStories, setSelectedStories] = useState<string[]>([]);
   const dragging = useRef<number | null>(null);
   const touchIndex = useRef<number | null>(null);
   const mounted = useRef(true);
@@ -55,6 +59,48 @@ function ReadingListDetail({ id }: { id: string }) {
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Não foi possível salvar a lista.');
+  }
+
+  async function openLibrary() {
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch('/api/library', { cache: 'no-store' });
+      if (!response.ok) throw Error('Não foi possível carregar a Biblioteca.');
+      const result = await response.json();
+      setLibrary(result.items.map((item: { story_id: string; story_title: string }) => ({
+        id: item.story_id, title: item.story_title,
+      })));
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Não foi possível carregar a Biblioteca.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addStories() {
+    if (busy || !selectedStories.length) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    let added = 0;
+    const remaining: string[] = [];
+    for (const storyId of selectedStories) {
+      try {
+        await update('POST', { storyId });
+        added++;
+      } catch {
+        remaining.push(storyId);
+      }
+    }
+    setSelectedStories(remaining);
+    if (added) {
+      setRevision(value => value + 1);
+      setNotice(added === 1 ? 'Uma história adicionada.' : `${added} histórias adicionadas.`);
+    }
+    if (remaining.length) setError('Algumas histórias não foram adicionadas. Confira a seleção e tente novamente.');
+    else setLibrary(null);
+    setBusy(false);
   }
 
   async function move(from: number, to: number) {
@@ -134,31 +180,52 @@ function ReadingListDetail({ id }: { id: string }) {
     {detail && <>
       <h1 className="break-words text-2xl font-bold">{detail.list.name}</h1>
       {newName === null ? <button type="button" className="discovery-secondary" disabled={busy}
-        onClick={() => setNewName(detail.list.name)}>Renomear lista</button> :
+        onClick={() => {
+          setNewName(detail.list.name);
+          setNewDescription(detail.list.description ?? '');
+        }}>Editar lista</button> :
         <form className="flex flex-wrap items-end gap-2" onSubmit={async event => {
           event.preventDefault();
           if (busy) return;
           const name = newName.trim();
+          const description = newDescription.trim();
           setBusy(true);
           setError('');
           setNotice('');
           try {
-            await update('PATCH', { action: 'rename', name });
+            await update('PATCH', { action: 'details', name, description });
             if (!mounted.current) return;
-            setDetail(previous => previous && { ...previous, list: { ...previous.list, name } });
+            setDetail(previous => previous && { ...previous, list: { ...previous.list, name, description } });
             setNewName(null);
-            setNotice('Lista renomeada.');
+            setNotice('Lista atualizada.');
           } catch (failure) {
-            if (mounted.current) setError(failure instanceof Error ? failure.message : 'Não foi possível renomear.');
+            if (mounted.current) setError(failure instanceof Error ? failure.message : 'Não foi possível editar a lista.');
           } finally {
             if (mounted.current) setBusy(false);
           }
         }}>
-          <label className="grid gap-1">Novo nome<input className="nook-input" required maxLength={80}
+          <label className="grid gap-1">Nome<input className="nook-input" required maxLength={80}
             value={newName} disabled={busy} onChange={event => setNewName(event.target.value)} /></label>
-          <button className="discovery-secondary" disabled={busy || !newName.trim()}>Salvar nome</button>
+          <label className="grid w-full gap-1">Descrição<textarea className="nook-input" maxLength={240}
+            value={newDescription} disabled={busy} onChange={event => setNewDescription(event.target.value)} /></label>
+          <button className="discovery-secondary" disabled={busy || !newName.trim()}>Salvar alterações</button>
           <button type="button" className="discovery-secondary" disabled={busy} onClick={() => setNewName(null)}>Cancelar</button>
         </form>}
+      <button type="button" className="discovery-secondary text-rose-300" disabled={busy}
+        onClick={async () => {
+          if (!window.confirm('Excluir esta lista de leitura?')) return;
+          setBusy(true);
+          setError('');
+          try {
+            await update('DELETE', {});
+            if (mounted.current) router.replace('/listas-de-leitura');
+          } catch (failure) {
+            if (mounted.current) {
+              setError(failure instanceof Error ? failure.message : 'Não foi possível excluir a lista.');
+              setBusy(false);
+            }
+          }
+        }}>Excluir lista</button>
       {detail.list.description && <p className="break-words text-white/70">{detail.list.description}</p>}
       <ReadingListImageEditor key={id} listId={id} imageUrl={detail.list.image_url}
         onSaved={image_url => {
@@ -169,6 +236,32 @@ function ReadingListDetail({ id }: { id: string }) {
           className="h-4 w-4 accent-ui-action" onChange={event => void changeVisibility(event.target.checked)} />
         Mostrar esta lista no meu perfil
       </label>
+      {library === null ? (
+        <button type="button" className="discovery-secondary" disabled={busy} onClick={() => void openLibrary()}>
+          Adicionar da Biblioteca
+        </button>
+      ) : (
+        <fieldset className="space-y-3 rounded-lg border border-[var(--ui-border)] p-4" disabled={busy}>
+          <legend>Obras da Biblioteca</legend>
+          <div className="grid max-h-64 gap-2 overflow-y-auto">
+            {library.filter(story => !detail.order.includes(story.id)).map(story => (
+              <label key={story.id} className="flex items-center gap-2">
+                <input type="checkbox" checked={selectedStories.includes(story.id)}
+                  onChange={event => setSelectedStories(previous => event.target.checked
+                    ? [...previous, story.id] : previous.filter(storyId => storyId !== story.id))} />
+                {story.title}
+              </label>
+            ))}
+            {library.every(story => detail.order.includes(story.id)) && <p>Nenhuma outra obra disponível na Biblioteca.</p>}
+          </div>
+          <button type="button" className="discovery-secondary mr-2" disabled={!selectedStories.length}
+            onClick={() => void addStories()}>Adicionar selecionadas</button>
+          <button type="button" className="discovery-secondary" onClick={() => {
+            setLibrary(null);
+            setSelectedStories([]);
+          }}>Fechar</button>
+        </fieldset>
+      )}
       {detail.stories.length > 1 && <p className="text-sm text-white/60">Arraste pela alça ou use as setas para ordenar. A ordem é salva automaticamente.</p>}
       {detail.stories.length ? <ol className="grid gap-2">{detail.stories.map((story, index) =>
         <li key={story.id} data-story-id={story.id}

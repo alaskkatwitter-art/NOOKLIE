@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { Repeat2, X } from "lucide-react";
 import { lazy, Suspense } from 'react';
@@ -12,9 +13,27 @@ export default function RepostActions({ postId }: { postId: string }) {
   const [animate, setAnimate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [people, setPeople] = useState<{ id: string; username: string; display_name: string | null }[] | null>(null);
+
+  async function showPeople() {
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch('/api/nook-posts/reposts?post_id=' + encodeURIComponent(postId), { cache: 'no-store' });
+      if (!response.ok) throw Error('Não foi possível carregar as republicações.');
+      const { reposts } = await response.json();
+      setPeople(reposts.flatMap((entry: { author?: { id: string; username: string; display_name: string | null } }) =>
+        entry.author?.username ? [entry.author] : []));
+    } catch {
+      setError('Não foi possível carregar as republicações.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function open() {
     setQuoting(false);
+    setPeople(null);
     setNookled(null);
     setOpened(true);
     setError("");
@@ -94,6 +113,16 @@ export default function RepostActions({ postId }: { postId: string }) {
             }}>
               Nooklar com comentário
             </button>
+            <button type="button" className="discovery-secondary" disabled={busy} onClick={() => void showPeople()}>
+              Ver quem nooklou sem comentário
+            </button>
+            {people && (people.length ? <ul className="max-h-56 space-y-1 overflow-y-auto" aria-label="Quem nooklou">
+              {people.map(person => <li key={person.id}>
+                <Link className="block min-h-9 text-sm text-ui-accent" href={'/perfil/' + encodeURIComponent(person.username)}>
+                  {person.display_name || '@' + person.username}
+                </Link>
+              </li>)}
+            </ul> : <p role="status" className="text-sm">Nenhuma republicação visível.</p>)}
           </div>
         </>}
       </dialog>

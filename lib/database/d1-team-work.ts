@@ -1,7 +1,7 @@
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { d1Permissions } from './d1-permissions';
 import { d1StaffContext } from './d1-staff';
-import { isWorkspaceOwner, workspaceAccess } from './d1-team-access';
+import { workspaceAccess } from './d1-team-access';
 import type { NooklieD1 } from './d1';
 import { getD1PreviewDatabase } from './preview';
 
@@ -12,6 +12,7 @@ export type WorkItem = {
   author_id: string;
   title: string;
   summary: string;
+  design_credit: string | null;
   body: string;
   status: WorkStatus;
   review_note: string;
@@ -29,7 +30,7 @@ export async function teamWorkspace() {
   const departments = await db.prepare(`SELECT d.id,d.name,d.slug FROM departments d
     WHERE d.status='active' AND (?1=1 OR d.id IN (SELECT value FROM json_each(?2)))
     ORDER BY d.sort_order,d.name`).bind(
-    Number(isWorkspaceOwner(staff)), JSON.stringify(staff.memberships.map(member => member.department_id)),
+    Number(staff.isPlatformAdmin), JSON.stringify(staff.memberships.map(member => member.department_id)),
   ).all<TeamDepartment>();
   if (!departments.success) throw new Error('Unable to load team departments');
   return { db, staff, departments: departments.results };
@@ -58,7 +59,7 @@ export function listWork(db: NooklieD1, department: string, page: number, status
 }
 
 export function readWork(db: NooklieD1, department: string, id: string) {
-  return db.prepare(`SELECT id,author_id,title,summary,body,status,review_note,revision
+  return db.prepare(`SELECT id,author_id,title,summary,body,design_credit,status,review_note,revision
     FROM team_work_items WHERE department_id=? AND id=?`).bind(department, id).first<WorkItem>();
 }
 
@@ -76,6 +77,6 @@ export async function publishedNews() {
 export async function publishedArticle(id: string) {
   const db = getD1PreviewDatabase('news');
   if (!db || !/^[0-9a-f-]{36}$/.test(id)) return null;
-  return db.prepare(`SELECT id,title,summary,body,published_at FROM team_work_items
-    WHERE id=? AND status='published'`).bind(id).first<PublishedNews & { body: string }>();
+  return db.prepare(`SELECT id,title,summary,body,design_credit,published_at FROM team_work_items
+    WHERE id=? AND status='published'`).bind(id).first<PublishedNews & { body: string; design_credit: string | null }>();
 }

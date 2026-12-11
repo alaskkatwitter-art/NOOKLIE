@@ -1,6 +1,12 @@
 import { monthlyWindow, weeklyQuestion, type ChapterUpdate, type CirclePerson, type Message, type Person, type Room, type Story } from '../community/entre-nooks';
 import type { D1Value, NooklieD1 } from './d1';
 
+const canManageWeek = `(EXISTS(SELECT 1 FROM platform_admins p WHERE p.user_id=v.user_id)
+  OR EXISTS(SELECT 1 FROM team_memberships m
+    JOIN departments d ON d.id=m.department_id AND d.slug='comunidade' AND d.status='active'
+    JOIN team_roles r ON r.id=m.role_id AND r.department_id=d.id AND r.status='active'
+    WHERE m.user_id=v.user_id AND m.status='active'))`;
+
 const viewer = `viewer AS (SELECT * FROM d1_social_actors WHERE token_hash=?1)`;
 const visible = `WITH ${viewer}, people AS NOT MATERIALIZED (
   SELECT p.id,p.username,p.display_name,p.avatar_url,p.is_private FROM profiles p
@@ -14,7 +20,7 @@ const visible = `WITH ${viewer}, people AS NOT MATERIALIZED (
     AND NOT EXISTS (SELECT 1 FROM profile_mutes WHERE user_id=v.profile_id AND target_id=p.id)
 ), books AS NOT MATERIALIZED (
   SELECT s.* FROM released_stories s JOIN people p ON p.id=s.author_id CROSS JOIN viewer v
-  WHERE (s.story_kind='original' OR (s.work_has_ai=0 AND s.cover_has_ai=0)
+  WHERE ((s.work_has_ai=0 AND s.cover_has_ai=0)
     OR NOT EXISTS (SELECT 1 FROM reader_ai_filters WHERE user_id=v.user_id))
 ), rooms AS NOT MATERIALIZED (
   SELECT r.*, p.username, s.title AS story_title,s.cover_url AS story_cover,s.cover_orientation AS story_orientation
@@ -137,7 +143,24 @@ export function entreNooks(db: NooklieD1, hash: string) {
     },
     async week() {
       const topic = weeklyQuestion();
-      return {...topic, messages: await messages(null, topic.monday)};
+      const [thread, settings] = await Promise.all([
+        messages(null, topic.monday),
+        db.prepare(`WITH ${viewer}
+          SELECT q.question,${canManageWeek} AS can_manage FROM viewer v
+          LEFT JOIN entre_nooks_weekly_questions q ON q.week_start=?2`)
+          .bind(hash,topic.monday).first<{question:string|null;can_manage:number}>(),
+      ]);
+      return {...topic, question:settings?.question ?? topic.question,
+        canManage:Boolean(settings?.can_manage), messages:thread};
+    },
+    async saveWeek(week: string, question: string) {
+      const result = await db.prepare(`WITH ${viewer}
+        INSERT INTO entre_nooks_weekly_questions(week_start,question,updated_by)
+        SELECT ?2,?3,v.user_id FROM viewer v WHERE ${canManageWeek}
+        ON CONFLICT(week_start) DO UPDATE SET question=excluded.question,updated_by=excluded.updated_by,
+          updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+        RETURNING week_start`).bind(hash,week,question).first();
+      return Boolean(result);
     },
     rooms(kind: Room['kind']) {
       return rows<Room>(`${visible} SELECT ${roomColumns} FROM rooms r CROSS JOIN viewer v

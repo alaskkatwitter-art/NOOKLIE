@@ -28,7 +28,7 @@ type Props = {
   sharedStory?: boolean;
   initialBody?: string;
   quotePostId?: string;
-  author?: { avatar_url?: string | null; username?: string } | null;
+  author?: { avatar_url?: string | null; username?: string; verified?: boolean } | null;
   onClose: () => void;
   onPublished?: () => void;
 };
@@ -80,6 +80,9 @@ export default function NookPostComposer({
   const mediaInput = useRef<HTMLInputElement>(null);
   const [linkPicker, setLinkPicker] = useState<'story' | 'news' | null>(null);
   const [body, setBody] = useState(initialBody);
+  const [designCredit, setDesignCredit] = useState('');
+  const [parts, setParts] = useState<string[]>([]);
+  const sequenceId = useRef<string | null>(null);
   const [caret, setCaret] = useState(0);
   const [mentionDismissed, setMentionDismissed] = useState(false);
   const [matches, setMatches] = useState<{ query: string; people: { id: string; username: string; display_name: string | null }[] }>();
@@ -128,9 +131,10 @@ export default function NookPostComposer({
   const [error, setError] = useState('');
 
   const canPublish = useMemo(() => {
+    if (parts.length) return Boolean(body.trim() && parts.every(part => part.trim()) && !mediaFiles.length && !newsSlug && !storyId);
     if (quotePostId) return body.trim().length > 0;
     return body.trim().length > 0 || mediaFiles.length > 0 || !!newsSlug || !!storyId;
-  }, [body, mediaFiles, newsSlug, storyId, quotePostId]);
+  }, [body, mediaFiles, newsSlug, storyId, quotePostId, parts]);
 
   const needsStories = open && !sharedStory && (linkPicker === 'story' || Boolean(storyId));
   useEffect(() => {
@@ -207,6 +211,9 @@ export default function NookPostComposer({
    * Limpa completamente o compositor.
    */
   function resetComposer() {
+    setDesignCredit('');
+    setParts([]);
+    sequenceId.current = null;
     mediaPreparation.current++;
     setPreparingMedia(false);
     mediaPreviews.forEach((url) => {
@@ -311,13 +318,18 @@ export default function NookPostComposer({
     setError('');
 
     try {
-      const fields = { origin, body: body.trim(), story_id: storyId || null, news_slug: newsSlug || null, quote_post_id: quotePostId };
+      const fields = { origin, body: body.trim(), story_id: storyId || null, news_slug: newsSlug || null, quote_post_id: quotePostId, design_credit: designCredit.trim() || null };
       const form = new FormData();
       for (const [key, value] of Object.entries(fields)) {
         if (value) form.set(key, value);
       }
       for (const file of mediaFiles) form.append('files', file);
-      const response = mediaFiles.length
+      const response = parts.length
+        ? await fetch('/api/nook-posts/nookreads', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: sequenceId.current ??= crypto.randomUUID(), parts: [body, ...parts] }),
+        })
+        : mediaFiles.length
         ? await fetch('/api/nook-posts/attachments', { method: 'POST', body: form })
         : await fetch(quotePostId ? '/api/nook-posts/reposts' : '/api/nook-posts', {
           method: 'POST',
@@ -403,6 +415,24 @@ export default function NookPostComposer({
               className="nook-composer-text"
             />
 
+            {author?.verified && !quotePostId && !parts.length && <label className="my-2 block text-sm font-semibold">Crédito da arte
+              <input className="nook-input" maxLength={120} value={designCredit} placeholder="Nome ou @ do designer"
+                onChange={event => setDesignCredit(event.target.value)} />
+            </label>}
+            {parts.map((part, index) => <div key={index} className="my-2 rounded-lg border border-[var(--ui-border)] p-3">
+              <label className="block text-sm font-semibold">Parte {index + 2} do NookReads
+                <textarea className="nook-composer-text" maxLength={MAX_TEXT} rows={3} value={part} disabled={publishing}
+                  onChange={event => setParts(previous => previous.map((value, position) =>
+                    position === index ? event.target.value : value))} />
+              </label>
+              <button type="button" className="discovery-secondary" disabled={publishing}
+                onClick={() => setParts(previous => previous.filter((_, position) => position !== index))}>Remover parte</button>
+            </div>)}
+            {origin === 'feed' && !quotePostId && !storyId && !newsSlug && !mediaFiles.length && !designCredit.trim() && parts.length < 7 &&
+              <button type="button" className="discovery-secondary my-2" disabled={publishing || preparingMedia}
+                onClick={() => setParts(previous => [...previous, ''])}>
+                {parts.length ? 'Adicionar parte' : 'Criar NookReads'}
+              </button>}
             {suggestions.length > 0 && <ul aria-label="Sugestões de menções" className="mt-2 rounded-xl border border-ui-accent/20 bg-[#211520] p-1">
               {suggestions.map(person => <li key={person.id}>
                 <button type="button" onClick={() => selectMention(person.username)} disabled={publishing}
@@ -498,7 +528,7 @@ export default function NookPostComposer({
 
         <footer className="nook-composer-toolbar">
           <input ref={mediaInput} type="file" accept={PHOTO_INPUT_TYPES.join(',')} multiple onChange={handleMediaSelection} hidden />
-          <button type="button" className="nook-composer-tool" aria-label="Adicionar imagens, GIFs ou vídeos" title="Adicionar imagens, GIFs ou vídeos" disabled={publishing || preparingMedia || mediaFiles.length >= MAX_MEDIA} onClick={() => mediaInput.current?.click()}>
+          <button type="button" className="nook-composer-tool" aria-label="Adicionar imagens, GIFs ou vídeos" title="Adicionar imagens, GIFs ou vídeos" disabled={publishing || preparingMedia || Boolean(parts.length) || mediaFiles.length >= MAX_MEDIA} onClick={() => mediaInput.current?.click()}>
             <ImagePlus size={23} aria-hidden="true" />
           </button>
           {!sharedStory && <button type="button" className="nook-composer-tool" aria-label="Vincular história" title="Vincular história" aria-controls={attachmentId} aria-pressed={linkPicker === 'story' || Boolean(storyId)} disabled={publishing} onClick={() => setLinkPicker(linkPicker === 'story' ? null : 'story')}>

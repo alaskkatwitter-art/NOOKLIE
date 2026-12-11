@@ -1,3 +1,5 @@
+import { d1Feed } from '@/lib/database/d1-feed';
+import { uuid } from '@/lib/chat/server';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { NextResponse } from 'next/server';
@@ -69,20 +71,21 @@ async function writeD1Comment(request: Request, id: string, remove: boolean) {
   const respond = (body: object, status = 200) => NextResponse.json(body, { status, headers });
   const origin = request.headers.get('origin');
   if (origin && origin !== new URL(request.url).origin) return respond({ error: 'Origem não permitida.' }, 403);
+  if (!uuid.test(id)) return respond({ error: 'Comentário inválido.' }, 400);
   const hash = await getSessionTokenHash();
   const actor = hash && await db.prepare('SELECT 1 FROM d1_social_actors WHERE token_hash=?').bind(hash).first();
   if (!hash || !actor) return respond({ error: 'Não autenticado.' }, 401);
   const owner = 'id=?1 AND author_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?2)';
   if (remove) {
-    const row = await db.prepare(`DELETE FROM nook_comments WHERE ${owner} RETURNING id`).bind(id,hash).first();
+    const row = await d1Feed(db).deleteOwnReply(hash,id);
     return row ? respond({ success: true, message: 'Comentário excluído com sucesso.', commentId: id })
       : respond({ error: 'Comentário indisponível.' }, 404);
   }
   const body = await request.json().catch(() => null);
   const content = typeof body?.content === 'string' ? body.content.trim() : '';
-  if (!content || content.length > 2000) return respond({ error: 'Escreva um comentário de até 2.000 caracteres.' }, 400);
+  if (typeof body?.content !== 'string' || content.length > 2000) return respond({ error: 'Escreva um comentário de até 2.000 caracteres.' }, 400);
   const row = await db.prepare(`UPDATE nook_comments SET content=?3,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
-    WHERE ${owner} RETURNING id,post_id,author_id,content,parent_id,image_url,created_at,updated_at`).bind(id,hash,content).first();
+    WHERE ${owner} AND (?3<>'' OR image_url IS NOT NULL) RETURNING id,post_id,author_id,content,parent_id,image_url,created_at,updated_at`).bind(id,hash,content).first();
   return row ? respond({ comment: row }) : respond({ error: 'Comentário indisponível.' }, 404);
 }
 

@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     }
     if (attachment && !db) return NextResponse.json({ error: 'Envio de imagem indisponível.' }, { status: 503 });
     if (
-      !["help", "feedback", "safety", "appeal"].includes(b.category) ||
+      !["help", "feedback", "safety", "appeal", "bug"].includes(b.category) ||
       typeof b.subject !== "string" ||
       b.subject.trim().length < 3 ||
       b.subject.length > 120 ||
@@ -105,6 +105,7 @@ export async function POST(request: Request) {
       }
     }
     if (!actor) return new NextResponse(null, { status: 401 });
+    if (b.category === 'bug') return NextResponse.json({ error: 'Envio de bugs indisponível neste ambiente.' }, { status: 503 });
     const rate = await chatDb.rpc("consume_auth_rate_limit", {
       p_key_hash: rateLimitKey("support", actor.userId),
       p_limit: 10,

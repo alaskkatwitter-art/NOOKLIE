@@ -371,8 +371,7 @@ export async function PATCH(
 }
 
 export async function DELETE() {
-  return NextResponse.json(
-    { error: 'A exclusão de postagens está desativada.' },
-    { status: 405, headers: { Allow: 'PATCH, OPTIONS' } },
-  );
+  return NextResponse.json({ error: 'Denuncie a publicação para que a moderação possa analisá-la.' }, {
+    status: 405, headers: { Allow: 'PATCH, OPTIONS' },
+  });
 }

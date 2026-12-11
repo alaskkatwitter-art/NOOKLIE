@@ -354,10 +354,39 @@ function Conversation({messages,send,label,canPost=true}: {
 }
 
 function Week() {
-  const {data,error,reload}=useData<{monday:string;question:string;messages:Message[]}>(hubUrl('week'));
+  const {data,error,reload}=useData<{monday:string;question:string;canManage:boolean;messages:Message[]}>(hubUrl('week'));
+  const [busy,setBusy]=useState(false);
+  const [saveError,setSaveError]=useState('');
   return data ? <article className={`${styles.tile} ${styles.question}`} id="entre-nooks-conversation">
     <span className={styles.tileIcon}><MessageCircle size={22} /></span>
     <p className={styles.kicker}>Pergunta da semana</p><Heading title={data.question} />
+    <Link className={styles.secondary} href={'/feed?pergunta-semanal=' + encodeURIComponent(data.question)}>
+      Responder no feed
+    </Link>
+    {data.canManage && <details>
+      <summary>Editar pergunta da semana</summary>
+      <form key={data.monday + data.question} className="mt-3 space-y-2" onSubmit={async event => {
+        event.preventDefault();
+        if (busy) return;
+        const question = String(new FormData(event.currentTarget).get('question') ?? '');
+        setBusy(true);
+        setSaveError('');
+        try {
+          await request(api,{action:'weeklyQuestion',week:data.monday,question});
+          reload();
+        } catch (failure) {
+          setSaveError(failure instanceof Error ? failure.message : 'Não foi possível salvar.');
+        } finally {
+          setBusy(false);
+        }
+      }}>
+        <label className="grid gap-1">Pergunta da semana
+          <textarea name="question" className="nook-input" maxLength={500} defaultValue={data.question} required />
+        </label>
+        <button className={styles.secondary} disabled={busy}>{busy ? 'Salvando…' : 'Salvar pergunta'}</button>
+        {saveError && <p role="alert">{saveError}</p>}
+      </form>
+    </details>}
     <Conversation key={data.monday} label="Sua resposta" messages={data.messages} send={async(body,reply)=>{
       await request(api,{action:'say',body,reply});reload();
     }} />

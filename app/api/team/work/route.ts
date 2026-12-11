@@ -28,6 +28,8 @@ export async function POST(request: Request) {
 
   const { db, staff } = workspace;
   const journal = department.slug === journalSlug;
+  const credit = journal && typeof input.designCredit === 'string' ? input.designCredit.trim() : null;
+  if (credit && credit.length > 120) return reply({ error: 'Use até 120 caracteres para o crédito da arte.' }, 400);
   if (input.action === 'create') {
     if (input.appointmentId !== undefined) {
       if (!journal || !isWorkspaceOwner(staff) || typeof input.appointmentId !== 'string' || !uuid.test(input.appointmentId)) {
@@ -35,9 +37,9 @@ export async function POST(request: Request) {
       }
       const applicationId = input.appointmentId.toLowerCase();
       const id = crypto.randomUUID();
-      const row = await db.prepare(`INSERT INTO team_work_items(id,department_id,author_id,title,summary,body,status,announcement_application_id)
-        SELECT ?1,?2,?3,?4,?5,?6,'draft',application_id FROM d1_public_appointment_announcements WHERE application_id=?7
-        ON CONFLICT DO NOTHING RETURNING id`).bind(id,department.id,staff.userId,title,summary,body,applicationId).first<{ id: string }>();
+      const row = await db.prepare(`INSERT INTO team_work_items(id,department_id,author_id,title,summary,body,status,announcement_application_id,design_credit)
+        SELECT ?1,?2,?3,?4,?5,?6,'draft',application_id,?8 FROM d1_public_appointment_announcements WHERE application_id=?7
+        ON CONFLICT DO NOTHING RETURNING id`).bind(id,department.id,staff.userId,title,summary,body,applicationId,credit || null).first<{ id: string }>();
       if (row) return reply(row, 201);
       const existing = await db.prepare(`SELECT w.id FROM team_work_items w
         JOIN d1_public_appointment_announcements a ON a.application_id=w.announcement_application_id
@@ -45,8 +47,8 @@ export async function POST(request: Request) {
       return existing ? reply(existing) : reply({ error: 'A autorização para este anúncio está indisponível.' }, 409);
     }
     const id = crypto.randomUUID();
-    const result = await db.prepare(`INSERT INTO team_work_items(id,department_id,author_id,title,summary,body,status)
-      VALUES(?,?,?,?,?,?,?)`).bind(id, department.id, staff.userId, title, summary, body, journal ? 'draft' : 'todo').run();
+    const result = await db.prepare(`INSERT INTO team_work_items(id,department_id,author_id,title,summary,body,status,design_credit)
+      VALUES(?,?,?,?,?,?,?,?)`).bind(id, department.id, staff.userId, title, summary, body, journal ? 'draft' : 'todo',credit || null).run();
     return result.success ? reply({ id }, 201) : reply({ error: 'Não foi possível salvar.' }, 500);
   }
 
@@ -86,14 +88,14 @@ export async function POST(request: Request) {
   }
 
   const result = await db.prepare(`UPDATE team_work_items
-    SET title=?,summary=?,body=?,status=?,review_note=?,revision=revision+1,
+    SET title=?,summary=?,body=?,design_credit=?,status=?,review_note=?,revision=revision+1,
       updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),
       published_at=CASE WHEN ?='published' AND published_at IS NULL THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE published_at END
     WHERE id=? AND department_id=? AND revision=?
       AND (?<>'publish' OR announcement_application_id IS NULL OR EXISTS(
         SELECT 1 FROM d1_public_appointment_announcements a WHERE a.application_id=announcement_application_id))`).bind(
     editable ? title : item.title, editable ? summary : item.summary, editable ? body : item.body,
-    status, reviewNote, status, item.id, department.id, item.revision, input.action,
+    editable && credit !== null ? credit || null : item.design_credit, status, reviewNote, status, item.id, department.id, item.revision, input.action,
   ).run();
   if (!result.success) return reply({ error: 'Não foi possível salvar.' }, 500);
   return result.meta.changes === 1

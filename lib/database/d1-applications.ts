@@ -67,10 +67,13 @@ export async function d1ReviewApplication(db: NooklieD1, hash: string, id: strin
   const notify = db.prepare(`INSERT INTO user_notifications(id,user_id,notification_type,title,body,href)
     SELECT ?3,x.user_id,CASE x.status WHEN 'approved' THEN 'application_agreement' ELSE 'application_rejected' END,
       CASE x.status WHEN 'approved' THEN 'Sua candidatura foi aprovada' ELSE 'Atualização da sua candidatura' END,
-      CASE x.status WHEN 'approved' THEN 'Leia e assine o acordo em Minhas candidaturas para confirmar seu cargo.'
+      CASE x.status WHEN 'approved' THEN 'Você foi aprovada(o) para '||o.title||', no departamento de '||d.name||'. '
+        ||'Entre em contato em particular com a chefia do departamento assim que receber este aviso. '
+        ||'Leia e assine o acordo em Minhas candidaturas para confirmar seu cargo. '
+        ||'Mantenha a aprovação em sigilo e aguarde orientação da chefia antes de dar orientações ou atuar em nome da equipe.'
         ELSE 'Sua candidatura para '||o.title||' não foi aprovada desta vez.' END,
-      '/oportunidades#minhas-candidaturas'
-    FROM applications x JOIN opportunities o ON o.id=x.opportunity_id
+      '/oportunidades#candidatura-'||x.id
+    FROM applications x JOIN opportunities o ON o.id=x.opportunity_id JOIN departments d ON d.id=o.department_id
     WHERE x.id=?1 AND x.status IN('approved','rejected')
       AND EXISTS(SELECT 1 FROM admin_audit_log WHERE id=?2)
       AND coalesce((SELECT value FROM d1_runtime_flags WHERE key='suppress_notifications'),'0')='0'`)

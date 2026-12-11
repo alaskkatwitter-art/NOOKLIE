@@ -8,7 +8,11 @@ const supabase = createClient(
   process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SECRET_KEY!
 );
-const showsNotification = "n.notification_type <> 'nook_mural_post' AND NOT EXISTS (SELECT 1 FROM reader_hidden_notifications hidden WHERE hidden.id=n.id)";
+const showsNotification = `n.notification_type <> 'nook_mural_post'
+  AND NOT EXISTS (SELECT 1 FROM reader_hidden_notifications hidden WHERE hidden.id=n.id)
+  AND (n.notification_type <> 'chat_message' OR NOT EXISTS (
+    SELECT 1 FROM chat_thread_mutes m WHERE m.user_id=n.user_id AND n.href='/chat?thread='||m.thread_id
+  ))`;
 
 const messageTypes = ['chat_message', 'chat_request'];
 const chatTypeSql = "notification_type IN ('chat_message','chat_request')";

@@ -48,6 +48,8 @@ export async function POST(request:Request){
   if(!saved)throw new CommunityError('Não foi possível salvar seu espaço.',409);
   committed=true;
   return reply({ok:true,portfolio});
+ }else if(b.action==='portfolio_visibility' && typeof b.hidden==='boolean'){
+  saved=await repo.setPortfolioHidden(hash!,b.hidden);
  }else if(b.action==='request'){
   if(typeof b.category!=='string'||!Object.hasOwn(serviceCategories,b.category))throw new CommunityError('Categoria inválida.');
   let title,brief;

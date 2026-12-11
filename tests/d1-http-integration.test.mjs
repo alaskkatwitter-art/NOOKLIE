@@ -146,6 +146,7 @@ test('D1 preview chapter GET exposes drafts only to the author and preserves rea
       .run(story, f.profile, 'Test story');
     const insert = f.sqlite.prepare('INSERT INTO chapters (id, story_id, chapter_number, title, body, published, publication_status) VALUES (?, ?, ?, ?, ?, ?, ?)');
     insert.run(first, story, 1, 'First', '<p>Hello</p><script>bad()</script>', 1, 'published');
+    f.sqlite.prepare('UPDATE chapters SET author_notes = ? WHERE id = ?').run('Obrigada pela leitura!', first);
     insert.run(draft, story, 2, 'Draft', '<p>Draft</p>', 0, 'draft');
     insert.run(last, story, 3, 'Last', '<p>Last</p>', 1, 'published');
     const get = id => route.GET(f.request('/api/chapters/' + id), { params: Promise.resolve({ id }) });
@@ -156,6 +157,7 @@ test('D1 preview chapter GET exposes drafts only to the author and preserves rea
     assert.equal(published.status, 200);
     const data = await published.json();
     assert.equal(data.chapter.body, '<p>Hello</p>');
+    assert.equal(data.chapter.author_notes, 'Obrigada pela leitura!');
     assert.equal(data.chapter.published, true);
     assert.equal(data.nextChapter.id, last);
     assert.equal(data.previousChapter, null);
@@ -185,10 +187,23 @@ test('D1 preview edits and revokes encrypted chat messages within two hours', as
     const insert = f.sqlite.prepare("INSERT INTO chat_messages(id,thread_id,sender_id,body_cipher,cipher_version,created_at) VALUES(?,?,?,?,2,?)");
     insert.run(message, thread, f.profile, encrypted, new Date().toISOString());
     insert.run(expired, thread, f.profile, encrypted, '2020-01-01T00:00:00Z');
+    f.sqlite.prepare(`INSERT INTO user_notifications(id,user_id,notification_type,title,href)
+      VALUES('chat-test-notice',?,'chat_message','Mensagem',?)`).run(f.user,'/chat?thread='+thread);
+    const preferences = f.load(root + '/app/api/chat/preferences/route.ts');
+    const mute = muted => preferences.PATCH(f.request('/api/chat/preferences','PATCH',{thread,muted}));
+    const notices = f.load(root + '/app/api/notifications/route.ts');
+    const count = async () => (await (await notices.GET(f.request('/api/notifications?summary=1'))).json()).unread_count;
+    assert.equal(await count(),1);
+    assert.equal((await mute(true)).status,200);
+    assert.equal(await count(),0);
+    assert.equal((await mute(false)).status,200);
+    assert.equal(await count(),1);
     const chat = f.load(root + '/app/api/chat/route.ts');
     const inbox = await chat.GET(f.request('/api/chat'));
     assert.equal(inbox.status, 200);
-    assert.equal((await inbox.json()).threads[0].peer.id, peer);
+    const [threadCard] = (await inbox.json()).threads;
+    assert.equal(threadCard.peer.id, peer);
+    assert.equal(threadCard.unread_count,1);
     const conversation = await chat.GET(f.request('/api/chat?thread=' + thread + '&before=2021-01-01T00:00:00Z'));
     assert.equal(conversation.status, 503, 'ciphertext bound to a different message cannot be opened');
     const latest = await chat.GET(f.request('/api/chat?thread=' + thread + '&before=2019-01-01T00:00:00Z'));
@@ -490,10 +505,20 @@ test('D1 preview creates feed publications and reads nested replies', async () =
     const postParams = { params: Promise.resolve({ id: post.id }) };
     const edited = await postRoute.PATCH(f.request('/api/nook-posts/' + post.id, 'PATCH', { body: 'Texto editado' }), postParams);
     assert.equal((await edited.json()).post.body, 'Texto editado');
-    const refused = await postRoute.DELETE(f.request('/api/nook-posts/' + post.id, 'DELETE'), postParams);
-    assert.equal(refused.status, 405);
     assert.equal(f.sqlite.prepare('SELECT body FROM nook_posts WHERE id=?').get(post.id).body, 'Texto editado');
     assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM nook_comments WHERE post_id=?').get(post.id).n, 2);
+    const remove = () => reply.DELETE(f.request('/api/nook-posts/comments/' + parentId, 'DELETE'),
+      { params: Promise.resolve({ id: parentId }) });
+    f.setToken(null);
+    assert.equal((await remove()).status,401);
+    f.setToken(f.hash);
+    assert.equal((await remove()).status,200);
+    const remaining = f.sqlite.prepare('SELECT parent_id,content FROM nook_comments WHERE post_id=?').all(post.id);
+    assert.equal(remaining.length,1);
+    assert.equal(remaining[0].parent_id,null);
+    assert.equal(remaining[0].content,'Segunda resposta');
+    assert.equal((await postRoute.DELETE()).status,405);
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM nook_posts WHERE id=?').get(post.id).n,1);
 
   } finally {
     f.sqlite.close();
@@ -518,7 +543,17 @@ test('D1 preview saves library items, reads owned lists and marks notifications 
     assert.equal(created.status,201);
     const listId = (await created.json()).id;
     assert.deepEqual((await (await lists.GET(f.request('/api/reading-lists?id='+listId))).json()).order,[story]);
+    assert.equal((await lists.PATCH(f.request('/api/reading-lists','PATCH',{
+      listId, action:'details', name:'Novo nome', description:'Nova descrição',
+    }))).status,200);
+    const edited = (await (await lists.GET(f.request('/api/reading-lists?id='+listId))).json()).list;
+    assert.equal(edited.description,'Nova descrição');
+    assert.equal(edited.name,'Novo nome');
     assert.equal((await lists.DELETE(f.request('/api/reading-lists','DELETE',{listId,storyId:story}))).status,200);
+    assert.equal((await lists.DELETE(f.request('/api/reading-lists','DELETE',{listId}))).status,200);
+    assert.equal((await lists.GET(f.request('/api/reading-lists?id='+listId))).status,404);
+    const libraryId = f.sqlite.prepare("SELECT id FROM reading_lists WHERE name='Biblioteca'").get().id;
+    assert.equal((await lists.DELETE(f.request('/api/reading-lists','DELETE',{listId:libraryId}))).status,404);
     assert.equal((await library.DELETE(f.request('/api/library','DELETE',{story_id:story}))).status,200);
     assert.deepEqual((await (await library.GET()).json()).items,[]);
 
@@ -740,6 +775,21 @@ test('D1 follow HTTP flow enforces private profile requests and removes follows 
     assert.equal(state.is_following,false);
     assert.equal(state.restricted,true);
     assert.equal(state.follows_you,false);
+    const setBlock = (target, action) => control.POST(f.request('/api/profile/control','POST',{target,action}));
+    const ownBlock = async target => (await (await control.GET(f.request('/api/profile/control?target='+target))).json()).blocked;
+    assert.equal(await ownBlock(peer),true);
+    f.setToken(peerHash);
+    assert.equal(await ownBlock(f.profile),false);
+    assert.equal((await setBlock(f.profile,'block')).status,200);
+    assert.equal(await ownBlock(f.profile),true);
+    f.setToken(f.hash);
+    assert.equal((await setBlock(peer,'unblock')).status,200);
+    assert.equal(await ownBlock(peer),false);
+    assert.equal((await readState(peer)).restricted,true);
+    f.setToken(peerHash);
+    assert.equal(await ownBlock(f.profile),true);
+    assert.equal((await setBlock(f.profile,'unblock')).status,200);
+    assert.equal((await readState(f.profile)).restricted,false);
   } finally {
     f.sqlite.close();
   }
@@ -1126,7 +1176,7 @@ test('D1 literary events support editing, image access, enrollment and deactivat
     f.sqlite.prepare("INSERT INTO chapters(id,story_id,chapter_number,title,body,published) VALUES('event-chapter',?,1,'Capítulo','Texto',1)").run(story);
     const route = f.load(root+'/app/api/events/route.ts');
     const event = {id,title:'Evento',description:'Descrição',starts_at:'2000-01-01',ends_at:'2099-01-01',
-      details:{format:'Mostra literária',eligibility:'',entry_limit:'Ilimitadas',instructions:'Leia',rules:'Regras',topics:[],images:[{alt:'Capa'}]}};
+      details:{format:'Mostra literária',eligibility:'',entry_limit:'Ilimitadas',instructions:'Leia',rules:'Regras',designCredit:'@designer',topics:[],images:[{alt:'Capa'}]}};
     const multipart = (method, body, upload) => {
       const form = new FormData();
       form.set('event',JSON.stringify(body));
@@ -1142,6 +1192,7 @@ test('D1 literary events support editing, image access, enrollment and deactivat
     assert.equal((await route.POST(multipart('POST',event,true))).status,201);
     const list = () => route.GET(f.request('/api/events?evento='+id));
     const saved = (await (await list()).json()).events[0];
+    assert.equal(saved.details.designCredit,'@designer');
     const imageUrl = '/api/events?event='+id+'&image='+saved.details.images[0].id;
     assert.equal((await route.GET(f.request(imageUrl))).status,200);
     assert.equal((await route.PATCH(multipart('PATCH',{...saved,title:'Editado'},false))).status,200);
@@ -1150,11 +1201,42 @@ test('D1 literary events support editing, image access, enrollment and deactivat
     const enroll = () => route.POST(f.request('/api/events','POST',{action:'enter',event_id:id,story_id:story}));
     assert.equal((await enroll()).status,200);
     assert.equal((await enroll()).status,200);
+    const remove = () => route.POST(f.request('/api/events','POST',{
+      action:'remove_entry',event_id:id,story_id:story,reason:'Fora dos requisitos do evento',
+    }));
+    assert.equal((await remove()).status,403);
+    f.setToken(f.hash);
+    assert.equal((await remove()).status,200);
+    assert.equal(f.sqlite.prepare('SELECT removed_by FROM event_entry_removals WHERE event_id=?').get(id).removed_by,f.user);
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM story_event_entries WHERE event_id=?').get(id).n,0);
+    f.setToken(peer.hash);
+    assert.equal((await enroll()).status,403);
     f.setToken(f.hash);
     assert.equal((await route.PATCH(f.request('/api/events','PATCH',{id,active:false}))).status,200);
     f.setToken(null);
     assert.equal((await (await list()).json()).events.length,0);
     assert.equal((await route.GET(f.request(imageUrl))).status,404);
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 Nookulture can manage events without platform administration', async () => {
+  const f = fixture();
+  try {
+    const account = 'fef49e1b-a494-4bb7-af84-68ffa23bcc36';
+    const hash = 'f'.repeat(64);
+    f.sqlite.prepare("INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,'nookulture-test','pw','culture-key')").run(account);
+    f.sqlite.prepare("INSERT INTO profiles(id,user_id,username) VALUES(?,?,'nookulture-test')").run(account,account);
+    f.sqlite.prepare("INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES('culture-session',?,?,'2099-01-01')").run(account,hash);
+    const route = f.load(root+'/app/api/events/route.ts');
+    const create = () => route.POST(f.request('/api/events','POST',{action:'create',title:'Evento',description:'Descrição',
+      starts_at:'2098-01-01',ends_at:'2099-01-01'}));
+    assert.equal((await create()).status,403);
+    f.setToken(hash);
+    assert.equal((await create()).status,201);
+    assert.equal((await (await route.GET(f.request('/api/events'))).json()).can_manage,true);
+    assert.equal(f.sqlite.prepare('SELECT display_verified FROM d1_profiles_with_badges WHERE user_id=?').get(account).display_verified,1);
+    const admin = f.load(root+'/app/api/admin/access/route.ts');
+    assert.equal((await (await admin.GET()).json()).allowed,false);
   } finally { f.sqlite.close(); }
 });
 
@@ -1341,6 +1423,11 @@ test('D1 application review requires a private agreement before activating a rol
     assert.match(await copy.text(),/Aceite registrado.*@http_peer/);
     assert.equal(f.sqlite.prepare('SELECT user_id FROM team_memberships WHERE role_id=?').get(role).user_id,peer.user);
     assert.equal(f.sqlite.prepare("SELECT count(*) AS n FROM user_notifications WHERE notification_type='application_agreement'").get().n,1);
+    const welcome = f.sqlite.prepare("SELECT user_id,body,href FROM user_notifications WHERE notification_type='application_agreement'").get();
+    assert.equal(welcome.user_id,peer.user);
+    assert.match(welcome.body,/chefia do departamento/);
+    assert.match(welcome.body,/sigilo/);
+    assert.equal(welcome.href,'/oportunidades#candidatura-'+application);
     assert.equal(f.sqlite.prepare("SELECT count(*) AS n FROM admin_audit_log WHERE action='application.agreement_signed'").get().n,1);
     f.setToken(f.hash);
     assert.equal((await (await route.GET(request('GET'))).json()).applications[0].can_announce,1);
@@ -1560,6 +1647,7 @@ test('D1 story details edit metadata, restrict drafts and require password for d
       const data=new FormData();
       data.set('title','Depois');
       data.set('tags','Aventura');
+      data.set('genre','Romance');
       data.set('allows_download','true');
       return new Request('https://preview.invalid/api/story',{method:'PUT',body:data});
     };
@@ -1581,6 +1669,8 @@ test('D1 story details edit metadata, restrict drafts and require password for d
     assert.equal(changed.status,200);
     const changedStory=(await changed.json()).story;
     assert.equal(changedStory.cover_orientation,'landscape');
+    assert.equal(changedStory.genre,'Romance');
+    assert.equal((await (await route.GET(f.request('/story'),params)).json()).story.genre,'Romance');
     assert.equal(changedStory.tags[0].name,'Aventura');
     assert.equal(changedStory.cover_url,ownerBody.story.cover_url);
     const summary=await (await route.GET(f.request('/story?summary=1'),params)).json();
@@ -1654,7 +1744,7 @@ test('D1 admin access and post detail respect session and account permissions', 
     const request = f.request('/api/nook-posts/detail?id=' + id);
     assert.equal((await (await admin.GET()).json()).allowed, false);
     f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES (?)').run(f.user);
-    assert.deepEqual(await (await admin.GET()).json(), { allowed: true, moderation_allowed: true, workspace_allowed: false });
+    assert.deepEqual(await (await admin.GET()).json(), { allowed: true, moderation_allowed: true, workspace_allowed: true });
     const post = await detail.GET(request);
     assert.equal(post.status, 200);
     assert.equal((await post.json()).post.author.id, f.profile);
@@ -1820,6 +1910,15 @@ test('Service portfolios upload gallery photos without links and retain profile 
   const context={params:Promise.resolve({profile:f.profile,file:url.split('/').pop()})};
   const loaded=await media.GET(f.request(url),context);assert.equal(loaded.status,200);assert.equal(loaded.headers.get('content-type'),'image/png');
   assert.deepEqual(Buffer.from(await loaded.arrayBuffer()),png);assert.match(loaded.headers.get('cache-control'),/private/);
+  const visibility = hidden => route.POST(f.request('/api/services','POST',{action:'portfolio_visibility',hidden}));
+  assert.equal((await visibility(true)).status,200);
+  assert.equal((await media.GET(f.request(url),context)).status,200);
+  f.setToken(null);
+  assert.equal((await media.GET(f.request(url),context)).status,404);
+  assert.deepEqual((await (await route.GET(f.request('/api/services'))).json()).providers[0].portfolio,[]);
+  assert.equal((await visibility(false)).status,401);
+  f.setToken(f.hash);
+  assert.equal((await visibility(false)).status,200);
   f.setToken(null);assert.equal((await media.GET(f.request(url),context)).status,200);
   f.sqlite.prepare('UPDATE profiles SET is_private=1 WHERE id=?').run(f.profile);
   assert.equal((await media.GET(f.request(url),context)).status,404);
@@ -2360,10 +2459,19 @@ test('D1 reading preference hides both AI signals before catalog and detail read
       assert.equal(response.status, 200);
       return (await response.json()).stories.map(row => row.title).sort();
     };
+    const posts = stories.map((story, i) => {
+      const id = '77000000-0000-4000-8000-00000000003' + i;
+      f.sqlite.prepare('INSERT INTO nook_posts(id,user_id,body,story_id) VALUES(?,?,?,?)')
+        .run(id,peer.profile,story.name,story.id);
+      return id;
+    });
+    const timeline = async () => (await (await route('feed').GET(f.request('/api/feed'))).json()).posts;
     assert.deepEqual(await titles(), ['clean', 'cover', 'original', 'work']);
+    assert.equal((await timeline()).length,4);
     assert.equal((await toggle(peer.user, true)).status, 409);
     assert.equal((await toggle(f.user, true)).status, 200);
     assert.deepEqual(await titles(), ['clean']);
+    assert.deepEqual((await timeline()).map(post => post.id),[posts[3]]);
     assert.equal((await details(stories[0].id, '?editor=1')).status, 404);
     assert.equal((await chapter(stories[1].chapter)).status, 404);
     assert.equal((await details(stories[2].id)).status, 404);
@@ -2553,10 +2661,10 @@ test('D1 quoted photo posts keep prior text visible only to readers of the curre
     assert.equal((await edit({ pinned:true })).status,200);
     assert.equal((await edit({ body:'Segunda legenda' })).status,200);
     assert.deepEqual((await (await revisions()).json()).revisions.map(row => row.body),['Primeira legenda','Legenda original']);
-    assert.equal((await post.DELETE()).status,405);
     f.setToken(peer.hash);
     assert.equal((await revisions()).status,200);
     assert.equal((await edit({ body:'Edição de terceiro' })).status,404);
+    assert.equal((await post.DELETE()).status,405);
     f.sqlite.prepare('UPDATE profiles SET is_private=1 WHERE id=?').run(f.profile);
     assert.equal((await revisions()).status,404);
     f.sqlite.prepare('INSERT INTO follows(follower_id,following_id) VALUES(?,?)').run(peer.profile,f.profile);
@@ -2739,8 +2847,8 @@ test('NookDocs enforces private documents, collaboration, comment access, and re
       new Request('https://preview.invalid'+imageRoot, { method:'POST', headers:{ origin, 'Content-Type':'image/png' }, body }),
       { params:Promise.resolve({ documentId:document.id }) },
     );
-    const save = (revision, alignment) => route.PATCH(f.request('/api/nookdocs','PATCH',{
-      id:document.id,revision,title:'Primeiro manuscrito',body:'## Cena um\n\nUma história inédita.',notes:'Planejamento privado',word_goal:500,alignment,
+    const save = (revision, alignment, retry) => route.PATCH(f.request('/api/nookdocs','PATCH',{
+      id:document.id,revision,title:'Primeiro manuscrito',body:'## Cena um\n\nUma história inédita.',notes:'Planejamento privado',word_goal:500,alignment,retry,
     }));
     const grant = permission => sharing.POST(f.request('/api/nookdocs/sharing','POST',{ id:document.id,username:'docs_guest',permission }));
     assert.equal(document.alignment,'left');
@@ -2749,6 +2857,10 @@ test('NookDocs enforces private documents, collaboration, comment access, and re
     const aligned = await (await read()).json();
     assert.equal(aligned.document.alignment,'justify');
     assert.equal(aligned.versions[0].alignment,'left');
+    const repeated = await save(document.revision, 'justify', true);
+    assert.equal(repeated.status, 200);
+    assert.equal((await repeated.json()).document.revision, aligned.document.revision);
+    assert.equal((await save(document.revision, 'left', true)).status, 409);
     const [card] = (await (await list()).json()).documents;
     assert.equal(card.preview,aligned.document.body);
     assert.equal(card.revision,aligned.document.revision);
@@ -3075,7 +3187,7 @@ test('D1 Ouvidoria accepts a private screenshot and rejects another account', as
     const support = f.load(root + '/app/api/support/route.ts');
     const attachment = f.load(root + '/app/api/support/attachment/[id]/route.ts');
     const form = new FormData();
-    form.set('category', 'help');
+    form.set('category', 'bug');
     form.set('subject', 'Erro no leitor');
     form.set('details', 'A tela fechou durante a leitura.');
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAd0boU0AAAAASUVORK5CYII=', 'base64');
@@ -3087,7 +3199,9 @@ test('D1 Ouvidoria accepts a private screenshot and rejects another account', as
     const { id } = await response.json();
     const read = () => attachment.GET(f.request('/api/support/attachment/' + id), { params: Promise.resolve({ id }) });
     assert.deepEqual(Buffer.from(await (await read()).arrayBuffer()), png);
-    assert.equal((await (await support.GET()).json()).tickets[0].has_attachment, 1);
+    const [ticket] = (await (await support.GET()).json()).tickets;
+    assert.equal(ticket.has_attachment, 1);
+    assert.equal(ticket.is_bug_report, 1);
     f.setToken(peer.hash);
     assert.equal((await read()).status, 404);
     f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES(?)').run(peer.user);
@@ -3137,5 +3251,182 @@ test('D1 comments can attach a chapter image only to its own chapter', async () 
     assert.equal((await created.json()).comment.chapter_media_id, media);
     const list = await route.GET(f.request('/api/comments?chapter_id=' + chapter));
     assert.equal((await list.json()).comments[0].chapter_media_id, media);
+  } finally { f.sqlite.close(); }
+});
+
+
+test('NookReads publishes every part atomically and retries without duplicates', async () => {
+  const f = fixture();
+  try {
+    const id = '77000000-0000-4000-8000-000000000013';
+    const route = f.load(root + '/app/api/nook-posts/nookreads/route.ts');
+    const send = parts => route.POST(f.request('/api/nook-posts/nookreads','POST',{id,parts}));
+    assert.equal((await send(['First',''])).status,400);
+    assert.equal((await send(['First','Second #writing'])).status,201);
+    assert.equal((await send(['First','Second #writing'])).status,200);
+    const rows = f.sqlite.prepare('SELECT id,body FROM nook_posts WHERE nookread_id=? ORDER BY nookread_position').all(id);
+    assert.equal(rows.length,2);
+    assert.equal(rows[0].id,id);
+    const feed = f.load(root + '/app/api/feed/route.ts');
+    const posts = (await (await feed.GET(f.request('/api/feed'))).json()).posts;
+    assert.equal(posts.length,1);
+    assert.deepEqual(posts[0].nookread,[{id,position:1},{id:rows[1].id,position:2}]);
+    const deletion = f.load(root + '/app/api/nook-posts/[id]/route.ts');
+    assert.equal((await deletion.DELETE()).status,405);
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM nook_posts WHERE nookread_id=?').get(id).n,2);
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 art credits are gated by verification and read back from the feed', async () => {
+  const f = fixture();
+  try {
+    const route = f.load(root+'/app/api/nook-posts/route.ts');
+    const post = () => route.POST(f.request('/api/nook-posts','POST',{body:'Arte nova',design_credit:' @artista '}));
+    assert.equal((await post()).status,403);
+    const verified = '5685e19f-3d1e-4551-918d-036f7fa78aee';
+    const hash = 'f'.repeat(64);
+    f.sqlite.prepare("INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,'verified_art','pw','art-key')").run(verified);
+    f.sqlite.prepare("INSERT INTO profiles(id,user_id,username) VALUES(?,?,'verified_art')").run(verified,verified);
+    f.sqlite.prepare("INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES('art-session',?,?,'2099-01-01')").run(verified,hash);
+    f.setToken(hash);
+    assert.equal((await post()).status,201);
+    const timeline = f.load(root+'/app/api/feed/route.ts');
+    const [created] = (await (await timeline.GET(f.request('/api/feed'))).json()).posts;
+    assert.equal(created.design_credit,'@artista');
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 workspace grants audit administrator, target and action atomically', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    f.sqlite.exec("INSERT INTO departments(id,name,slug) VALUES('team-audit','Equipe','team-audit'); INSERT INTO team_roles(id,department_id,name) VALUES('audit-role','team-audit','Integrante');");
+    f.sqlite.prepare("INSERT INTO team_memberships(id,user_id,department_id,role_id,status) VALUES('audit-member',?,'team-audit','audit-role','active')").run(peer.user);
+    f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES(?)').run(f.user);
+    const route = f.load(root+'/app/api/team/access/route.ts');
+    const update = granted => route.POST(f.request('/api/team/access','POST',{userId:peer.user,granted}));
+    f.setToken(peer.hash);
+    assert.equal((await update(true)).status,403);
+    f.setToken(f.hash);
+    assert.equal((await update(true)).status,200);
+    assert.equal((await update(false)).status,200);
+    const audit = f.sqlite.prepare("SELECT actor_user_id,subject_id,action FROM admin_audit_log WHERE subject_type='team_workspace_access' ORDER BY action").all();
+    assert.deepEqual(audit.map(row=>[row.actor_user_id,row.subject_id,row.action]),[
+      [f.user,peer.user,'workspace_access_granted'],
+      [f.user,peer.user,'workspace_access_revoked'],
+    ]);
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 Community can edit the current Entre Nooks question while readers can only view it', async () => {
+  const f = fixture();
+  try {
+    const route = f.load(root + '/app/api/entre-nooks/route.ts');
+    const week = async () => (await (await route.GET(f.request('/api/entre-nooks?view=week'))).json());
+    const original = await week();
+    const save = (date, question) => route.POST(f.request('/api/entre-nooks','POST',{
+      action:'weeklyQuestion',week:date,question,
+    }));
+    assert.equal(original.canManage,false);
+    assert.equal((await save(original.monday,'Qual leitura você indica?')).status,403);
+    f.sqlite.exec("INSERT INTO departments(id,name,slug) VALUES('week-community','Comunidade','comunidade'); INSERT INTO team_roles(id,department_id,name) VALUES('week-role','week-community','Comunidade');");
+    f.sqlite.prepare("INSERT INTO team_memberships(id,user_id,department_id,role_id,status) VALUES('week-member',?,'week-community','week-role','active')").run(f.user);
+    assert.equal((await week()).canManage,true);
+    assert.equal((await save('1900-01-01','Semana antiga')).status,409);
+    assert.equal((await save(original.monday,'Qual leitura você indica?')).status,200);
+    const peer = addMigrationPeer(f);
+    f.setToken(peer.hash);
+    const updated = await week();
+    assert.equal(updated.canManage,false);
+    assert.equal(updated.question,'Qual leitura você indica?');
+    assert.deepEqual(updated.messages,original.messages);
+    assert.equal(f.sqlite.prepare('SELECT updated_by FROM entre_nooks_weekly_questions').get().updated_by,f.user);
+  } finally { f.sqlite.close(); }
+});
+
+
+test('D1 active Community members create public challenges from Entre Nooks', async () => {
+  const f = fixture();
+  try {
+    const route = f.load(root + '/app/api/writing-challenges/route.ts');
+    const path = '/api/writing-challenges';
+    const list = async () => (await (await route.GET(f.request(path))).json());
+    const create = () => route.POST(f.request(path,'POST',{action:'create',kind:'weekly',genre:'free',
+      title:'Escrita da semana',prompt:'Escreva uma cena curta.',registration:'2098-01-01T12:00',due:'2098-01-08T12:00'}));
+    assert.equal((await list()).organize,false);
+    assert.equal((await create()).status,403);
+    f.sqlite.exec("INSERT INTO departments(id,name,slug) VALUES('challenge-community','Comunidade','comunidade'); INSERT INTO team_roles(id,department_id,name) VALUES('challenge-role','challenge-community','Comunidade');");
+    f.sqlite.prepare("INSERT INTO team_memberships(id,user_id,department_id,role_id,status) VALUES('challenge-member',?,'challenge-community','challenge-role','active')").run(f.user);
+    assert.equal((await list()).organize,true);
+    assert.equal((await create()).status,201);
+    f.sqlite.exec("UPDATE team_roles SET status='archived' WHERE id='challenge-role'");
+    assert.equal((await list()).organize,false);
+    assert.equal((await create()).status,403);
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 staff removal of a reported post hides it and preserves the audit record', async () => {
+  const f = fixture();
+  try {
+    const reviewer = addMigrationPeer(f);
+    const post = '11000000-0000-4000-8000-000000000092';
+    f.sqlite.exec("INSERT INTO departments(id,name,slug) VALUES('mod-post','Moderação','moderacao')");
+    f.sqlite.exec(`
+      INSERT INTO permissions(code,name) VALUES('moderation.manage','Gerenciar denúncias') ON CONFLICT DO NOTHING;
+      INSERT INTO team_roles(id,department_id,name) VALUES('post-moderator','mod-post','Moderador');
+      INSERT INTO team_role_permissions(role_id,permission_code) VALUES('post-moderator','moderation.manage');
+    `);
+    f.sqlite.prepare("INSERT INTO team_memberships(id,user_id,department_id,role_id,status) VALUES('post-reviewer',?,'mod-post','post-moderator','active')").run(reviewer.user);
+    f.sqlite.prepare("INSERT INTO nook_posts(id,user_id,body) VALUES(?,?,'Publicação de teste')").run(post,f.profile);
+    const report = f.load(root+'/app/api/reports/route.ts');
+    const reports = f.load(root+'/app/api/admin/reports/route.ts');
+    const feed = f.load(root+'/app/api/feed/route.ts');
+    f.setToken(reviewer.hash);
+    const filed = await report.POST(f.request('/api/reports','POST',{content_type:'post',content_id:post,reason:'safety'}));
+    assert.equal(filed.status,201);
+    const reportId = f.sqlite.prepare('SELECT id FROM moderation_reports WHERE content_id=?').get(post).id;
+    const review = () => reports.PATCH(f.request('/api/admin/reports','PATCH',{
+      id:reportId,status:'resolved',content_action:'hide',internal_notes:'Violação confirmada pela moderação.',confirm:true,
+    }));
+    f.setToken(f.hash);
+    assert.equal((await review()).status,403);
+    f.setToken(reviewer.hash);
+    assert.equal((await review()).status,200);
+    assert.ok(f.sqlite.prepare('SELECT moderation_hidden_at FROM nook_posts WHERE id=?').get(post).moderation_hidden_at);
+    const timeline = await (await feed.GET(f.request('/api/feed'))).json();
+    assert.ok(!timeline.posts.some(row => row.id === post));
+    const audit = f.sqlite.prepare("SELECT actor_user_id,details FROM admin_audit_log WHERE subject_id=? AND action='moderation.report.resolved'").get(reportId);
+    assert.equal(audit.actor_user_id,reviewer.user);
+    assert.equal(JSON.parse(audit.details).content_action,'hide');
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 Journal publishes and displays the design credit after editorial review', async () => {
+  const f = fixture();
+  try {
+    const editor = addMigrationPeer(f);
+    f.sqlite.exec(`
+      INSERT INTO departments(id,name,slug) VALUES('test-journal','Jornal','jornal-nooklie');
+      INSERT INTO team_roles(id,department_id,name) VALUES('test-writer','test-journal','Redação');
+    `);
+    f.sqlite.prepare("INSERT INTO team_memberships(id,user_id,department_id,role_id,status) VALUES('test-journal-member',?,'test-journal','test-writer','active')").run(f.user);
+    f.sqlite.prepare('INSERT INTO team_workspace_access(user_id) VALUES(?)').run(f.user);
+    f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES(?)').run(editor.user);
+    const work = f.load(root+'/app/api/team/work/route.ts');
+    const { publishedArticle } = f.load(root+'/lib/database/d1-team-work.ts');
+    const submit = (action, data = {}) => work.POST(f.request('/api/team/work','POST',{
+      department:'jornal-nooklie',title:'Edição de teste',summary:'Resumo',body:'Matéria',action,...data,
+    }));
+    const draft = await submit('create',{designCredit:' @artista '});
+    assert.equal(draft.status,201);
+    const { id } = await draft.json();
+    assert.equal(await publishedArticle(id),null);
+    assert.equal((await submit('submit',{id,revision:1})).status,200);
+    assert.equal((await submit('approve',{id,revision:2})).status,403);
+    f.setToken(editor.hash);
+    assert.equal((await submit('approve',{id,revision:2})).status,200);
+    assert.equal((await submit('publish',{id,revision:3})).status,200);
+    f.setToken(null);
+    assert.equal((await publishedArticle(id)).design_credit,'@artista');
   } finally { f.sqlite.close(); }
 });

@@ -24,8 +24,9 @@ const fieldStyle = 'min-w-0 rounded-lg border border-[var(--ui-border)] bg-[var(
 
 
 export default function EditorialEditor({ label, value, onChange, readOnly = false, maxLength = 50000,
-  expanded = false, alignment = 'left', onAlignmentChange, font, onFontChange, uploadImage, showImages = false, spelling = false, onComment, selectedExcerpt }: {
+  expanded = false, alignment = 'left', onAlignmentChange, font, onFontChange, uploadImage, showImages = false, spelling = false, distractionFree = false, onComment, selectedExcerpt }: {
   spelling?: boolean;
+  distractionFree?: boolean;
   onComment?: (excerpt: string, start: number) => void;
   selectedExcerpt?: { start: number; end: number } | null;
   label: string; value: string; onChange: (text: string) => void; readOnly?: boolean; maxLength?: number;
@@ -131,7 +132,8 @@ export default function EditorialEditor({ label, value, onChange, readOnly = fal
       : expanded
         ? 'flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--ui-surface)] text-[var(--ui-text)]'
         : 'overflow-hidden rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg)] text-[var(--ui-text)]'}>
-    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--ui-border)] p-2">
+    <div hidden={distractionFree} className={distractionFree ? 'hidden' : 'flex shrink-0 flex-wrap items-center justify-between gap-2 border-[var(--ui-border)] p-2 ' +
+        (expanded ? 'order-1 border-t sm:order-none sm:border-t-0 sm:border-b' : 'border-b')}>
       {!expanded && <strong className="px-2 text-sm">{label}</strong>}
       <div className={expanded ? 'flex min-w-0 items-center gap-1 overflow-x-auto [&>button]:shrink-0' : 'flex flex-wrap items-center gap-1'} aria-label="Ferramentas do editor" role="group">
         {onFontChange && <select aria-label="Fonte do texto" title="Fonte do texto"
@@ -173,7 +175,7 @@ export default function EditorialEditor({ label, value, onChange, readOnly = fal
     {(uploading || imageStatus) && <p role="status" className="shrink-0 px-4 py-1 text-xs text-[var(--ui-muted)]">
       {uploading ? 'Enviando imagem…' : imageStatus}
     </p>}
-    {!preview && headings.length > 0 && <label className="flex items-center gap-2 border-b border-[var(--ui-border)] p-2 text-sm">
+    {!distractionFree && !preview && headings.length > 0 && <label className="flex items-center gap-2 border-b border-[var(--ui-border)] p-2 text-sm">
       Estrutura
       <select className={fieldStyle + ' max-w-full'} value="" onChange={event => {
         const heading = headings[Number(event.target.value)];
@@ -182,7 +184,7 @@ export default function EditorialEditor({ label, value, onChange, readOnly = fal
         {headings.map((heading,index) => <option key={heading.index} value={index}>{heading[1]}</option>)}
       </select>
     </label>}
-    {search && !preview && <div className="flex flex-wrap items-center gap-2 border-b border-[var(--ui-border)] p-2 text-sm">
+    {!distractionFree && search && !preview && <div className="flex flex-wrap items-center gap-2 border-b border-[var(--ui-border)] p-2 text-sm">
       <input className={fieldStyle} aria-label="Localizar" placeholder="Localizar" value={query} onChange={event => setQuery(event.target.value)}
         onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); nextMatch(); } }} />
       <button className={toolStyle} type="button" onClick={nextMatch} disabled={!query}>Próxima ocorrência</button>
@@ -191,12 +193,12 @@ export default function EditorialEditor({ label, value, onChange, readOnly = fal
         <button className={toolStyle} type="button" onClick={replaceMatches} disabled={!query}>Substituir tudo</button></>}
       {status && <span role="status" className="text-[var(--ui-muted)]">{status}</span>}
     </div>}
-    {spelling && !readOnly && !preview && <div className="flex flex-wrap border-b border-[var(--ui-border)]">
+    {!distractionFree && spelling && !readOnly && !preview && <div className="flex flex-wrap border-b border-[var(--ui-border)]">
       <button className={toolStyle} type="button" aria-pressed={spellOpen} onClick={() => setSpellOpen(current => !current)}>
         <SpellCheck size={16} aria-hidden="true" /> Sugestões de correção
       </button>
     </div>}
-    {spelling && !readOnly && !preview && spellOpen && <Suspense fallback={<p className="p-3 text-sm">Abrindo corretor…</p>}>
+    {!distractionFree && spelling && !readOnly && !preview && spellOpen && <Suspense fallback={<p className="p-3 text-sm">Abrindo corretor…</p>}>
       <NookDocsSpelling value={value} onReplace={(start,word,replacement) => {
         if (value.slice(start,start+word.length) !== word) return;
         const next = value.slice(0,start) + replacement + value.slice(start+word.length);
@@ -208,7 +210,7 @@ export default function EditorialEditor({ label, value, onChange, readOnly = fal
         });
       }} />
     </Suspense>}
-    {onComment && !preview && <button className={toolStyle + ' self-start'} type="button" onMouseDown={event => event.preventDefault()}
+    {!distractionFree && onComment && !preview && <button className={toolStyle + ' self-start'} type="button" onMouseDown={event => event.preventDefault()}
       onClick={() => { const field = input.current; if (field) onComment(field.value.slice(field.selectionStart,field.selectionEnd),field.selectionStart); }}>
       Comentar seleção
     </button>}
@@ -229,6 +231,6 @@ export default function EditorialEditor({ label, value, onChange, readOnly = fal
         className={expanded
           ? 'block min-h-0 w-full flex-1 resize-none bg-transparent px-4 py-5 text-base leading-8 outline-none sm:px-10 sm:text-lg lg:px-16'
           : 'block min-h-72 w-full flex-1 resize-y bg-transparent p-4 leading-7 sm:p-6'} lang="pt-BR" spellCheck={!readOnly} />}
-    <p className="shrink-0 border-t border-[var(--ui-border)] px-4 py-2 text-xs text-[var(--ui-muted)]">{words.toLocaleString('pt-BR')} palavras · {value.length.toLocaleString('pt-BR')} caracteres</p>
+    <p className={'shrink-0 border-t border-[var(--ui-border)] px-4 py-2 text-xs text-[var(--ui-muted)] ' + (expanded ? 'order-2 sm:order-none' : '')}>{words.toLocaleString('pt-BR')} palavras · {value.length.toLocaleString('pt-BR')} caracteres</p>
   </section>;
 }

@@ -8,13 +8,38 @@ import { contentMediaUrl } from '@/lib/security/content-media';
 
 type Entry = { id: string; title: string; cover_url: string | null; cover_orientation?: string };
 
-export default function EventParticipants({ eventId }: { eventId: string }) {
+export default function EventParticipants({ eventId, canRemove }: { eventId: string; canRemove: boolean }) {
   const [open, setOpen] = useState(false);
   const [request, setRequest] = useState<{ cursor: string | null } | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
+
+  async function removeEntry(entry: Entry) {
+    const reason = window.prompt('Motivo para retirar “' + entry.title + '” do evento');
+    if (!reason?.trim()) return;
+    setRemoving(entry.id);
+    setNotice('');
+    try {
+      const response = await fetch('/api/events', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'remove_entry', event_id: eventId, story_id: entry.id, reason }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error);
+      setEntries(current => current.filter(story => story.id !== entry.id));
+      setNotice('Inscrição retirada do evento.');
+    } catch (cause) {
+      setNotice(cause instanceof Error ? cause.message : 'Não foi possível retirar a inscrição.');
+    } finally {
+      setRemoving(null);
+    }
+  }
 
   useEffect(() => {
     if (!open || !request) return;
@@ -56,8 +81,13 @@ export default function EventParticipants({ eventId }: { eventId: string }) {
             </span>}
             <span className="min-w-0 break-words text-sm font-semibold">{story.title}</span>
           </Link>
+          {canRemove && <button type="button" disabled={removing !== null || loading}
+            className="discovery-secondary mt-1" onClick={() => void removeEntry(story)}>
+            {removing === story.id ? 'Retirando…' : 'Retirar inscrição'}
+          </button>}
         </li>)}
       </ul>}
+      {notice && <p role="status" className="mt-2 text-sm">{notice}</p>}
       {loading && <p role="status" className="mt-3 text-sm text-white/70">Carregando histórias…</p>}
       {!loading && !error && !entries.length && !cursor && <p className="text-sm text-white/70">Ainda não há histórias inscritas disponíveis.</p>}
       {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}

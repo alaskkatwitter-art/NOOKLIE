@@ -193,7 +193,8 @@
   line-height: inherit !important;
 }
 
-.chapter-content p { margin-bottom: 1.15em; }
+.chapter-content p { margin: 0; }
+.chapter-content p + p { margin-top: var(--chapter-paragraph-gap, .5em); }
 .chapter-content > :last-child { margin-bottom: 0; }
 
 .chapter-content :is(h1, h2, h3) {
@@ -251,6 +252,22 @@
 
 .chapter-reader-footer {
   padding-block: .5rem 3rem;
+}
+
+.chapter-reader-author-notes {
+  margin-block: 1.5rem;
+  border-top: 1px solid var(--reader-rule);
+  padding-top: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.chapter-reader-author-notes h2 {
+  margin-bottom: .5rem;
+  font-weight: 700;
+}
+
+.chapter-reader-author-notes p {
+  white-space: pre-wrap;
 }
 
 .chapter-reader-navigation {

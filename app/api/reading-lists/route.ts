@@ -135,8 +135,21 @@ export async function DELETE(request: Request) {
     const actor = db ? profile && auth && { ...auth, profileId: profile.profile_id } : await chatActor();
     if (!actor) return respond({ error: 'Entre para organizar suas listas.' }, 401);
     const { listId, storyId } = await request.json().catch(() => ({})) ?? {};
-    if ([listId, storyId].some(id => typeof id !== 'string' || !uuid.test(id))) {
+    if (typeof listId !== 'string' || !uuid.test(listId) ||
+        (storyId !== undefined && (typeof storyId !== 'string' || !uuid.test(storyId)))) {
       return respond({ error: 'Identificador inválido.' }, 400);
+    }
+    if (storyId === undefined) {
+      const deleted = db
+        ? await db.prepare(`DELETE FROM reading_lists WHERE id=?1 AND name<>'Biblioteca'
+            AND user_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?2) RETURNING id`)
+          .bind(listId, actor.sessionTokenHash).first()
+        : await chatDb.from('reading_lists').delete().eq('id', listId).eq('user_id', actor.profileId)
+          .neq('name', 'Biblioteca').select('id').maybeSingle().then(result => {
+            if (result.error) throw result.error;
+            return result.data;
+          });
+      return deleted ? respond({ removed: true }) : respond({ error: 'Lista indisponível.' }, 404);
     }
     if (db) {
       const books = d1Books(db,safeChapterHtml);
@@ -169,18 +182,23 @@ export async function PATCH(request: Request) {
     const raw = await request.text();
     const body = raw.length <= 200_000 ? await new Response(raw).json().catch(() => null) : null;
     if (typeof body?.listId !== 'string' || !uuid.test(body.listId)) return respond({ error: 'Lista inválida.' }, 400);
-    if (body.action === 'rename') {
+    if (body.action === 'rename' || body.action === 'details') {
       const name = typeof body.name === 'string' ? body.name.trim() : '';
       if (!name || name.length > 80 || name.toLowerCase() === 'biblioteca') {
         return respond({ error: 'Escolha um nome de até 80 caracteres diferente de Biblioteca.' }, 400);
       }
+      const description = typeof body.description === 'string' ? body.description.trim() : null;
+      if (body.action === 'details' && (description === null || description.length > 240)) {
+        return respond({ error: 'Escreva uma descrição de até 240 caracteres.' }, 400);
+      }
+      const nextDescription = body.action === 'details' ? description : null;
       if (db) {
-        const saved = await db.prepare(`UPDATE reading_lists SET name=?1
+        const saved = await db.prepare(`UPDATE reading_lists SET name=?1,description=coalesce(?4,description)
           WHERE id=?2 AND name<>'Biblioteca' AND user_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?3)
-          RETURNING id`).bind(name,body.listId,actor.sessionTokenHash).first();
+          RETURNING id`).bind(name,body.listId,actor.sessionTokenHash,nextDescription).first();
         return saved ? respond({ name }) : respond({ error: 'Lista indisponível.' }, 404);
       }
-      const result = await chatDb.from('reading_lists').update({ name })
+      const result = await chatDb.from('reading_lists').update(nextDescription === null ? { name } : { name, description: nextDescription })
         .eq('id', body.listId).eq('user_id', actor.profileId).neq('name', 'Biblioteca').select('id').maybeSingle();
       if (result.error) throw result.error;
       return result.data ? respond({ name }) : respond({ error: 'Lista indisponível.' }, 404);

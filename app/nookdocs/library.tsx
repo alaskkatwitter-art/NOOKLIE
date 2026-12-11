@@ -44,8 +44,6 @@ type Props = {
   onGrid: (grid: boolean) => void;
   font: WritingFont;
   onFont: (font: WritingFont) => void;
-  autosave: boolean;
-  onAutosave: (enabled: boolean) => void;
   documents: DocumentCard[];
   offlineIds: Set<string>;
   loading: boolean;
@@ -120,8 +118,7 @@ export default function Library(props: Props) {
       {props.error && <p role="alert" className="nookdocs-feedback">{props.error}</p>}
       {props.message && <p role="status" className="nookdocs-feedback">{props.message}</p>}
       {props.section === 'settings' ? <div className="nookdocs-settings">
-        <label><span>Salvar automaticamente</span><input type="checkbox" checked={props.autosave}
-          onChange={event => props.onAutosave(event.target.checked)} /></label>
+        <p>O NookDocs salva suas alterações automaticamente.</p>
         <label><span>Fonte do editor</span><select value={props.font} onChange={event => props.onFont(event.target.value as WritingFont)}>
           {Object.keys(writingFonts).map(font => <option key={font}>{font}</option>)}
         </select></label>

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { sameOrigin, uuid } from '@/lib/chat/server';
-import { monthlyWindow, roomLabels, type RoomKind } from '@/lib/community/entre-nooks';
+import { monthlyWindow, weeklyQuestion, roomLabels, type RoomKind } from '@/lib/community/entre-nooks';
 import { entreNooks } from '@/lib/database/d1-entre-nooks';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 
@@ -68,6 +68,14 @@ export async function POST(request: Request) {
     const raw = await request.text();
     const data = raw.length <= 4096 ? JSON.parse(raw || '{}') : {};
     if (!data || typeof data !== 'object') return fail('Pedido inválido.');
+    if (data.action === 'weeklyQuestion') {
+      const question = typeof data.question === 'string' ? data.question.trim() : '';
+      if (!question || question.length > 500) return fail('Escreva uma pergunta de até 500 caracteres.');
+      const { monday } = weeklyQuestion();
+      if (data.week !== monday) return fail('A semana mudou. Atualize a página antes de salvar.',409);
+      return await hub.saveWeek(monday,question) ? respond({ ok:true })
+        : fail('Apenas a equipe de Comunidade e a administração podem editar a pergunta.',403);
+    }
     if (data.action === 'writingGoal') {
       const month = typeof data.month === 'string' && monthlyWindow(data.month);
       const { wordsGoal, wordsWritten, storiesGoal } = data;

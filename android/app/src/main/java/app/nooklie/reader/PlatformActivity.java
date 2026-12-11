@@ -2,6 +2,7 @@ package app.nooklie.reader;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
@@ -25,7 +26,8 @@ import androidx.webkit.WebMessageCompat;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
-import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.Collections;
 import java.util.Locale;
 
@@ -46,6 +48,7 @@ public final class PlatformActivity extends Activity {
     private String failedUrl;
     private String currentUrl;
     private boolean notificationPromptShown;
+    private boolean resolvingBack;
 
     @Override
     public void onCreate(Bundle state) {
@@ -179,7 +182,11 @@ public final class PlatformActivity extends Activity {
                     upload = null;
                 }
                 try {
-                    startActivityForResult(params.createIntent(), PICK_FILE);
+                    Intent picker = params.createIntent();
+                    picker.addCategory(Intent.CATEGORY_OPENABLE);
+                    picker.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,
+                            params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+                    startActivityForResult(picker, PICK_FILE);
                     upload = callback;
                     return true;
                 } catch (ActivityNotFoundException error) {
@@ -247,14 +254,22 @@ public final class PlatformActivity extends Activity {
         } else if (requestCode == PICK_FILE && upload != null) {
             ValueCallback<Uri[]> callback = upload;
             upload = null;
-            Uri[] result = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
-            if (result != null) {
-                result = Arrays.stream(result)
-                        .filter(uri -> "content".equalsIgnoreCase(uri.getScheme()))
-                        .toArray(Uri[]::new);
+            Set<Uri> selected = new LinkedHashSet<>();
+            if (resultCode == RESULT_OK && data != null) {
+                ClipData files = data.getClipData();
+                if (files != null) {
+                    for (int index = 0; index < files.getItemCount(); index++) {
+                        addSelectedFile(selected, files.getItemAt(index).getUri());
+                    }
+                }
+                addSelectedFile(selected, data.getData());
             }
-            callback.onReceiveValue(result == null || result.length == 0 ? null : result);
+            callback.onReceiveValue(selected.isEmpty() ? null : selected.toArray(new Uri[0]));
         }
+    }
+
+    private static void addSelectedFile(Set<Uri> files, Uri uri) {
+        if (uri != null && "content".equalsIgnoreCase(uri.getScheme())) files.add(uri);
     }
 
     @Override
@@ -263,17 +278,24 @@ public final class PlatformActivity extends Activity {
             finish();
             return;
         }
+        if (resolvingBack) return;
+        resolvingBack = true;
         web.evaluateJavascript("(() => {"
                 + "if (location.origin !== 'https://nooklie.app') return false;"
                 + "const drawer = document.querySelector('.site-drawer[open]');"
                 + "const close = drawer?.querySelector('button[aria-label=\"Fechar menu\"]');"
                 + "if (close) { close.click(); return true; }"
-                + "const post = document.querySelector('.feed-detail[open]');"
-                + "if (post) { post.close(); return true; }"
+                + "const modal = Array.from(document.querySelectorAll('dialog:modal')).at(-1);"
+                + "if (modal) {"
+                + "  if (typeof modal.requestClose === 'function') modal.requestClose();"
+                + "  else if (modal.dispatchEvent(new Event('cancel', { cancelable: true }))) modal.close();"
+                + "  return true;"
+                + "}"
                 + "const options = document.querySelector('.android-notification-options[open]');"
                 + "if (options) { options.open = false; return true; }"
                 + "return false;"
                 + "})()", handled -> {
+            resolvingBack = false;
             if (isFinishing() || isDestroyed() || "true".equals(handled)) return;
             if (web.canGoBack()) web.goBack();
             else finish();
@@ -304,6 +326,7 @@ public final class PlatformActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        web.evaluateJavascript("if(location.origin==='https://nooklie.app') window.dispatchEvent(new Event('nooklie:android-resume'));", null);
         DeviceNotificationJob.schedule(this);
     }
 

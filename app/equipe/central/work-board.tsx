@@ -120,7 +120,7 @@ function WorkEditor({ item, href, department, actor, admin, journal, review, pub
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           department, action, id: item?.id, revision: item?.revision, appointmentId,
-          title: data.get('title'), summary: data.get('summary'), body,
+          title: data.get('title'), summary: data.get('summary'), body, designCredit: data.get('designCredit'),
           status: data.get('status'), note: data.get('note'),
         }),
       });
@@ -153,6 +153,10 @@ function WorkEditor({ item, href, department, actor, admin, journal, review, pub
       </label>
       {journal && <label className="block text-sm font-semibold">Resumo
         <textarea className={field} name="summary" defaultValue={item?.summary ?? article?.summary} readOnly={!editable} maxLength={350} rows={2} />
+      </label>}
+      {journal && <label className="block text-sm font-semibold">Crédito da arte
+        <input className={field} name="designCredit" defaultValue={item?.design_credit ?? ''} readOnly={!editable}
+          maxLength={120} placeholder="Nome ou @ do designer" />
       </label>}
       <EditorialEditor label={journal ? 'Texto da matéria' : 'Descrição'} value={body}
         onChange={setBody} readOnly={!editable || busy} />

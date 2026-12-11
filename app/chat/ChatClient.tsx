@@ -46,6 +46,8 @@ type Thread = {
   initiator_id: string;
   recipient_id: string | null;
   status: string;
+  unread_count?: number;
+  muted?: boolean | number;
   blocked?: boolean;
   blocked_by_me?: boolean;
   peer?: Peer;
@@ -225,6 +227,10 @@ export default function ChatClient() {
             ...d.thread,
             peer: l ? l.threads?.find(t => t.id === selected)?.peer : current?.peer,
           }));
+          if (!d.thread.blocked && d.thread.status === 'accepted') {
+            setThreads(current => current.map(t => t.id === selected && t.unread_count ? { ...t, unread_count: 0 } : t));
+            if (d.cleared_notifications) window.dispatchEvent(new Event('nooklie:notifications-changed'));
+          }
           setMembers(d.members || []);
           setMessages((old) => {
             const older = old.filter(
@@ -658,6 +664,10 @@ export default function ChatClient() {
                         : "Convite para conversar"}
                   </span>
                 </div>
+                {(t.unread_count ?? 0) > 0 && <span aria-label={t.unread_count + ' mensagens não lidas'}
+                  className="shrink-0 rounded-full bg-ui-action px-2 py-0.5 font-bold !text-ui-on-action">
+                  {Math.min(t.unread_count ?? 0, 99)}{(t.unread_count ?? 0) > 99 ? '+' : ''}
+                </span>}
               </Link>
             ))}
             {ready && !list.length && (
@@ -717,6 +727,25 @@ export default function ChatClient() {
                     <MoreHorizontal size={22} />
                   </summary>
                   <div>
+                    {thread.status === 'accepted' && !thread.blocked && <button type="button" disabled={busy}
+                      onClick={async () => {
+                        setBusy(true);
+                        try {
+                          const muted = !thread.muted;
+                          const response = await fetch('/api/chat/preferences', {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ thread: thread.id, muted }),
+                          });
+                          if (!response.ok) throw Error('Não foi possível salvar a preferência da conversa.');
+                          setThread(current => current?.id === thread.id ? { ...current, muted } : current);
+                          window.dispatchEvent(new Event('nooklie:notifications-changed'));
+                        } catch (failure) {
+                          setError((failure as Error).message);
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}>{thread.muted ? 'Reativar notificações' : 'Silenciar conversa'}</button>}
                     {groupChat ? (
                       <button
                         type="button"

@@ -69,7 +69,7 @@ export async function d1StoryDetails(db:NooklieD1, hash:string|null, id:string, 
     published:c.published===null ? null : Boolean(c.published),is_scheduled:Boolean(c.scheduled_for && !c.published),
   }));
   return {story:{...decodeD1Story(row),
-    genre:tags.results.find(t=>t.category_slug==='genre')?.name ?? '',
+    genre:row.primary_genre ?? tags.results.find(t=>t.category_slug==='genre')?.name ?? '',
     fandom:row.fandom || tags.results.filter(t=>t.category_slug==='fandom').map(t=>t.name).join(', '),
     publication:storyPublication(row.release_at as string|null,chapters.some(c=>c.published)),
     series_books:series?.results ?? [],author:author ? {...author,verified:Boolean(author.verified),is_official:Boolean(author.is_official)} : null,
