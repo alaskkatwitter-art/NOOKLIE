@@ -1914,7 +1914,7 @@ const FeedPost = memo(function FeedPost({
             aria-pressed={liked}
             data-action-pop={animateLike && liked || undefined}
             disabled={liking}
-            className={`renaissance-like group flex h-11 min-w-[64px] items-center justify-center gap-1.5 rounded-xl px-3 transition active:scale-95 ${
+            className={`renaissance-like group flex h-11 min-w-[64px] items-center justify-center gap-1.5 rounded-xl px-3 transition ${
               liked
                 ? 'text-ui-accent'
                 : 'text-white/45 hover:bg-white/[0.04] hover:text-ui-accent'
@@ -3468,7 +3468,8 @@ function FeedShell() {
         <nav className="feed-timeline-tabs" aria-label="Explorar publicações"><button type="button" aria-pressed={!activeClub && feedScope === 'all'} onClick={() => switchFeedScope('all')}>Feed</button><button type="button" aria-pressed={!activeClub && feedScope === 'following'} onClick={() => switchFeedScope('following')}>Seguindo</button><Link prefetch={false} href="/explorar">Descobrir</Link>
           {pinnedClubs.map(club => <a key={club.id} href={`/feed?clube=${club.id}`} aria-current={activeClub===club.id ? 'page' : undefined}>{club.name}</a>)}
           <Link prefetch={false} href="/clubes">Clubes</Link></nav>
-        <button type="button" className="discovery-secondary my-3 inline-flex items-center gap-2"
+        <button type="button" className="feed-refresh discovery-secondary my-3 inline-flex items-center gap-2"
+          aria-busy={refreshing}
           disabled={loading || refreshing} onClick={() => void loadFeed(true)}>
           <RefreshCw size={16} aria-hidden="true" />
           {refreshing ? 'Atualizando…' : 'Atualizar feed'}

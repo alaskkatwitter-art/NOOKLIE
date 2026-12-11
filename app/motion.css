@@ -182,3 +182,42 @@ dialog[open]::backdrop {
   from { transform: scale(.5); opacity: .7; }
   to { transform: scale(1.45); opacity: 0; }
 }
+
+@keyframes nook-feed-arrive {
+  from { opacity: .6; }
+}
+
+@keyframes nook-feed-refresh {
+  to { rotate: 1turn; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .feed-page :is(button, summary, .editorial-shortcuts a, .feed-timeline-tabs a) {
+    transition: scale var(--nook-motion-press) var(--nook-motion-enter),
+      color var(--nook-motion-press) ease-out,
+      background-color var(--nook-motion-press) ease-out,
+      border-color var(--nook-motion-press) ease-out;
+  }
+
+  .feed-page :is(button:not(:disabled), summary, .editorial-shortcuts a, .feed-timeline-tabs a):active {
+    scale: .97;
+    transition-duration: 80ms;
+  }
+
+  .feed-page .feed-timeline-tabs > :is(button, a) {
+    transition: scale var(--nook-motion-press) var(--nook-motion-enter),
+      color var(--nook-motion-tab) ease-out,
+      box-shadow var(--nook-motion-tab) ease-out;
+  }
+
+  :root:not([data-nook-quiet], [data-nook-background]) .feed-post-list > .feed-viewport-row:nth-child(-n + 3) {
+    animation: nook-feed-arrive var(--nook-motion-panel) var(--nook-motion-enter) backwards;
+  }
+
+  .feed-post-list > .feed-viewport-row:nth-child(2) { animation-delay: 25ms; }
+  .feed-post-list > .feed-viewport-row:nth-child(3) { animation-delay: 50ms; }
+
+  :root:not([data-nook-quiet], [data-nook-background]) .feed-refresh[aria-busy="true"] > svg {
+    animation: nook-feed-refresh var(--nook-motion-spring) var(--nook-motion-enter);
+  }
+}

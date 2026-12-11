@@ -812,9 +812,6 @@ select {
   color: var(--rose-soft);
   background: #f99ac613;
 }
-.feed-post-actions > button:active:not(:disabled) {
-  transform: scale(.96);
-}
 .feed-page :is(a, button, summary, input):focus-visible {
   outline: 2px solid var(--rose-soft);
   outline-offset: 2px;
