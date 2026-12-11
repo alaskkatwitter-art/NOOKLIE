@@ -102,6 +102,9 @@
   height: 100%;
 }
 
+:global(:root[data-nook-quiet]) .snow { display: none; }
+:global(:root[data-nook-quiet]) .frost { animation: none; }
+
 @media (prefers-reduced-motion: reduce) {
   .snow { display: none; }
   .frost { animation: none; }
