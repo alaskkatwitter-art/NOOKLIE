@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
+import { drawerSwipeCanStart, gestureIntent } from '@/lib/motion/renaissance';
 import { duration, easing, motionAllowed } from '@/lib/motion/system';
 
 type Drag = {
@@ -61,14 +62,14 @@ export default function NookGestures() {
       const reveal = event.target.closest<HTMLElement>('.nook-nav-reveal');
       const drawer = document.querySelector<HTMLDialogElement>('.site-drawer');
       if (sheet) drag = { ...init, target: sheet, mode: 'sheet' };
-      else if (activeDrawer && x >= 23 && x <= activeDrawer.offsetWidth - 15) {
+      else if (activeDrawer && x >= 23) {
         drag = { ...init, target: activeDrawer, width: activeDrawer.offsetWidth, mode: 'close-drawer' };
       }
       else if (track && (!event.target.closest(nonSwipeControl) || event.target.closest('[data-story-step]'))) {
         drag = { ...init, target: track, mode: track.dataset.motionGesture === 'profile' ? 'profile' : 'stories' };
       } else if (reader && reveal) {
         drag = { ...init, target: reveal, mode: 'reveal' };
-      } else if (drawer && !drawer.open && !document.querySelector('dialog[open]') && x >= 24 && x <= 59) {
+      } else if (drawer && !drawer.open && !document.querySelector('dialog[open]') && drawerSwipeCanStart(x, window.innerWidth) && !event.target.closest(nonSwipeControl)) {
         drag = { ...init, target: drawer, mode: 'open-drawer' };
       }
     }
@@ -79,11 +80,13 @@ export default function NookGestures() {
       const vertical = drag.mode === 'sheet' || drag.mode === 'reveal';
       const delta = vertical ? dy : dx;
       const cross = vertical ? dx : dy;
-      if (!drag.started && Math.abs(cross) > 14 && Math.abs(cross) > Math.abs(delta)) {
+      const isDrawer = drag.mode === 'open-drawer' || drag.mode === 'close-drawer';
+      const intent = isDrawer ? gestureIntent(delta, cross) : undefined;
+      if (!drag.started && (isDrawer ? intent === 'cancel' : Math.abs(cross) > 14 && Math.abs(cross) > Math.abs(delta))) {
         end(event, true);
         return;
       }
-      if (Math.abs(delta) < 9 && !drag.started) return;
+      if (!drag.started && (isDrawer ? intent === 'wait' : Math.abs(delta) < 9)) return;
       const current = drag;
       const drawer = current.mode === 'open-drawer' || current.mode === 'close-drawer';
       if (drawer && !current.started && (current.mode === 'open-drawer' ? dx < 0 : dx > 0)) {
@@ -163,7 +166,7 @@ export default function NookGestures() {
           resetDrawer(target);
           return;
         }
-        const start = translation(current);
+        const start = target.style.translate || translation(current);
         const destination = close ? '-100% 0' : '0 0';
         settlingDrawer = target;
         target.setAttribute('data-nook-settling', '');

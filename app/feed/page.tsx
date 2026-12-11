@@ -1914,7 +1914,7 @@ const FeedPost = memo(function FeedPost({
             aria-pressed={liked}
             data-action-pop={animateLike && liked || undefined}
             disabled={liking}
-            className={`group flex h-11 min-w-[64px] items-center justify-center gap-1.5 rounded-xl px-3 transition active:scale-95 ${
+            className={`renaissance-like group flex h-11 min-w-[64px] items-center justify-center gap-1.5 rounded-xl px-3 transition active:scale-95 ${
               liked
                 ? 'text-ui-accent'
                 : 'text-white/45 hover:bg-white/[0.04] hover:text-ui-accent'
