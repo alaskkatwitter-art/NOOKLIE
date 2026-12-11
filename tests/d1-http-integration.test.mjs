@@ -517,17 +517,8 @@ test('D1 preview creates feed publications and reads nested replies', async () =
     assert.equal(remaining.length,1);
     assert.equal(remaining[0].parent_id,null);
     assert.equal(remaining[0].content,'Segunda resposta');
-    const deletePost = () => postRoute.DELETE(f.request('/api/nook-posts/' + post.id, 'DELETE'), postParams);
-    f.setToken(null);
-    assert.equal((await deletePost()).status,401);
-    const visitor = addMigrationPeer(f);
-    f.setToken(visitor.hash);
-    assert.equal((await deletePost()).status,404);
-    f.setToken(f.hash);
-    assert.equal((await deletePost()).status,200);
-    assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM nook_posts WHERE id=?').get(post.id).n,0);
-    assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM nook_comments WHERE post_id=?').get(post.id).n,0);
-
+    assert.equal((await postRoute.DELETE()).status,405);
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM nook_posts WHERE id=?').get(post.id).n,1);
 
   } finally {
     f.sqlite.close();
@@ -2673,7 +2664,7 @@ test('D1 quoted photo posts keep prior text visible only to readers of the curre
     f.setToken(peer.hash);
     assert.equal((await revisions()).status,200);
     assert.equal((await edit({ body:'Edição de terceiro' })).status,404);
-    assert.equal((await post.DELETE(f.request('/api/nook-posts/'+id,'DELETE'),params)).status,404);
+    assert.equal((await post.DELETE()).status,405);
     f.sqlite.prepare('UPDATE profiles SET is_private=1 WHERE id=?').run(f.profile);
     assert.equal((await revisions()).status,404);
     f.sqlite.prepare('INSERT INTO follows(follower_id,following_id) VALUES(?,?)').run(peer.profile,f.profile);
@@ -3281,9 +3272,8 @@ test('NookReads publishes every part atomically and retries without duplicates',
     assert.equal(posts.length,1);
     assert.deepEqual(posts[0].nookread,[{id,position:1},{id:rows[1].id,position:2}]);
     const deletion = f.load(root + '/app/api/nook-posts/[id]/route.ts');
-    const removed = await deletion.DELETE(f.request('/api/nook-posts/'+id,'DELETE'),{params:Promise.resolve({id})});
-    assert.equal(removed.status,200);
-    assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM nook_posts WHERE nookread_id=?').get(id).n,0);
+    assert.equal((await deletion.DELETE()).status,405);
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM nook_posts WHERE nookread_id=?').get(id).n,2);
   } finally { f.sqlite.close(); }
 });
 
@@ -3372,5 +3362,36 @@ test('D1 active Community members create public challenges from Entre Nooks', as
     f.sqlite.exec("UPDATE team_roles SET status='archived' WHERE id='challenge-role'");
     assert.equal((await list()).organize,false);
     assert.equal((await create()).status,403);
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 staff removal of a reported post hides it and preserves the audit record', async () => {
+  const f = fixture();
+  try {
+    const reviewer = addMigrationPeer(f);
+    const post = '11000000-0000-4000-8000-000000000092';
+    f.sqlite.exec("INSERT INTO departments(id,name,slug) VALUES('mod-post','Moderação','moderacao')");
+    f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES(?)').run(reviewer.user);
+    f.sqlite.prepare("INSERT INTO nook_posts(id,user_id,body) VALUES(?,?,'Publicação de teste')").run(post,f.profile);
+    const report = f.load(root+'/app/api/reports/route.ts');
+    const reports = f.load(root+'/app/api/admin/reports/route.ts');
+    const feed = f.load(root+'/app/api/feed/route.ts');
+    f.setToken(reviewer.hash);
+    const filed = await report.POST(f.request('/api/reports','POST',{content_type:'post',content_id:post,reason:'safety'}));
+    assert.equal(filed.status,201);
+    const reportId = f.sqlite.prepare('SELECT id FROM moderation_reports WHERE content_id=?').get(post).id;
+    const review = () => reports.PATCH(f.request('/api/admin/reports','PATCH',{
+      id:reportId,status:'resolved',content_action:'hide',notes:'Violação confirmada pela moderação.',confirm:true,
+    }));
+    f.setToken(f.hash);
+    assert.equal((await review()).status,403);
+    f.setToken(reviewer.hash);
+    assert.equal((await review()).status,200);
+    assert.ok(f.sqlite.prepare('SELECT moderation_hidden_at FROM nook_posts WHERE id=?').get(post).moderation_hidden_at);
+    const timeline = await (await feed.GET(f.request('/api/feed'))).json();
+    assert.ok(!timeline.posts.some(row => row.id === post));
+    const audit = f.sqlite.prepare("SELECT actor_user_id,details FROM admin_audit_log WHERE subject_id=? AND action='moderation.report.resolved'").get(reportId);
+    assert.equal(audit.actor_user_id,reviewer.user);
+    assert.equal(JSON.parse(audit.details).content_action,'hide');
   } finally { f.sqlite.close(); }
 });

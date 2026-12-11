@@ -1,5 +1,6 @@
 'use client';
 
+import ReportContentButton from '@/components/ReportContentButton';
 import { NooklieCloud } from "@/components/NooklieCloud";
 import LiteraryEventHighlight from '@/components/LiteraryEventHighlight';
 import QuotedReply from '@/components/QuotedReply';
@@ -1453,23 +1454,7 @@ const FeedPost = memo(function FeedPost({
 
   const [shareNotice, setShareNotice] = useState('');
   const [saveError, setSaveError] = useState('');
-  const [deletingPost, setDeletingPost] = useState(false);
-  async function deletePost() {
-    const sequence = post.nookread?.[0]?.id === post.id && post.nookread.length > 1;
-    if (deletingPost || !window.confirm(sequence ? 'Excluir todas as partes deste NookReads?' : 'Excluir esta publicação?')) return;
-    setDeletingPost(true);
-    setSaveError('');
-    try {
-      const response = await fetch('/api/nook-posts/' + encodeURIComponent(post.id), { method: 'DELETE' });
-      const result = await response.json();
-      if (!response.ok) throw Error(result.error);
-      window.dispatchEvent(new CustomEvent('nooklie:posts-deleted', { detail: result.deleted }));
-    } catch (failure) {
-      setSaveError(failure instanceof Error ? failure.message : 'Não foi possível excluir a publicação.');
-    } finally {
-      setDeletingPost(false);
-    }
-  }
+
 
   const [animateSave, setAnimateSave] = useState(false);
   const [animateLike, setAnimateLike] = useState(false);
@@ -1897,10 +1882,7 @@ const FeedPost = memo(function FeedPost({
           </div>
         </div>
 
-        {viewerId && viewerId === post.user_id && <button type="button" disabled={deletingPost}
-          className="mb-2 text-xs text-rose-300" onClick={() => void deletePost()}>
-          {deletingPost ? 'Excluindo…' : 'Excluir publicação'}
-        </button>}
+        {viewerId && viewerId !== post.user_id && expanded && <ReportContentButton postId={post.id} />}
         {shareNotice && <p role="status" className="text-sm text-ui-accent">{shareNotice}</p>}
         {(Boolean(post.has_revisions) || viewerId === post.user_id) && <Suspense fallback={null}>
           <PostRevisions postId={post.id} body={post.body} canEdit={viewerId === post.user_id}
@@ -3389,16 +3371,6 @@ function FeedShell() {
   ]);
 
   useEffect(()=>{const refresh=()=>void loadFeed(true);window.addEventListener('nooklie:reposts-changed',refresh);return()=>window.removeEventListener('nooklie:reposts-changed',refresh);},[loadFeed]);
-  useEffect(() => {
-    function removeDeleted(event: Event) {
-      const ids: string[] = (event as CustomEvent<string[]>).detail;
-      setPosts(current => current.filter(post => !ids.includes(post.id)).map(post => post.nookread
-        ? { ...post, nookread: post.nookread.filter(part => !ids.includes(part.id)) } : post));
-      if (detailPost && ids.includes(detailPost.id)) detailDialog.current?.close();
-    }
-    window.addEventListener('nooklie:posts-deleted', removeDeleted);
-    return () => window.removeEventListener('nooklie:posts-deleted', removeDeleted);
-  }, [detailPost]);
   const updatePost = useCallback(function updatePost(
     postId: string,
     changes: Partial<Post>

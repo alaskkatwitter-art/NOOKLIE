@@ -2,10 +2,12 @@
 
 import { useState } from 'react';
 
-export default function ReportContentButton(props: { profileId: string } | { storyId: string }) {
+export default function ReportContentButton(props: { profileId: string } | { storyId: string } | { postId: string }) {
   const content = 'storyId' in props
     ? { type: 'story', id: props.storyId, label: 'Denunciar obra à Ouvidoria' }
-    : { type: 'profile', id: props.profileId, label: 'Denunciar perfil' };
+    : 'postId' in props
+      ? { type:'post', id:props.postId, label:'Denunciar publicação' }
+      : { type: 'profile', id: props.profileId, label: 'Denunciar perfil' };
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('other');
   const [details, setDetails] = useState('');
@@ -38,7 +40,7 @@ export default function ReportContentButton(props: { profileId: string } | { sto
       {open && <div className="mt-3 max-w-md space-y-3 rounded-2xl border border-white/10 bg-[#191219] p-4">
         <label className="block text-xs font-semibold text-white/60">Motivo
           <select value={reason} onChange={(event) => setReason(event.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-[#100b12] px-3 py-3 text-sm text-white">
-            <option value="harassment">Assédio ou abuso</option><option value="spam">Spam</option><option value="inappropriate">Conteúdo inadequado</option><option value="copyright">Direitos autorais</option><option value="safety">Segurança</option><option value="other">Outro</option>
+            <option value="harassment">Assédio ou abuso</option><option value="spam">Spam</option><option value="inappropriate">Conteúdo inadequado</option><option value="copyright">Direitos autorais</option><option value="safety">Violência ou risco à segurança</option><option value="other">Outro</option>
           </select>
         </label>
         <label className="block text-xs font-semibold text-white/60">Detalhes (opcional)
