@@ -37,7 +37,7 @@ import {
 } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Share2, Plus, Repeat2, CalendarDays, Sparkles, RefreshCw } from 'lucide-react';
+import { Share2, Plus, Repeat2, CalendarDays, Sparkles, RefreshCw, ArrowLeft, Search, SlidersHorizontal } from 'lucide-react';
 import { PostMention } from '@/components/PostMention';
 import EditorialShortcut from '@/components/EditorialShortcut';
 import { useNearViewport } from '@/components/useNearViewport';
@@ -3400,7 +3400,7 @@ function FeedShell() {
   }, [posts, visibleMutedWords]);
 
   return (
-    <main data-social-page="feed" data-scroll-pending={loading || activeTag === null ? '' : undefined} className="feed-page min-h-screen text-white">
+    <main data-social-page="feed" data-scroll-pending={loading || activeTag === null ? '' : undefined} className="feed-page workspace-page">
 
       {activeStory && <StoryViewer
         key={activeStory.id}
@@ -3442,23 +3442,26 @@ function FeedShell() {
           CONTEÚDO
       ================================================= */}
 
-      <div className="relative mx-auto min-h-screen w-full max-w-[680px] px-4 pb-20 pt-4 sm:px-6 lg:px-8 lg:pt-6">
-        <section className="editorial-feed-header" aria-labelledby="feed-title">
+      <div className="feed-workspace">
+        <header className="workspace-hero feed-workspace-header" aria-labelledby="feed-title">
           <div className="editorial-feed-title">
             <h1 id="feed-title">Feed</h1>
-            <NooklieCloud className="editorial-feed-cloud" />
+            <NooklieCloud className="editorial-feed-cloud" outlined />
             {currentUser && (
               <button type="button" className="editorial-action" data-primary onClick={() => setComposerOpen(true)}>
                 <Plus size={19} aria-hidden="true" /> Criar publicação
               </button>
             )}
           </div>
-          <nav className="editorial-shortcuts editorial-feed-shortcuts" aria-label="Atalhos do feed">
+        </header>
+        <aside className="feed-workspace-aside">
+          <nav className="editorial-shortcuts" aria-label="Atalhos do feed">
             <EditorialShortcut href="/calendario" icon={CalendarDays}>Calendário</EditorialShortcut>
             <EditorialShortcut href="/nookview" icon={Sparkles}>Nookview</EditorialShortcut>
           </nav>
-        </section>
-        <LiteraryEventHighlight />
+          <LiteraryEventHighlight />
+        </aside>
+        <div className="feed-workspace-timeline">
         <StoriesRow
           stories={stories}
           currentUser={currentUser}
@@ -3468,14 +3471,20 @@ function FeedShell() {
         <nav className="feed-timeline-tabs" aria-label="Explorar publicações"><button type="button" aria-pressed={!activeClub && feedScope === 'all'} onClick={() => switchFeedScope('all')}>Feed</button><button type="button" aria-pressed={!activeClub && feedScope === 'following'} onClick={() => switchFeedScope('following')}>Seguindo</button><Link prefetch={false} href="/explorar">Descobrir</Link>
           {pinnedClubs.map(club => <a key={club.id} href={`/feed?clube=${club.id}`} aria-current={activeClub===club.id ? 'page' : undefined}>{club.name}</a>)}
           <Link prefetch={false} href="/clubes">Clubes</Link></nav>
-        <button type="button" className="feed-refresh discovery-secondary my-3 inline-flex items-center gap-2"
+        <div className="feed-workspace-tools">
+        <button type="button" onClick={() => setSearchOpen(true)} className="workspace-icon-action" aria-label="Buscar no feed" title="Buscar no feed">
+          <Search size={18} aria-hidden="true" />
+        </button>
+        <button type="button" className="feed-refresh workspace-icon-action"
+          aria-label={refreshing ? 'Atualizando…' : 'Atualizar feed'} title="Atualizar feed"
           aria-busy={refreshing}
           disabled={loading || refreshing} onClick={() => void loadFeed(true)}>
           <RefreshCw size={16} aria-hidden="true" />
-          {refreshing ? 'Atualizando…' : 'Atualizar feed'}
         </button>
-        {mutedWordsKey && <details className="my-3 rounded-lg border border-[var(--ui-border)] p-3">
-          <summary className="cursor-pointer font-semibold">Palavras silenciadas</summary>
+        {mutedWordsKey && <details className="feed-muted-words">
+          <summary className="workspace-icon-action">
+            <SlidersHorizontal size={17} aria-hidden="true" /> Palavras silenciadas
+          </summary>
           <form key={mutedWordsKey + ':' + visibleMutedWords} className="mt-3 space-y-2" onSubmit={event => {
             event.preventDefault();
             const value = String(new FormData(event.currentTarget).get('words') ?? '').trim();
@@ -3495,6 +3504,7 @@ function FeedShell() {
             {mutedWordsError && <p role="alert" className="text-sm">{mutedWordsError}</p>}
           </form>
         </details>}
+        </div>
         {activeTag && <Link href="/feed" className="my-3 inline-flex rounded-full border border-ui-accent/30 px-3 py-2 text-sm text-ui-accent">#{activeTag} · Limpar filtro</Link>}
           <div>
 
@@ -3578,7 +3588,8 @@ function FeedShell() {
           )}
         </div>
 
-  </div>
+        </div>
+      </div>
 
       {/* =====================================================
           NOVA PUBLICAÇÃO
@@ -3629,7 +3640,7 @@ function FeedShell() {
       }}>
         <button type="button" className="nook-sheet-handle" aria-label="Fechar publicação" onClick={() => detailDialog.current?.close()} />
         <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-white/10 bg-[#1b121c] p-3">
-          <button type="button" onClick={() => detailDialog.current?.close()} className="min-h-11 rounded-full border border-white/15 px-4 text-sm">← Voltar</button>
+          <button type="button" onClick={() => detailDialog.current?.close()} className="workspace-icon-action" aria-label="Voltar"><ArrowLeft size={20} aria-hidden="true" /></button>
           <h2 id="feed-detail-title" className="font-bold">Publicação</h2>
         </header>
         {detailLoading&&<p role="status">Carregando publicação…</p>}{detailError&&<p role="alert">{detailError}</p>}{detailPost&&<FeedPost key={detailPost.id} expanded post={detailPost} viewerId={currentUser?.id} onPostUpdated={(id,changes)=>{setDetailPost(old=>old?{...old,...changes}:old);updatePost(id,changes);}}/>}

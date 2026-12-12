@@ -2,7 +2,6 @@
 
 
 import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
-import { NooklieCloud } from "@/components/NooklieCloud";
 import type { AccountBadgeFlags } from '@/components/AccountBadge';
 import { isReadingStatus, readingStatuses, type ReadingStatus } from '@/lib/library/reading-status';
 import {contentMediaUrl} from '@/lib/security/content-media';
@@ -13,7 +12,7 @@ import {
 } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { BookOpen, LayoutGrid, LibraryBig } from 'lucide-react';
+import { BookOpen, Download, LayoutGrid, LibraryBig, List } from 'lucide-react';
 
 type CurrentUser = {
   id: string;
@@ -75,31 +74,6 @@ function matchesFilter(item: LibraryItem, filter: LibraryFilter, readingDetailsA
 /* =========================================================
    ÍCONES
 ========================================================= */
-
-function CloudIcon() {
-  return (
-    <NooklieCloud width="22" height="22" aria-hidden="true" />
-  );
-}
-
-function ArrowLeftIcon() {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-    >
-      <path
-        d="M19 12H5M12 19l-7-7 7-7"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 function BookIcon() {
   return (
@@ -494,70 +468,30 @@ export default function BibliotecaPage() {
   ======================================================= */
 
   return (
-    <main className="min-h-screen overflow-x-hidden bg-[#080609] text-white">
-      {/* BACKGROUND */}
-
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -left-40 top-[-180px] h-[500px] w-[500px] rounded-full bg-ui-accent/[0.08] blur-[130px]" />
-
-        <div className="absolute right-[-180px] top-[25%] h-[500px] w-[500px] rounded-full bg-ui-accent/[0.045] blur-[140px]" />
-
-        <div className="absolute bottom-[-200px] left-[35%] h-[450px] w-[450px] rounded-full bg-ui-accent/[0.035] blur-[130px]" />
-      </div>
-
+    <main className="workspace-page library-workspace">
       <div className="relative mx-auto min-h-screen w-full max-w-[1180px] px-4 pb-20 pt-5 sm:px-6 lg:px-8 lg:pt-8">
 
         {/* HEADER */}
 
-        <header className="editorial-library-header">
-          <div className="flex min-w-0 items-center gap-3">
-
-
-
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-ui-accent/15 bg-ui-accent/[0.06] text-ui-accent">
-              <CloudIcon />
-            </div>
-
-            <div className="min-w-0">
-              <h1 className="text-xl font-black tracking-tight sm:text-3xl">
-                Minha biblioteca
-              </h1>
-            </div>
-
+        <header className="workspace-hero library-workspace-header">
+          <div>
+            <LibraryBig size={28} className="text-ui-accent" aria-hidden="true" />
+            <h1>Minha biblioteca</h1>
           </div>
-
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="library-workspace-actions">
             <Link href="/listas-de-leitura" className="editorial-action">
-              Listas de leitura
+              <List size={17} aria-hidden="true" /> Listas de leitura
             </Link>
-          <button
-            type="button"
-            onClick={() =>
-              loadLibrary(true)
-            }
-            disabled={
-              loading ||
-              refreshing
-            }
-            className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.035] text-white/45 transition hover:border-ui-accent/30 hover:bg-ui-accent/[0.06] hover:text-ui-accent disabled:opacity-40"
-            aria-label="Atualizar biblioteca"
-          >
-            <span
-              className={
-                refreshing
-                  ? 'animate-spin'
-                  : ''
-              }
-            >
-              <RefreshIcon />
-            </span>
-          </button>
+            <a href="/leitura-offline.html" className="editorial-action">
+              <Download size={17} aria-hidden="true" /> Leitura offline
+            </a>
+            <button type="button" className="workspace-icon-action"
+              onClick={() => loadLibrary(true)} disabled={loading || refreshing}
+              aria-label="Atualizar biblioteca" title="Atualizar biblioteca">
+              <span className={refreshing ? 'animate-spin' : undefined}><RefreshIcon /></span>
+            </button>
           </div>
         </header>
-
-        <a href="/leitura-offline.html" className="editorial-action mb-5 inline-flex">
-          Leitura offline
-        </a>
 
         {/* ERRO */}
 

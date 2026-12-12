@@ -71,6 +71,7 @@ const links = [
   ["/biblioteca", "Biblioteca", BookOpen],
   ["/escrever", "Escrever", NotebookPen],
 ] as const;
+const workspaceRoutes = new Set(["/inicio", "/explorar", "/feed", "/biblioteca", "/notificacoes"]);
 const drawerLinks = [
   ["/baixar", "Baixar o app para Android", Smartphone],
   ["/calendario", "Calendário e eventos", CalendarDays],
@@ -273,7 +274,7 @@ export default function SiteNavigation() {
   }
   return (
     <>
-      <header className="site-shell" data-visual-shell={pathname === '/feed' || pathname.startsWith('/chat') || (pathname.startsWith('/perfil/') || pathname.startsWith('/configuracoes/perfil')) ? 'neon' : undefined}>
+      <header className="site-shell" data-workspace={workspaceRoutes.has(pathname) ? "" : undefined} data-visual-shell={pathname === '/feed' || pathname.startsWith('/chat') || (pathname.startsWith('/perfil/') || pathname.startsWith('/configuracoes/perfil')) ? 'neon' : undefined}>
         <div className="site-shell-inner">
           <div className="flex items-center gap-1 sm:gap-3">
             <button
@@ -299,9 +300,9 @@ export default function SiteNavigation() {
             className="site-shell-brand"
           >
             <HolidayLogo className="h-[34px] w-12 nooklie-brand-mark" />
-            {pathname !== "/feed" && <span className="hidden font-black tracking-[.18em] font-nooklie-logo sm:block">
+            <span className="shell-wordmark hidden font-black tracking-[.18em] font-nooklie-logo sm:block">
               NOOKLIE
-            </span>}
+            </span>
           </Link>
           <div className="flex items-center gap-2">
             <Link prefetch={false}
