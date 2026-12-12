@@ -15,6 +15,7 @@ import ProfileBanner from '@/components/ProfileBanner';
 import { ProfileWinterFrame, ProfileWinterSnow } from '@/components/ProfileWinter';
 import NookPostComposer from '@/components/NookPostComposer';
 import Link from 'next/link';
+import { fetchProfileResource } from '@/lib/profile/client-fetch';
 import { useCoverPalette } from '@/lib/profile/use-cover-palette';
 import { parseProfileTheme, profileThemeVariables, type ProfileTheme } from '@/lib/profile/themes';
 import type { ProfileAvatarPosition, ProfileHeaderLayout } from '@/lib/profile/appearance';
@@ -438,6 +439,8 @@ export default function PublicProfilePage() {
 
   const [error, setError] =
     useState('');
+  const [retryable, setRetryable] = useState(false);
+  const [revision, setRevision] = useState(0);
 
   const [
     followersCount,
@@ -498,6 +501,7 @@ export default function PublicProfilePage() {
     async function loadProfile() {
       setLoading(true);
       setError('');
+      setRetryable(false);
 
       try {
         const encodedUsername =
@@ -505,28 +509,20 @@ export default function PublicProfilePage() {
             safeUsername
           );
 
-        const response =
-          await fetch(
-            `/api/public-profile/${encodedUsername}`,
-            {
-              cache: 'no-store',
-              signal: controller.signal,
-            }
-          );
-
-        const data: ProfileResponse =
-          await response.json();
+        const response = await fetchProfileResource(
+          `/api/public-profile/${encodedUsername}`,
+          controller.signal,
+        );
+        const data: ProfileResponse | null = await response.json().catch(() => null);
         if (controller.signal.aborted) return;
 
         if (!response.ok) {
-          setError(
-            data.error ||
-              'Perfil não encontrado.'
-          );
+          setRetryable(response.status >= 500 || response.status === 429);
+          setError(data?.error || (response.status === 404 ? 'Perfil não encontrado.' : 'Não foi possível carregar este perfil.'));
           return;
         }
 
-        if (!data.user) {
+        if (!data?.user) {
           setError(
             'Perfil não encontrado.'
           );
@@ -626,6 +622,7 @@ export default function PublicProfilePage() {
           err
         );
 
+        setRetryable(true);
         setError(
           'Não foi possível carregar este perfil.'
         );
@@ -642,7 +639,7 @@ export default function PublicProfilePage() {
       controller.abort();
       wallRequest.current?.abort();
     };
-  }, [username]);
+  }, [username, revision]);
 
   async function updateWall(
     action: { type: 'publish' } | { type: 'pin'; id: string; pinned: boolean; visitor: boolean },
@@ -850,15 +847,17 @@ export default function PublicProfilePage() {
           </div>
 
           <h1 className="mt-5 text-2xl font-black">
-            Perfil não encontrado
+            {retryable ? 'Perfil temporariamente indisponível' : 'Perfil não encontrado'}
           </h1>
 
           <p className="mt-3 text-sm leading-6 text-white/50">
             {error ||
               'Este usuário não existe ou o perfil não está disponível.'}
           </p>
-
-
+          {retryable && <button type="button" className="editorial-action mt-4" onClick={() => {
+            setLoading(true);
+            setRevision(value => value + 1);
+          }}>Tentar novamente</button>}
         </div>
       </main>
     );

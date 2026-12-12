@@ -525,6 +525,13 @@ export async function GET(
       error
     );
 
+    if (error instanceof Error && /D1_ERROR: (?:internal error|D1 DB is overloaded)/i.test(error.message)) {
+      return NextResponse.json({ error: 'O perfil está temporariamente indisponível.' }, {
+        status: 503,
+        headers: { 'Retry-After': '3', 'Cache-Control': 'no-store, private', Vary: 'Cookie' },
+      });
+    }
+
     return NextResponse.json(
       {
         error:

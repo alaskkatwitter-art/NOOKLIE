@@ -37,11 +37,14 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
   const is_self = row.id===viewer;
   if (!allowed) return {user,is_self,restricted:true,stories:[],posts:[],reading_lists:[],fic_clubs:[]};
   const [stories,posts,lists,clubs,badges,theme,wall_messages,appearance] = await Promise.all([
-    db.prepare(`SELECT s.* FROM released_stories s JOIN profiles p ON p.id=s.author_id
-      JOIN auth_accounts a ON a.id=p.user_id WHERE (s.author_id=?1 OR EXISTS(
-        SELECT 1 FROM story_coauthors c WHERE c.story_id=s.id AND c.profile_id=?1 AND c.accepted=1
-          AND NOT EXISTS(SELECT 1 FROM chat_blocks b WHERE
-            (b.blocker_id=s.author_id AND b.blocked_id=?1) OR (b.blocker_id=?1 AND b.blocked_id=s.author_id))))
+    db.prepare(`WITH profile_stories AS (
+      SELECT id FROM stories WHERE author_id=?1
+      UNION SELECT story_id FROM story_coauthors WHERE profile_id=?1 AND accepted=1
+    )
+    SELECT s.* FROM profile_stories ps CROSS JOIN released_stories s ON s.id=ps.id
+      JOIN profiles p ON p.id=s.author_id JOIN auth_accounts a ON a.id=p.user_id
+      WHERE (s.author_id=?1 OR NOT EXISTS(SELECT 1 FROM chat_blocks b WHERE
+        (b.blocker_id=s.author_id AND b.blocked_id=?1) OR (b.blocker_id=?1 AND b.blocked_id=s.author_id)))
       AND ${storyVisibility} ORDER BY julianday(s.updated_at) DESC,s.id`)
       .bind(row.id,viewer).all<Record<string,unknown> & {id:string;spotify_link:string|null}>(),
     db.prepare(`SELECT n.id,n.user_id,n.body,n.image_url,n.story_id,n.news_slug,n.pinned,n.created_at,n.updated_at,

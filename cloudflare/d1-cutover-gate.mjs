@@ -2,7 +2,22 @@ const publicInterfaceAssets = new Set([
   '/nooklie-icon.svg',
   '/nooklie-apple-touch-icon.png',
   '/nooklie.webmanifest',
+  '/selo-natal-participante.svg',
 ]);
+
+const readStatus = new WeakMap();
+const readStatusTtl = 2500;
+
+async function pauseStatus(db, readOnly) {
+  const cached = readStatus.get(db);
+  if (readOnly && cached && cached.expires > Date.now()) return cached.paused;
+  const started = Date.now();
+  const paused = await cutoverPaused(db);
+  if ((readStatus.get(db)?.expires ?? 0) <= started + readStatusTtl) {
+    readStatus.set(db, { paused, expires: started + readStatusTtl });
+  }
+  return paused;
+}
 
 export async function cutoverPaused(db) {
   return (await db.prepare("SELECT value FROM d1_runtime_flags WHERE key='cutover_paused'").first())?.value === '1';
@@ -25,15 +40,18 @@ export async function cutoverFetch(worker, request, env, ctx) {
   if (!env.NOOKLIE_DB) throw Error('D1 production binding missing');
   let paused;
   try {
-    paused = await cutoverPaused(env.NOOKLIE_DB);
+    const profileRead = url.pathname === '/perfil' || url.pathname.startsWith('/perfil/') ||
+      url.pathname.startsWith('/api/public-profile/') || url.pathname === '/api/content-media';
+    const mayReuse = profileRead && (request.method === 'GET' || request.method === 'HEAD');
+    paused = await pauseStatus(env.NOOKLIE_DB, mayReuse);
   } catch (error) {
-    if (!(error instanceof Error) || !error.message.includes('D1_ERROR: internal error')) {
+    if (!(error instanceof Error) || !/D1_ERROR: (?:internal error|D1 DB is overloaded)/i.test(error.message)) {
       throw error;
     }
     console.error('D1 maintenance check temporarily unavailable', error.message);
     const message = 'O Nooklie está temporariamente indisponível. Tente novamente em alguns instantes.';
     const headers = {
-      'Retry-After': '15',
+      'Retry-After': /D1 DB is overloaded/i.test(error.message) ? '3' : '15',
       'Cache-Control': 'no-store',
       'X-Nooklie-Database': 'd1',
     };
