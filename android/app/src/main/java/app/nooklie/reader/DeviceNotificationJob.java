@@ -13,7 +13,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
-import android.webkit.CookieManager;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -54,8 +53,7 @@ public final class DeviceNotificationJob extends JobService {
             try {
                 refresh();
             } catch (NooklieApi.ApiError error) {
-                if (error.status == 401) clearNotifications();
-                else retry = error.status >= 500;
+                retry = error.status == 429 || error.status >= 500;
             } catch (Exception error) {
                 retry = true;
             }
@@ -87,14 +85,21 @@ public final class DeviceNotificationJob extends JobService {
     private synchronized void refresh() throws Exception {
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (!manager.areNotificationsEnabled()) return;
-        String sessionBefore = CookieManager.getInstance().getCookie(NooklieApi.ORIGIN);
-        if (sessionBefore == null || sessionBefore.isEmpty()) {
+        if (Thread.currentThread().isInterrupted()) return;
+        String session = NooklieApi.deviceSessionCookie();
+        if (session == null) {
             clearNotifications();
             return;
         }
-        JSONObject inbox = new NooklieApi().deviceNotifications();
-        String sessionAfter = CookieManager.getInstance().getCookie(NooklieApi.ORIGIN);
-        if (!sessionBefore.equals(sessionAfter) || Thread.currentThread().isInterrupted()) return;
+        JSONObject inbox;
+        try {
+            inbox = new NooklieApi().deviceNotifications(session);
+        } catch (NooklieApi.ApiError error) {
+            if (error.status != 401) throw error;
+            if (isCurrentSession(session)) clearNotifications();
+            return;
+        }
+        if (!isCurrentSession(session)) return;
 
         String account = inbox.getString("account");
         JSONArray entries = inbox.getJSONArray("items");
@@ -137,5 +142,9 @@ public final class DeviceNotificationJob extends JobService {
             manager.notify(id, 1, notification);
         }
         prefs.edit().putString("account", account).putStringSet("seen", seen).apply();
+    }
+
+    private boolean isCurrentSession(String session) {
+        return !Thread.currentThread().isInterrupted() && session.equals(NooklieApi.deviceSessionCookie());
     }
 }

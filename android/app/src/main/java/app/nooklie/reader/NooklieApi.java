@@ -16,6 +16,7 @@ import java.util.regex.Pattern;
 
 final class NooklieApi {
     static final String ORIGIN = "https://nooklie.app";
+    private static final String DEVICE_NOTIFICATIONS = "/api/notifications?device=1";
     private static final int MAX_RESPONSE_BYTES = 24 * 1024 * 1024;
     private static final Pattern ID = Pattern.compile(
             "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", Pattern.CASE_INSENSITIVE);
@@ -28,8 +29,20 @@ final class NooklieApi {
         return get("/api/explore?page=" + page + "&q=" + URLEncoder.encode(query, "UTF-8"));
     }
 
-    JSONObject deviceNotifications() throws IOException, JSONException {
-        return get("/api/notifications?device=1");
+    static String deviceSessionCookie() {
+        String cookies = CookieManager.getInstance().getCookie(ORIGIN + DEVICE_NOTIFICATIONS);
+        if (cookies == null) return null;
+        for (String cookie : cookies.split(";")) {
+            String entry = cookie.trim();
+            if (entry.startsWith("toriland_session=") && entry.length() > "toriland_session=".length()) {
+                return entry;
+            }
+        }
+        return null;
+    }
+
+    JSONObject deviceNotifications(String sessionCookie) throws IOException, JSONException {
+        return get(DEVICE_NOTIFICATIONS, sessionCookie);
     }
 
     JSONObject library() throws IOException, JSONException {
@@ -50,6 +63,10 @@ final class NooklieApi {
     }
 
     private JSONObject get(String path) throws IOException, JSONException {
+        return get(path, CookieManager.getInstance().getCookie(ORIGIN + path));
+    }
+
+    private JSONObject get(String path, String cookies) throws IOException, JSONException {
         HttpURLConnection connection = (HttpURLConnection) new URL(ORIGIN + path).openConnection();
         try {
             connection.setConnectTimeout(10000);
@@ -57,7 +74,6 @@ final class NooklieApi {
             connection.setInstanceFollowRedirects(false);
             connection.setUseCaches(false);
             connection.setRequestProperty("Accept", "application/json");
-            String cookies = CookieManager.getInstance().getCookie(ORIGIN + path);
             if (cookies != null && !cookies.isEmpty()) connection.setRequestProperty("Cookie", cookies);
             int status = connection.getResponseCode();
             if (status != 200) throw new ApiError(status);

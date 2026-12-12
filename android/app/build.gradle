@@ -11,8 +11,8 @@ android {
         applicationId publicBeta ? 'app.nooklie.reader.preview.alertfix' : 'app.nooklie.reader.preview'
         minSdk 26
         targetSdk publicBeta ? 36 : 35
-        versionCode publicBeta ? 14 : 7
-        versionName publicBeta ? '0.9.3' : '0.7'
+        versionCode publicBeta ? 15 : 7
+        versionName publicBeta ? '0.9.4' : '0.7'
     }
 
     compileOptions {

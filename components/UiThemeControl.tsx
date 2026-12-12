@@ -1,17 +1,15 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Check, ChevronDown, Moon, Sun } from 'lucide-react';
-import { baseUiThemes, decorativeUiThemes, getUiTheme, rememberUiTheme, setDocumentUiTheme, uiThemeStorageKey } from '@/lib/appearance/ui-themes';
-
-function apply(value: string | null) {
-  setDocumentUiTheme(value);
-  window.dispatchEvent(new Event(uiThemeStorageKey));
-}
+import { baseUiThemes, decorativeUiThemes, getUiTheme, rememberUiTheme, restoreDocumentUiTheme, uiThemeStorageKey } from '@/lib/appearance/ui-themes';
 
 function subscribe(callback: () => void) {
   const onStorage = (event: StorageEvent) => {
-    if (event.key === uiThemeStorageKey || event.key === null) apply(event.newValue);
+    if (event.key === uiThemeStorageKey || event.key === null) {
+      restoreDocumentUiTheme();
+      callback();
+    }
   };
   window.addEventListener(uiThemeStorageKey, callback);
   window.addEventListener('storage', onStorage);
@@ -26,13 +24,15 @@ function getCurrentTheme() {
   return getUiTheme(uiPreset || uiTheme).id;
 }
 
-function selectTheme(value: string) {
-  rememberUiTheme(value);
-  window.dispatchEvent(new Event(uiThemeStorageKey));
-}
-
 export default function UiThemeControl() {
   const theme = useSyncExternalStore(subscribe, getCurrentTheme, () => 'dark');
+  const [feedback, setFeedback] = useState('');
+
+  function selectTheme(value: string) {
+    const saved = rememberUiTheme(value);
+    window.dispatchEvent(new Event(uiThemeStorageKey));
+    setFeedback(saved ? 'Tema salvo neste dispositivo.' : 'Este dispositivo não permitiu salvar o tema.');
+  }
   return (
     <fieldset className="ui-theme-control">
       <legend>Tema do aplicativo</legend>
@@ -64,6 +64,7 @@ export default function UiThemeControl() {
           })}
         </div>
       </details>
+      <p role="status" className="mt-3 text-xs text-[var(--ui-muted)]">{feedback}</p>
     </fieldset>
   );
 }

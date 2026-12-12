@@ -57,17 +57,18 @@ export function setDocumentUiTheme(value: string | null) {
   applyUiTheme(document.documentElement, uiThemes, value);
 }
 
-function readThemePreference(storageKey: string, cookieKey: string): string | null {
+function readThemePreference(storageKey: string, cookieKey: string, themes: ReadonlyArray<{ id: string }>): string | null {
   try {
     const saved = localStorage.getItem(storageKey);
-    if (saved) return saved;
+    if (themes.some(theme => theme.id === saved)) return saved;
   } catch {
     // A fresh WebView can temporarily deny DOM storage.
   }
   try {
     const prefix = cookieKey + '=';
     const entry = document.cookie.split(';').map(part => part.trim()).find(part => part.startsWith(prefix));
-    return entry?.slice(prefix.length) ?? null;
+    const saved = entry?.slice(prefix.length);
+    return themes.some(theme => theme.id === saved) ? saved ?? null : null;
   } catch {
     return null;
   }
@@ -75,7 +76,7 @@ function readThemePreference(storageKey: string, cookieKey: string): string | nu
 
 export function restoreDocumentUiTheme() {
   const root = document.documentElement;
-  const saved = readThemePreference(uiThemeStorageKey, uiThemeCookieKey);
+  const saved = readThemePreference(uiThemeStorageKey, uiThemeCookieKey, uiThemes);
   const theme = root.dataset.uiPreset || root.dataset.uiTheme;
   const next = getUiTheme(saved ?? theme);
   if (theme !== next.id || root.dataset.uiTheme !== next.scheme) setDocumentUiTheme(next.id);
@@ -89,9 +90,10 @@ export function rememberUiTheme(value: string) {
     document.cookie = uiThemeCookieKey + '=' + theme + '; Path=/; Max-Age=31536000; SameSite=Lax' + secure;
   } catch {}
   setDocumentUiTheme(theme);
+  return readThemePreference(uiThemeStorageKey, uiThemeCookieKey, uiThemes) === theme;
 }
 
 export function getUiThemeBootScript() {
   const options = uiThemes.map(({ id, scheme }) => ({ id, scheme }));
-  return `(function(){const value=(${readThemePreference.toString()})(${JSON.stringify(uiThemeStorageKey)},${JSON.stringify(uiThemeCookieKey)});(${applyUiTheme.toString()})(document.documentElement,${JSON.stringify(options)},value)})()`;
+  return `(function(){const themes=${JSON.stringify(options)};const value=(${readThemePreference.toString()})(${JSON.stringify(uiThemeStorageKey)},${JSON.stringify(uiThemeCookieKey)},themes);(${applyUiTheme.toString()})(document.documentElement,themes,value)})()`;
 }
