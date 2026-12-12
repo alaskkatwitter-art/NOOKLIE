@@ -65,9 +65,9 @@ const links = [
   ["/inicio", "Início", House],
   ["/explorar", "Explorar", Compass],
   ["/feed", "Feed", MessageCircle],
+  ["/chat", "Chat", MessagesSquare],
   ["/biblioteca", "Biblioteca", BookOpen],
   ["/escrever", "Escrever", NotebookPen],
-  ["/chat", "Chat", MessagesSquare],
 ] as const;
 const workspaceRoutes = new Set(["/inicio", "/explorar", "/feed", "/biblioteca", "/notificacoes", "/chat", "/configuracoes"]);
 const writingLinks = [
