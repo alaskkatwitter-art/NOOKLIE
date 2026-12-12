@@ -90,15 +90,13 @@
   body:has(.site-shell[data-workspace]) .site-navigation a {
     min-width: 0;
     min-height: 52px;
-    flex-direction: column;
-    gap: 3px;
     padding: 4px 2px;
     border-radius: 10px;
     color: var(--ui-muted);
-    font-size: clamp(.625rem, 2.9vw, .6875rem);
-    font-weight: 650;
     text-shadow: none;
   }
+  .site-navigation .site-nav-label { display: none; }
+
   body:has(.site-shell[data-workspace]) .site-navigation [aria-current="page"] {
     background: color-mix(in srgb, var(--ui-accent) 13%, var(--ui-surface));
     color: var(--ui-accent);

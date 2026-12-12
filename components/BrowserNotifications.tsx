@@ -8,6 +8,34 @@ const script = '/nooklie-push.js';
 const unavailable = 'Os alertas do navegador estão temporariamente indisponíveis.';
 const blocked = 'Permita as notificações do Nooklie nas configurações do navegador e volte a esta página.';
 
+function usesServerKey(subscription: PushSubscription, key: string) {
+  const currentKey = subscription.options.applicationServerKey;
+  const expectedKey = atob(key.replaceAll('-', '+').replaceAll('_', '/'));
+  return currentKey !== null && String.fromCharCode(...new Uint8Array(currentKey)) === expectedKey;
+}
+
+async function ensureSubscription(key: string, signal?: AbortSignal) {
+  await navigator.serviceWorker.register(script);
+  const registration = await navigator.serviceWorker.ready;
+  signal?.throwIfAborted();
+  let subscription = await registration.pushManager.getSubscription();
+  if (subscription && !usesServerKey(subscription, key)) {
+    await subscription.unsubscribe();
+    subscription = null;
+  }
+  subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  const response = await fetch(endpoint, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(subscription),
+    signal,
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw Error(data?.error ?? unavailable);
+  }
+}
+
 export default function BrowserNotifications() {
   const [supported, setSupported] = useState<boolean | null>(null);
   const [preferences, setPreferences] = useState<Preferences | null>(null);
@@ -32,7 +60,19 @@ export default function BrowserNotifications() {
         const data: Preferences = await response.json();
         const registration = data.active ? await navigator.serviceWorker.getRegistration(script) : undefined;
         const subscription = await registration?.pushManager.getSubscription();
-        if (!controller.signal.aborted) setPreferences({ ...data, active: data.active && Boolean(subscription) });
+        const key = data.publicKey;
+        if (data.active && key && Notification.permission === 'granted' && (!subscription || !usesServerKey(subscription, key))) {
+          try {
+            await ensureSubscription(key, controller.signal);
+          } catch {
+            if (!controller.signal.aborted) {
+              setPreferences({ ...data, active: false });
+              setMessage('Ative os alertas novamente para renovar a inscrição deste navegador.');
+            }
+            return;
+          }
+        }
+        if (!controller.signal.aborted) setPreferences({ ...data, active: data.active });
       } catch {
         if (!controller.signal.aborted) setMessage(unavailable);
       }
@@ -49,7 +89,6 @@ export default function BrowserNotifications() {
     setMessage('');
     const enable = !preferences.active;
     try {
-      let subscription: PushSubscription | null = null;
       if (enable) {
         const permission = await Notification.requestPermission();
         setPermission(permission);
@@ -59,27 +98,13 @@ export default function BrowserNotifications() {
         }
         const key = preferences.publicKey;
         if (!key) throw Error(unavailable);
-        await navigator.serviceWorker.register(script);
-        const registration = await navigator.serviceWorker.ready;
-        subscription = await registration.pushManager.getSubscription();
-        const currentKey = subscription?.options.applicationServerKey;
-        const expectedKey = atob(key.replaceAll('-', '+').replaceAll('_', '/'));
-        if (currentKey && String.fromCharCode(...new Uint8Array(currentKey)) !== expectedKey) {
-          await subscription?.unsubscribe();
-          subscription = null;
+        await ensureSubscription(key);
+      } else {
+        const response = await fetch(endpoint, { method: 'DELETE' });
+        if (!response.ok) {
+          const data = await response.json().catch(() => null);
+          throw Error(data?.error ?? unavailable);
         }
-        subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-      }
-      const response = await fetch(endpoint, enable ? {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(subscription),
-      } : { method: 'DELETE' });
-      if (!response.ok) {
-        const data = await response.json().catch(() => null);
-        throw Error(data?.error ?? unavailable);
-      }
-      if (!enable) {
         // The server has stopped deliveries even if the browser has already dropped the subscription.
         try {
           const registration = await navigator.serviceWorker.getRegistration(script);
