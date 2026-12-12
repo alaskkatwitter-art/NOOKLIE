@@ -3,10 +3,10 @@
 import PasswordChange from './PasswordChange';
 
 
-import { NooklieCloud } from "@/components/NooklieCloud";
 import { SetVideoAutoplay } from '@/components/VideoAutoplayPreference';
 import UiThemeControl from '@/components/UiThemeControl';
 import FeedPreference from '@/components/FeedPreference';
+import FeedMutedWordsPreference from '@/components/FeedMutedWordsPreference';
 import AiFanfictionPreference from '@/components/AiFanfictionPreference';
 import AccountPreferences from '@/components/AccountPreferences';
 import UsernameChange from '@/components/UsernameChange';
@@ -29,26 +29,6 @@ type UserProfile = {
   cover_url: string | null;
   theme_color: string | null;
 };
-
-function CloudIcon() {
-  return (
-    <NooklieCloud width="28" height="28" />
-  );
-}
-
-function ArrowLeftIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-      <path
-        d="M19 12H5M11 18L5 12"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 function UserIcon() {
   return (
@@ -280,25 +260,6 @@ export default function ConfiguracoesPage() {
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-[#080609] text-white">
-      <header className="border-b border-white/8 bg-[#0c090d]/95">
-        <div className="mx-auto flex h-20 max-w-5xl items-center justify-between px-5">
-          <Link
-            href="/feed"
-            className="flex items-center gap-3 transition hover:opacity-80"
-          >
-            <span className="text-ui-accent">
-              <CloudIcon />
-            </span>
-
-            <span className="text-xl font-black tracking-tight">
-              nooklie
-            </span>
-          </Link>
-
-
-        </div>
-      </header>
-
       <div className="relative mx-auto max-w-5xl px-5 py-10 md:py-14">
         <div className="pointer-events-none absolute -left-40 top-0 h-[32rem] w-[32rem] rounded-full bg-ui-accent/10 blur-3xl" />
 
@@ -449,8 +410,13 @@ export default function ConfiguracoesPage() {
               </div>
 
               <UiThemeControl />
-                <AiFanfictionPreference />
-                <FeedPreference />
+              <AiFanfictionPreference />
+            </section>
+
+            <section id="feed" className="scroll-mt-24 overflow-hidden rounded-[2rem] border border-white/8 bg-white/[0.025]">
+              <h2 className="border-b border-white/8 px-6 py-5 font-bold">Feed</h2>
+              <FeedPreference />
+              {profile && <FeedMutedWordsPreference key={profile.id} userId={profile.id} />}
             </section>
 
             <section className="overflow-hidden rounded-[2rem] border border-white/8 bg-white/[0.025]">

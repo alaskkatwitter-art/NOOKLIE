@@ -3,7 +3,6 @@
 import { SetVideoAutoplay } from '@/components/VideoAutoplayPreference';
 import { useFeedHidden } from '@/lib/social/feed-visibility';
 import { restoreDocumentUiTheme } from '@/lib/appearance/ui-themes';
-import UiThemeControl from '@/components/UiThemeControl';
 import { HolidayLogo } from "@/components/HolidayArtwork";
 import AccountBadge from '@/components/AccountBadge';
 import { fetchAuthSummary } from '@/lib/auth/client-summary';
@@ -19,12 +18,12 @@ import {
   House,
   Menu,
   MessageCircle,
+  MessagesSquare,
   NotebookPen,
   Newspaper,
   X,
   UserRound,
   Settings,
-  Library,
   CalendarDays,
   HeartHandshake,
   Heart,
@@ -34,10 +33,8 @@ import {
   Briefcase,
   Users,
   LogOut,
-  Search,
   Bookmark,
   ChevronDown,
-  ArrowUpRight,
   Smartphone,
 } from "lucide-react";
 
@@ -70,29 +67,27 @@ const links = [
   ["/feed", "Feed", MessageCircle],
   ["/biblioteca", "Biblioteca", BookOpen],
   ["/escrever", "Escrever", NotebookPen],
+  ["/chat", "Chat", MessagesSquare],
 ] as const;
-const workspaceRoutes = new Set(["/inicio", "/explorar", "/feed", "/biblioteca", "/notificacoes"]);
-const drawerLinks = [
-  ["/baixar", "Baixar o app para Android", Smartphone],
-  ["/calendario", "Calendário e eventos", CalendarDays],
-  ["/chat", "Mensagens", MessageCircle],
+const workspaceRoutes = new Set(["/inicio", "/explorar", "/feed", "/biblioteca", "/notificacoes", "/chat", "/configuracoes"]);
+const writingLinks = [
   ["/minhas-historias", "Minhas histórias e planejamento", NotebookPen],
-  ["/conexoes", "Conexões e convites", Users],
   ["/nookdocs", "NookDocs", NotebookPen],
-  ["/nookroom", "NookRoom", House],
-  ["/entre-nooks", "Entre Nooks", HeartHandshake],
-  ["/labs", "Nooklie Labs", FlaskConical],
-  ["/nookview", "Nookview", Sparkles],
   ["/designers-e-servicos", "Designers e serviços", Briefcase],
+] as const;
+const communityLinks = [
+  ["/calendario", "Calendário e eventos", CalendarDays],
+  ["/conexoes", "Conexões e convites", Users],
+  ["/entre-nooks", "Entre Nooks", HeartHandshake],
   ["/noticias", "Jornal Nooklie", Newspaper],
   ["/fandoms", "Universos e favoritos", Sparkles],
   ["/equipe", "Equipe e oportunidades", Users],
 ] as const;
-
-const feedLinks = [
-  ["/feed", "Publicações", MessageCircle],
-  ["/feed?buscar=1", "Buscar no feed", Search],
-  ["/respostas-salvas", "Respostas salvas", Bookmark],
+const nooklieLinks = [
+  ["/nookroom", "NookRoom", House],
+  ["/nookview", "Nookview", Sparkles],
+  ["/labs", "Nooklie Labs", FlaskConical],
+  ["/baixar", "Baixar o app para Android", Smartphone],
 ] as const;
 
 const helpLinks = [
@@ -300,9 +295,6 @@ export default function SiteNavigation() {
             className="site-shell-brand"
           >
             <HolidayLogo className="h-[34px] w-12 nooklie-brand-mark" />
-            <span className="shell-wordmark hidden font-black tracking-[.18em] font-nooklie-logo sm:block">
-              NOOKLIE
-            </span>
           </Link>
           <div className="flex items-center gap-2">
             <Link prefetch={false}
@@ -385,7 +377,7 @@ export default function SiteNavigation() {
           <Link
             key={href} prefetch={false} data-motion-prefetch
             href={href}
-            aria-current={pathname === href ? "page" : undefined}
+            aria-current={pathname === href || (href === "/chat" && pathname.startsWith("/chat/")) ? "page" : undefined}
           >
             <Icon size={20} aria-hidden="true" />
             <span>{label}</span>
@@ -405,104 +397,52 @@ export default function SiteNavigation() {
           if (e.key === 'Escape' && typeof e.currentTarget.close !== 'function') closeDrawer(e.currentTarget);
         }}
       >
-        <div className="drawer-cover">
-          <span className="drawer-wordmark font-nooklie-logo">NOOKLIE</span>
-          <button
-            type="button"
-            aria-label="Fechar menu"
-            className="shell-icon"
-            onClick={() => closeDrawer(drawer.current)}
-          >
-            <X size={20} />
+        <div className="drawer-heading">
+          <HolidayLogo className="drawer-logo nooklie-brand-mark" />
+          <h2 id="site-menu-title">Menu</h2>
+          <button type="button" aria-label="Fechar menu" className="shell-icon"
+            onClick={() => closeDrawer(drawer.current)}>
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
-        <div className="drawer-identity">
-          <Link prefetch={false} href={user ? "/perfil" : "/login"} className="drawer-photo">
-            {user?.avatar_url ? (
-              <img src={contentMediaUrl(user.avatar_url)} alt="" />
-            ) : (
-              <UserRound size={27} />
-            )}
-          </Link>
-          <h2 id="site-menu-title">
-            {user?.display_name ||
-              user?.username ||
-              "Seu cantinho de histórias"}<AccountBadge account={user} />
-          </h2>
-          <p>
-            {user ? "@" + user.username : "Entre para encontrar seu universo."}
-          </p>
-          <span className="drawer-tag">
-            <BookOpen size={13} />
-            {user?.bio?.slice(0, 100) || "Uma história de cada vez"}
+        <Link prefetch={false} href={user ? "/perfil" : "/login"} className="drawer-account"
+          onClick={() => closeDrawer(drawer.current)}>
+          <span className="drawer-photo">
+            {user?.avatar_url
+              ? <img src={contentMediaUrl(user.avatar_url)} alt="" />
+              : <UserRound size={23} aria-hidden="true" />}
           </span>
-        </div>
+          <span className="drawer-account-text">
+            <strong>{user?.display_name || user?.username || "Entrar na conta"}<AccountBadge account={user} /></strong>
+            {user && <span>@{user.username}</span>}
+          </span>
+        </Link>
         <nav aria-label="Mais áreas" className="drawer-links">
-          <DrawerGroup label={feedHidden ? "Itens salvos" : "Feed e itens salvos"} icon={MessageCircle} items={feedHidden ? feedLinks.filter(([href]) => !href.startsWith("/feed")) : feedLinks} onNavigate={() => closeDrawer(drawer.current)} />
-          {drawerLinks.map(([href, label, Icon]) => (
-            <Link prefetch={false}
-              href={href}
-              key={href}
-              aria-current={pathname === href ? "page" : undefined}
-            >
-              <span>
-                <Icon size={20} />
-              </span>
-              {label}
-              <ArrowUpRight size={14} className="drawer-link-arrow" aria-hidden="true" />
-            </Link>
-          ))}
-          {teamWorkspace && (
-            <Link prefetch={false} href="/equipe/central" aria-current={pathname === "/equipe/central" ? "page" : undefined}>
-              <span><Briefcase size={20} /></span>
-              Central da Equipe
-            </Link>
-          )}
-          {staff && (
-            <Link prefetch={false} href="/moderacao">
-              <span>
-                <ShieldCheck size={20} />
-              </span>
-              Central de moderação
-            </Link>
-          )}
+          <Link prefetch={false} href="/configuracoes" onClick={() => closeDrawer(drawer.current)}
+            aria-current={pathname === "/configuracoes" ? "page" : undefined}>
+            <Settings size={19} aria-hidden="true" /> Configurações
+          </Link>
+          <Link prefetch={false} href="/respostas-salvas" onClick={() => closeDrawer(drawer.current)}
+            aria-current={pathname === "/respostas-salvas" ? "page" : undefined}>
+            <Bookmark size={19} aria-hidden="true" /> Respostas salvas
+          </Link>
+          <DrawerGroup label="Escrita" icon={NotebookPen} items={writingLinks} onNavigate={() => closeDrawer(drawer.current)} />
+          <DrawerGroup label="Comunidade" icon={Users} items={communityLinks} onNavigate={() => closeDrawer(drawer.current)} />
+          <DrawerGroup label="Ferramentas Nooklie" icon={Sparkles} items={nooklieLinks} onNavigate={() => closeDrawer(drawer.current)} />
+          <DrawerGroup label="Ajuda" icon={HeartHandshake} items={helpLinks} onNavigate={() => closeDrawer(drawer.current)} />
+          {(teamWorkspace || staff || admin) && <DrawerGroup label="Equipe" icon={ShieldCheck}
+            items={[
+              ...(teamWorkspace ? [["/equipe/central", "Central da Equipe", Briefcase] as const] : []),
+              ...(staff ? [["/moderacao", "Central de moderação", ShieldCheck] as const] : []),
+              ...(admin ? [["/admin", "Administração da equipe", ShieldCheck] as const] : []),
+            ]} onNavigate={() => closeDrawer(drawer.current)} />}
         </nav>
-        <UiThemeControl/>
-        <nav
-          aria-label="Sua conta e ajuda"
-          className="drawer-links drawer-bottom"
-        >
-          <Link prefetch={false} href="/perfil">
-            <span>
-              <UserRound size={20} />
-            </span>
-            Meu perfil
-          </Link>
-          <Link prefetch={false} href="/configuracoes">
-            <span>
-              <Settings size={20} />
-            </span>
-            Configurações
-          </Link>
-          <DrawerGroup label="Ajuda e comunidade" icon={HeartHandshake} items={helpLinks} onNavigate={() => closeDrawer(drawer.current)} />
-          {admin && (
-            <Link prefetch={false} href="/admin">
-              <span>
-                <ShieldCheck size={20} />
-              </span>
-              Administração da equipe
-            </Link>
-          )}
-          {user && (
-            <button type="button" disabled={busy} onClick={logout}>
-              <span>
-                <LogOut size={20} />
-              </span>
-              {busy ? "Saindo…" : "Sair da conta"}
-            </button>
-          )}
+        {user && <div className="drawer-links drawer-bottom">
+          <button type="button" disabled={busy} onClick={logout}>
+            <LogOut size={19} aria-hidden="true" /> {busy ? "Saindo…" : "Sair da conta"}
+          </button>
           {error && <p role="alert">{error}</p>}
-        </nav>
+        </div>}
       </dialog>
     </>
   );
