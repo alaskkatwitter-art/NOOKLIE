@@ -159,7 +159,7 @@ export default function SiteNavigation() {
   const [error, setError] = useState("");
   const lastLoaded = useRef(0);
   const authenticated = useRef(false);
-  const lastUnread = useRef<number | null>(null);
+  const lastNotificationSummary = useRef<string | null>(null);
   useEffect(() => {
     profileMenu.current?.removeAttribute("open");
     closeDrawer(drawer.current);
@@ -198,7 +198,7 @@ export default function SiteNavigation() {
           lastLoaded.current = Date.now();
         } else {
           if (!authTransition && response.status === 401) lastLoaded.current = Date.now();
-          lastUnread.current = null;
+          lastNotificationSummary.current = null;
           setUnread(0);
           setStaff(false);
           setTeamWorkspace(false);
@@ -228,8 +228,9 @@ export default function SiteNavigation() {
         const data = response.ok ? await response.json() : null;
         if (controller.signal.aborted || revision !== notificationRequest || !data) return;
         const count = data.unread_count || 0;
-        const changed = lastUnread.current !== null && lastUnread.current !== count;
-        lastUnread.current = count;
+        const summary = JSON.stringify([count, data.latest_unread ?? null]);
+        const changed = lastNotificationSummary.current !== null && lastNotificationSummary.current !== summary;
+        lastNotificationSummary.current = summary;
         setUnread(count);
         if (changed) window.dispatchEvent(new Event('nooklie:notification-count-changed'));
       } catch {
@@ -275,7 +276,7 @@ export default function SiteNavigation() {
       if (!response.ok) throw new Error();
       lastLoaded.current = 0;
       authenticated.current = false;
-      lastUnread.current = null;
+      lastNotificationSummary.current = null;
       setUser(null);
       setVideoAutoplay(true);
       setUnread(0);
@@ -398,10 +399,11 @@ export default function SiteNavigation() {
           <Link
             key={href} prefetch={false} data-motion-prefetch
             href={href}
+            aria-label={label}
             aria-current={pathname === href || (href === "/chat" && pathname.startsWith("/chat/")) ? "page" : undefined}
           >
-            <Icon size={20} aria-hidden="true" />
-            <span>{label}</span>
+            <Icon size={22} aria-hidden="true" />
+            <span className="site-nav-label" aria-hidden="true">{label}</span>
           </Link>
         ))}
       </nav>}

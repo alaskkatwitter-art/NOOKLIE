@@ -57,43 +57,59 @@ export function setDocumentUiTheme(value: string | null) {
   applyUiTheme(document.documentElement, uiThemes, value);
 }
 
-function readThemePreference(storageKey: string, cookieKey: string, themes: ReadonlyArray<{ id: string }>): string | null {
+function readThemePreference(storageKey: string, cookieKey: string, themes: ReadonlyArray<{ id: string }>) {
+  function parse(value: string | null | undefined) {
+    const [id, timestamp] = value?.split('~') ?? [];
+    const savedAt = Number(timestamp ?? 0);
+    return themes.some(theme => theme.id === id) && Number.isSafeInteger(savedAt) && savedAt >= 0
+      ? { id, savedAt } : null;
+  }
+
+  let local = null;
+  let cookie = null;
   try {
-    const saved = localStorage.getItem(storageKey);
-    if (themes.some(theme => theme.id === saved)) return saved;
+    local = parse(localStorage.getItem(storageKey));
   } catch {
-    // A fresh WebView can temporarily deny DOM storage.
+    // The WebView may expose cookies before DOM storage becomes available.
   }
   try {
     const prefix = cookieKey + '=';
     const entry = document.cookie.split(';').map(part => part.trim()).find(part => part.startsWith(prefix));
-    const saved = entry?.slice(prefix.length);
-    return themes.some(theme => theme.id === saved) ? saved ?? null : null;
-  } catch {
-    return null;
-  }
+    cookie = parse(entry?.slice(prefix.length));
+  } catch {}
+
+  if (!local) return cookie;
+  if (!cookie) return local;
+  return cookie.savedAt > local.savedAt ? cookie : local;
 }
+
+let currentPreference: { id: string; savedAt: number } | null = null;
 
 export function restoreDocumentUiTheme() {
   const root = document.documentElement;
   const saved = readThemePreference(uiThemeStorageKey, uiThemeCookieKey, uiThemes);
+  if (saved && (!currentPreference || saved.savedAt >= currentPreference.savedAt)) currentPreference = saved;
   const theme = root.dataset.uiPreset || root.dataset.uiTheme;
-  const next = getUiTheme(saved ?? theme);
+  const next = getUiTheme(currentPreference?.id ?? theme);
   if (theme !== next.id || root.dataset.uiTheme !== next.scheme) setDocumentUiTheme(next.id);
 }
 
 export function rememberUiTheme(value: string) {
   const theme = getUiTheme(value).id;
-  try { localStorage.setItem(uiThemeStorageKey, theme); } catch {}
+  const saved = readThemePreference(uiThemeStorageKey, uiThemeCookieKey, uiThemes);
+  const savedAt = Math.max(Date.now(), (saved?.savedAt ?? 0) + 1, (currentPreference?.savedAt ?? 0) + 1);
+  const preference = theme + '~' + savedAt;
+  try { localStorage.setItem(uiThemeStorageKey, preference); } catch {}
   try {
     const secure = location.protocol === 'https:' ? '; Secure' : '';
-    document.cookie = uiThemeCookieKey + '=' + theme + '; Path=/; Max-Age=31536000; SameSite=Lax' + secure;
+    document.cookie = uiThemeCookieKey + '=' + preference + '; Path=/; Max-Age=31536000; SameSite=Lax' + secure;
   } catch {}
+  currentPreference = { id: theme, savedAt };
   setDocumentUiTheme(theme);
-  return readThemePreference(uiThemeStorageKey, uiThemeCookieKey, uiThemes) === theme;
+  return readThemePreference(uiThemeStorageKey, uiThemeCookieKey, uiThemes)?.savedAt === savedAt;
 }
 
 export function getUiThemeBootScript() {
   const options = uiThemes.map(({ id, scheme }) => ({ id, scheme }));
-  return `(function(){const themes=${JSON.stringify(options)};const value=(${readThemePreference.toString()})(${JSON.stringify(uiThemeStorageKey)},${JSON.stringify(uiThemeCookieKey)},themes);(${applyUiTheme.toString()})(document.documentElement,themes,value)})()`;
+  return `(function(){const themes=${JSON.stringify(options)};const preference=(${readThemePreference.toString()})(${JSON.stringify(uiThemeStorageKey)},${JSON.stringify(uiThemeCookieKey)},themes);(${applyUiTheme.toString()})(document.documentElement,themes,preference?.id??null)})()`;
 }

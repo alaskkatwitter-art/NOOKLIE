@@ -43,10 +43,10 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ account: user.userId, items }, { headers: noStore });
       }
       if (summary) {
-        const count = await db.prepare(`SELECT count(*) AS unread_count
+        const count = await db.prepare(`SELECT count(*) AS unread_count,max(n.created_at || ':' || n.id) AS latest_unread
           FROM user_notifications n JOIN d1_social_actors a ON a.user_id=n.user_id
-          WHERE a.token_hash=? AND n.read_at IS NULL AND ${showsNotification}${sectionSql}`).bind(user.sessionTokenHash).first<{ unread_count: number }>();
-        return NextResponse.json({ unread_count: count?.unread_count ?? 0 }, { headers: noStore });
+          WHERE a.token_hash=? AND n.read_at IS NULL AND ${showsNotification}${sectionSql}`).bind(user.sessionTokenHash).first<{ unread_count: number; latest_unread: string | null }>();
+        return NextResponse.json({ unread_count: count?.unread_count ?? 0, latest_unread: count?.latest_unread ?? null }, { headers: noStore });
       }
       const result = await db.prepare(`SELECT n.id,n.notification_type,n.title,n.body,n.href,n.created_at,n.read_at,n.actor_id,
         CASE WHEN p.id IS NULL THEN NULL ELSE json_object('id',p.id,'username',p.username,'display_name',p.display_name,'avatar_url',p.avatar_url,
