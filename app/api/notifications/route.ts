@@ -25,6 +25,7 @@ export async function GET(request: NextRequest) {
     const params = new URL(request.url).searchParams;
     const summary = params.get('summary') === '1';
     const section = params.get('section');
+    const unreadOnly = params.get('unread') === '1';
     const sectionSql = section === 'messages' ? ` AND n.${chatTypeSql}` : section === 'general' ? ` AND NOT (n.${chatTypeSql})` : '';
     const db = getD1PreviewDatabase('auth');
     if (db) {
@@ -53,7 +54,7 @@ export async function GET(request: NextRequest) {
           'is_official',json(CASE WHEN p.is_official THEN 'true' ELSE 'false' END)) END AS actor
         FROM user_notifications n JOIN d1_social_actors a ON a.user_id=n.user_id
         LEFT JOIN d1_profiles_with_badges p ON p.id=n.actor_id AND p.moderation_hidden_at IS NULL
-        WHERE a.token_hash=? AND ${showsNotification}${sectionSql} ORDER BY (n.read_at IS NULL) DESC,n.created_at DESC,n.id DESC LIMIT 50`).bind(user.sessionTokenHash)
+        WHERE a.token_hash=? AND ${showsNotification}${sectionSql}${unreadOnly ? ' AND n.read_at IS NULL' : ''} ORDER BY (n.read_at IS NULL) DESC,n.created_at DESC,n.id DESC LIMIT 50`).bind(user.sessionTokenHash)
         .all<{read_at:string|null;actor:string|null}>();
       if (!result.success) throw Error('Unable to read notifications');
       const unread_count = result.results.filter(item => !item.read_at).length;
@@ -79,6 +80,7 @@ export async function GET(request: NextRequest) {
       .neq('notification_type', 'nook_mural_post')
       .order('created_at', { ascending: false })
       .limit(50);
+    if (unreadOnly) itemsQuery = itemsQuery.is('read_at', null);
     if (section === 'messages') itemsQuery = itemsQuery.in('notification_type', messageTypes);
     if (section === 'general') itemsQuery = itemsQuery.not('notification_type', 'in', '(' + messageTypes.join(',') + ')');
     const { data, error } = await itemsQuery;

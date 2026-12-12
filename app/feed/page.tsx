@@ -2,11 +2,11 @@
 
 import ReportContentButton from '@/components/ReportContentButton';
 import { NooklieCloud } from "@/components/NooklieCloud";
-import LiteraryEventHighlight from '@/components/LiteraryEventHighlight';
 import QuotedReply from '@/components/QuotedReply';
 import AnimatedProfileImage from '@/components/AnimatedProfileImage';
 import type { ProfileAnimation } from '@/lib/profile/animation';
 import { useFeedHidden } from '@/lib/social/feed-visibility';
+import { feedMutedWordsKey } from '@/lib/social/feed-muted-words';
 import { feedback as touchFeedback } from '@/lib/motion/system';
 import ViewportRow from '@/components/ViewportRow';
 import ProgressivePostImage from '@/components/ProgressivePostImage';
@@ -27,6 +27,7 @@ import LinkedStoryCard from '@/components/LinkedStoryCard';
 import {
   Suspense,
   type ReactNode,
+  type TouchEvent,
   lazy,
   memo,
   useCallback,
@@ -37,7 +38,7 @@ import {
 } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Share2, Plus, Repeat2, CalendarDays, Sparkles, RefreshCw } from 'lucide-react';
+import { Share2, Plus, Repeat2, CalendarDays, Sparkles, RefreshCw, ArrowLeft, Search, ArrowDown } from 'lucide-react';
 import { PostMention } from '@/components/PostMention';
 import EditorialShortcut from '@/components/EditorialShortcut';
 import { useNearViewport } from '@/components/useNearViewport';
@@ -2916,18 +2917,25 @@ function FeedShell() {
     null
   );
 
-  const mutedWordsKey = currentUser ? 'nooklie:feed-muted-words:' + currentUser.id : '';
+  const mutedWordsKey = currentUser ? feedMutedWordsKey(currentUser.id) : '';
   const [mutedWords, setMutedWords] = useState({ key: '', value: '' });
   const visibleMutedWords = mutedWords.key === mutedWordsKey ? mutedWords.value : '';
-  const [mutedWordsError, setMutedWordsError] = useState('');
-
   useEffect(() => {
     if (!mutedWordsKey) return;
-    try {
-      setMutedWords({ key: mutedWordsKey, value: localStorage.getItem(mutedWordsKey) ?? '' });
-    } catch {
-      setMutedWordsError('As preferências deste dispositivo estão indisponíveis.');
-    }
+    const readMutedWords = () => {
+      try {
+        setMutedWords({ key: mutedWordsKey, value: localStorage.getItem(mutedWordsKey) ?? '' });
+      } catch {
+        setMutedWords({ key: mutedWordsKey, value: '' });
+      }
+    };
+    readMutedWords();
+    window.addEventListener('storage', readMutedWords);
+    window.addEventListener('pageshow', readMutedWords);
+    return () => {
+      window.removeEventListener('storage', readMutedWords);
+      window.removeEventListener('pageshow', readMutedWords);
+    };
   }, [mutedWordsKey]);
 
   const [
@@ -3388,6 +3396,49 @@ function FeedShell() {
     );
   }, []);
 
+  const pullStart = useRef<{ x: number; y: number } | null>(null);
+  const [pullStage, setPullStage] = useState<0 | 1 | 2>(0);
+  const canRefresh = !loading && !refreshing && !loadingOlder;
+
+  function cancelPull() {
+    pullStart.current = null;
+    setPullStage(0);
+  }
+
+  function startPull(event: TouchEvent<HTMLElement>) {
+    if (!canRefresh || window.scrollY > 1 || event.touches.length !== 1 ||
+        !(event.target instanceof Element) ||
+        event.target.closest('a,button,summary,input,textarea,select,dialog,video,[data-motion-gesture]')) return;
+    const touch = event.touches[0];
+    pullStart.current = { x: touch.clientX, y: touch.clientY };
+  }
+
+  function movePull(event: TouchEvent<HTMLElement>) {
+    const start = pullStart.current;
+    if (!start) return;
+    if (event.touches.length !== 1 || window.scrollY > 1) {
+      cancelPull();
+      return;
+    }
+    const touch = event.touches[0];
+    const dy = touch.clientY - start.y;
+    const dx = Math.abs(touch.clientX - start.x);
+    if (dy < -10 || (dx > 14 && dx > dy)) {
+      cancelPull();
+      return;
+    }
+    setPullStage(dy >= 72 ? 2 : dy >= 20 ? 1 : 0);
+  }
+
+  function finishPull(event: TouchEvent<HTMLElement>) {
+    const start = pullStart.current;
+    const touch = event.changedTouches[0];
+    cancelPull();
+    if (!start || !touch || !canRefresh || window.scrollY > 1) return;
+    const dy = touch.clientY - start.y;
+    if (dy >= 72 && dy > Math.abs(touch.clientX - start.x) * 1.35) void loadFeed(true);
+  }
+
   const visiblePosts = useMemo(() => {
     const normalizeWords = (value: string) => ' ' + value.normalize('NFD')
       .replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR').replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
@@ -3400,7 +3451,15 @@ function FeedShell() {
   }, [posts, visibleMutedWords]);
 
   return (
-    <main data-social-page="feed" data-scroll-pending={loading || activeTag === null ? '' : undefined} className="feed-page min-h-screen text-white">
+    <main data-social-page="feed" data-scroll-pending={loading || activeTag === null ? '' : undefined} className="feed-page workspace-page"
+      onTouchStart={startPull} onTouchMove={movePull} onTouchEnd={finishPull} onTouchCancel={cancelPull}>
+      {(pullStage > 0 || refreshing) && <div className="feed-pull-indicator" role="status">
+        {refreshing ? <RefreshCw size={17} className="animate-spin" aria-hidden="true" />
+          : <ArrowDown size={17} aria-hidden="true" />}
+        {refreshing ? 'Atualizando…' : pullStage === 2 ? 'Solte para atualizar' : 'Puxe para atualizar'}
+      </div>}
+      <button type="button" className="feed-keyboard-refresh editorial-action" disabled={!canRefresh}
+        onClick={() => void loadFeed(true)}>Atualizar feed</button>
 
       {activeStory && <StoryViewer
         key={activeStory.id}
@@ -3442,59 +3501,37 @@ function FeedShell() {
           CONTEÚDO
       ================================================= */}
 
-      <div className="relative mx-auto min-h-screen w-full max-w-[680px] px-4 pb-20 pt-4 sm:px-6 lg:px-8 lg:pt-6">
-        <section className="editorial-feed-header" aria-labelledby="feed-title">
+      <div className="feed-workspace">
+        <header className="workspace-hero feed-workspace-header" aria-labelledby="feed-title">
           <div className="editorial-feed-title">
             <h1 id="feed-title">Feed</h1>
-            <NooklieCloud className="editorial-feed-cloud" />
+            <NooklieCloud className="editorial-feed-cloud" outlined />
             {currentUser && (
               <button type="button" className="editorial-action" data-primary onClick={() => setComposerOpen(true)}>
                 <Plus size={19} aria-hidden="true" /> Criar publicação
               </button>
             )}
           </div>
-          <nav className="editorial-shortcuts editorial-feed-shortcuts" aria-label="Atalhos do feed">
+        </header>
+        <aside className="feed-workspace-aside">
+          <button type="button" className="feed-search-trigger" onClick={() => setSearchOpen(true)}>
+            <Search size={18} aria-hidden="true" /> Buscar no feed
+          </button>
+          <nav className="editorial-shortcuts" aria-label="Atalhos do feed">
             <EditorialShortcut href="/calendario" icon={CalendarDays}>Calendário</EditorialShortcut>
             <EditorialShortcut href="/nookview" icon={Sparkles}>Nookview</EditorialShortcut>
           </nav>
-        </section>
-        <LiteraryEventHighlight />
+        </aside>
+        <div className="feed-workspace-timeline">
         <StoriesRow
           stories={stories}
           currentUser={currentUser}
           onOpen={setActiveStory}
           onCreateStory={() => setStoryComposerOpen(true)}
         />
-        <nav className="feed-timeline-tabs" aria-label="Explorar publicações"><button type="button" aria-pressed={!activeClub && feedScope === 'all'} onClick={() => switchFeedScope('all')}>Feed</button><button type="button" aria-pressed={!activeClub && feedScope === 'following'} onClick={() => switchFeedScope('following')}>Seguindo</button><Link prefetch={false} href="/explorar">Descobrir</Link>
+        <nav className="feed-timeline-tabs" aria-label="Explorar publicações"><button type="button" aria-pressed={!activeClub && feedScope === 'all'} onClick={() => switchFeedScope('all')}>Feed</button><button type="button" aria-pressed={!activeClub && feedScope === 'following'} onClick={() => switchFeedScope('following')}>Seguindo</button>
           {pinnedClubs.map(club => <a key={club.id} href={`/feed?clube=${club.id}`} aria-current={activeClub===club.id ? 'page' : undefined}>{club.name}</a>)}
           <Link prefetch={false} href="/clubes">Clubes</Link></nav>
-        <button type="button" className="feed-refresh discovery-secondary my-3 inline-flex items-center gap-2"
-          aria-busy={refreshing}
-          disabled={loading || refreshing} onClick={() => void loadFeed(true)}>
-          <RefreshCw size={16} aria-hidden="true" />
-          {refreshing ? 'Atualizando…' : 'Atualizar feed'}
-        </button>
-        {mutedWordsKey && <details className="my-3 rounded-lg border border-[var(--ui-border)] p-3">
-          <summary className="cursor-pointer font-semibold">Palavras silenciadas</summary>
-          <form key={mutedWordsKey + ':' + visibleMutedWords} className="mt-3 space-y-2" onSubmit={event => {
-            event.preventDefault();
-            const value = String(new FormData(event.currentTarget).get('words') ?? '').trim();
-            try {
-              localStorage.setItem(mutedWordsKey, value);
-              setMutedWords({ key: mutedWordsKey, value });
-              setMutedWordsError('');
-            } catch {
-              setMutedWordsError('Não foi possível salvar as palavras silenciadas neste dispositivo.');
-            }
-          }}>
-            <label className="grid gap-1 text-sm">Separe palavras ou expressões por vírgulas.
-              <textarea className="nook-input" name="words" maxLength={1000} rows={2}
-                placeholder="IA, inteligência artificial" defaultValue={visibleMutedWords} />
-            </label>
-            <button className="discovery-secondary" type="submit">Salvar filtro</button>
-            {mutedWordsError && <p role="alert" className="text-sm">{mutedWordsError}</p>}
-          </form>
-        </details>}
         {activeTag && <Link href="/feed" className="my-3 inline-flex rounded-full border border-ui-accent/30 px-3 py-2 text-sm text-ui-accent">#{activeTag} · Limpar filtro</Link>}
           <div>
 
@@ -3578,7 +3615,8 @@ function FeedShell() {
           )}
         </div>
 
-  </div>
+        </div>
+      </div>
 
       {/* =====================================================
           NOVA PUBLICAÇÃO
@@ -3629,7 +3667,7 @@ function FeedShell() {
       }}>
         <button type="button" className="nook-sheet-handle" aria-label="Fechar publicação" onClick={() => detailDialog.current?.close()} />
         <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-white/10 bg-[#1b121c] p-3">
-          <button type="button" onClick={() => detailDialog.current?.close()} className="min-h-11 rounded-full border border-white/15 px-4 text-sm">← Voltar</button>
+          <button type="button" onClick={() => detailDialog.current?.close()} className="workspace-icon-action" aria-label="Voltar"><ArrowLeft size={20} aria-hidden="true" /></button>
           <h2 id="feed-detail-title" className="font-bold">Publicação</h2>
         </header>
         {detailLoading&&<p role="status">Carregando publicação…</p>}{detailError&&<p role="alert">{detailError}</p>}{detailPost&&<FeedPost key={detailPost.id} expanded post={detailPost} viewerId={currentUser?.id} onPostUpdated={(id,changes)=>{setDetailPost(old=>old?{...old,...changes}:old);updatePost(id,changes);}}/>}

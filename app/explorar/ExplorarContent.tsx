@@ -75,9 +75,6 @@ export default function ExplorarContent() {
   const [currentUser, setCurrentUser] =
     useState<CurrentUser | null>(null);
 
-  const [loadingUser, setLoadingUser] =
-    useState(true);
-
   const [loadingResults, setLoadingResults] =
     useState(false);
 
@@ -105,8 +102,6 @@ export default function ExplorarContent() {
 
     async function loadCurrentUser() {
       try {
-        setLoadingUser(true);
-
         const response = await fetch(
           '/api/auth/me',
           {
@@ -135,10 +130,6 @@ export default function ExplorarContent() {
       } catch {
         if (!cancelled) {
           setCurrentUser(null);
-        }
-      } finally {
-        if (!cancelled) {
-          setLoadingUser(false);
         }
       }
     }
@@ -398,140 +389,12 @@ export default function ExplorarContent() {
   }
 
   return (
-    <main data-scroll-pending={loadingResults ? '' : undefined} className="min-h-screen overflow-x-hidden bg-[var(--ui-bg)] text-[var(--ui-text)]">
-      <header className="sticky top-0 z-50 border-b border-white/10 bg-[var(--ui-surface)] backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center gap-6 px-5 py-4">
-          <Link
-            href="/"
-            className="group flex shrink-0 items-center gap-2"
-            aria-label="Ir para o início"
-          >
-            <CloudLogo />
-
-            <span className="text-xl font-black tracking-[0.18em] text-ui-accent transition group-hover:text-ui-accent">
-              NOOKLIE
-            </span>
-          </Link>
-
-          <nav className="hidden flex-1 items-center justify-center gap-1 md:flex">
-            <NavLink
-              href="/"
-              label="Início"
-            />
-
-            <NavLink
-              href="/explorar"
-              label="Explorar"
-              active
-            />
-
-            <NavLink
-              href="/escrever"
-              label="Escrever"
-            />
-
-            <NavLink
-              href="/fandoms"
-              label="Fandoms"
-            />
-
-            <NavLink
-              href="/noticias"
-              label="Notícias"
-            />
-          </nav>
-
-          {loadingUser ? (
-            <div className="ml-auto h-10 w-24 animate-pulse rounded-full bg-white/5" />
-          ) : currentUser ? (
-            <Link
-              href={`/perfil/${encodeURIComponent(
-                currentUser.username
-              )}`}
-              className="ml-auto flex shrink-0 items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-2 transition hover:border-ui-accent/30 hover:bg-ui-accent/10"
-            >
-              <Avatar
-                src={currentUser.avatar_url}
-                name={
-                  currentUser.display_name ||
-                  currentUser.username
-                }
-                size="small"
-              />
-
-              <span className="hidden max-w-28 truncate text-sm font-semibold text-white/70 sm:block">
-                {currentUser.display_name ||
-                  currentUser.username}
-              </span>
-
-              <AccountBadge account={currentUser} />
-            </Link>
-          ) : (
-            <Link
-              href="/login"
-              className="ml-auto shrink-0 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-white/70 transition hover:border-ui-accent/30 hover:bg-ui-accent/10 hover:text-ui-accent"
-            >
-              Entrar
-            </Link>
-          )}
-        </div>
-
-        <div className="overflow-x-auto border-t border-white/5 md:hidden">
-          <nav className="mx-auto flex min-w-max items-center justify-center gap-1 px-4 py-2">
-            <MobileNavLink
-              href="/"
-              label="Início"
-            />
-
-            <MobileNavLink
-              href="/explorar"
-              label="Explorar"
-              active
-            />
-
-            <MobileNavLink
-              href="/escrever"
-              label="Escrever"
-            />
-
-            <MobileNavLink
-              href="/fandoms"
-              label="Fandoms"
-            />
-
-            <MobileNavLink
-              href="/noticias"
-              label="Notícias"
-            />
-          </nav>
-        </div>
-      </header>
-
+    <main data-scroll-pending={loadingResults ? '' : undefined} className="workspace-page explore-workspace">
       <div className="relative mx-auto max-w-7xl px-5">
-        <div className="pointer-events-none absolute -left-40 top-0 h-[34rem] w-[34rem] rounded-full bg-ui-accent/10 blur-3xl" />
-
-        <div className="pointer-events-none absolute -right-40 top-20 h-[32rem] w-[32rem] rounded-full bg-ui-accent/10 blur-3xl" />
-
-        <section className="relative py-10 md:py-14">
-          <p className="text-sm font-semibold uppercase tracking-[0.25em] text-ui-accent">
-            Descobrir
-          </p>
-
-          <h1 className="mt-4 max-w-4xl text-4xl font-black leading-[1.05] md:text-6xl">
-            Encontre sua próxima{' '}
-            <span className="bg-gradient-to-r from-ui-action to-ui-action-end bg-clip-text text-transparent">
-              história.
-            </span>
-          </h1>
-          <Link href="/labs/historias-escondidas" prefetch={false} className="mt-3 inline-flex min-h-11 items-center text-ui-accent hover:underline">
-            Histórias Escondidas
-          </Link>
-
-          <p className="mt-5 max-w-2xl text-base leading-7 text-white/50 md:text-lg">
-            Explore histórias, autores e novos universos para acompanhar.
-          </p>
-
-          <div className="mt-9 flex items-center rounded-2xl border border-white/10 bg-[#191219] px-5 py-4 transition focus-within:border-ui-accent/30 focus-within:bg-[#1d141c]">
+        <section className="workspace-hero explore-hero" aria-labelledby="explore-title">
+          <NooklieCloud className="explore-hero-cloud" outlined />
+          <h1 id="explore-title">Encontre sua próxima <em>história.</em></h1>
+          <div className="workspace-search">
             <SearchIcon />
 
             <input
@@ -539,7 +402,8 @@ export default function ExplorarContent() {
               onChange={(event) =>
                 updateSearch(event.target.value)
               }
-              placeholder="Pesquisar histórias ou autores..."
+              aria-label="Pesquisar histórias ou autores"
+              placeholder="Histórias ou autores"
               className="ml-3 w-full bg-transparent text-sm outline-none placeholder:text-white/30"
             />
 
@@ -547,6 +411,11 @@ export default function ExplorarContent() {
               <div className="ml-3 h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-white/10 border-t-[#ff78b9]" />
             )}
           </div>
+          <nav aria-label="Mais formas de explorar" className="explore-quick-links">
+            <Link href="/fandoms">Fandoms</Link>
+            <Link href="/noticias">Jornal Nooklie</Link>
+            <Link href="/labs/historias-escondidas" prefetch={false}>Histórias Escondidas</Link>
+          </nav>
         </section>
 
         {!filterQuery && !loadingResults && results.stories.length > 0 && (
@@ -558,10 +427,6 @@ export default function ExplorarContent() {
 
         <section className="relative pb-14">
             <div className="mb-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ui-accent">
-                Resultados
-              </p>
-
               <h2 className="mt-2 text-3xl font-black">
                 {urlQuery ? `Busca por “${urlQuery}”` : 'Histórias para descobrir'}
               </h2>
@@ -963,52 +828,6 @@ function Avatar({
   );
 }
 
-
-function NavLink({
-  href,
-  label,
-  active = false,
-}: {
-  href: string;
-  label: string;
-  active?: boolean;
-}) {
-  return (
-    <Link
-      href={href}
-      className={`relative rounded-full px-5 py-2.5 text-sm font-medium transition-all duration-300 ${
-        active
-          ? 'bg-gradient-to-r from-ui-action to-ui-action-end text-ui-on-action shadow-[0_0_20px_rgba(255,120,185,0.15)]'
-          : 'text-white/60 hover:bg-gradient-to-r hover:from-ui-accent/15 hover:to-ui-accent/15 hover:text-ui-accent'
-      }`}
-    >
-      {label}
-    </Link>
-  );
-}
-
-function MobileNavLink({
-  href,
-  label,
-  active = false,
-}: {
-  href: string;
-  label: string;
-  active?: boolean;
-}) {
-  return (
-    <Link
-      href={href}
-      className={`rounded-full px-4 py-2 text-sm font-medium transition-all duration-300 ${
-        active
-          ? 'bg-gradient-to-r from-ui-action to-ui-action-end text-ui-on-action'
-          : 'text-white/60 hover:bg-ui-accent/10 hover:text-ui-accent'
-      }`}
-    >
-      {label}
-    </Link>
-  );
-}
 
 function CategoryCard({
   title,
