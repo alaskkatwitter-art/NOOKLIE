@@ -54,10 +54,13 @@ test('profile GETs reuse a recent successful gate check, while writes check main
   assert.equal((await cutoverFetch(worker, profile, env)).status, 200);
   assert.equal((await cutoverFetch(worker, profile, env)).status, 200);
   assert.equal(reads, 1);
+  const chat = new Request('https://nooklie.app/api/chat');
+  assert.equal((await cutoverFetch(worker, chat, env)).status, 200);
+  assert.equal(reads, 2);
   paused = true;
   const write = new Request('https://nooklie.app/api/profile/update', { method: 'POST' });
   assert.equal((await cutoverFetch(worker, write, env)).status, 503);
-  assert.equal(reads, 2);
+  assert.equal(reads, 3);
   assert.equal((await cutoverFetch(worker, profile, env)).status, 503);
 });
 

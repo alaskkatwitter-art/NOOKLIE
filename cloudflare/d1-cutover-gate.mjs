@@ -40,7 +40,10 @@ export async function cutoverFetch(worker, request, env, ctx) {
   if (!env.NOOKLIE_DB) throw Error('D1 production binding missing');
   let paused;
   try {
-    paused = await pauseStatus(env.NOOKLIE_DB, request.method === 'GET' || request.method === 'HEAD');
+    const profileRead = url.pathname === '/perfil' || url.pathname.startsWith('/perfil/') ||
+      url.pathname.startsWith('/api/public-profile/') || url.pathname === '/api/content-media';
+    const mayReuse = profileRead && (request.method === 'GET' || request.method === 'HEAD');
+    paused = await pauseStatus(env.NOOKLIE_DB, mayReuse);
   } catch (error) {
     if (!(error instanceof Error) || !/D1_ERROR: (?:internal error|D1 DB is overloaded)/i.test(error.message)) {
       throw error;
