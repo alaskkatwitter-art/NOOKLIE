@@ -158,6 +158,8 @@ export default function SiteNavigation() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const lastLoaded = useRef(0);
+  const authenticated = useRef(false);
+  const lastUnread = useRef<number | null>(null);
   useEffect(() => {
     profileMenu.current?.removeAttribute("open");
     closeDrawer(drawer.current);
@@ -176,7 +178,8 @@ export default function SiteNavigation() {
         if (controller.signal.aborted) return;
         const data = await response.json();
         if (controller.signal.aborted) return;
-        setUser(response.ok && data.authenticated ? data.user : null);
+        authenticated.current = Boolean(response.ok && data.authenticated);
+        setUser(authenticated.current ? data.user : null);
         setVideoAutoplay(response.ok && data.authenticated ? data.user?.video_autoplay !== false : true);
         if (response.ok && data.authenticated) {
           const [access] = await Promise.all([
@@ -195,6 +198,7 @@ export default function SiteNavigation() {
           lastLoaded.current = Date.now();
         } else {
           if (!authTransition && response.status === 401) lastLoaded.current = Date.now();
+          lastUnread.current = null;
           setUnread(0);
           setStaff(false);
           setTeamWorkspace(false);
@@ -222,8 +226,12 @@ export default function SiteNavigation() {
           signal: controller.signal,
         });
         const data = response.ok ? await response.json() : null;
-        if (!controller.signal.aborted && revision === notificationRequest && data)
-          setUnread(data.unread_count || 0);
+        if (controller.signal.aborted || revision !== notificationRequest || !data) return;
+        const count = data.unread_count || 0;
+        const changed = lastUnread.current !== null && lastUnread.current !== count;
+        lastUnread.current = count;
+        setUnread(count);
+        if (changed) window.dispatchEvent(new Event('nooklie:notification-count-changed'));
       } catch {
         /* A later navigation retries the badge update. */
       }
@@ -232,6 +240,13 @@ export default function SiteNavigation() {
       "nooklie:notifications-changed",
       refreshNotifications,
     );
+    function checkVisibleNotifications() {
+      if (!document.hidden && authenticated.current) void refreshNotifications();
+    }
+    const notificationTimer = window.setInterval(checkVisibleNotifications, 45_000);
+    document.addEventListener("visibilitychange", checkVisibleNotifications);
+    window.addEventListener("nooklie:android-resume", checkVisibleNotifications);
+    window.addEventListener("online", checkVisibleNotifications);
     document.addEventListener("click", closeProfile);
     document.addEventListener("keydown", escape);
     window.addEventListener("pageshow", refreshNotifications);
@@ -239,6 +254,10 @@ export default function SiteNavigation() {
     if (pathname === "/notificacoes") void refreshNotifications();
     return () => {
       controller.abort();
+      window.clearInterval(notificationTimer);
+      document.removeEventListener("visibilitychange", checkVisibleNotifications);
+      window.removeEventListener("nooklie:android-resume", checkVisibleNotifications);
+      window.removeEventListener("online", checkVisibleNotifications);
       window.removeEventListener("pageshow", refreshNotifications);
       document.removeEventListener("click", closeProfile);
       document.removeEventListener("keydown", escape);
@@ -255,6 +274,8 @@ export default function SiteNavigation() {
       const response = await fetch("/api/auth/logout", { method: "POST" });
       if (!response.ok) throw new Error();
       lastLoaded.current = 0;
+      authenticated.current = false;
+      lastUnread.current = null;
       setUser(null);
       setVideoAutoplay(true);
       setUnread(0);

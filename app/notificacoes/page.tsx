@@ -32,15 +32,18 @@ export default function NotificationsPage() {
   const [loadedSection, setLoadedSection] = useState<typeof section>();
   const request = useRef<AbortController | null>(null);
   const initialLoading = loading && loadedSection !== section;
-  const visible = notifications;
+  const visible = notifications.filter(item => !pending.includes(item.id));
 
-  const loadNotifications = useCallback(async () => {
+  const loadNotifications = useCallback(async (background = false) => {
+    if (background && request.current) return;
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
     const { signal } = controller;
-    setLoading(true);
-    setError('');
+    if (!background) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const response = await fetch('/api/notifications?unread=1&section=' + section, { cache: 'no-store', signal });
       if (response.status === 401) {
@@ -56,16 +59,26 @@ export default function NotificationsPage() {
       }
       return true;
     } catch (cause) {
-      if (!signal?.aborted) setError(cause instanceof Error ? cause.message : 'Não foi possível carregar suas notificações.');
+      if (!signal.aborted && !background) setError(cause instanceof Error ? cause.message : 'Não foi possível carregar suas notificações.');
       return false;
     } finally {
-      if (!signal.aborted) { setLoading(false); setLoadedSection(section); }
+      if (request.current === controller) request.current = null;
+      if (!signal.aborted && !background) { setLoading(false); setLoadedSection(section); }
     }
   }, [section]);
 
   useEffect(() => {
     void loadNotifications();
-    return () => request.current?.abort();
+    const refresh = () => {
+      if (!document.hidden) void loadNotifications(true);
+    };
+    window.addEventListener('nooklie:notification-count-changed', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.removeEventListener('nooklie:notification-count-changed', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+      request.current?.abort();
+    };
   }, [loadNotifications]);
 
   async function dismissNotification(item: NotificationItem) {
@@ -137,7 +150,7 @@ export default function NotificationsPage() {
     <p role="status" className="sr-only">{message}</p>
     {dismissError && <p role="alert" className="mt-4 text-sm">{dismissError}</p>}
     {!initialLoading && needsLogin && <section className="notification-empty"><BellRing className="mx-auto text-ui-accent" size={36}/><h2 className="mt-5 text-xl font-bold">Entre para ver suas notificações</h2><p className="mt-3 text-sm leading-7 text-white/60">As atualizações desta área são pessoais e ficam vinculadas à sua conta.</p><Link href="/login" className="discovery-secondary mt-6">Entrar na minha conta</Link></section>}
-    {!initialLoading && !needsLogin && !error && visible.length === 0 && <section className="notification-empty">
+    {!initialLoading && !needsLogin && !error && !pending.length && visible.length === 0 && <section className="notification-empty">
       <Bell className="mx-auto text-ui-accent" size={32} aria-hidden="true" />
       <h2 className="mt-4 text-xl font-bold">{section === 'messages' ? 'Nenhuma mensagem nova' : 'Você está em dia'}</h2>
     </section>}

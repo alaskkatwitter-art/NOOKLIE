@@ -332,12 +332,12 @@
   --ui-brand-color: color-mix(in srgb, var(--theme-secondary) 38%, var(--ui-text));
 }
 
-:root[data-ui-preset] :is(.editorial-feed-header, .editorial-library-header, .editorial-reader-panel, .site-drawer .drawer-cover) {
+:root[data-ui-preset] :is(.workspace-hero, .editorial-feed-header, .editorial-library-header, .editorial-reader-panel, .site-drawer :is(.drawer-cover, .drawer-heading)) {
   position: relative;
   isolation: isolate;
 }
 
-:root[data-ui-preset] :is(.editorial-feed-header, .editorial-library-header, .editorial-reader-panel, .site-drawer .drawer-cover)::before {
+:root[data-ui-preset] :is(.workspace-hero, .editorial-feed-header, .editorial-library-header, .editorial-reader-panel, .site-drawer :is(.drawer-cover, .drawer-heading))::before {
   position: absolute;
   inset: 0;
   z-index: -1;
