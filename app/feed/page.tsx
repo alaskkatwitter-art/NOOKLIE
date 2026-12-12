@@ -38,7 +38,7 @@ import {
 } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Share2, Plus, Repeat2, CalendarDays, Sparkles, RefreshCw, ArrowLeft, Search, ArrowDown } from 'lucide-react';
+import { Share2, Plus, Repeat2, CalendarDays, Sparkles, RefreshCw, ArrowLeft, Search, ArrowDown, Ellipsis, Pencil, Trash2, ImagePlus, X } from 'lucide-react';
 import { PostMention } from '@/components/PostMention';
 import EditorialShortcut from '@/components/EditorialShortcut';
 import { useNearViewport } from '@/components/useNearViewport';
@@ -1292,9 +1292,28 @@ function CommentItem({ comment, children, replyCount, canManage, onReply, onChan
   const [error, setError] = useState('');
 
   const [draft, setDraft] = useState<string | null>(null);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const actions = useRef<HTMLDetailsElement>(null);
+  const editInput = useRef<HTMLTextAreaElement>(null);
+  const isEditing = draft !== null;
+
+  useEffect(() => {
+    if (isEditing) editInput.current?.focus();
+  }, [isEditing]);
+
+  useEffect(() => {
+    if (!actionsOpen) return;
+    function closeOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !actions.current?.contains(event.target)) {
+        actions.current?.removeAttribute('open');
+      }
+    }
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, [actionsOpen]);
 
   async function manageReply(remove: boolean) {
-    if (pending || (remove && !window.confirm('Excluir sua resposta?'))) return;
+    if (pending || (remove && !window.confirm(comment.parent_id ? 'Excluir sua resposta?' : 'Excluir seu comentário?'))) return;
     setPending(true);
     setError('');
     try {
@@ -1359,30 +1378,65 @@ function CommentItem({ comment, children, replyCount, canManage, onReply, onChan
     }
   }
 
+  const userName = comment.author?.display_name || comment.author?.username || 'Usuário';
+  const editLabel = comment.parent_id ? 'Editar resposta' : 'Editar comentário';
+  const deleteLabel = comment.parent_id ? 'Excluir resposta' : 'Excluir comentário';
+
   return <article id={'reply-' + comment.id} className="feed-reply min-w-0 scroll-mt-20">
     <div className="feed-reply-card">
       <Avatar profile={comment.author} size="small" />
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline gap-x-2">
-          {comment.author ? <Link prefetch={false} href={'/perfil/' + encodeURIComponent(comment.author.username)} className="font-bold hover:text-ui-accent">
-            {comment.author.display_name || comment.author.username}<AccountBadge account={comment.author} />
-            <span className="ml-2 text-xs font-normal text-white/60">@{comment.author.username}</span>
-          </Link> : <span>Usuário</span>}
-          <span className="text-xs text-white/55">{formatPostDateTime(comment.created_at)}</span>
-        </div>
+        <header className="feed-reply-heading">
+          <div className="feed-reply-identity">
+            {comment.author ? <Link prefetch={false} href={'/perfil/' + encodeURIComponent(comment.author.username)}>
+              {userName}<AccountBadge account={comment.author} />
+            </Link> : <strong>{userName}</strong>}
+            <div className="feed-reply-meta">
+              {comment.author && <span>@{comment.author.username}</span>}
+              <time dateTime={comment.created_at}>{formatPostDateTime(comment.created_at)}</time>
+            </div>
+          </div>
+          {canManage && !isEditing && <details ref={actions} className="feed-reply-menu" name="feed-reply-operations"
+            onToggle={event => setActionsOpen(event.currentTarget.open)}
+            onBlur={event => {
+              if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) {
+                event.currentTarget.open = false;
+              }
+            }}
+            onKeyDown={event => {
+              if (event.key !== 'Escape' || !event.currentTarget.open) return;
+              event.preventDefault();
+              event.stopPropagation();
+              event.currentTarget.open = false;
+              event.currentTarget.querySelector('summary')?.focus();
+            }}>
+            <summary aria-label={comment.parent_id ? 'Opções da resposta' : 'Opções do comentário'}>
+              <Ellipsis size={20} aria-hidden="true" />
+            </summary>
+            <div className="feed-reply-menu-panel">
+              <button type="button" disabled={pending} onClick={() => {
+                if (actions.current) actions.current.open = false;
+                setDraft(comment.content);
+              }}><Pencil size={16} aria-hidden="true" />{editLabel}</button>
+              <button type="button" disabled={pending} data-destructive onClick={() => {
+                if (actions.current) actions.current.open = false;
+                actions.current?.querySelector('summary')?.focus();
+                void manageReply(true);
+              }}><Trash2 size={16} aria-hidden="true" />{deleteLabel}</button>
+            </div>
+          </details>}
+        </header>
         {draft === null ? <PostBody body={comment.content} compact /> :
-          <form className="mt-2 space-y-2" onSubmit={event => { event.preventDefault(); void manageReply(false); }}>
-            <label className="grid gap-1">Editar resposta
-              <textarea className="nook-input" maxLength={2000} value={draft}
+          <form className="feed-reply-edit" onSubmit={event => { event.preventDefault(); void manageReply(false); }}>
+            <label className="grid gap-2">{editLabel}
+              <textarea ref={editInput} className="nook-input" maxLength={2000} value={draft}
                 onChange={event => setDraft(event.target.value)} />
             </label>
-            <button className="discovery-secondary mr-2" disabled={pending || (!draft.trim() && !comment.image_url)}>Salvar</button>
-            <button type="button" className="discovery-secondary" disabled={pending} onClick={() => setDraft(null)}>Cancelar</button>
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" className="editorial-action" data-primary disabled={pending || (!draft.trim() && !comment.image_url)}>Salvar</button>
+              <button type="button" className="editorial-action" disabled={pending} onClick={() => setDraft(null)}>Cancelar</button>
+            </div>
           </form>}
-        {canManage && draft === null && <div className="mt-2 flex gap-3 text-xs">
-          <button type="button" disabled={pending} onClick={() => setDraft(comment.content)}>Editar</button>
-          <button type="button" disabled={pending} onClick={() => void manageReply(true)}>Excluir</button>
-        </div>}
         {comment.image_url && <div className="mt-3"><ProgressivePostImage key={comment.image_url} url={comment.image_url} alt="Imagem anexada à resposta" /></div>}
         <div className="feed-reply-actions">
           <button type="button" aria-label="Responder" onClick={() => onReply(comment)}>
@@ -1972,10 +2026,10 @@ const FeedPost = memo(function FeedPost({
 
       {commentsOpen && (
         <section className="feed-comments" ref={commentSection}>
-          <h2 className="mb-3 text-base font-bold">Comentários</h2>
+          <h2 className="feed-comments-title">Comentários</h2>
           {replyingTo && (
-            <div className="mb-3 flex items-center justify-between rounded-xl border border-ui-accent/15 bg-ui-accent/[0.05] px-3 py-2">
-              <span className="text-xs text-white/50">
+            <div className="feed-comment-replying">
+              <span className="text-sm text-[var(--ui-muted)]">
                 Respondendo a{' '}
                 <strong className="text-ui-accent">
                   @{
@@ -1990,16 +2044,17 @@ const FeedPost = memo(function FeedPost({
                 onClick={() =>
                   setReplyingTo(null)
                 }
-                className="text-xs font-bold text-white/40 hover:text-white"
+                className="feed-comment-icon"
+                aria-label="Cancelar resposta"
               >
-                Cancelar
+                <X size={17} aria-hidden="true" />
               </button>
             </div>
           )}
 
           {commentError && <p role="alert" className="mb-2 text-sm text-rose-200">{commentError}</p>}
           <div className="feed-comment-compose">
-            <div className="flex min-w-0 items-end gap-2">
+            <div className="feed-comment-input-row">
               <textarea
                 ref={replyInput}
                 aria-label="Escrever resposta"
@@ -2028,26 +2083,15 @@ const FeedPost = memo(function FeedPost({
                     : 'Escreva um comentário...'
                 }
                 rows={1}
-                className="max-h-32 min-h-10 min-w-0 flex-1 resize-y rounded-lg bg-transparent px-1 py-2 text-sm text-[var(--ui-text)] placeholder:text-[var(--ui-muted)]"
+                className="feed-comment-input"
               />
 
-              <button
-                type="button"
-                onClick={submitComment}
-                aria-label="Enviar comentário"
-                disabled={
-                  (!commentText.trim() && !commentImage) ||
-                  sendingComment
-                }
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ui-action text-ui-on-action transition hover:brightness-110 disabled:opacity-30"
-              >
-                <SendIcon />
-              </button>
             </div>
 
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <label className="cursor-pointer rounded-lg px-2 py-2 text-xs font-semibold text-[var(--ui-accent)] focus-within:outline-2">
-              Anexar imagem
+          <div className="feed-comment-toolbar">
+            <label className="feed-comment-icon" title="Anexar imagem">
+              <ImagePlus size={20} aria-hidden="true" />
+              <span className="sr-only">Anexar imagem</span>
               <input type="file" className="sr-only" accept={feedImageTypes.join(',')} disabled={sendingComment} onChange={event => {
                 const image = event.target.files?.[0];
                 if (image && (!feedImageTypes.includes(image.type) || image.size > maxFeedUploadBytes)) {
@@ -2056,26 +2100,33 @@ const FeedPost = memo(function FeedPost({
                 event.target.value = '';
               }} />
             </label>
-            {commentImage && <button type="button" disabled={sendingComment} onClick={() => setCommentImage(null)} className="break-all text-sm text-ui-accent">{commentImage.name} · Remover</button>}
+            {commentImage && <button type="button" disabled={sendingComment} onClick={() => setCommentImage(null)}
+              className="feed-comment-attachment" aria-label={`Remover imagem ${commentImage.name}`}>
+              <span>{commentImage.name}</span><X size={15} aria-hidden="true" />
+            </button>}
+              <button
+                type="button"
+                onClick={submitComment}
+                aria-label="Enviar comentário"
+                disabled={
+                  (!commentText.trim() && !commentImage) ||
+                  sendingComment
+                }
+                className="feed-comment-send"
+              >
+                <SendIcon />
+              </button>
           </div>
           </div>
           {commentsLoading ? (
-            <div className="py-6 text-center text-xs text-white/30">
-              Carregando comentários...
+            <div role="status" className="feed-comment-state">
+              Carregando comentários…
             </div>
           ) : mainComments.length ===
             0 ? (
-            <div className="py-6 text-center">
-              <p className="text-sm font-semibold text-white/45">
-                Ainda não há comentários.
-              </p>
-
-              <p className="mt-1 text-xs text-white/25">
-                Seja a primeira pessoa a comentar.
-              </p>
-            </div>
+            <p className="feed-comment-state">Ainda não há comentários.</p>
           ) : (
-            <div className="mt-4 space-y-2">
+            <div className="feed-comment-thread">
               {mainComments.map(comment => renderComment(comment))}
             </div>
           )}

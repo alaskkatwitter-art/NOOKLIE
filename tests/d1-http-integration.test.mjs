@@ -2370,14 +2370,17 @@ test('D1 separates team seals from public verification in feed, comments and pro
       'eefc06b0-b923-4d4c-aa24-2a0bc10a3a2e',
       '145959b8-4cb1-4ceb-a559-cc3401129e49',
       '5685e19f-3d1e-4551-918d-036f7fa78aee',
+      '671e7229-e92a-4a43-ac85-22ab0c8950bf',
     ];
     for (const [index, user] of approved.entries()) {
       const username = 'renamed_' + index;
       f.sqlite.prepare("INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,?,'synthetic',?)").run(user,username,'synthetic-' + index);
       f.sqlite.prepare("INSERT INTO profiles(id,user_id,username) VALUES(?,?,?)").run('approved_' + index,user,username);
-      assert.equal((await profile.d1PublicProfile(f.db,f.hash,username)).user.verified,true);
+      const { user: card } = await profile.d1PublicProfile(f.db,f.hash,username);
+      assert.equal(card.verified,true);
+      assert.equal(card.is_official,false);
     }
-    assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM d1_profiles_with_badges WHERE display_verified=1').get().n,5);
+    assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM d1_profiles_with_badges WHERE display_verified=1').get().n,approved.length);
   } finally { f.sqlite.close(); }
 });
 
