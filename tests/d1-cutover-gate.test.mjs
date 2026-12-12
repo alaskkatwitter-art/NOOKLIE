@@ -42,3 +42,32 @@ test('an internal D1 error returns a retryable response before a request can wri
   assert.equal(headResponse.status, 503);
   assert.equal(await headResponse.text(), '');
 });
+
+test('profile GETs reuse a recent successful gate check, while writes check maintenance again', async () => {
+  let reads = 0;
+  let paused = false;
+  const env = { NOOKLIE_DB: { prepare: () => ({
+    first: async () => { reads++; return paused ? { value: '1' } : null; },
+  }) } };
+  const worker = { fetch: () => new Response('ok') };
+  const profile = new Request('https://nooklie.app/perfil/nooklie');
+  assert.equal((await cutoverFetch(worker, profile, env)).status, 200);
+  assert.equal((await cutoverFetch(worker, profile, env)).status, 200);
+  assert.equal(reads, 1);
+  paused = true;
+  const write = new Request('https://nooklie.app/api/profile/update', { method: 'POST' });
+  assert.equal((await cutoverFetch(worker, write, env)).status, 503);
+  assert.equal(reads, 2);
+  assert.equal((await cutoverFetch(worker, profile, env)).status, 503);
+});
+
+test('D1 overload on a profile request is reported as a temporary failure', async t => {
+  t.mock.method(console, 'error', () => {});
+  const env = { NOOKLIE_DB: { prepare: () => ({
+    first: async () => { throw new Error('D1_ERROR: D1 DB is overloaded. Too many resources consumed within a 10 second window.'); },
+  }) } };
+  const request = new Request('https://nooklie.app/api/public-profile/nooklie');
+  const response = await cutoverFetch({ fetch: () => assert.fail('Overload must stay gated') }, request, env);
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get('Retry-After'), '3');
+});

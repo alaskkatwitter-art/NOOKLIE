@@ -243,7 +243,7 @@ export default function SiteNavigation() {
     function checkVisibleNotifications() {
       if (!document.hidden && authenticated.current) void refreshNotifications();
     }
-    const notificationTimer = window.setInterval(checkVisibleNotifications, 45_000);
+    const notificationTimer = window.setInterval(checkVisibleNotifications, 120_000 + Math.random() * 30_000);
     document.addEventListener("visibilitychange", checkVisibleNotifications);
     window.addEventListener("nooklie:android-resume", checkVisibleNotifications);
     window.addEventListener("online", checkVisibleNotifications);
