@@ -558,10 +558,20 @@ test('D1 preview saves library items, reads owned lists and marks notifications 
     assert.deepEqual((await (await library.GET()).json()).items,[]);
 
     const notifications = f.load(root + '/app/api/notifications/route.ts');
-    f.sqlite.prepare("INSERT INTO user_notifications(id,user_id,notification_type,title,body,href) VALUES ('note',?,'reply','Title','Text','/')").run(f.user);
-    assert.deepEqual(await (await notifications.GET(f.request('/api/notifications?summary=1'))).json(),{unread_count:1});
-    assert.equal((await notifications.PATCH(f.request('/api/notifications','PATCH',{id:'note'}))).status,200);
-    assert.deepEqual(await (await notifications.GET(f.request('/api/notifications?summary=1'))).json(),{unread_count:0});
+    const summary = async () => (await notifications.GET(f.request('/api/notifications?summary=1'))).json();
+    const addNotice = id => f.sqlite.prepare("INSERT INTO user_notifications(id,user_id,notification_type,title,body,href) VALUES (?,?,'reply','Title','Text','/')").run(id,f.user);
+    const markRead = id => notifications.PATCH(f.request('/api/notifications','PATCH',{id}));
+    addNotice('note');
+    const initial = await summary();
+    assert.equal(initial.unread_count, 1);
+    assert.match(initial.latest_unread, /:note$/);
+    assert.equal((await markRead('note')).status, 200);
+    addNotice('replacement');
+    const replacement = await summary();
+    assert.equal(replacement.unread_count, initial.unread_count);
+    assert.match(replacement.latest_unread, /:replacement$/);
+    assert.equal((await markRead('replacement')).status, 200);
+    assert.deepEqual(await summary(), {unread_count:0,latest_unread:null});
   } finally {
     f.sqlite.close();
   }
