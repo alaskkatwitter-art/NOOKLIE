@@ -27,7 +27,7 @@ function notice(text: string) {
 }
 
 export async function nookCareFetch(url: string, options: RequestInit = {}, field?: HTMLTextAreaElement | null) {
-  if (!canAnalyze(url, options.method ?? 'GET')) return fetch(url,options);
+  if (!canAnalyze(url.split('?')[0], options.method ?? 'GET')) return fetch(url,options);
   const active = document.activeElement;
   const editor = field ?? (active instanceof HTMLTextAreaElement ? active
     : active?.closest('form,dialog,.nook-composer,article')?.querySelector('textarea') ?? null);

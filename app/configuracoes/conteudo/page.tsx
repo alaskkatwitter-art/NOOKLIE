@@ -1,5 +1,6 @@
 'use client';
 import { nookCareFetch } from '@/lib/nookcare/client';
+import { maxManagementImageBytes, maxPostAttachments } from '@/lib/social/attachments';
 
 import { NooklieCloud } from "@/components/NooklieCloud";
 import { PostMentions } from '@/components/PostMention';
@@ -166,9 +167,8 @@ const REACTIONS = [
   '🔥',
 ];
 
-const MAX_MEDIA = 4;
-const MAX_FILE_SIZE =
-  10 * 1024 * 1024;
+const MAX_MEDIA = maxPostAttachments;
+const MAX_FILE_SIZE = maxManagementImageBytes;
 
 const ACCEPTED_MEDIA_TYPES = [
   'image/jpeg',
@@ -659,7 +659,7 @@ export default function PerfilPage() {
     setLoadingNook(true);
 
     try {
-      const response = await nookCareFetch(
+      const response = await fetch(
         '/api/nook-posts',
         {
           cache: 'no-store',
@@ -1136,54 +1136,6 @@ export default function PerfilPage() {
     };
   }, [mediaFiles]);
 
-  async function uploadPostMedia(
-    postId: string
-  ) {
-    const uploaded: PostMedia[] =
-      [];
-
-    for (const file of mediaFiles) {
-      const formData =
-        new FormData();
-
-      formData.append(
-        'file',
-        file
-      );
-
-      formData.append(
-        'post_id',
-        postId
-      );
-
-      const response = await fetch(
-        '/api/nook-posts/media',
-        {
-          method: 'POST',
-          body: formData,
-        }
-      );
-
-      const data =
-        await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.error ||
-            'Não foi possível enviar uma das mídias.'
-        );
-      }
-
-      if (data.media) {
-        uploaded.push(
-          data.media
-        );
-      }
-    }
-
-    return uploaded;
-  }
-
   async function handleCreateNookPost() {
     const text =
       newPost.trim();
@@ -1210,80 +1162,36 @@ export default function PerfilPage() {
     setSuccess('');
 
     try {
-      const response = await nookCareFetch(
-        '/api/nook-posts',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type':
-              'application/json',
-          },
-          body: JSON.stringify({
-            body: text,
-            image_url: null,
-            story_id:
-              selectedStoryId ||
-              null,
-          }),
-        }
-      );
+      const fields = { body: text, image_url: null, story_id: selectedStoryId || null };
+      const withMedia = mediaFiles.length > 0;
+      const form = new FormData();
+      if (withMedia) {
+        form.set('body',text);
+        if (selectedStoryId) form.set('story_id',selectedStoryId);
+        for (const file of mediaFiles) form.append('files',file);
+      }
+      const response = withMedia
+        ? await nookCareFetch('/api/nook-posts/attachments?images=1',{ method:'POST',body:form })
+        : await nookCareFetch('/api/nook-posts',{
+          method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(fields),
+        });
 
-      const data =
-        await response.json();
-
+      const data = await response.json();
       if (!response.ok) {
-        setError(
-          data.error ||
-            'Não foi possível publicar o post.'
-        );
+        setError(data.error || 'Não foi possível publicar o post.');
         return;
       }
 
-      let createdPost =
-        data.post as NookPost;
-
-      if (mediaFiles.length > 0) {
-        try {
-          const uploaded =
-            await uploadPostMedia(
-              createdPost.id
-            );
-
-          createdPost = {
-            ...createdPost,
-            media: uploaded,
-          };
-        } catch (mediaError) {
-          console.error(
-            'Erro ao enviar mídias:',
-            mediaError
-          );
-
-          setError(
-            'O post foi criado, mas não foi possível enviar todas as mídias.'
-          );
-        }
-      }
-
-      setNookPosts(
-        (currentPosts) =>
-          sortNookPosts([
-            createdPost,
-            ...currentPosts,
-          ])
-      );
-
-      setReactionData(
-        (current) => ({
+      if (withMedia) {
+        void loadNookPosts();
+      } else {
+        const createdPost = data.post as NookPost;
+        setNookPosts(currentPosts => sortNookPosts([createdPost,...currentPosts]));
+        setReactionData(current => ({
           ...current,
-          [createdPost.id]: {
-            counts:
-              emptyReactionCounts(),
-            user_reactions: [],
-            comments_count: 0,
-          },
-        })
-      );
+          [createdPost.id]: { counts:emptyReactionCounts(),user_reactions:[],comments_count:0 },
+        }));
+      }
 
       setNewPost('');
       setSelectedStoryId('');

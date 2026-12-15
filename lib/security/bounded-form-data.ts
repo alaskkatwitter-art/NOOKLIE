@@ -2,24 +2,21 @@ export async function boundedFormData(request: Request, maximum: number): Promis
   const type = request.headers.get('content-type') ?? '';
   if (!type.startsWith('multipart/form-data') || !request.body) return null;
   if (Number(request.headers.get('content-length')) > maximum) return null;
-  const reader = request.body.getReader();
-  const parts: BlobPart[] = [];
+
   let bytes = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      bytes += value.byteLength;
+  const limited = request.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      bytes += chunk.byteLength;
       if (bytes > maximum) {
-        await reader.cancel().catch(() => undefined);
-        return null;
+        controller.error(new Error('Multipart body exceeds the upload limit'));
+        return;
       }
-      parts.push(new Uint8Array(value));
-    }
-    return await new Response(new Blob(parts), { headers: { 'Content-Type':type } }).formData();
+      controller.enqueue(chunk);
+    },
+  }));
+  try {
+    return await new Response(limited, { headers: { 'Content-Type': type } }).formData();
   } catch {
     return null;
-  } finally {
-    reader.releaseLock();
   }
 }

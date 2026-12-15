@@ -8,7 +8,7 @@ A implementação parte de `codex/comentarios-feed-e-selo-nookhelp` (`7d3801a`),
 | --- | --- | --- |
 | Classificação e fluxo | `lib/nookcare/{classifier,server,client,moderation}.ts` | Regras em português, confirmação, fila privada e decisões |
 | Publicações | `app/api/nook-posts/{route.ts,[id]/route.ts,attachments/route.ts,comments/[id]/route.ts,nookreads/route.ts,reposts/route.ts}`, `app/api/nook-comments/route.ts` | Validação no backend de conteúdo e edição, inclusive rotas de anexos e NookReads publicados no feed |
-| Feed e notificações | `lib/database/{d1-feed,d1-mentions}.ts`, `app/feed/page.tsx`, formulários em `components/`, `app/configuracoes/conteudo/page.tsx` e `app/entre-nooks/EntreNooks.tsx` | Mantém os formatos de resposta existentes, visibilidade de publicação e notificações após publicação efetiva |
+| Feed e notificações | `lib/database/{d1-feed,d1-mentions}.ts`, `app/feed/page.tsx`, formulários em `components/`, `app/configuracoes/conteudo/page.tsx` e `app/entre-nooks/EntreNooks.tsx` | Mantém visibilidade e notificações após publicação efetiva. Em Configurações, texto e imagens passam a ser enviados juntos, com o limite anterior de quatro imagens de até 10 MB cada |
 | Modal | `public/nookcare/dialog.{mjs,css,d.mts}`, `app/layout.tsx` | SVG, foco, teclado, temas e movimento reduzido |
 | Central | `app/moderacao/nookcare/`, `app/moderacao/page.tsx`, `app/moderacao/workspace.tsx`, `app/moderacao/repreensoes/page.tsx`, `app/api/moderation/nookcare/route.ts` | Fila, decisões, justificativas, reincidências e configuração com permissões existentes |
 | Operação | `d1/migrations/0074_nookcare.sql`, `app/api/nookcare/revised/route.ts`, `cloudflare/deploy-preview.mjs` | Feature flag, métricas agregadas e migração aditiva |

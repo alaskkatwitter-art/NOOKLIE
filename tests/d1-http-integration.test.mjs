@@ -3435,8 +3435,9 @@ test('NookCare validates direct public writes and releases retained attachments 
     const sendImage = (token = '') => {
       const form = new FormData();
       form.set('body','Vou te matar.');
-      form.append('files',new File([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aB0UAAAAASUVORK5CYII=','base64')],'image.png',{ type:'image/png' }));
-      return attachments.POST(new Request('https://preview.invalid/api/nook-posts/attachments',{
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aB0UAAAAASUVORK5CYII=','base64');
+      form.append('files',new File([png,Buffer.alloc(4 * 1024 * 1024)],'image.png',{ type:'image/png' }));
+      return attachments.POST(new Request('https://preview.invalid/api/nook-posts/attachments?images=1',{
         method:'POST',headers:{origin:'https://preview.invalid','x-nookcare-confirm':token},body:form,
       }));
     };

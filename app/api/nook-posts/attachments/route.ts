@@ -7,7 +7,7 @@ import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { normalizeHashtag } from '@/lib/social/feed-links';
 import { chatActor, chatDb, privateHeaders, sameOrigin, uuid } from '@/lib/chat/server';
 import { boundedFormData } from '@/lib/security/bounded-form-data';
-import { maxFeedUploadBytes } from '@/lib/social/attachments';
+import { maxFeedUploadBytes, maxManagementImageBytes, maxPostAttachments } from '@/lib/social/attachments';
 import { isPublishedNewsReference } from '@/lib/database/d1-news-reference';
 import { AttachmentError, removeFeedAttachments, uploadFeedAttachments } from '@/lib/social/upload-attachments';
 
@@ -24,7 +24,9 @@ export async function POST(request: Request) {
       .bind(hash).first<{profile_id:string}>() : null;
     const actor = db ? session && { profileId: session.profile_id } : await chatActor();
     if (!actor) return respond({ error: 'Entre para publicar no feed.' }, 401);
-    const form = await boundedFormData(request, maxFeedUploadBytes + 64 * 1024);
+    const managementImages = new URL(request.url).searchParams.get('images') === '1';
+    const maximum = managementImages ? maxManagementImageBytes * maxPostAttachments : maxFeedUploadBytes;
+    const form = await boundedFormData(request, maximum + 64 * 1024);
     if (!form) return respond({ error: 'Confira os anexos da publicação.' }, 400);
     const text = String(form.get('body') ?? '').trim();
     const origin = form.get('origin') ?? 'feed';
@@ -60,7 +62,7 @@ export async function POST(request: Request) {
     const { care, response } = db ? await checkCare(db, request, actor.profileId, quoteId ? 'quotes' : 'feed',
       [text, credit].filter(Boolean).join('\n'), [origin, storyId, newsSlug, quoteId, files.map(file => [file.name,file.size,file.type])]) : {};
     if (response) return response;
-    const attachments = await uploadFeedAttachments(files, actor.profileId, false, isolated);
+    const attachments = await uploadFeedAttachments(files, actor.profileId, false, isolated, managementImages);
     uploaded = attachments.paths;
     if (db && hash) {
       const id = randomUUID();
