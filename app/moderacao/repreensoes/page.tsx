@@ -21,6 +21,7 @@ export default async function Page() {
     {access.max_level === 5 && <Link href="/moderacao" className="inline-flex items-center gap-2 text-sm text-ui-accent">
       <ArrowLeft size={16} aria-hidden="true" /> Central de moderação
     </Link>}
+    <Link href="/moderacao/nookcare" className="discovery-secondary ml-3">NookCare</Link>
     <h1 className="mt-3 flex items-center gap-3"><ShieldCheck size={28} aria-hidden="true" /> Central de Repreensões</h1>
     <p className="nook-muted mt-2 mb-6">{access.max_level === 3
       ? 'Você pode aplicar os níveis 1 a 3 e encaminhar ocorrências graves aos moderadores.'

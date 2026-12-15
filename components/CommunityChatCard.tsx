@@ -1,4 +1,5 @@
 'use client';
+import { nookCareFetch } from '@/lib/nookcare/client';
 
 import { useState } from 'react';
 import Link from 'next/link';
@@ -15,7 +16,7 @@ export default function CommunityChatCard({ text, incoming }: { text:string; inc
   async function act(path: string, payload: object, success: string) {
     setBusy(true);
     try {
-      const response = await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      const response = await nookCareFetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
       setStatus(response.ok ? success : 'Não foi possível concluir. Tente novamente.');
     } catch { setStatus('Não foi possível concluir. Tente novamente.'); }
     finally { setBusy(false); }

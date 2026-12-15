@@ -1,4 +1,5 @@
 'use client';
+import { nookCareFetch } from '@/lib/nookcare/client';
 
 import { NooklieCloud } from "@/components/NooklieCloud";
 import { PostMentions } from '@/components/PostMention';
@@ -658,7 +659,7 @@ export default function PerfilPage() {
     setLoadingNook(true);
 
     try {
-      const response = await fetch(
+      const response = await nookCareFetch(
         '/api/nook-posts',
         {
           cache: 'no-store',
@@ -1209,7 +1210,7 @@ export default function PerfilPage() {
     setSuccess('');
 
     try {
-      const response = await fetch(
+      const response = await nookCareFetch(
         '/api/nook-posts',
         {
           method: 'POST',
@@ -1385,7 +1386,7 @@ export default function PerfilPage() {
     setSuccess('');
 
     try {
-      const response = await fetch(
+      const response = await nookCareFetch(
         `/api/nook-posts/${editingNookPostId}`,
         {
           method: 'PATCH',
@@ -1771,7 +1772,7 @@ export default function PerfilPage() {
     setError('');
 
     try {
-      const response = await fetch(
+      const response = await nookCareFetch(
         '/api/nook-posts/comments',
         {
           method: 'POST',
@@ -1866,7 +1867,7 @@ export default function PerfilPage() {
     setError('');
 
     try {
-      const response = await fetch(
+      const response = await nookCareFetch(
         `/api/nook-posts/comments/${editingCommentId}`,
         {
           method: 'PATCH',

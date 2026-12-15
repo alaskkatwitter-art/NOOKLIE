@@ -39,10 +39,12 @@ const labels: Record<string, string> = {
 export default function ModerationWorkspace({
   canManage,
   canAccessReprimands,
+  canAccessNookCare,
   canAccessTriage,
 }: {
   canManage: boolean;
   canAccessReprimands: boolean;
+  canAccessNookCare: boolean;
   canAccessTriage: boolean;
 }) {
   const [watchTarget, setWatchTarget] = useState<string>();
@@ -126,6 +128,7 @@ export default function ModerationWorkspace({
           </button>
         ))}
         {canAccessReprimands && <Link href="/moderacao/repreensoes" className="discovery-secondary">Repreensões</Link>}
+        {canAccessNookCare && <Link href="/moderacao/nookcare" className="discovery-secondary">NookCare</Link>}
       </div>
       {error && (
         <p role="alert" className="nook-status mb-4">

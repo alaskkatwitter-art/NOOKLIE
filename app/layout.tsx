@@ -1,4 +1,5 @@
 import './globals.css';
+import '../public/nookcare/dialog.css';
 import './social-visual.css';
 import './platform-theme.css';
 import './discovery-public.css';

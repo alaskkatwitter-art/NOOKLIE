@@ -1,4 +1,5 @@
 'use client';
+import { nookCareFetch } from '@/lib/nookcare/client';
 
 import ReportContentButton from '@/components/ReportContentButton';
 import { NooklieCloud } from "@/components/NooklieCloud";
@@ -1317,7 +1318,7 @@ function CommentItem({ comment, children, replyCount, canManage, onReply, onChan
     setPending(true);
     setError('');
     try {
-      const response = await fetch('/api/nook-posts/comments/' + encodeURIComponent(comment.id), {
+      const response = await nookCareFetch('/api/nook-posts/comments/' + encodeURIComponent(comment.id), {
         method: remove ? 'DELETE' : 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: comment.id, content: draft }),
@@ -1763,7 +1764,7 @@ const FeedPost = memo(function FeedPost({
       form.set('content', content);
       if (replyingTo) form.set('parent_id', replyingTo.id);
       if (commentImage) form.set('image', commentImage);
-      const response = await fetch('/api/nook-comments', { method: 'POST', body: form });
+      const response = await nookCareFetch('/api/nook-comments', { method: 'POST', body: form });
 
       const data =
         await response.json();

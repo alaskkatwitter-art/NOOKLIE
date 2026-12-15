@@ -12,7 +12,7 @@ const db={async batch(statements){
     sqlite.exec('ROLLBACK');
     throw error;
   }
-},prepare(sql){let params=[];return{bind(...p){params=p;return this;},async first(){return sqlite.prepare(sql).get(...params)??null;},async all(){return{success:true,results:sqlite.prepare(sql).all(...params)};},async run(){const s=sqlite.prepare(sql);if(s.columns().length)return{success:true,results:s.all(...params),meta:{changes:0}};return{success:true,meta:{changes:Number(s.run(...params).changes)}};}};}};
+},prepare(sql){let params=[];return{bind(...p){params=p;return this;},async first(){return sqlite.prepare(sql).get(...params)??null;},async all(){return{success:true,results:sqlite.prepare(sql).all(...params)};},async run(){const s=sqlite.prepare(sql);if(s.columns().length){const results=s.all(...params);return{success:true,results,meta:{changes:/\bRETURNING\b/i.test(sql)?results.length:0}};}return{success:true,meta:{changes:Number(s.run(...params).changes)}};}};}};
 const objects = new Map();
 const mediaBucket = {
   async put(key, data, options) {
@@ -3397,4 +3397,74 @@ test('D1 staff removal of a reported post hides it and preserves the audit recor
     assert.equal(audit.actor_user_id,reviewer.user);
     assert.equal(JSON.parse(audit.details).content_action,'hide');
   } finally { f.sqlite.close(); }
+});
+
+test('NookCare validates direct public writes and releases retained attachments only after an authorized decision', async () => {
+  const f = fixture();
+  const previous = process.env.NOOKLIE_NOOKCARE;
+  process.env.NOOKLIE_NOOKCARE = '1';
+  try {
+    f.sqlite.exec("UPDATE nookcare_settings SET enabled=1; INSERT OR IGNORE INTO departments(id,name,slug) VALUES('nookcare-dept','Moderação','moderacao');");
+    const posts = f.load(root + '/app/api/nook-posts/route.ts');
+    const attachments = f.load(root + '/app/api/nook-posts/attachments/route.ts');
+    const comments = f.load(root + '/app/api/nook-comments/route.ts');
+    const moderation = f.load(root + '/app/api/moderation/nookcare/route.ts');
+    const edits = f.load(root + '/app/api/nook-posts/[id]/route.ts');
+    const media = f.load(root + '/app/api/content-media/route.ts');
+    const quotes = f.load(root + '/app/api/nook-posts/reposts/route.ts');
+    const pub = (body, token = '') => posts.POST(new Request('https://preview.invalid/api/nook-posts', {
+      method:'POST',headers:{origin:'https://preview.invalid','x-nookcare-confirm':token},
+      body:JSON.stringify({body}),
+    }));
+    const normal = await pub('Terminei o capítulo!');
+    assert.equal(normal.status,201);
+    const postId = (await normal.json()).post.id;
+    const warning = await pub('Você é uma idiota.','forged');
+    assert.equal(warning.status,409);
+    assert.equal((await pub('Você é uma idiota.',(await warning.json()).token)).status,201);
+    assert.equal(f.sqlite.prepare("SELECT count(*) AS n FROM nookcare_cases WHERE status='flagged'").get().n,1);
+
+    const reply = await comments.POST(f.request('/api/nook-comments','POST',{ post_id:postId,content:'Vou te matar.' }));
+    assert.equal(reply.status,409);
+    const quote = await quotes.POST(f.request('/api/nook-posts/reposts','POST',{ post_id:postId,comment:'Vou te matar.' }));
+    assert.equal(quote.status,409);
+    const edit = await edits.PATCH(f.request('/api/nook-posts/'+postId,'PATCH',{body:'Vou te matar.'}),{params:Promise.resolve({id:postId})});
+    assert.equal(edit.status,409);
+    assert.equal(f.sqlite.prepare('SELECT body FROM nook_posts WHERE id=?').get(postId).body,'Terminei o capítulo!');
+
+    const sendImage = (token = '') => {
+      const form = new FormData();
+      form.set('body','Vou te matar.');
+      form.append('files',new File([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aB0UAAAAASUVORK5CYII=','base64')],'image.png',{ type:'image/png' }));
+      return attachments.POST(new Request('https://preview.invalid/api/nook-posts/attachments',{
+        method:'POST',headers:{origin:'https://preview.invalid','x-nookcare-confirm':token},body:form,
+      }));
+    };
+    const challenge = await sendImage();
+    assert.equal(challenge.status,409);
+    assert.equal(f.objects.size,0);
+    const challengeToken = (await challenge.json()).token;
+    assert.equal((await sendImage(challengeToken)).status,202);
+    assert.equal((await sendImage(challengeToken)).status,202);
+    assert.equal(f.objects.size,1);
+    assert.equal(f.sqlite.prepare("SELECT count(*) AS n FROM nook_posts WHERE body='Vou te matar.'").get().n,0);
+    const item = f.sqlite.prepare("SELECT id,content_id,payload FROM nookcare_cases WHERE status='pending'").get();
+    const url = JSON.parse(item.payload).input.media[0].media_url;
+    assert.equal((await media.GET(f.request(url))).status,404);
+    const decision = (origin = 'https://preview.invalid') => f.request('/api/moderation/nookcare','PATCH',{
+      id:item.id,decision:'approve',reason:'Contexto verificado pela equipe.',
+    },origin);
+    assert.equal((await moderation.GET(f.request('/api/moderation/nookcare'))).status,403);
+    assert.equal((await moderation.PATCH(decision())).status,403);
+    f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES(?)').run(f.user);
+    assert.equal((await moderation.PATCH(decision('https://foreign.invalid'))).status,403);
+    assert.equal((await moderation.GET(f.request('/api/moderation/nookcare?case='+item.id+'&attachment=0'))).status,200);
+    assert.equal((await moderation.PATCH(decision())).status,200);
+    assert.equal((await media.GET(f.request(url))).status,200);
+    assert.equal(f.sqlite.prepare('SELECT body FROM nook_posts WHERE id=?').get(item.content_id).body,'Vou te matar.');
+  } finally {
+    if (previous === undefined) delete process.env.NOOKLIE_NOOKCARE;
+    else process.env.NOOKLIE_NOOKCARE = previous;
+    f.sqlite.close();
+  }
 });

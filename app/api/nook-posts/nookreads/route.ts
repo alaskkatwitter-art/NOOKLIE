@@ -1,3 +1,4 @@
+import { checkCare, holdCare, writeCare } from '@/lib/nookcare/server';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { privateHeaders, sameOrigin, uuid } from '@/lib/chat/server';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
@@ -25,11 +26,20 @@ export async function POST(request: Request) {
     body: part.trim(), hashtags: extractHashtags(part), position: index + 1,
   }));
   try {
-    const result = await db.prepare(`INSERT INTO nook_posts(id,user_id,body,publication_origin,hashtags,nookread_id,nookread_position)
+    const actor = await db.prepare('SELECT profile_id FROM d1_social_actors WHERE token_hash=?').bind(hash).first<{ profile_id: string }>();
+    if (!actor) return reply({ error: 'Entre para publicar.' }, 401);
+    const { care, response } = await checkCare(db, request, actor.profile_id, 'feed', rows.map(row => row.body), root);
+    if (response) return response;
+    const held = await holdCare(db, care, 'post', root, { kind: 'post', input: {
+      body: rows[0].body, origin: 'feed', image: null, story: null, news: null, tags: rows[0].hashtags, parts: rows,
+    } });
+    if (held) return held.response;
+    const write = db.prepare(`INSERT INTO nook_posts(id,user_id,body,publication_origin,hashtags,nookread_id,nookread_position)
       SELECT json_extract(part.value,'$.id'),a.profile_id,json_extract(part.value,'$.body'),'feed',
         json_extract(part.value,'$.hashtags'),?2,json_extract(part.value,'$.position')
       FROM json_each(?3) part CROSS JOIN d1_social_actors a WHERE a.token_hash=?1
-      AND NOT EXISTS(SELECT 1 FROM nook_posts WHERE id=?2)`).bind(hash,root,JSON.stringify(rows)).run();
+      AND NOT EXISTS(SELECT 1 FROM nook_posts WHERE id=?2)`).bind(hash,root,JSON.stringify(rows));
+    const result = await writeCare(db, care, 'post', root, write);
     if (!result.success) throw Error('NookReads publication failed');
     if (result.meta.changes) return reply({ id: root }, 201);
     const existing = await db.prepare(`SELECT p.id FROM nook_posts p JOIN d1_social_actors a ON a.profile_id=p.user_id

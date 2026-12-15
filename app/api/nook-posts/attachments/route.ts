@@ -1,3 +1,4 @@
+import { checkCare, holdCare, writeCare } from '@/lib/nookcare/server';
 import { notifyFeedMentions } from '@/lib/database/d1-mentions';
 import { d1Feed, d1ShareableStory } from '@/lib/database/d1-feed';
 import { randomUUID } from 'node:crypto';
@@ -56,6 +57,9 @@ export async function POST(request: Request) {
       if (!story.data) return respond({ error: 'A história escolhida está indisponível.' }, 404);
     }
     const files = form.getAll('files').filter((file): file is File => file instanceof File);
+    const { care, response } = db ? await checkCare(db, request, actor.profileId, quoteId ? 'quotes' : 'feed',
+      [text, credit].filter(Boolean).join('\n'), [origin, storyId, newsSlug, quoteId, files.map(file => [file.name,file.size,file.type])]) : {};
+    if (response) return response;
     const attachments = await uploadFeedAttachments(files, actor.profileId, false, isolated);
     uploaded = attachments.paths;
     if (db && hash) {
@@ -67,9 +71,16 @@ export async function POST(request: Request) {
         .bind(hash,id,text,storyId || null,newsSlug || null,origin,JSON.stringify(tags),credit || null);
       const media = attachments.media.map((item, position) => db.prepare(`INSERT INTO nook_post_media(id,post_id,media_url,media_type,position)
         SELECT ?2,id,?3,?4,?5 FROM nook_posts WHERE id=?1`).bind(id,randomUUID(),item.media_url,item.media_type,position));
-      const result = await db.batch([post,...media]);
-      if (result.some(item => !item.success)) throw Error('Unable to save feed attachments');
-      if (!result[0].meta.changes) {
+      const held = await holdCare(db, care, 'post', id, { kind: 'post', input: {
+        body: text, origin, image: null, story: storyId || null, news: newsSlug || null, tags,
+        designCredit: credit || null, quote: quoteId || undefined, media: attachments.media, ownedMedia: uploaded,
+      } });
+      if (held) {
+        if (!held.stored) await removeFeedAttachments(uploaded, isolated);
+        return held.response;
+      }
+      const result = await writeCare(db, care, 'post', id, post, media);
+      if (!result.meta.changes) {
         await removeFeedAttachments(uploaded,isolated);
         return respond({ error: quoteId ? 'A publicação original está indisponível.' : 'A história escolhida está indisponível.' }, 404);
       }

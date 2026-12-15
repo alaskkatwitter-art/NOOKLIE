@@ -1,3 +1,4 @@
+import { checkCare, holdCare, readCareWrite } from '@/lib/nookcare/server';
 import { notifyFeedMentions } from '@/lib/database/d1-mentions';
 import { randomUUID } from 'node:crypto';
 import { getSessionTokenHash } from '@/lib/auth/session';
@@ -5,6 +6,8 @@ import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { d1Feed } from '@/lib/database/d1-feed';
 import { chatActor, chatDb, privateHeaders, uuid } from '@/lib/chat/server';
 import { getPublicProfileIds, isPublicPostVisible } from '@/lib/moderation/content-visibility';
+import { boundedFormData } from '@/lib/security/bounded-form-data';
+import { maxFeedUploadBytes } from '@/lib/social/attachments';
 import { AttachmentError, removeFeedAttachments, uploadFeedAttachments } from '@/lib/social/upload-attachments';
 
 const fields = 'id,post_id,author_id,content,parent_id,image_url,created_at,updated_at';
@@ -100,7 +103,9 @@ export async function POST(request: Request) {
       .bind(hash).first<{profile_id:string}>() : null;
     const actor = db ? row && { profileId: row.profile_id } : await chatActor();
     if (!actor) return respond({ error: 'Entre para responder à publicação.' }, 401);
-    const form = request.headers.get('content-type')?.includes('multipart/form-data') ? await request.formData() : null;
+    const multipart = request.headers.get('content-type')?.includes('multipart/form-data');
+    const form = multipart ? await boundedFormData(request, maxFeedUploadBytes + 64 * 1024) : null;
+    if (multipart && !form) return respond({ error: 'Confira o anexo da resposta.' }, 400);
     const body = form ? Object.fromEntries(form.entries()) : await request.json().catch(() => null);
     if (!body || typeof body.post_id !== 'string' || !uuid.test(body.post_id)) return respond({ error: 'Publicação inválida.' }, 400);
     const postId: string = body.post_id;
@@ -118,13 +123,22 @@ export async function POST(request: Request) {
       if (parentId && !(await feed.replyCards(hash,postId,parentId)).length) {
         return respond({ error: 'Resposta indisponível.' }, 404);
       }
+      const { care, response } = await checkCare(db, request, actor.profileId, parentId ? 'replies' : 'comments',
+        content, [postId, parentId, image instanceof File ? [image.name, image.size, image.type] : null]);
+      if (response) return response;
       let imageUrl: string | null = null;
       if (image instanceof File) {
         const upload = await uploadFeedAttachments([image], actor.profileId, true, true);
         uploaded = upload.paths;
         imageUrl = upload.media[0].media_url;
       }
-      const comment = await feed.comment(hash,randomUUID(),postId,content,parentId,imageUrl);
+      const id = randomUUID();
+      const held = await holdCare(db, care, 'comment', id, { kind: 'comment', post: postId, parent: parentId, text: content, image: imageUrl, ownedMedia: uploaded });
+      if (held) {
+        if (!held.stored) await removeFeedAttachments(uploaded, isolated);
+        return held.response;
+      }
+      const comment = await readCareWrite<{id: string}>(db, care, 'comment', id, feed.prepareComment(hash,id,postId,content,parentId,imageUrl));
       if (!comment) {
         if (uploaded.length) await removeFeedAttachments(uploaded,isolated).catch(() => undefined);
         return respond({ error: 'Resposta indisponível.' }, 404);

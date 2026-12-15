@@ -77,6 +77,10 @@ if (production) {
   config.observability.traces = { enabled: true, head_sampling_rate: 0.01 };
   config.placement = { region: 'aws:us-east-2' };
 }
+if (process.env.NOOKLIE_NOOKCARE === '1' && !d1Features?.split(',').includes('auth')) {
+  throw Error('NookCare requires the D1 auth binding');
+}
+config.vars.NOOKLIE_NOOKCARE = process.env.NOOKLIE_NOOKCARE === '1' ? '1' : '0';
 const previewKeys = [
   'NEXT_PUBLIC_SUPABASE_URL',
   'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY',

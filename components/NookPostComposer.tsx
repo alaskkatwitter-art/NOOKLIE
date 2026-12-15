@@ -1,4 +1,5 @@
 'use client';
+import { nookCareFetch } from '@/lib/nookcare/client';
 
 import { feedback } from '@/lib/motion/system';
 import { profilePhotoType } from '@/lib/profile/photo-client';
@@ -325,17 +326,17 @@ export default function NookPostComposer({
       }
       for (const file of mediaFiles) form.append('files', file);
       const response = parts.length
-        ? await fetch('/api/nook-posts/nookreads', {
+        ? await nookCareFetch('/api/nook-posts/nookreads', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id: sequenceId.current ??= crypto.randomUUID(), parts: [body, ...parts] }),
-        })
+        }, textInput.current)
         : mediaFiles.length
-        ? await fetch('/api/nook-posts/attachments', { method: 'POST', body: form })
-        : await fetch(quotePostId ? '/api/nook-posts/reposts' : '/api/nook-posts', {
+        ? await nookCareFetch('/api/nook-posts/attachments', { method: 'POST', body: form }, textInput.current)
+        : await nookCareFetch(quotePostId ? '/api/nook-posts/reposts' : '/api/nook-posts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(quotePostId ? { ...fields, post_id: quotePostId, comment: fields.body } : fields),
-        });
+        }, textInput.current);
       const data = await response.json().catch(() => null);
       if (response.status === 401) {
         window.location.assign('/login?next=' + encodeURIComponent(window.location.pathname + window.location.search));

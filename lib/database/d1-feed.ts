@@ -9,10 +9,7 @@ export const d1ShareableStory = `SELECT 1 FROM released_stories s
     (b.blocker_id=p.id AND b.blocked_id=a.profile_id) OR
     (b.blocker_id=a.profile_id AND b.blocked_id=p.id))`;
 
-export function d1Feed(db: NooklieD1) {
- function session(hash:string|null){if(hash!==null&&!/^[0-9a-f]{64}$/.test(hash))throw new Error('Invalid session hash');}
- function text(body:string,optional=false){if(typeof body!=='string'||body.length>5000||(!optional&&!body.trim()))throw new Error('Invalid text');}
- const context=`WITH viewer AS(SELECT profile_id FROM d1_social_actors WHERE token_hash=?1), visible AS(
+export const feedVisibility = `visible AS(
  SELECT p.* FROM nook_posts p JOIN profiles a ON a.id=p.user_id JOIN auth_accounts u ON u.id=a.user_id
  WHERE p.moderation_hidden_at IS NULL AND a.moderation_hidden_at IS NULL AND u.account_status='active'
  AND (p.quote_post_id IS NULL OR a.reposts_private=0 OR a.id=(SELECT profile_id FROM viewer))
@@ -23,6 +20,11 @@ export function d1Feed(db: NooklieD1) {
  AND (a.is_private=0 OR a.id=(SELECT profile_id FROM viewer) OR EXISTS(
    SELECT 1 FROM follows WHERE follower_id=(SELECT profile_id FROM viewer) AND following_id=a.id))
  AND NOT EXISTS(SELECT 1 FROM chat_blocks b WHERE(b.blocker_id=a.id AND b.blocked_id=(SELECT profile_id FROM viewer))OR(b.blocked_id=a.id AND b.blocker_id=(SELECT profile_id FROM viewer))))`;
+
+export function d1Feed(db: NooklieD1) {
+ function session(hash:string|null){if(hash!==null&&!/^[0-9a-f]{64}$/.test(hash))throw new Error('Invalid session hash');}
+ function text(body:string,optional=false){if(typeof body!=='string'||body.length>5000||(!optional&&!body.trim()))throw new Error('Invalid text');}
+ const context=`WITH viewer AS(SELECT profile_id FROM d1_social_actors WHERE token_hash=?1), ${feedVisibility}`;
  return {
   async post(hash:string|null,id:string){session(hash);return db.prepare(context+' SELECT * FROM visible WHERE id=?2').bind(hash,id).first<Record<string,unknown>>();},
   async feed(hash:string,limit=30,after:{date:string;id:string}|null=null){session(hash);if(!Number.isInteger(limit)||limit<1||limit>100)throw new Error('Invalid page size');
@@ -34,7 +36,7 @@ export function d1Feed(db: NooklieD1) {
   async create(hash:string,id:string,body:string,origin:'feed'|'mural'='feed'){session(hash);text(body);if(!['feed','mural'].includes(origin))throw new Error('Invalid origin');
    return db.prepare(`INSERT INTO nook_posts(id,user_id,body,publication_origin) SELECT ?2,profile_id,?3,?4 FROM d1_social_actors WHERE token_hash=?1 RETURNING id`)
     .bind(hash,id,body.trim(),origin).first<{id:string}>();},
-  async createPublication(hash: string, id: string, input: {
+  preparePublication(hash: string, id: string, input: {
     body: string; origin: 'feed' | 'mural'; image: string | null; story: string | null; news: string | null; tags: string[]; designCredit?: string | null;
   }) {
    session(hash);
@@ -42,8 +44,10 @@ export function d1Feed(db: NooklieD1) {
      SELECT ?2,a.profile_id,?3,?4,?5,?6,?7,?8,?9 FROM d1_social_actors a WHERE a.token_hash=?1
      AND (?6 IS NULL OR EXISTS(${d1ShareableStory.replace('STORY_ID', '?6')}))
      RETURNING id,user_id,body,image_url,story_id,news_slug,pinned,created_at,updated_at`)
-     .bind(hash,id,input.body,input.origin,input.image,input.story,input.news,JSON.stringify(input.tags),input.designCredit ?? null)
-     .first<Record<string, unknown>>();
+     .bind(hash,id,input.body,input.origin,input.image,input.story,input.news,JSON.stringify(input.tags),input.designCredit ?? null);
+  },
+  async createPublication(hash: string, id: string, input: { body: string; origin: 'feed' | 'mural'; image: string | null; story: string | null; news: string | null; tags: string[]; designCredit?: string | null }) {
+   return this.preparePublication(hash,id,input).first<Record<string, unknown>>();
   },
   async author(profileId: string) {
    const row = await db.prepare(`SELECT id,username,display_name,avatar_url,avatar_animation,display_verified AS verified,is_official,
@@ -91,11 +95,13 @@ export function d1Feed(db: NooklieD1) {
    if (!result.success) throw Error('Saved replies unavailable');
    return result.results;
   },
-  async comment(hash:string,id:string,postId:string,body:string,parent:string|null=null,image:string|null=null){session(hash);text(body,Boolean(image));
+  prepareComment(hash:string,id:string,postId:string,body:string,parent:string|null=null,image:string|null=null){session(hash);text(body,Boolean(image));
    return db.prepare(context+` INSERT INTO nook_comments(id,post_id,author_id,content,parent_id,image_url)
     SELECT ?2,p.id,v.profile_id,?4,?5,?6 FROM visible p JOIN viewer v WHERE p.id=?3
     AND(?5 IS NULL OR EXISTS(SELECT 1 FROM replies c WHERE c.id=?5 AND c.post_id=p.id)) RETURNING id`)
-    .bind(hash,id,postId,body.trim(),parent,image).first<{id:string}>();},
+    .bind(hash,id,postId,body.trim(),parent,image);},
+  async comment(hash:string,id:string,postId:string,body:string,parent:string|null=null,image:string|null=null){
+   return this.prepareComment(hash,id,postId,body,parent,image).first<{id:string}>();},
   async deleteOwnReply(hash: string, id: string) {
    session(hash);
    const owned = 'SELECT id,parent_id FROM nook_comments WHERE id=?2 AND author_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?1)';
