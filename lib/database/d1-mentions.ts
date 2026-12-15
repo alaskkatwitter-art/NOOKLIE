@@ -4,6 +4,15 @@ import type { NooklieD1 } from './d1';
 export async function notifyFeedMentions(
   db: NooklieD1, hash: string, text: string, postId: string, replyId?: string,
 ) {
+  return notifyMentions(db, { hash }, text, postId, replyId);
+}
+
+export async function notifyApprovedFeedMentions(db: NooklieD1, profile: string, text: string, postId: string, replyId?: string) {
+  return notifyMentions(db, { profile }, text, postId, replyId);
+}
+
+async function notifyMentions(db: NooklieD1, sender: { hash: string } | { profile: string }, text: string, postId: string, replyId?: string) {
+  const bySession = "hash" in sender;
   const usernames = [...new Set([...text.matchAll(new RegExp(mentionPattern.source, 'gu'))]
     .filter(match => !/https?:\/\/[^\s<>]*$/i.test(text.slice(0, match.index)))
     .map(match => match[0].slice(1).toLowerCase()))].slice(0, 20);
@@ -15,12 +24,12 @@ export async function notifyFeedMentions(
     const result = await db.prepare(`INSERT INTO user_notifications(id,user_id,notification_type,title,href,source_key,actor_id)
       SELECT lower(hex(randomblob(16))),recipient.user_id,'nook_post_mention','Você foi mencionada no Nooklie',?4,
         'mention:' || ?5, sender.profile_id
-      FROM d1_social_actors sender
+      FROM ${bySession ? 'd1_social_actors' : '(SELECT id AS profile_id,user_id FROM profiles WHERE moderation_hidden_at IS NULL)'} sender
       JOIN profiles recipient ON recipient.username IN (SELECT value FROM json_each(?2))
       JOIN auth_accounts account ON account.id=recipient.user_id AND account.account_status='active'
       JOIN nook_posts post ON post.id=?3
       JOIN profiles author ON author.id=post.user_id
-      WHERE sender.token_hash=?1 AND sender.user_id<>recipient.user_id
+      WHERE sender.${bySession ? 'token_hash' : 'profile_id'}=?1 AND sender.user_id<>recipient.user_id
         AND (post.user_id=sender.profile_id OR EXISTS (
           SELECT 1 FROM nook_comments reply WHERE reply.id=?5 AND reply.post_id=post.id AND reply.author_id=sender.profile_id
         ))
@@ -32,7 +41,7 @@ export async function notifyFeedMentions(
           OR (b.blocked_id IN (sender.profile_id,author.id) AND b.blocker_id=recipient.id))
         AND coalesce((SELECT value FROM d1_runtime_flags WHERE key='suppress_notifications'),'0')='0'
       ON CONFLICT DO NOTHING`)
-      .bind(hash, JSON.stringify(usernames), postId, '/feed?' + query, replyId ?? postId).run();
+      .bind(bySession ? sender.hash : sender.profile, JSON.stringify(usernames), postId, '/feed?' + query, replyId ?? postId).run();
     if (!result.success) throw Error('Mention notification failed');
   } catch (error) {
     console.error('Unable to notify feed mentions', error);

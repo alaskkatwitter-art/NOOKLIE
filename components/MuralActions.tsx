@@ -1,4 +1,5 @@
 "use client";
+import { nookCareFetch } from '@/lib/nookcare/client';
 
 import { NooklieCloud } from "@/components/NooklieCloud";
 import RepostActions from '@/components/RepostActions';
@@ -163,7 +164,7 @@ export default function MuralActions({ postId, visitor = false, initiallyOpen = 
               setBusy(true);
               setError("");
               try {
-                const r = await fetch(endpoint, {
+                const r = await nookCareFetch(endpoint, {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({
@@ -174,9 +175,9 @@ export default function MuralActions({ postId, visitor = false, initiallyOpen = 
                 });
                 if (!r.ok)
                   throw Error(
-                    r.status === 401
+                    (await r.json().catch(() => null))?.error ?? (r.status === 401
                       ? "Entre para comentar."
-                      : "Não foi possível comentar.",
+                      : "Não foi possível comentar."),
                   );
                 setText("");
                 setParent(null);

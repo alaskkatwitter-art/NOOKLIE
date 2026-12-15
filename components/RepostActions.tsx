@@ -1,4 +1,5 @@
 "use client";
+import { nookCareFetch } from '@/lib/nookcare/client';
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { Repeat2, X } from "lucide-react";
@@ -52,7 +53,7 @@ export default function RepostActions({ postId }: { postId: string }) {
     setBusy(true);
     setError('');
     try {
-      const response = await fetch('/api/nook-posts/reposts', {
+      const response = await nookCareFetch('/api/nook-posts/reposts', {
         method: nookled ? 'DELETE' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ post_id: postId }),

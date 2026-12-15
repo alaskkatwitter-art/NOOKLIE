@@ -1,4 +1,5 @@
 'use client';
+import { nookCareFetch } from '@/lib/nookcare/client';
 
 import { useId, useRef, useState } from 'react';
 import LinkedStoryCard from '@/components/LinkedStoryCard';
@@ -74,7 +75,7 @@ export default function PostRevisions({ postId, body, canEdit, edited, onSaved }
         setLoading(true);
         setError('');
         try {
-          const response = await fetch('/api/nook-posts/' + postId, {
+          const response = await nookCareFetch('/api/nook-posts/' + postId, {
             method: 'PATCH', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ body: draft }),
           });

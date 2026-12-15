@@ -22,6 +22,7 @@ function load(path, modules) {
   new Function('require', 'exports', code)(
     (name) => {
       if (name === '@/lib/database/d1-mentions') return { notifyFeedMentions: unusedModule };
+      if (name === '@/lib/nookcare/server') return { checkCare: unusedModule, holdCare: unusedModule, readCareWrite: unusedModule };
       return modules[name] || require(name);
     },
     exports,

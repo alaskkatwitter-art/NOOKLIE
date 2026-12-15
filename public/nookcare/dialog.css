@@ -1,0 +1,59 @@
+.nc-dialog {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(calc(100% - 28px), 430px);
+  max-height: calc(100% - 28px);
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--ui-border, #dfb4c9);
+  border-radius: 27px;
+  background: var(--ui-surface, #fff9fc);
+  color: var(--ui-text, #281820);
+  box-shadow: 0 20px 85px #140a1c40;
+}
+.nc-dialog[open] { animation: nc-enter 210ms ease-out both; }
+.nc-dialog::backdrop {
+  background: rgb(22 13 24 / 42%);
+  backdrop-filter: blur(3px);
+  animation: nc-fade 200ms ease-out both;
+}
+.nc-dialog.nc-closing { animation: nc-exit 150ms ease-in both; }
+.nc-dialog.nc-closing::backdrop { animation: nc-fade 150ms ease-in reverse both; }
+.nc-panel { padding: 26px clamp(16px, 6vw, 35px) 24px; text-align: center; }
+.nc-compact .nc-panel { padding-top: 32px; }
+.nc-cloud { display: block; margin: 0 auto 8px; overflow: visible; }
+.nc-dialog h2 { font-size: clamp(1.42rem, 5.5vw, 1.8rem); line-height: 1.17; margin: 0; font-weight: 750; letter-spacing: -.025em; }
+.nc-dialog p { margin: 12px 0 0; line-height: 1.5; font-size: .95rem; }
+.nc-hold { border: 1px solid var(--ui-border, #dfb4c9); padding: 8px 11px; border-radius: 12px; }
+.nc-buttons { margin-top: 21px; display: grid; gap: 8px; }
+.nc-buttons button {
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  padding: 9px 12px;
+  font: inherit;
+  font-size: .93rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.nc-review { background: #DBA4BF; color: #2b1424; }
+.nc-buttons .nc-send { border-color: currentColor; color: inherit; background: transparent; }
+.nc-buttons button:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+.nc-buttons .nc-send:focus-visible { outline-offset: 2px; }
+.nc-dialog footer { margin-top: 17px; font-size: .8rem; line-height: 1.45; }
+.nc-float { animation: nc-float 4.8s ease-in-out infinite; }
+.nc-breathe { transform-origin: 100px 82px; animation: nc-breathe 4.1s ease-in-out infinite; }
+.nc-eyes { transform-origin: 100px 70px; animation: nc-blink 8s linear infinite; }
+@keyframes nc-enter { from { opacity: 0; transform: translateY(7px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes nc-exit { to { opacity: 0; transform: translateY(5px) scale(.99); } }
+@keyframes nc-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes nc-float { 0%, 100% { transform: translateY(2px); } 50% { transform: translateY(-3px); } }
+@keyframes nc-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025, 1.035); } }
+@keyframes nc-blink { 0%, 39%, 41%, 81%, 83%, 100% { transform: scaleY(1); } 40%, 82% { transform: scaleY(.12); } }
+@media (prefers-reduced-motion: reduce) {
+  .nc-dialog[open], .nc-dialog::backdrop, .nc-dialog.nc-closing, .nc-float, .nc-breathe, .nc-eyes { animation: none; }
+}

@@ -1,3 +1,4 @@
+import { checkCare, holdCare, readCareWrite } from '@/lib/nookcare/server';
 import { notifyFeedMentions } from '@/lib/database/d1-mentions';
 import { boundedFormData } from '@/lib/security/bounded-form-data';
 import { getMediaBucket } from '@/lib/media/r2-binding';
@@ -429,6 +430,8 @@ export async function POST(request: Request) {
     }
 
     if (db && hash) {
+      const { care, response } = await checkCare(db, request, userId, 'feed', [text, credit].filter(Boolean).join('\n'), [origin, storyId, newsSlug, imageUrl]);
+      if (response) return response;
       const feed = d1Feed(db);
       const tags = extractHashtags(String(text));
       const postId = randomUUID();
@@ -444,7 +447,19 @@ export async function POST(request: Request) {
         }
       }
       const image = cardPath ? '/api/content-media?' + new URLSearchParams({ bucket:'nook-media',path:cardPath }) : imageUrl;
-      const post = await feed.createPublication(hash, postId, { body: text, origin, image, story: storyId, news: newsSlug, tags, designCredit: credit || null });
+      const input = { body: text, origin: origin as 'feed' | 'mural', image, story: storyId, news: newsSlug, tags, designCredit: credit || null };
+      let post;
+      try {
+        const held = await holdCare(db, care, 'post', postId, { kind: 'post', input: { ...input, ownedMedia: cardPath ? [cardPath] : [] } });
+        if (held) {
+          if (!held.stored && cardPath) await bucket?.delete(['nook-media/' + cardPath]);
+          return held.response;
+        }
+        post = await readCareWrite<Record<string, unknown>>(db, care, 'post', postId, feed.preparePublication(hash, postId, input));
+      } catch (error) {
+        if (cardPath) await bucket?.delete(['nook-media/' + cardPath]).catch(() => undefined);
+        throw error;
+      }
       if (!post && cardPath) await bucket?.delete(['nook-media/' + cardPath]);
       if (!post) return NextResponse.json({ error: 'Publicação indisponível ou história sem permissão.' }, { status: 403 });
       await notifyFeedMentions(db, hash, text, postId);

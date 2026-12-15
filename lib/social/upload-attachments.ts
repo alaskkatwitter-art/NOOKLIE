@@ -4,7 +4,7 @@ import { optimizeUploadedImage } from '@/lib/media/optimize-upload';
 import { randomUUID } from 'node:crypto';
 import { chatDb } from '@/lib/chat/server';
 import { imageMatchesType, videoMatchesType } from '@/lib/security/uploads';
-import { feedImageTypes, feedVideoTypes, maxFeedUploadBytes } from './attachments';
+import { feedImageTypes, feedVideoTypes, maxFeedUploadBytes, maxManagementImageBytes, maxPostAttachments } from './attachments';
 
 const extensions: Record<string, string> = {
   'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif',
@@ -13,28 +13,31 @@ const extensions: Record<string, string> = {
 
 export class AttachmentError extends Error {}
 
-export async function uploadFeedAttachments(files: File[], profileId: string, imagesOnly = false, isolated = false) {
-  if (!files.length || files.length > (imagesOnly ? 1 : 4) || files.reduce((size, file) => size + file.size, 0) > maxFeedUploadBytes) {
+export async function uploadFeedAttachments(files: File[], profileId: string, imagesOnly = false, isolated = false, managementImages = false) {
+  if (managementImages) {
+    if (!files.length || files.length > maxPostAttachments || files.some(file => file.size > maxManagementImageBytes)) {
+      throw new AttachmentError('Envie até quatro imagens de até 10 MB cada.');
+    }
+  } else if (!files.length || files.length > (imagesOnly ? 1 : maxPostAttachments) ||
+    files.reduce((size, file) => size + file.size, 0) > maxFeedUploadBytes) {
     throw new AttachmentError('Envie arquivos que somem até 4 MB.');
   }
-  const validated = await Promise.all(files.map(async file => {
+  const validated = files.map(file => {
     const isVideo = feedVideoTypes.includes(file.type);
-    if (!feedImageTypes.includes(file.type) && (!isVideo || imagesOnly)) {
-      throw new AttachmentError(imagesOnly ? 'Envie uma imagem JPG, PNG, WebP ou GIF.' : 'Use JPG, PNG, WebP, GIF, MP4 ou WebM.');
+    if (!feedImageTypes.includes(file.type) && (!isVideo || imagesOnly || managementImages)) {
+      throw new AttachmentError(imagesOnly || managementImages ? 'Envie uma imagem JPG, PNG, WebP ou GIF.' : 'Use JPG, PNG, WebP, GIF, MP4 ou WebM.');
     }
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const valid = isVideo
-      ? videoMatchesType(buffer, file.type)
-      : imageMatchesType(buffer, file.type);
-    if (!valid) throw new AttachmentError('O arquivo não corresponde ao formato informado.');
-    return { buffer, file, mediaType: isVideo ? 'video' : file.type === 'image/gif' ? 'gif' : 'image' };
-  }));
+    return { file, mediaType: isVideo ? 'video' : file.type === 'image/gif' ? 'gif' : 'image' };
+  });
   const bucket = isolated ? getMediaBucket() : undefined;
   if (isolated && !bucket) throw Error('Preview media bucket unavailable');
   const paths: string[] = [];
   try {
     const media = [];
-    for (const { buffer, file, mediaType } of validated) {
+    for (const { file, mediaType } of validated) {
+      const buffer = Buffer.from(await file.arrayBuffer());
+      const matches = mediaType === 'video' ? videoMatchesType(buffer,file.type) : imageMatchesType(buffer,file.type);
+      if (!matches) throw new AttachmentError('O arquivo não corresponde ao formato informado.');
       const path = `${isolated ? 'd1-feed/' : ''}${profileId}/feed-${randomUUID()}.${extensions[file.type]}`;
       const optimizedBuffer = mediaType === 'image' ? await optimizeUploadedImage(buffer, file.type, 1600) : buffer;
       if (bucket) {

@@ -1,4 +1,5 @@
-import { normalizeHashtag } from '@/lib/social/feed-links';
+import { checkCare, holdCare, readCareWrite } from '@/lib/nookcare/server';
+import { extractHashtags } from '@/lib/social/feed-links';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { isPublishedNewsReference } from '@/lib/database/d1-news-reference';
@@ -65,10 +66,10 @@ export async function PATCH(
      * e pertence ao usuário logado.
      */
     const { data: existingPost, error: existingError } = db
-      ? { data: await db.prepare(`SELECT body,image_url,news_slug,story_id,quote_post_id,
+      ? { data: await db.prepare(`SELECT body,image_url,news_slug,story_id,quote_post_id,updated_at,
         EXISTS(SELECT 1 FROM nook_post_media WHERE post_id=nook_posts.id) AS has_media
         FROM nook_posts WHERE id=? AND user_id=? AND moderation_hidden_at IS NULL`)
-          .bind(id,userId).first<{body:string;image_url:string|null;news_slug:string|null;story_id:string|null;quote_post_id:string|null;has_media:number}>(), error: null }
+          .bind(id,userId).first<{body:string;image_url:string|null;news_slug:string|null;story_id:string|null;quote_post_id:string|null;updated_at:string;has_media:number}>(), error: null }
       : await supabase
         .from('nook_posts')
         .select(
@@ -295,21 +296,29 @@ export async function PATCH(
     }
 
     if (db && hash) {
+      const version = 'updated_at' in existingPost ? existingPost.updated_at : '';
+      const { care, response } = updates.body !== undefined && updates.body !== existingPost.body
+        ? await checkCare(db, request, userId, 'edits', updates.body, [id, updates]) : {};
+      if (response) return response;
+      const tags = updates.body === undefined ? undefined : extractHashtags(updates.body);
+      const held = await holdCare(db, care, 'post', id, { kind: 'editPost', updates, version, tags });
+      if (held) return held.response;
       const fields = ['body','image_url','story_id','news_slug','pinned'] as const;
       const selected = fields.filter(field => updates[field] !== undefined);
       const assignments = selected.map(field => field + '=?');
       const values = selected.map(field => field === 'pinned' ? Number(updates.pinned) : updates[field] as string|null);
-      if (updates.body !== undefined) {
+      if (tags) {
         assignments.push('hashtags=?');
-        values.push(JSON.stringify([...new Set((updates.body.match(/#[\p{L}\p{N}_-]+/gu) ?? []).map(normalizeHashtag).filter(Boolean))]));
+        values.push(JSON.stringify(tags));
       }
-      const post = await db.prepare(`UPDATE nook_posts SET ${assignments.join(',')},
+      const write = db.prepare(`UPDATE nook_posts SET ${assignments.join(',')},
         updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
         WHERE id=? AND user_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?)
         AND moderation_hidden_at IS NULL
         AND (? IS NULL OR EXISTS(SELECT 1 FROM stories WHERE id=? AND author_id=nook_posts.user_id))
         RETURNING id,user_id,body,image_url,story_id,news_slug,pinned,created_at,updated_at`)
-        .bind(...values,id,hash,updates.story_id ?? null,updates.story_id ?? null).first<{pinned:number}>();
+        .bind(...values,id,hash,updates.story_id ?? null,updates.story_id ?? null);
+      const post = await readCareWrite<{pinned:number}>(db, care, 'post', id, write);
       return post ? NextResponse.json({ post: { ...post,pinned:Boolean(post.pinned) } })
         : NextResponse.json({ error: 'Post indisponível.' }, { status: 404 });
     }

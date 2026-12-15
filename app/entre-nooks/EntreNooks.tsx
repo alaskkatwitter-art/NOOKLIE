@@ -1,4 +1,5 @@
 'use client';
+import { nookCareFetch } from '@/lib/nookcare/client';
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -36,7 +37,7 @@ class RequestError extends Error {
 }
 
 async function request<T>(path: string, payload?: object | FormData, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(path,{
+  const response = await nookCareFetch(path,{
     cache:'no-store',signal,
     ...(payload instanceof FormData ? {method:'POST',body:payload} : payload ? {
       method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),

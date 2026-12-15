@@ -1,3 +1,4 @@
+import { checkCare, holdCare, readCareWrite } from '@/lib/nookcare/server';
 import { notifyFeedMentions } from '@/lib/database/d1-mentions';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { d1FollowActor, d1FollowState } from '@/lib/database/d1-follow-http';
@@ -159,7 +160,15 @@ export async function POST(request: Request) {
         await feed.repost(d1Actor.hash, publicationId, target);
         return NextResponse.json({ saved: true, nookled: true }, { status: 201, headers: privateHeaders });
       }
-      const quote = await feed.createQuote(d1Actor.hash, publicationId, target, comment, extractHashtags(comment), storyId, newsSlug);
+      const { care, response } = await checkCare(db, request, d1Actor.id, 'quotes', comment, [target, storyId, newsSlug]);
+      if (response) return response;
+      const tags = extractHashtags(comment);
+      const held = await holdCare(db, care, 'post', publicationId, { kind: 'post', input: {
+        body: comment, origin: 'feed', image: null, story: storyId, news: newsSlug, tags, quote: target,
+      } });
+      if (held) return held.response;
+      const quote = await readCareWrite<{id: string}>(db, care, 'post', publicationId,
+        feed.prepareQuote(d1Actor.hash, publicationId, target, comment, tags, false, storyId, newsSlug));
       if (!quote) return new NextResponse(null, { status: 404 });
       await notifyFeedMentions(db, d1Actor.hash, comment, quote.id);
       return NextResponse.json({ saved: true, quote_id: quote.id }, { status: 201, headers: privateHeaders });

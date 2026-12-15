@@ -1,3 +1,4 @@
+import { checkCare, holdCare, readCareWrite } from '@/lib/nookcare/server';
 import { d1Feed } from '@/lib/database/d1-feed';
 import { uuid } from '@/lib/chat/server';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
@@ -73,7 +74,7 @@ async function writeD1Comment(request: Request, id: string, remove: boolean) {
   if (origin && origin !== new URL(request.url).origin) return respond({ error: 'Origem não permitida.' }, 403);
   if (!uuid.test(id)) return respond({ error: 'Comentário inválido.' }, 400);
   const hash = await getSessionTokenHash();
-  const actor = hash && await db.prepare('SELECT 1 FROM d1_social_actors WHERE token_hash=?').bind(hash).first();
+  const actor = hash && await db.prepare('SELECT profile_id FROM d1_social_actors WHERE token_hash=?').bind(hash).first<{profile_id:string}>();
   if (!hash || !actor) return respond({ error: 'Não autenticado.' }, 401);
   const owner = 'id=?1 AND author_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?2)';
   if (remove) {
@@ -84,8 +85,17 @@ async function writeD1Comment(request: Request, id: string, remove: boolean) {
   const body = await request.json().catch(() => null);
   const content = typeof body?.content === 'string' ? body.content.trim() : '';
   if (typeof body?.content !== 'string' || content.length > 2000) return respond({ error: 'Escreva um comentário de até 2.000 caracteres.' }, 400);
-  const row = await db.prepare(`UPDATE nook_comments SET content=?3,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
-    WHERE ${owner} AND (?3<>'' OR image_url IS NOT NULL) RETURNING id,post_id,author_id,content,parent_id,image_url,created_at,updated_at`).bind(id,hash,content).first();
+  const existing = await db.prepare(`SELECT content,image_url,updated_at FROM nook_comments WHERE ${owner}`)
+    .bind(id,hash).first<{content:string;image_url:string|null;updated_at:string|null}>();
+  if (!existing || (!content && !existing.image_url)) return respond({ error: 'Comentário indisponível.' }, 404);
+  const { care, response } = content !== existing.content
+    ? await checkCare(db, request, actor.profile_id, 'edits', content, id) : {};
+  if (response) return response;
+  const held = await holdCare(db, care, 'comment', id, { kind: 'editComment', text: content, version: existing.updated_at ?? '' });
+  if (held) return held.response;
+  const write = db.prepare(`UPDATE nook_comments SET content=?3,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE ${owner} AND (?3<>'' OR image_url IS NOT NULL) RETURNING id,post_id,author_id,content,parent_id,image_url,created_at,updated_at`).bind(id,hash,content);
+  const row = await readCareWrite(db, care, 'comment', id, write);
   return row ? respond({ comment: row }) : respond({ error: 'Comentário indisponível.' }, 404);
 }
 
