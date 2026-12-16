@@ -3434,6 +3434,45 @@ test('D1 staff removal of a reported post hides it and preserves the audit recor
   } finally { f.sqlite.close(); }
 });
 
+test('NookCare lets moderators manage settings and records the actor without granting escalated access', async () => {
+  const f = fixture();
+  try {
+    f.sqlite.exec(`
+      INSERT INTO departments(id,name,slug) VALUES('care-mod','Moderação','moderacao');
+      INSERT INTO team_roles(id,department_id,name) VALUES('care-role','care-mod','Moderador');
+      INSERT INTO permissions(code,name) VALUES('moderation.view','Consultar moderação'),('moderation.manage','Gerenciar moderação');
+      INSERT INTO team_role_permissions(role_id,permission_code) VALUES('care-role','moderation.view');
+    `);
+    f.sqlite.prepare("INSERT INTO team_memberships(id,user_id,department_id,role_id) VALUES('care-member',?,'care-mod','care-role')").run(f.user);
+    const route = f.load(root + '/app/api/moderation/nookcare/route.ts');
+    const url = '/api/moderation/nookcare';
+    const save = () => route.PATCH(f.request(url,'PATCH',{
+      type:'settings', enabled:true, sensitivity:'high', expressions:['Expressão de teste'], spaces:['feed'], revision:0,
+    }));
+    assert.equal((await (await route.GET(f.request(url))).json()).settings,null);
+    assert.equal((await save()).status,403);
+
+    f.sqlite.exec("INSERT INTO team_role_permissions(role_id,permission_code) VALUES('care-role','moderation.manage');");
+    const overview = await (await route.GET(f.request(url))).json();
+    assert.equal(overview.access.can_configure,1);
+    assert.equal(overview.access.can_escalated,0);
+    assert.equal(overview.settings.revision,0);
+    assert.equal((await save()).status,200);
+    assert.equal((await save()).status,409);
+    const updated = await (await route.GET(f.request(url))).json();
+    assert.equal(updated.settings.revision,1);
+    assert.deepEqual(updated.settings.expressions,['Expressão de teste']);
+    const audit = f.sqlite.prepare("SELECT actor_user_id FROM admin_audit_log WHERE action='nookcare.settings'").all();
+    assert.deepEqual(audit.map(row => row.actor_user_id),[f.user]);
+
+    f.sqlite.exec("UPDATE team_memberships SET status='removed', removed_at=datetime('now') WHERE id='care-member';");
+    assert.equal((await route.GET(f.request(url))).status,403);
+    assert.equal((await save()).status,403);
+  } finally {
+    f.sqlite.close();
+  }
+});
+
 test('NookCare validates direct public writes and releases retained attachments only after an authorized decision', async () => {
   const f = fixture();
   const previous = process.env.NOOKLIE_NOOKCARE;
