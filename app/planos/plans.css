@@ -135,7 +135,7 @@
 .plans-button:hover:not(:disabled) { filter: brightness(1.08); border-color: var(--ui-accent); }
 .plans-button:disabled { opacity: .55; cursor: default; }
 .plans-button > svg { flex-shrink: 0; }
-.plans-button--primary { background: var(--ui-action); color: var(--ui-on-action); border-color: transparent; }
+.plans-button--primary { background: var(--interface-action); color: var(--interface-on-action); border-color: transparent; }
 
 .plans-test-status {
   display: flex;

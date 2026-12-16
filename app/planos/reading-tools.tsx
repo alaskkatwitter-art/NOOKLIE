@@ -8,7 +8,7 @@ const stories = [
   { id: 'mapa', title: 'O mapa de Avelar', tag: 'Fantasia', count: 12, progress: 4, complete: false, ai: false },
   { id: 'mare', title: 'Depois da maré', tag: 'Romance', count: 8, progress: 0, complete: true, ai: false },
   { id: 'sabado', title: 'A biblioteca de sábado', tag: 'Romance', count: 5, progress: 2, complete: true, ai: true },
-  { id: 'noite', title: 'Quando a noite acende', tag: 'Mistério', count: 21, progress: 0, complete: true, ai: false },
+  { id: 'noite', title: 'Quando a noite acende', tag: 'Mistério', count: 21, progress: 0, complete: false, ai: false },
 ];
 
 const notes = [
