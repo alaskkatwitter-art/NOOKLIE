@@ -6,12 +6,18 @@ export class PilotError extends Error {
   }
 }
 
-type RequestOptions = { method?: 'POST' | 'PUT'; body?: string; account?: string };
+export class PilotConnectionError extends Error {
+  constructor(readonly timedOut: boolean) {
+    super(timedOut ? 'O Nooklie demorou para responder.' : 'Não foi possível conectar ao Nooklie.');
+  }
+}
+
+type RequestOptions = { method?: 'POST' | 'PUT'; body?: string; account?: string; timeoutMs?: number };
 
 export async function pilotRequest(path: string, options: RequestOptions = {}) {
-  const { account, ...request } = options;
+  const { account, timeoutMs = 20000, ...request } = options;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(apiOrigin + path, {
       ...request,
@@ -24,7 +30,7 @@ export async function pilotRequest(path: string, options: RequestOptions = {}) {
       },
     });
   } catch {
-    throw new Error('Não foi possível conectar ao Nooklie. Tente novamente.');
+    throw new PilotConnectionError(controller.signal.aborted);
   } finally {
     clearTimeout(timeout);
   }
@@ -35,7 +41,11 @@ type Resource = 'profile' | 'feed' | 'library' | 'story' | 'chapter' | 'progress
 export async function loadPilot(resource: Resource, query: Record<string, string> = {}, options?: RequestOptions) {
   const params = Object.entries({ resource, ...query })
     .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join('&');
-  const response = await pilotRequest(`/api/native/pilot?${params}`, options);
+  const path = `/api/native/pilot?${params}`;
+  const response = await pilotRequest(path, options).catch((failure: unknown) => {
+    if (resource !== 'profile' || !(failure instanceof PilotConnectionError)) throw failure;
+    return pilotRequest(path, options);
+  });
   if (response.ok) return response.json();
 
   const messages: Partial<Record<number, string>> = {

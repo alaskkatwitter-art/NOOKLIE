@@ -1,8 +1,8 @@
-import React,{useRef,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {Animated,FlatList,Image,Modal,Pressable,RefreshControl,ScrollView,StatusBar,StyleSheet,Text,TextInput,View,useColorScheme} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import { NativeLibrary } from './NativeLibrary';
-import { PilotError, imageUri, loadPilot, pilotRequest } from './pilot-api';
+import { PilotConnectionError, PilotError, imageUri, loadPilot, pilotRequest } from './pilot-api';
 const tabs=[{name:'Início',icon:'⌂'},{name:'Explorar',icon:'⌕'},{name:'Biblioteca',icon:'▤'},{name:'Chat',icon:'◌'},{name:'Perfil',icon:'◎'}];
 const posts=[{id:'1',name:'Nooklie',handle:'nooklie',body:'Bem-vinda ao seu refúgio de histórias. Qual foi a última história que fez você perder a noção do tempo?',likes:12},{id:'2',name:'Clube de leitura',handle:'clube',body:'Uma nova semana, uma nova leitura. Compartilhe suas descobertas literárias com a comunidade.',likes:8},{id:'3',name:'Diário de escrita',handle:'diario',body:'Cada palavra é um pequeno passo. O que você está escrevendo hoje?',likes:5}];
 const books=[{id:'a',title:'Entre nuvens',genre:'Romance',color:'#b97f9e'},{id:'b',title:'O jardim da lua',genre:'Fantasia',color:'#777da8'},{id:'c',title:'Cartas de inverno',genre:'Drama',color:'#73969b'}];
@@ -27,7 +27,7 @@ type FeedPost = {
 };
 
 type FeedPage = { posts: FeedPost[]; next_cursor: string | null };
-type PilotSession = { user: Profile; feed: FeedPage };
+type PilotSession = { user: Profile };
 
 async function loadFeed(cursor?: string): Promise<FeedPage> {
   const data = await loadPilot('feed', cursor ? { before: cursor } : {});
@@ -102,14 +102,15 @@ function PilotFeed({ session, onExit }: {
   onExit: (message: string) => void;
 }) {
   const colors = usePilotColors();
-  const [page, setPage] = useState(session.feed);
+  const [page, setPage] = useState<FeedPage>({ posts: [], next_cursor: null });
+  const [loaded, setLoaded] = useState(false);
   const [action, setAction] = useState<'refresh' | 'more' | 'logout' | null>(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<'feed' | 'library'>('feed');
   const readingSaves = useRef(Promise.resolve());
   const [failedPage, setFailedPage] = useState(false);
   const pending = useRef(false);
-  const currentPage = useRef(session.feed);
+  const currentPage = useRef(page);
 
   async function updateFeed(mode: 'refresh' | 'more') {
     const previous = currentPage.current;
@@ -128,6 +129,7 @@ function PilotFeed({ session, onExit }: {
         next_cursor: mode === 'more' && next.next_cursor === previous.next_cursor ? null : next.next_cursor,
       };
       setPage(currentPage.current);
+      setLoaded(true);
     } catch (error) {
       if (error instanceof PilotError && [401, 403].includes(error.status)) {
         onExit(error.message);
@@ -141,6 +143,8 @@ function PilotFeed({ session, onExit }: {
       setAction(null);
     }
   }
+
+  useEffect(() => { void updateFeed('refresh'); }, []);
 
   async function logout() {
     if (pending.current) return;
@@ -168,7 +172,12 @@ function PilotFeed({ session, onExit }: {
           <Text style={{ color: colors.accent }}>{action === 'logout' ? 'Saindo…' : 'Sair'}</Text>
         </Pressable>
       </View>
-      {error ? <Text accessibilityLiveRegion="polite" style={{ color: colors.error, padding: 16 }}>{error}</Text> : null}
+      {error && tab === 'feed' ? <View style={{ padding: 16, gap: 8 }}>
+        <Text accessibilityLiveRegion="polite" style={{ color: colors.error }}>{error}</Text>
+        <Pressable accessibilityRole="button" disabled={action !== null} onPress={() => updateFeed('refresh')}>
+          <Text style={{ color: colors.accent }}>Tentar carregar o feed</Text>
+        </Pressable>
+      </View> : null}
       <View style={{ flex: 1, display: tab === 'feed' ? 'flex' : 'none' }}>
       <FlatList
         data={page.posts}
@@ -178,7 +187,9 @@ function PilotFeed({ session, onExit }: {
         ListHeaderComponent={<Text style={[s.title, { color: colors.fg, marginBottom: 8 }]}>
           {displayName(session.user) ? 'Olá, ' + displayName(session.user) : 'Seu feed'}
         </Text>}
-        ListEmptyComponent={<Text style={{ color: colors.muted }}>Nenhuma publicação por aqui ainda.</Text>}
+        ListEmptyComponent={error ? null : <Text style={{ color: colors.muted }}>
+          {loaded ? 'Nenhuma publicação por aqui ainda.' : 'Carregando seu feed…'}
+        </Text>}
         refreshControl={<RefreshControl refreshing={action === 'refresh'} onRefresh={() => updateFeed('refresh')}
           tintColor={colors.accent} colors={[colors.accent]} />}
         onEndReached={() => { if (!failedPage) void updateFeed('more'); }}
@@ -212,40 +223,54 @@ export default function App() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [checkingProfile, setCheckingProfile] = useState(false);
+  const [pendingProfile, setPendingProfile] = useState(false);
   const [session, setSession] = useState<PilotSession | null>(null);
   const [demo, setDemo] = useState(false);
   const loggingIn = useRef(false);
-  const canLogin = Boolean(username.trim() && password) && !busy;
+  const canLogin = (pendingProfile || Boolean(username.trim() && password)) && !busy;
 
   async function login() {
     if (!canLogin || loggingIn.current) return;
     loggingIn.current = true;
     setBusy(true);
     setError('');
-    let signedIn = false;
+    let signedIn = pendingProfile;
 
     try {
-      const response = await pilotRequest('/api/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ username: username.trim(), password }),
-      });
-      if (!response.ok) {
-        const result = await response.json().catch(() => null);
-        throw new Error(typeof result?.error === 'string' ? result.error : 'Não foi possível entrar. Tente novamente.');
+      if (!signedIn) {
+        const response = await pilotRequest('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ username: username.trim(), password }),
+          timeoutMs: 35000,
+        });
+        if (!response.ok) {
+          const result = await response.json().catch(() => null);
+          throw new Error(typeof result?.error === 'string' ? result.error : 'Não foi possível entrar. Tente novamente.');
+        }
+        signedIn = true;
+        setPassword('');
       }
-      signedIn = true;
-      setPassword('');
+      setCheckingProfile(true);
       const profile = await loadPilot('profile');
       if (!profile?.authenticated || !profile.user || typeof profile.user !== 'object') {
         throw new Error('O servidor enviou uma resposta inválida para o perfil.');
       }
-      const feed = await loadFeed();
-      setSession({ user: profile.user, feed });
+      setPendingProfile(false);
+      setSession({ user: profile.user });
     } catch (error) {
-      setError(errorMessage(error));
-      if (signedIn) await pilotRequest('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      const blocked = error instanceof PilotError && [401, 403].includes(error.status);
+      setPendingProfile(signedIn && !blocked);
+      if (error instanceof PilotConnectionError) {
+        const step = signedIn ? 'ao confirmar seu perfil' : 'ao entrar na sua conta';
+        setError(`${error.message.replace(/\.$/, '')} ${step}. Tente novamente.`);
+      } else {
+        setError(errorMessage(error));
+      }
+      if (signedIn && blocked) await pilotRequest('/api/auth/logout', { method: 'POST' }).catch(() => {});
     } finally {
       loggingIn.current = false;
+      setCheckingProfile(false);
       setBusy(false);
     }
   }
@@ -264,16 +289,22 @@ export default function App() {
             <Text style={{ color: colors.muted }}>Entre com uma conta autorizada para testar o app.</Text>
             <TextInput autoCapitalize="none" autoCorrect={false} autoComplete="username" value={username}
               onChangeText={setUsername} placeholder="Nome de usuário" accessibilityLabel="Nome de usuário"
-              placeholderTextColor={colors.muted} editable={!busy}
+              placeholderTextColor={colors.muted} editable={!busy && !pendingProfile}
               style={[s.input, { borderColor: colors.border, backgroundColor: colors.surface, color: colors.fg }]} />
             <TextInput secureTextEntry autoComplete="current-password" value={password} onChangeText={setPassword}
-              placeholder="Senha" accessibilityLabel="Senha" placeholderTextColor={colors.muted} editable={!busy}
+              placeholder="Senha" accessibilityLabel="Senha" placeholderTextColor={colors.muted} editable={!busy && !pendingProfile}
               onSubmitEditing={login} style={[s.input, { borderColor: colors.border, backgroundColor: colors.surface, color: colors.fg }]} />
             <Pressable accessibilityRole="button" disabled={!canLogin} onPress={login}
               style={{ backgroundColor: '#a33e70', padding: 16, borderRadius: 14, opacity: canLogin ? 1 : 0.5 }}>
-              <Text style={{ color: 'white', textAlign: 'center' }}>{busy ? 'Entrando…' : 'Entrar'}</Text>
+              <Text style={{ color: 'white', textAlign: 'center' }}>
+                {checkingProfile ? 'Confirmando seu perfil…' : busy ? 'Entrando…' : pendingProfile ? 'Tentar novamente' : 'Entrar'}
+              </Text>
             </Pressable>
             {error ? <Text accessibilityLiveRegion="polite" style={{ color: colors.error }}>{error}</Text> : null}
+            {pendingProfile && <Pressable accessibilityRole="button" disabled={busy} onPress={() => {
+              setPendingProfile(false);
+              setError('');
+            }}><Text style={{ color: colors.accent, textAlign: 'center' }}>Voltar ao login</Text></Pressable>}
             <Pressable accessibilityRole="button" disabled={busy} onPress={() => { setPassword(''); setDemo(true); }}>
               <Text style={{ color: colors.accent, textAlign: 'center' }}>Abrir demonstração sem conta</Text>
             </Pressable>
