@@ -80,12 +80,12 @@ export function parseProfileThemeCollection(value: unknown): ProfileThemeCollect
 }
 
 // The active JSON can also carry the seasonal effect independently of the palette.
-export function readActiveProfileTheme(value: unknown): { theme: ProfileTheme | null; winter: boolean } {
+export function readActiveProfileTheme(value: unknown): { theme: ProfileTheme | null; winter?: boolean } {
   if (value && typeof value === 'object' && Object.hasOwn(value, 'winter')) {
     const { winter, ...palette } = value as Record<string, unknown>;
-    return { theme: parseProfileTheme(palette), winter: winter === true };
+    return { theme: parseProfileTheme(palette), winter: typeof winter === 'boolean' ? winter : undefined };
   }
-  return { theme: parseProfileTheme(value), winter: false };
+  return { theme: parseProfileTheme(value) };
 }
 
 export function profileThemeVariables(theme: ProfileTheme) {

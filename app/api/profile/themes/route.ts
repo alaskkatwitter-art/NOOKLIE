@@ -5,7 +5,6 @@ import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { getAuthenticatedUserContext } from '@/lib/auth/session';
 import { emptyProfileThemes, parseProfileThemeCollection, readActiveProfileTheme } from '@/lib/profile/themes';
-import { winterProfileSeasonOpen } from '@/lib/profile/winter';
 
 const supabase = createClient(
   process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -59,7 +58,7 @@ export async function GET() {
     }
     if (!stored) return response(emptyProfileThemes);
     const { theme, winter } = readActiveProfileTheme(stored.active);
-    const collection = parseProfileThemeCollection({ ...stored, active: theme, winter: winterProfileSeasonOpen() && winter });
+    const collection = parseProfileThemeCollection({ ...stored, active: theme, winter });
     if (!collection) throw Error('Invalid saved theme collection');
     return response(collection);
   } catch {
@@ -79,10 +78,9 @@ export async function PUT(request: Request) {
     if (raw === null) return response({ error: 'A coleção de temas é muito grande.' }, 413);
     const collection = parseProfileThemeCollection(JSON.parse(raw));
     if (!collection) return response({ error: 'Confira os nomes, as cores e o contraste dos temas.' }, 400);
-    const { drafts, active, revision } = collection;
-    const winter = winterProfileSeasonOpen() && collection.winter === true;
+    const { drafts, active, revision, winter } = collection;
     const next = { drafts, active, revision: revision + 1, winter };
-    const stored = { drafts, active: winter ? { ...active, winter } : active, revision: next.revision };
+    const stored = { drafts, active: winter === undefined ? active : { ...active, winter }, revision: next.revision };
     if (d1) {
       const draftsJson = JSON.stringify(drafts);
       const activeJson = stored.active === null ? null : JSON.stringify(stored.active);

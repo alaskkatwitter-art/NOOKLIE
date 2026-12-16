@@ -46,6 +46,7 @@ export default function EditProfilePage() {
         const data = await response.json();
         if (!response.ok || !data.user) throw Error(data.error || 'Não foi possível abrir seu perfil.');
         if (controller.signal.aborted) return;
+        if (new URLSearchParams(window.location.search).get('aba') === 'temas') setTab('themes');
         setUser(data.user); setSpotifyUrl(data.user.spotify_link?.url || ''); setSpotifyTitle(data.user.spotify_link?.title === 'Vídeo' ? '' : data.user.spotify_link?.title || ''); setSpotifyArtists(data.user.spotify_link?.artists || ''); setName(data.user.display_name || ''); setBio(data.user.bio || ''); setPronouns(data.user.pronouns || '');
         setPortraitCover(Boolean(data.user.full_height_cover)); setLayout(data.user.header_layout || 'classic'); setPosition(data.user.avatar_position || 'left');
       } catch (cause) { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Tente novamente.'); }

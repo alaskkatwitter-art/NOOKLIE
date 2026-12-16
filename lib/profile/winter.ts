@@ -6,3 +6,7 @@ export const winterProfileEndsAt = Date.parse('2027-02-01T00:00:00-03:00');
 export function winterProfileSeasonOpen(now = Date.now()) {
   return now < winterProfileEndsAt;
 }
+
+export function profileWinterEnabled(profileId: string, preference: boolean | undefined, seasonOpen: boolean) {
+  return profileId === winterProfileOwner ? preference !== false : seasonOpen && preference === true;
+}
