@@ -6,6 +6,7 @@ import './discovery-public.css';
 import './ui-theme-gallery.css';
 import './motion.css';
 import './workspace.css';
+import './staff-dashboard.css';
 import NookMotion from '@/components/NookMotion';
 import NookGestures from '@/components/NookGestures';
 import { getUiThemeBootScript } from '@/lib/appearance/ui-themes';

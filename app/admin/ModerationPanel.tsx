@@ -1,5 +1,7 @@
 "use client";
 
+import { Archive, Clock3, Inbox, ListChecks, RefreshCw } from "lucide-react";
+import { StaffMetric, StaffStatus } from "@/components/StaffDashboard";
 import WarningAction from "@/components/WarningAction";
 import { useCallback, useEffect, useState } from "react";
 
@@ -40,13 +42,18 @@ async function api(url: string, options?: RequestInit) {
 export default function ModerationPanel({ canManage, onObserve }: { canManage: boolean; onObserve?: (username: string) => void }) {
   const [reports, setReports] = useState<Report[]>([]);
   const [filter, setFilter] = useState("open");
+  const [query, setQuery] = useState("");
+  const [kind, setKind] = useState("");
+  const [order, setOrder] = useState("oldest");
+  const [loading, setLoading] = useState(true);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  const load = useCallback(async () => {
-    const data = await api("/api/admin/reports");
+  const load = useCallback(async (signal?: AbortSignal) => {
+    const data = await api("/api/admin/reports", { signal });
+    if (signal?.aborted) return;
     setReports(data.reports || []);
     setNotes(
       Object.fromEntries(
@@ -58,13 +65,25 @@ export default function ModerationPanel({ canManage, onObserve }: { canManage: b
     );
   }, []);
 
-  useEffect(() => {
-    void load().catch((cause: unknown) =>
-      setError(
-        cause instanceof Error ? cause.message : "Falha ao carregar denúncias.",
-      ),
-    );
+  const refresh = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true);
+    setError("");
+    try {
+      await load(signal);
+    } catch (cause) {
+      if (!signal?.aborted) {
+        setError(cause instanceof Error ? cause.message : "Falha ao carregar denúncias.");
+      }
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
   }, [load]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void refresh(controller.signal);
+    return () => controller.abort();
+  }, [refresh]);
 
   async function update(
     report: Report,
@@ -121,35 +140,66 @@ export default function ModerationPanel({ canManage, onObserve }: { canManage: b
     post: "Publicação",
     story: "História",
   };
-  const visible = reports.filter(
-    (r) =>
-      filter === "all" ||
-      (filter === "open"
-        ? !["resolved", "dismissed"].includes(r.status)
-        : ["resolved", "dismissed"].includes(r.status)),
-  );
+  const pending = reports.filter(report => report.status === "pending").length;
+  const reviewing = reports.filter(report => report.status === "in_review").length;
+  const closed = reports.length - pending - reviewing;
+  const needle = query.trim().toLocaleLowerCase("pt-BR").replace(/^@/, "");
+  const visible = reports.filter(report => {
+    const closed = report.status === "resolved" || report.status === "dismissed";
+    const matchesStatus = filter === "all" || filter === report.status ||
+      (filter === "open" && !closed) || (filter === "closed" && closed);
+    return matchesStatus && (!kind || report.content_type === kind) &&
+      (!needle || [report.target?.username, report.target?.display_name, report.reporter?.username,
+        report.reason, reasons[report.reason], report.content?.title]
+        .some(value => value?.toLocaleLowerCase("pt-BR").includes(needle)));
+  }).sort((left, right) => (Date.parse(left.created_at) - Date.parse(right.created_at)) * (order === "oldest" ? 1 : -1));
+
+  const queues = [
+    { id: "open", label: "Em aberto", count: pending + reviewing, icon: Inbox },
+    { id: "pending", label: "Pendentes", count: pending, icon: Clock3 },
+    { id: "in_review", label: "Em análise", count: reviewing, icon: ListChecks },
+    { id: "closed", label: "Finalizadas", count: closed, icon: Archive },
+  ];
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold">Denúncias da comunidade</h2>
-          <p className="nook-muted mt-1">
-            Abra um relato para analisar os detalhes e registrar uma decisão.
-          </p>
+          <h2 className="text-xl font-bold">Fila de denúncias</h2>
+          <p className="mt-1 text-sm text-[var(--ui-muted)]">Contagem dos casos carregados.</p>
         </div>
-        <label className="nook-field">
-          <span className="sr-only">Filtrar denúncias</span>
-          <select
-            className="nook-input"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          >
-            <option value="open">Em aberto</option>
-            <option value="closed">Finalizadas</option>
+        <button className="staff-link" type="button" onClick={() => void refresh()} disabled={loading || busy}>
+          <RefreshCw size={16} aria-hidden="true" /> Atualizar
+        </button>
+      </header>
+      <div className="staff-metrics" role="group" aria-label="Filas de denúncias">
+        {queues.map(queue => <button key={queue.id} type="button" aria-pressed={filter === queue.id} onClick={() => setFilter(queue.id)}>
+          <StaffMetric label={queue.label} value={loading ? "—" : queue.count} icon={queue.icon} />
+        </button>)}
+      </div>
+      <div className="staff-surface staff-controls">
+        <label className="staff-control">Buscar denúncia
+          <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="@, título ou motivo" />
+        </label>
+        <label className="staff-control">Situação
+          <select value={filter} onChange={event => setFilter(event.target.value)}>
             <option value="all">Todas</option>
+            {queues.map(queue => <option key={queue.id} value={queue.id}>{queue.label}</option>)}
+          </select>
+        </label>
+        <label className="staff-control">Conteúdo
+          <select value={kind} onChange={event => setKind(event.target.value)}>
+            <option value="">Todos</option>
+            {Object.entries(kinds).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
+        <label className="staff-control">Ordenar por
+          <select value={order} onChange={event => setOrder(event.target.value)}>
+            <option value="oldest">Mais antigas</option>
+            <option value="newest">Mais recentes</option>
           </select>
         </label>
       </div>
+      {!error && <p role="status" className="text-sm text-[var(--ui-muted)]">{loading ? "Carregando denúncias…" : `${visible.length} de ${reports.length} denúncias carregadas`}</p>}
       {error && (
         <p role="alert" className="nook-status">
           {error}
@@ -160,28 +210,26 @@ export default function ModerationPanel({ canManage, onObserve }: { canManage: b
           {message}
         </p>
       )}
-      {!visible.length && (
-        <p className="nook-card nook-muted">Nenhuma denúncia nesta seleção.</p>
+      {!loading && !error && !visible.length && (
+        <p className="staff-surface text-sm text-[var(--ui-muted)]">Nenhuma denúncia nesta seleção.</p>
       )}
-      {visible.map((report) => (
-        <details key={report.id} className="nook-card">
+      {!loading && visible.map((report) => (
+        <details key={report.id} className="staff-surface staff-case">
           <summary className="cursor-pointer">
             <span className="text-sm font-bold">
               {report.target?.display_name ||
                 report.target?.username ||
                 "Conta indisponível"}
             </span>
-            <span className="block mt-1 text-xs text-white/50">
+            <span className="block mt-1 text-xs text-[var(--ui-muted)]">
               {kinds[report.content_type]} ·{" "}
               {reasons[report.reason] || report.reason} ·{" "}
-              {new Date(report.created_at).toLocaleDateString("pt-BR")}
+              {new Date(report.created_at).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
             </span>
-            <span className="inline-block mt-3 rounded-full border border-white/10 px-3 py-1 text-[11px] text-ui-accent/70">
-              {labels[report.status]}
-            </span>
+            <span className="mt-2 block"><StaffStatus state={report.status}>{labels[report.status]}</StaffStatus></span>
           </summary>
-          <div className="mt-4 border-t border-white/10 pt-4">
-            <p className="nook-muted text-xs">
+          <div className="mt-4 border-t border-[var(--ui-border)] pt-4">
+            <p className="text-xs text-[var(--ui-muted)]">
               Enviado por @{report.reporter?.username || "conta indisponível"} ·
               Conteúdo {report.content_hidden ? "oculto" : "visível"}
             </p>
@@ -191,12 +239,12 @@ export default function ModerationPanel({ canManage, onObserve }: { canManage: b
               </p>
             )}
             {report.content?.body && (
-              <blockquote className="mt-3 border-l-2 border-ui-accent/20 pl-3 text-sm text-white/70 whitespace-pre-wrap break-words">
+              <blockquote className="mt-3 border-l-2 border-ui-accent/20 pl-3 text-sm text-[var(--ui-text)] whitespace-pre-wrap break-words">
                 {report.content.body}
               </blockquote>
             )}
             {report.details && (
-              <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-7 text-white/75">
+              <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-7 text-[var(--ui-text)]">
                 {report.details}
               </p>
             )}
@@ -211,7 +259,7 @@ export default function ModerationPanel({ canManage, onObserve }: { canManage: b
                 />
                 {!["resolved", "dismissed"].includes(report.status) && (
                   <>
-                    <label className="nook-field">
+                    <label className="staff-control">
                       Observações internas
                       <textarea
                         value={notes[report.id] || ""}
@@ -223,7 +271,7 @@ export default function ModerationPanel({ canManage, onObserve }: { canManage: b
                         }
                         maxLength={8000}
                         rows={3}
-                        className="nook-input"
+                        className="staff-textarea"
                       />
                     </label>
                     <div className="flex flex-wrap gap-2">

@@ -1469,6 +1469,31 @@ test('D1 application review requires a private agreement before activating a rol
   } finally { f.sqlite.close(); }
 });
 
+test('D1 team work filters and stage counts share the same department, author and title scope', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    f.sqlite.exec("INSERT INTO departments(id,name,slug) VALUES('design-test','Design','design-test'),('events-test','Eventos','events-test')");
+    const insert = f.sqlite.prepare('INSERT INTO team_work_items(id,department_id,author_id,title,status) VALUES(?,?,?,?,?)');
+    for (let index = 0; index < 28; index += 1) {
+      insert.run(`task-${index}`, 'design-test', f.user, `Capa ${index}`, index < 27 ? 'todo' : 'done');
+    }
+    insert.run('other-author', 'design-test', peer.user, 'Capa Editorial', 'doing');
+    insert.run('other-title', 'design-test', f.user, 'Reunião', 'doing');
+    insert.run('other-department', 'events-test', f.user, 'Capa do Evento', 'todo');
+
+    const { countWorkByStatus, listWork, workPageSize } = f.load(root + '/lib/database/d1-team-work.ts');
+    const first = await listWork(f.db, 'design-test', 1, 'todo', f.user, 'CAPA');
+    const second = await listWork(f.db, 'design-test', 2, 'todo', f.user, 'CAPA');
+    assert.equal(first.results.length, workPageSize + 1);
+    assert.equal(second.results.length, 2);
+    assert.equal(new Set([...first.results.slice(0, workPageSize), ...second.results].map(row => row.id)).size, 27);
+    const counts = await countWorkByStatus(f.db, 'design-test', f.user, 'CAPA');
+    assert.deepEqual(Object.fromEntries(counts.results.map(row => [row.status, row.total])), { done: 1, todo: 27 });
+    assert.equal((await listWork(f.db, 'design-test', 1, null, null, '%')).results.length, 0);
+  } finally { f.sqlite.close(); }
+});
+
 test('D1 chat evidence can be read only by authorized staff and is audited', async () => {
   const f = fixture();
   const previous = process.env.CHAT_ENCRYPTION_KEY_V2;
