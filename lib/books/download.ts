@@ -22,7 +22,9 @@ async function loadImage(image: HTMLImageElement) {
   return blob;
 }
 
-async function epub(book: Book) {
+type EditionOptions = { credits: string; dedication: string; font: 'serif' | 'sans-serif'; cover?: Blob };
+
+export async function createBookEpub(book: Book, edition?: EditionOptions) {
   const files: Record<string, Uint8Array | [Uint8Array, { level: 0 }]> = {
     mimetype: [strToU8('application/epub+zip'), { level: 0 }],
     'META-INF/container.xml': strToU8('<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="EPUB/book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'),
@@ -31,12 +33,22 @@ async function epub(book: Book) {
   const spine: string[] = [];
   const links: string[] = [];
   const addPage = (id: string, title: string, body: string, nav = false) => {
-    files[`EPUB/${id}.xhtml`] = strToU8(`<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="pt-BR" xml:lang="pt-BR"><head><title>${escape(title)}</title><style>${css}</style></head><body>${body}</body></html>`);
+    files[`EPUB/${id}.xhtml`] = strToU8(`<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="pt-BR" xml:lang="pt-BR"><head><title>${escape(title)}</title><style>${css}${edition ? `body{font-family:${edition.font}}` : ''}</style></head><body>${body}</body></html>`);
     manifest.push(`<item id="${id}" href="${id}.xhtml" media-type="application/xhtml+xml"${nav ? ' properties="nav"' : ''}/>`);
     if (!nav) spine.push(`<itemref idref="${id}"/>`);
   };
-  const credit = `@${book.author}`;
-  addPage('front', book.title, `<section class="title"><h1>${escape(book.title)}</h1><p>${escape(credit)}</p><p>${permission}</p></section>`);
+  const credit = edition ? book.author : `@${book.author}`;
+  let cover = '';
+  if (edition?.cover && ['image/png', 'image/jpeg', 'image/webp'].includes(edition.cover.type)) {
+    const filename = 'cover.' + edition.cover.type.split('/')[1];
+    files['EPUB/' + filename] = new Uint8Array(await edition.cover.arrayBuffer());
+    manifest.push(`<item id="cover-image" href="${filename}" media-type="${edition.cover.type}" properties="cover-image"/>`);
+    cover = `<img src="${filename}" alt="Capa"/>`;
+  }
+  const frontNote = edition
+    ? `<p>${escape(edition.credits)}</p><p>${escape(edition.dedication)}</p>`
+    : `<p>${permission}</p>`;
+  addPage('front', book.title, `<section class="title">${cover}<h1>${escape(book.title)}</h1><p>${escape(credit)}</p>${frontNote}</section>`);
   const imageFiles = new Map<string, string>();
   for (const [index, chapter] of book.chapters.entries()) {
     const fragment = chapterDocument(chapter.html);
@@ -71,7 +83,7 @@ export async function downloadBook(id: string, format: 'epub' | 'pdf') {
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || 'Download indisponível.');
   const book: Book = data;
-  const blob = format === 'epub' ? await epub(book) :
+  const blob = format === 'epub' ? await createBookEpub(book) :
     await (await import('./pdf')).generateBookPdf(book, permission, chapterDocument, loadImage);
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

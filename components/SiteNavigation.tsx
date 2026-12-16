@@ -155,6 +155,7 @@ export default function SiteNavigation() {
   const [staff, setStaff] = useState(false);
   const [teamWorkspace, setTeamWorkspace] = useState(false);
   const [admin, setAdmin] = useState(false);
+  const [plansPilot, setPlansPilot] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const lastLoaded = useRef(0);
@@ -194,6 +195,7 @@ export default function SiteNavigation() {
             setStaff(Boolean(permissions?.moderation_allowed));
             setTeamWorkspace(Boolean(permissions?.workspace_allowed));
             setAdmin(Boolean(permissions?.allowed));
+            setPlansPilot(Boolean(permissions?.plans_pilot_allowed));
           }
           lastLoaded.current = Date.now();
         } else {
@@ -203,6 +205,7 @@ export default function SiteNavigation() {
           setStaff(false);
           setTeamWorkspace(false);
           setAdmin(false);
+          setPlansPilot(false);
         }
       } catch {
         /* Navigation remains available offline. */
@@ -278,6 +281,7 @@ export default function SiteNavigation() {
       authenticated.current = false;
       lastNotificationSummary.current = null;
       setUser(null);
+      setPlansPilot(false);
       setVideoAutoplay(true);
       setUnread(0);
       profileMenu.current?.removeAttribute("open");
@@ -449,6 +453,10 @@ export default function SiteNavigation() {
             aria-current={pathname === "/respostas-salvas" ? "page" : undefined}>
             <Bookmark size={19} aria-hidden="true" /> Respostas salvas
           </Link>
+          {user && plansPilot && <Link prefetch={false} href="/planos" onClick={() => closeDrawer(drawer.current)}
+            aria-current={pathname === "/planos" ? "page" : undefined}>
+            <Sparkles size={19} aria-hidden="true" /> Planos do Nooklie
+          </Link>}
           <DrawerGroup label="Escrita" icon={NotebookPen} items={writingLinks} onNavigate={() => closeDrawer(drawer.current)} />
           <DrawerGroup label="Comunidade" icon={Users} items={communityLinks} onNavigate={() => closeDrawer(drawer.current)} />
           <DrawerGroup label="Ferramentas Nooklie" icon={Sparkles} items={nooklieLinks} onNavigate={() => closeDrawer(drawer.current)} />
