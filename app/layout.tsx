@@ -2,6 +2,7 @@ import './globals.css';
 import '../public/nookcare/dialog.css';
 import './social-visual.css';
 import './platform-theme.css';
+import './profile-winter.css';
 import './discovery-public.css';
 import './ui-theme-gallery.css';
 import './motion.css';

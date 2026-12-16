@@ -1,5 +1,4 @@
 import type { CSSProperties } from 'react';
-import styles from './ProfileWinter.module.css';
 
 const arms = [0, 60, 120, 180, 240, 300];
 const flakes = [
@@ -32,10 +31,10 @@ function FrostBranch() {
 
 export function ProfileWinterSnow() {
   return (
-    <div className={styles.scene} aria-hidden="true">
-      <div className={styles.snow}>
+    <div className="profile-winter-scene" aria-hidden="true">
+      <div className="profile-winter-snow">
         {flakes.map(([left, size, duration, elapsed, drift]) => (
-          <span key={left} className={styles.track} style={{
+          <span key={left} className="profile-winter-track" style={{
             left: `${left}%`,
             '--flake-size': `${size}px`,
             '--flake-duration': `${duration}s`,
@@ -43,20 +42,20 @@ export function ProfileWinterSnow() {
             '--flake-drift': `${drift}px`,
           } as CSSProperties}>
             {size > 5
-              ? <svg viewBox="0 0 24 24" className={styles.flake}><Crystal /></svg>
-              : <span className={styles.dot} />}
+              ? <svg viewBox="0 0 24 24" className="profile-winter-flake"><Crystal /></svg>
+              : <span className="profile-winter-dot" />}
           </span>
         ))}
       </div>
-      <svg className={`${styles.frost} ${styles.left}`} viewBox="0 0 96 105" width="96" height="105"><FrostBranch /></svg>
-      <svg className={`${styles.frost} ${styles.right}`} viewBox="0 0 96 105" width="96" height="105"><FrostBranch /></svg>
+      <svg className="profile-winter-frost profile-winter-frost-left" viewBox="0 0 96 105" width="96" height="105"><FrostBranch /></svg>
+      <svg className="profile-winter-frost profile-winter-frost-right" viewBox="0 0 96 105" width="96" height="105"><FrostBranch /></svg>
     </div>
   );
 }
 
 export function ProfileWinterFrame() {
   return (
-    <span className={styles.frame} aria-hidden="true">
+    <span className="profile-winter-frame" aria-hidden="true">
       <svg viewBox="0 0 128 128">
         <circle cx="64" cy="64" r="55" stroke="#9cddff" strokeWidth="4" opacity=".7" />
         <circle cx="64" cy="64" r="56.5" stroke="#f6fdff" strokeWidth="1.6" />
