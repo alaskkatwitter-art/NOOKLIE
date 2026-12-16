@@ -1,0 +1,58 @@
+const apiOrigin = 'https://nooklie.app';
+
+export class PilotError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+type RequestOptions = { method?: 'POST' | 'PUT'; body?: string; account?: string };
+
+export async function pilotRequest(path: string, options: RequestOptions = {}) {
+  const { account, ...request } = options;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    return await fetch(apiOrigin + path, {
+      ...request,
+      credentials: 'include',
+      signal: controller.signal,
+      headers: {
+        Accept: 'application/json',
+        ...(request.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(account ? { 'X-Discovery-Account': account } : {}),
+      },
+    });
+  } catch {
+    throw new Error('Não foi possível conectar ao Nooklie. Tente novamente.');
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+type Resource = 'profile' | 'feed' | 'library' | 'story' | 'chapter' | 'progress';
+
+export async function loadPilot(resource: Resource, query: Record<string, string> = {}, options?: RequestOptions) {
+  const params = Object.entries({ resource, ...query })
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join('&');
+  const response = await pilotRequest(`/api/native/pilot?${params}`, options);
+  if (response.ok) return response.json();
+
+  const messages: Partial<Record<number, string>> = {
+    401: 'Sua sessão expirou. Entre novamente.',
+    403: 'Esta conta não tem acesso ao piloto.',
+    404: resource === 'profile' || resource === 'feed'
+      ? 'O servidor do piloto ainda não está disponível.' : 'Este conteúdo está indisponível.',
+  };
+  throw new PilotError(messages[response.status] ?? 'Não foi possível carregar o piloto. Tente novamente.', response.status);
+}
+
+export function imageUri(value?: string | null) {
+  if (!value) return;
+  try {
+    const url = new URL(value, apiOrigin);
+    if (url.origin === apiOrigin && !url.username && !url.password) return url.toString();
+  } catch {
+    return;
+  }
+}

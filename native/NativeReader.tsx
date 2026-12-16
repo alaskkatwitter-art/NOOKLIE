@@ -1,0 +1,219 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { parseDocument } from 'htmlparser2';
+import { imageUri, loadPilot, PilotError } from './pilot-api';
+
+export type PilotColors = { fg: string; bg: string; muted: string; accent: string; border: string; surface: string; error: string };
+export type Chapter = { id: string; title: string; chapter_number: number; entry_kind?: string };
+type ChapterContent = { title: string; body: string; author_notes?: string; banner_url?: string };
+type ChildNode = ReturnType<typeof parseDocument>['children'][number];
+
+const containers = new Set(['div', 'ul', 'ol', 'blockquote']);
+const blockTags = new Set(['p', 'li', 'hr', 'h1', 'h2', 'h3', 'h4']);
+
+function inline(nodes: ChildNode[]): React.ReactNode[] {
+  return nodes.map((node, index) => {
+    if (node.type === 'text') return node.data.replace(/\s+/g, ' ');
+    if (node.type !== 'tag') return null;
+    if (node.name === 'br') return '\n';
+    if (node.name === 'img') return null;
+    return <Text key={index} style={{
+      fontWeight: ['b', 'strong'].includes(node.name) ? 'bold' : undefined,
+      fontStyle: ['em', 'i'].includes(node.name) ? 'italic' : undefined,
+      textDecorationLine: node.name === 'u' || node.name === 'a' ? 'underline' : node.name === 's' ? 'line-through' : undefined,
+    }}>{inline(node.children)}</Text>;
+  });
+}
+
+function blocks(nodes: ChildNode[], colors: PilotColors, prefix = ''): React.ReactNode[] {
+  const result: React.ReactNode[] = [];
+  let pending: ChildNode[] = [];
+  function flush() {
+    if (pending.some(node => node.type !== 'text' || node.data.trim())) {
+      result.push(<Text key={`${prefix}t${result.length}`} selectable={false}
+        style={{ color: colors.fg, fontFamily: 'serif', fontSize: 19, lineHeight: 31 }}>{inline(pending)}</Text>);
+    }
+    pending = [];
+  }
+  nodes.forEach((node, index) => {
+    if (node.type !== 'tag') { if (node.type === 'text') pending.push(node); return; }
+    const key = `${prefix}b${index}`;
+    if (node.name === 'img') {
+      flush();
+      const uri = imageUri(node.attribs.src);
+      if (uri) result.push(<Image key={key} source={{ uri }} resizeMode="contain"
+        accessibilityLabel={node.attribs.alt || 'Imagem do capítulo'} style={{ width: '100%', height: 245 }} />);
+    } else if (containers.has(node.name)) {
+      flush();
+      result.push(<View key={key} style={node.name === 'blockquote' ? {
+        borderLeftWidth: 2, borderColor: colors.border, paddingLeft: 14, gap: 10,
+      } : { gap: 10 }}>{blocks(node.children, colors, key)}</View>);
+    } else if (node.name === 'hr') {
+      flush();
+      result.push(<View key={key} style={{ height: 1, backgroundColor: colors.border, marginVertical: 10 }} />);
+    } else if (blockTags.has(node.name)) {
+      flush();
+      const heading = /^h[1-4]$/.test(node.name);
+      const alignment = node.attribs.style?.match(/text-align:\s*(left|right|center|justify)/)?.[1];
+      const textAlign = alignment === 'left' || alignment === 'right' || alignment === 'center' || alignment === 'justify' ? alignment : undefined;
+      const numbered = node.parent?.type === 'tag' && node.parent.name === 'ol';
+      const listPrefix = node.name === 'li' ? numbered
+        ? `${nodes.slice(0, index).filter(item => item.type === 'tag' && item.name === 'li').length + 1}. ` : '• ' : '';
+      const hasBlock = node.children.some(child => child.type === 'tag' &&
+        (child.name === 'img' || containers.has(child.name) || blockTags.has(child.name)));
+      result.push(hasBlock ? <View key={key} style={{ gap: 10 }}>{blocks(node.children, colors, key)}</View> :
+        <Text key={key} selectable={false} accessibilityRole={heading ? 'header' : undefined}
+          style={{ color: colors.fg, fontFamily: 'serif', fontSize: heading ? 23 : 19,
+            fontWeight: heading ? '700' : '400', lineHeight: 31, textAlign }}>{listPrefix}{inline(node.children)}</Text>);
+    } else {
+      pending.push(node);
+    }
+  });
+  flush();
+  return result;
+}
+
+export function NativeReader({ chapter, storyId, colors, onExit, queue }: {
+  chapter: Chapter;
+  storyId: string;
+  colors: PilotColors;
+  onExit: (message: string) => void;
+  queue: React.RefObject<Promise<void>>;
+}) {
+  const [content, setContent] = useState<ChapterContent | null>(null);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [status, setStatus] = useState('');
+  const [ready, setReady] = useState(false);
+  const scroll = useRef<ScrollView>(null);
+  const sizes = useRef({ content: 0, viewport: 0 });
+  const progress = useRef({ account: '', saved: -1, position: 0, restored: false });
+  const debounce = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const saveProgress = useRef<() => void>(() => {});
+  const exit = useRef(onExit);
+  exit.current = onExit;
+  const body = useMemo(() => content ? parseDocument(content.body).children : [], [content]);
+  const paragraphs = useMemo(() => blocks(body, colors), [body, colors.fg, colors.border]);
+
+  function restorePosition() {
+    const current = progress.current;
+    const { content: height, viewport } = sizes.current;
+    if (!ready || !height || !viewport || current.restored) return;
+    current.restored = true;
+    if (current.position > 0) scroll.current?.scrollTo({ y: Math.max(0, height - viewport) * current.position / 10000, animated: false });
+  }
+
+  useEffect(() => { restorePosition(); }, [ready]);
+
+  useEffect(() => {
+    let active = true;
+    let visibleSince = AppState.currentState === 'active' ? Date.now() : null;
+    let visibleMilliseconds = 0;
+    let lastSave = '';
+    const current = progress.current;
+    setError('');
+
+    function save() {
+      if (!current.account || !current.restored) return;
+      const duration = visibleMilliseconds + (visibleSince === null ? 0 : Date.now() - visibleSince);
+      const readSeconds = Math.min(86400, Math.floor(duration / 1000));
+      const { content: height, viewport } = sizes.current;
+      const position = height <= viewport && readSeconds >= 30 ? 10000 : current.position;
+      const key = `${position}:${readSeconds >= 30}`;
+      if (key === lastSave || (position === current.saved && readSeconds < 30) ||
+        (position === 0 && current.saved === -1 && readSeconds < 30)) return;
+      lastSave = key;
+      queue.current = queue.current.then(async () => {
+        try {
+          await loadPilot('progress', {}, { method: 'PUT', account: current.account, body: JSON.stringify({
+            story_id: storyId, chapter_id: chapter.id, percent: position / 100, position, read_seconds: readSeconds,
+          }) });
+          if (active) setStatus('Posição salva na sua conta.');
+        } catch (failure) {
+          if (lastSave === key) lastSave = '';
+          if (!active) return;
+          if (failure instanceof PilotError && failure.status === 401) exit.current(failure.message);
+          else setStatus('Não foi possível salvar a posição.');
+        }
+      });
+    }
+    saveProgress.current = save;
+
+    async function open() {
+      try {
+        const data = await loadPilot('chapter', { id: chapter.id });
+        if (data?.chapter?.id !== chapter.id || data.chapter.story_id !== storyId || typeof data.chapter.body !== 'string') {
+          throw new Error('Capítulo indisponível.');
+        }
+        if (!active) return;
+        setContent(data.chapter);
+        try {
+          await queue.current;
+          if (!active) return;
+          const result = await loadPilot('progress', { chapter: chapter.id });
+          if (!active) return;
+          current.account = typeof result?.account_id === 'string' ? result.account_id : '';
+          const stored = result?.progress?.position;
+          if (Number.isInteger(stored) && stored >= 0 && stored <= 10000) current.saved = current.position = stored;
+        } catch (failure) {
+          if (!active) return;
+          if (failure instanceof PilotError && failure.status === 401) exit.current(failure.message);
+          else setStatus('Sincronização indisponível.');
+        }
+        if (active) setReady(true);
+      } catch (failure) {
+        if (!active) return;
+        if (failure instanceof PilotError && [401, 403].includes(failure.status)) exit.current(failure.message);
+        else setError(failure instanceof Error ? failure.message : 'Não foi possível abrir o capítulo.');
+      }
+    }
+
+    void open();
+    const interval = setInterval(() => { if (visibleSince !== null) save(); }, 10000);
+    const subscription = AppState.addEventListener('change', state => {
+      if (visibleSince !== null) visibleMilliseconds += Date.now() - visibleSince;
+      visibleSince = state === 'active' ? Date.now() : null;
+      if (visibleSince === null) save();
+    });
+    return () => {
+      active = false;
+      clearTimeout(debounce.current);
+      clearInterval(interval);
+      subscription.remove();
+      save();
+    };
+  }, [attempt, chapter.id, queue, storyId]);
+
+  if (error) return <View style={{ padding: 20, gap: 14 }}>
+    <Text accessibilityLiveRegion="polite" style={{ color: colors.error }}>{error}</Text>
+    <Pressable accessibilityRole="button" onPress={() => setAttempt(value => value + 1)}>
+      <Text style={{ color: colors.accent }}>Tentar novamente</Text>
+    </Pressable>
+  </View>;
+  if (!content || !ready) return <Text accessibilityLiveRegion="polite" style={{ padding: 20, color: colors.muted }}>Abrindo capítulo…</Text>;
+
+  const banner = imageUri(content.banner_url);
+  return <View style={{ flex: 1 }}>
+    <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 22, paddingVertical: 18, gap: 14 }}
+      onLayout={event => { sizes.current.viewport = event.nativeEvent.layout.height; restorePosition(); }}
+      onContentSizeChange={(_, height) => { sizes.current.content = height; restorePosition(); }}
+      scrollEventThrottle={100} onScroll={event => {
+        if (!progress.current.restored) return;
+        const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+        const distance = contentSize.height - layoutMeasurement.height;
+        if (distance <= 0) return;
+        progress.current.position = Math.round(Math.max(0, Math.min(1, contentOffset.y / distance)) * 10000);
+        clearTimeout(debounce.current);
+        debounce.current = setTimeout(() => saveProgress.current(), 2500);
+      }}>
+      {banner && <Image source={{ uri: banner }} style={{ width: '100%', height: 155, borderRadius: 12 }} />}
+      <Text accessibilityRole="header" style={{ color: colors.fg, fontFamily: 'serif', fontSize: 27, fontWeight: '700' }}>{content.title}</Text>
+      {paragraphs}
+      {!!content.author_notes?.trim() && <View style={{ padding: 14, gap: 8, backgroundColor: colors.surface }}>
+        <Text accessibilityRole="header" style={{ color: colors.accent, fontWeight: '700' }}>Notas do autor</Text>
+        <Text style={{ color: colors.fg, lineHeight: 23 }}>{content.author_notes}</Text>
+      </View>}
+    </ScrollView>
+    {!!status && <Text accessibilityLiveRegion="polite" style={{ color: colors.muted, paddingHorizontal: 18, paddingVertical: 5 }}>{status}</Text>}
+  </View>;
+}
