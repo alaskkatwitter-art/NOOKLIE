@@ -14,7 +14,7 @@ import type { ProfileAnimation } from '@/lib/profile/animation';
 import ProfileBanner from '@/components/ProfileBanner';
 import { ProfileWinterFrame, ProfileWinterSnow } from '@/components/ProfileWinter';
 import { useWinterProfileSeason } from '@/lib/profile/use-winter-season';
-import { winterProfileOwner } from '@/lib/profile/winter';
+import { profileWinterEnabled } from '@/lib/profile/winter';
 import NookPostComposer from '@/components/NookPostComposer';
 import Link from 'next/link';
 import { fetchProfileResource } from '@/lib/profile/client-fetch';
@@ -867,7 +867,7 @@ export default function PublicProfilePage() {
     );
   }
 
-  const showWinter = !restricted && (user.id === winterProfileOwner || (winterSeason && user.winter_profile === true));
+  const showWinter = !restricted && profileWinterEnabled(user.id, user.winter_profile, winterSeason);
 
   return (
     <main data-social-page="profile" data-profile-theme={theme ? '' : undefined}

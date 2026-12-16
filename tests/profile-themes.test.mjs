@@ -27,11 +27,18 @@ test('profile themes accept all presets and reject unreadable palettes and arbit
 });
 
 test('winter can be stored with or without a published palette', async () => {
-  const { winterProfileSeasonOpen } = await import('../lib/profile/winter.ts');
+  const { profileWinterEnabled, winterProfileOwner, winterProfileSeasonOpen } = await import('../lib/profile/winter.ts');
   const palette = profileThemePresets[0];
-  assert.deepEqual(readActiveProfileTheme(palette), { theme: palette, winter: false });
+  assert.deepEqual(readActiveProfileTheme(palette), { theme: palette });
   assert.deepEqual(readActiveProfileTheme({ ...palette, winter: true }), { theme: palette, winter: true });
   assert.deepEqual(readActiveProfileTheme({ winter: true }), { theme: null, winter: true });
+  assert.deepEqual(readActiveProfileTheme({ ...palette, winter: false }), { theme: palette, winter: false });
+  assert.equal(profileWinterEnabled(winterProfileOwner, undefined, false), true);
+  assert.equal(profileWinterEnabled(winterProfileOwner, false, true), false);
+  assert.equal(profileWinterEnabled(winterProfileOwner, true, false), true);
+  assert.equal(profileWinterEnabled('other-profile', undefined, true), false);
+  assert.equal(profileWinterEnabled('other-profile', true, true), true);
+  assert.equal(profileWinterEnabled('other-profile', true, false), false);
   assert.equal(parseProfileThemeCollection({ drafts: [], active: null, revision: 1, winter: 'true' }), null);
   assert.equal(winterProfileSeasonOpen(Date.parse('2027-02-01T02:59:59.999Z')), true);
   assert.equal(winterProfileSeasonOpen(Date.parse('2027-02-01T03:00:00Z')), false);

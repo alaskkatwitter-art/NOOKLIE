@@ -5,7 +5,7 @@ import { d1PublicProfile } from '@/lib/database/d1-public-profile';
 import { readingListImageUrl } from '@/lib/reading-lists/image';
 import { NextRequest, NextResponse } from "next/server";
 import { readActiveProfileTheme } from '@/lib/profile/themes';
-import { winterProfileSeasonOpen } from '@/lib/profile/winter';
+import { profileWinterEnabled, winterProfileSeasonOpen } from '@/lib/profile/winter';
 import { createClient } from "@supabase/supabase-js";
 import { getPublicStaffBadges } from "@/lib/admin/public-badges";
 import { getPublicProfileIds, currentViewerProfileId, isLoadedProfileVisible, canViewerAccessLoadedProfile } from '@/lib/moderation/content-visibility';
@@ -513,7 +513,7 @@ export async function GET(
     return NextResponse.json({
       restricted: false,
       is_self: viewerId === profile.id,
-      user: { ...publicProfile, pinned_story_id: pinnedChapter?.data && pinnedStory ? pinnedStory.id : null, staff_badges: staffBadges, winter_profile: winterProfileSeasonOpen() && appearanceTheme.winter },
+      user: { ...publicProfile, pinned_story_id: pinnedChapter?.data && pinnedStory ? pinnedStory.id : null, staff_badges: staffBadges, winter_profile: profileWinterEnabled(profile.id, appearanceTheme.winter, winterProfileSeasonOpen()) },
       theme: appearanceTheme.theme,
       stories: stories || [],
       posts: postsWithMedia,
