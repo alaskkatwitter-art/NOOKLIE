@@ -1,0 +1,10 @@
+import React, {useState} from 'react';
+import {View, Text, Pressable, StyleSheet, FlatList, useColorScheme, StatusBar} from 'react-native';
+import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
+const tabs = ['Início','Explorar','Biblioteca','Chat','Perfil'];
+export default function App(){
+ const [tab,setTab]=useState('Início'); const [liked,setLiked]=useState(false);
+ const dark=useColorScheme()==='dark'; const bg=dark?'#19151c':'#fff8fb'; const fg=dark?'#fff4fa':'#33252e';
+ return <SafeAreaProvider><SafeAreaView style={[s.root,{backgroundColor:bg}]}><StatusBar barStyle={dark?'light-content':'dark-content'}/><View style={s.header}><Text style={[s.logo,{color:fg}]}>Nooklie</Text><Text style={{color:fg}}>Native · Piloto</Text></View><FlatList style={{flex:1}} data={[tab]} keyExtractor={x=>x} renderItem={()=> <View style={s.content}><Text style={[s.title,{color:fg}]}>{tab}</Text><Text style={{color:fg}}>Ambiente experimental — dados fictícios.</Text>{tab==='Início' && <View style={s.post}><Text style={{color:'#33252e',fontWeight:'700'}}>Seu refúgio de histórias</Text><Text style={{color:'#33252e',marginVertical:12}}>Um novo capítulo para o Nooklie.</Text><Pressable accessibilityRole="button" accessibilityState={{selected:liked}} onPress={()=>setLiked(v=>!v)}><Text style={{color:'#a33e70',fontSize:24}}>{liked?'♥':'♡'}</Text></Pressable></View>}</View>}/><View style={s.nav}>{tabs.map(t=><Pressable key={t} accessibilityRole="tab" accessibilityState={{selected:t===tab}} onPress={()=>setTab(t)} style={s.tab}><Text style={{color:t===tab?(dark?'#ffb6d9':'#a33e70'):fg,fontWeight:t===tab?'700':'400'}}>{t}</Text></Pressable>)}</View></SafeAreaView></SafeAreaProvider>;
+}
+const s=StyleSheet.create({root:{flex:1},header:{padding:20,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},logo:{fontSize:25,fontWeight:'800'},content:{padding:20,gap:12},title:{fontSize:30,fontWeight:'700'},post:{backgroundColor:'#f8dce9',padding:20,borderRadius:20},nav:{flexDirection:'row',borderTopWidth:StyleSheet.hairlineWidth,borderColor:'#aa8498'},tab:{flex:1,alignItems:'center',paddingVertical:18}});
