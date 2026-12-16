@@ -5,6 +5,7 @@ import {
   ArrowDown, ArrowRight, Check, Cloud, CloudSun, FlaskConical, LockKeyhole,
   Orbit, Sparkles,
 } from 'lucide-react';
+import AnimatedThemes from './animated-themes';
 import CloudTools from './reading-tools';
 import SkyTools from './writing-tools';
 import CosmoTools from './editorial-tools';
@@ -68,6 +69,7 @@ export default function PlansPilot({ accountId }: { accountId: string }) {
           <h1>Planos do <em>Nooklie.</em></h1>
           <p>Escolha como apoiar o Nooklie e experimente ferramentas para ler, escrever e preparar uma publicação.</p>
           <a className="plans-button plans-button--primary" href="#comparar-planos">Comparar os planos <ArrowDown size={17} aria-hidden="true" /></a>
+          <a className="plans-button" href="#temas-animados">Experimentar temas animados <Sparkles size={16} aria-hidden="true" /></a>
         </div>
         <div className="plans-hero-art" aria-hidden="true">
           <span className="plans-orbit plans-orbit--one" /><span className="plans-orbit plans-orbit--two" />
@@ -153,6 +155,7 @@ export default function PlansPilot({ accountId }: { accountId: string }) {
           </div>
         )}
       </section>
+      <AnimatedThemes />
     </main>
   );
 }
