@@ -1,3 +1,4 @@
+import { canTestPlans } from '@/lib/plans/pilot-access';
 import { recruitmentDepartments } from '@/lib/database/d1-recruitment';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { getSessionTokenHash } from '@/lib/auth/session';
@@ -33,6 +34,7 @@ export async function GET() {
         allowed: allowed || recruitment.length > 0,
         moderation_allowed: view || manage || Boolean(reprimands?.max_level),
         workspace_allowed: await workspaceAccess(db, staff),
+        plans_pilot_allowed: canTestPlans(staff?.userId),
       }, { headers });
     }
     const staff = await getStaffContext();
