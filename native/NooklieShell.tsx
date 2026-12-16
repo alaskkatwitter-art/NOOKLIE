@@ -1,32 +1,35 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BackHandler, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Image, Linking, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { WebView } from 'react-native-webview';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { PilotColors } from './NativeReader';
+import { imageUri } from './pilot-api';
 
 const origin = 'https://nooklie.app';
 export type Icon = React.ComponentProps<typeof Ionicons>['name'];
 type Destination = { label: string; path: string; icon: Icon };
-export const dock: Destination[] = [
+const dock: (Destination & { filled: Icon })[] = [
+  { label: 'Feed', path: '/feed', icon: 'chatbubble-outline', filled: 'chatbubble' },
+  { label: 'Explorar', path: '/explorar', icon: 'compass-outline', filled: 'compass' },
+  { label: 'Biblioteca', path: '/biblioteca', icon: 'book-outline', filled: 'book' },
+  { label: 'Chat', path: '/chat', icon: 'chatbubbles-outline', filled: 'chatbubbles' },
+  { label: 'Escrever', path: '/escrever', icon: 'create-outline', filled: 'create' },
+];
+
+const shortcuts: Destination[] = [
   { label: 'Início', path: '/inicio', icon: 'home-outline' },
-  { label: 'Explorar', path: '/explorar', icon: 'compass-outline' },
-  { label: 'Feed', path: '/feed', icon: 'chatbubble-outline' },
-  { label: 'Chat', path: '/chat', icon: 'chatbubbles-outline' },
-  { label: 'Biblioteca', path: '/biblioteca', icon: 'book-outline' },
-  { label: 'Escrever', path: '/escrever', icon: 'create-outline' },
+  { label: 'NookDocs', path: '/nookdocs', icon: 'document-text-outline' },
+  { label: 'Configurações', path: '/configuracoes', icon: 'settings-outline' },
 ];
 
 const groups: { label?: string; links: Destination[] }[] = [
   { links: [
-    { label: 'Meu perfil', path: '/perfil', icon: 'person-outline' },
-    { label: 'Configurações', path: '/configuracoes', icon: 'settings-outline' },
     { label: 'Respostas salvas', path: '/respostas-salvas', icon: 'bookmark-outline' },
     { label: 'Planos do Nooklie', path: '/planos', icon: 'sparkles-outline' },
   ] },
   { label: 'Escrita', links: [
     { label: 'Minhas histórias e planejamento', path: '/minhas-historias', icon: 'library-outline' },
-    { label: 'NookDocs', path: '/nookdocs', icon: 'document-text-outline' },
     { label: 'Leitura beta', path: '/leitura-beta', icon: 'eye-outline' },
     { label: 'Designers e serviços', path: '/designers-e-servicos', icon: 'briefcase-outline' },
   ] },
@@ -60,49 +63,158 @@ const groups: { label?: string; links: Destination[] }[] = [
   ] },
 ];
 
-export function IconButton({ label, icon, color, onPress }: { label: string; icon: Icon; color: string; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.iconButton}>
-    <Ionicons name={icon} color={color} size={23} />
+function isCurrent(path: string, destination: string) {
+  return path === destination || path.startsWith(destination + '/');
+}
+
+function IconButton({ label, icon, colors, onPress }: { label: string; icon: Icon; colors: PilotColors; onPress: () => void }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+    style={({ pressed }) => [styles.iconButton, { backgroundColor: pressed ? colors.border : colors.surface }]}>
+    <Ionicons name={icon} color={colors.fg} size={22} />
   </Pressable>;
 }
 
-export function NooklieDrawer({ open, close, navigate, name, username, logout, colors }: {
-  open: boolean; close: () => void; navigate: (path: string) => void; name?: string; username?: string;
-  logout: () => void; colors: PilotColors;
+function Avatar({ avatar, name, colors, size }: { avatar?: string | null; name?: string; colors: PilotColors; size: number }) {
+  const uri = imageUri(avatar);
+  const [failedUri, setFailedUri] = useState<string>();
+  return <View style={{ width: size, height: size, borderRadius: size * .37, backgroundColor: colors.border,
+    alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+    {uri && uri !== failedUri ? <Image source={{ uri }} onError={() => setFailedUri(uri)} style={{ width: size, height: size }} />
+      : <Text style={{ color: colors.accent, fontSize: size * .4, fontWeight: '800' }}>{name?.trim().slice(0, 1).toUpperCase() || 'N'}</Text>}
+  </View>;
+}
+
+export function NooklieTopBar({ colors, avatar, name, navigate, openMenu, back }: {
+  colors: PilotColors; avatar?: string | null; name?: string; navigate: (path: string) => void;
+  openMenu: () => void; back?: () => void;
 }) {
-  const [expanded, setExpanded] = useState<string | null>('Escrita');
+  return <View style={[styles.topBar, { backgroundColor: colors.bg, borderColor: colors.border }]}>
+    <View style={styles.topActions}>
+      <IconButton label="Abrir menu" icon="menu-outline" colors={colors} onPress={openMenu} />
+      {!!back && <IconButton label="Voltar" icon="arrow-back" colors={colors} onPress={back} />}
+    </View>
+    <Pressable accessibilityRole="button" accessibilityLabel="Nooklie, ir para o início" onPress={() => navigate('/inicio')}
+      style={({ pressed }) => [styles.brand, { opacity: pressed ? .72 : 1, borderColor: colors.border }]}>
+      <Image source={require('./assets/nooklie-cloud.png')} style={styles.brandImage} />
+    </Pressable>
+    <View style={[styles.topActions, { justifyContent: 'flex-end' }]}>
+      <IconButton label="Notificações" icon="notifications-outline" colors={colors} onPress={() => navigate('/notificacoes')} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Meu perfil" onPress={() => navigate('/perfil')}
+        style={({ pressed }) => [styles.iconButton, { opacity: pressed ? .7 : 1 }]}>
+        <Avatar avatar={avatar} name={name} size={38} colors={colors} />
+      </Pressable>
+    </View>
+  </View>;
+}
+
+export function NooklieDock({ active, colors, navigate }: { active: string; colors: PilotColors; navigate: (path: string) => void }) {
+  return <View style={[styles.dockFrame, { backgroundColor: colors.bg }]}>
+    <View accessibilityRole="tablist" style={[styles.dock, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      {dock.map(section => {
+        const selected = isCurrent(active, section.path);
+        return <Pressable key={section.path} accessibilityRole="tab" accessibilityLabel={section.label}
+          accessibilityState={{ selected }} onPress={() => navigate(section.path)}
+          style={({ pressed }) => [styles.dockItem, { backgroundColor: selected || pressed ? colors.accent + '22' : 'transparent' }]}>
+          <Ionicons name={selected ? section.filled : section.icon} color={selected ? colors.accent : colors.fg} size={21} />
+          <Text allowFontScaling maxFontSizeMultiplier={1.25} numberOfLines={1}
+            style={{ color: selected ? colors.accent : colors.muted, fontWeight: selected ? '800' : '600', fontSize: 10 }}>
+            {section.label}
+          </Text>
+        </Pressable>;
+      })}
+    </View>
+  </View>;
+}
+
+const menuDestinations: Destination[] = [
+  ...dock, ...shortcuts, ...groups.flatMap(group => group.links),
+  { label: 'Meu perfil', path: '/perfil', icon: 'person-outline' },
+  { label: 'Notificações', path: '/notificacoes', icon: 'notifications-outline' },
+];
+
+function simplify(value: string) {
+  return value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+export function NooklieDrawer({ open, close, navigate, name, username, avatar, active, logout, colors }: {
+  open: boolean; close: () => void; navigate: (path: string) => void; name?: string; username?: string;
+  avatar?: string | null; active: string; logout: () => void; colors: PilotColors;
+}) {
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const term = simplify(query);
+  const results = term ? menuDestinations.filter(destination => simplify(destination.label).includes(term)) : [];
+  const closeDrawer = useRef(close);
+  closeDrawer.current = close;
+  const swipe = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_, gesture) => gesture.dx < -20 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5,
+    onPanResponderRelease: (_, gesture) => { if (gesture.dx < -42) closeDrawer.current(); },
+  })).current;
+  useEffect(() => { if (!open) setQuery(''); }, [open]);
+
   function row(link: Destination) {
-    return <Pressable key={link.path} accessibilityRole="button" style={styles.row} onPress={() => navigate(link.path)}>
-      <Ionicons name={link.icon} color={colors.accent} size={19} />
-      <Text style={{ flex: 1, color: colors.fg, fontSize: 15 }}>{link.label}</Text>
+    const selected = isCurrent(active, link.path);
+    return <Pressable key={link.path} accessibilityRole="button" accessibilityState={{ selected }}
+      style={({ pressed }) => [styles.row, { backgroundColor: selected || pressed ? colors.accent + '18' : 'transparent' }]}
+      onPress={() => navigate(link.path)}>
+      <View style={[styles.menuGlyph, { backgroundColor: colors.accent + '16' }]}>
+        <Ionicons name={link.icon} color={colors.accent} size={17} />
+      </View>
+      <Text style={{ flex: 1, color: colors.fg, fontSize: 14, fontWeight: selected ? '700' : '500' }}>{link.label}</Text>
+      <Ionicons name="chevron-forward" size={15} color={colors.muted} />
     </Pressable>;
   }
 
   return <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
     <View style={styles.scrim}>
-      <SafeAreaView style={[styles.drawer, { backgroundColor: colors.surface }]} edges={['top', 'bottom', 'left']}>
-        <View style={[styles.drawerHeader, { borderColor: colors.border }]}>
-          <View style={{ flex: 1 }}>
-            <Text accessibilityRole="header" numberOfLines={1} style={{ color: colors.fg, fontSize: 20, fontWeight: '800' }}>{name ?? 'Nooklie'}</Text>
-            {!!username && <Text style={{ color: colors.muted }}>@{username}</Text>}
-          </View>
-          <IconButton label="Fechar menu" icon="close" color={colors.accent} onPress={close} />
+      <SafeAreaView style={[styles.drawer, { backgroundColor: colors.bg, borderColor: colors.border }]} edges={['top', 'bottom', 'left']}>
+        <View style={styles.drawerHeader} {...swipe.panHandlers}>
+          <Text accessibilityRole="header" style={{ color: colors.fg, fontSize: 23, fontWeight: '800' }}>Menu</Text>
+          <IconButton label="Fechar menu" icon="close" colors={colors} onPress={close} />
         </View>
-        <ScrollView contentContainerStyle={{ padding: 12 }}>
-          {groups.map(group => group.label ? (
-            <View key={group.label} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }}>
-              <Pressable accessibilityRole="button" accessibilityState={{ expanded: expanded === group.label }} style={styles.row}
-                onPress={() => setExpanded(expanded === group.label ? null : group.label ?? null)}>
-                <Text style={{ flex: 1, color: colors.fg, fontWeight: '700' }}>{group.label}</Text>
-                <Ionicons name={expanded === group.label ? 'chevron-up' : 'chevron-down'} size={16} color={colors.muted} />
-              </Pressable>
-              {expanded === group.label && <View style={{ paddingLeft: 8 }}>{group.links.map(row)}</View>}
+        <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.drawerContent}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Meu perfil" onPress={() => navigate('/perfil')}
+            style={({ pressed }) => [styles.account, { borderColor: colors.border, backgroundColor: pressed ? colors.border : colors.surface }]}>
+            <Avatar avatar={avatar} name={name} colors={colors} size={46} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text numberOfLines={1} style={{ color: colors.fg, fontSize: 17, fontWeight: '800' }}>{name ?? 'Meu perfil'}</Text>
+              {!!username && <Text numberOfLines={1} style={{ color: colors.muted }}>@{username}</Text>}
             </View>
-          ) : <View key="conta">{group.links.map(row)}</View>)}
-          <Pressable accessibilityRole="button" style={styles.row} onPress={logout}>
-            <Ionicons name="log-out-outline" color={colors.accent} size={20} />
-            <Text style={{ color: colors.accent, fontWeight: '700' }}>Sair da conta</Text>
+            <Ionicons name="chevron-forward" color={colors.muted} size={18} />
           </Pressable>
+          <View style={[styles.search, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+            <Ionicons name="search-outline" size={20} color={colors.accent} />
+            <TextInput accessibilityLabel="Buscar no menu" placeholder="Buscar no menu" placeholderTextColor={colors.muted}
+              value={query} onChangeText={setQuery} autoCorrect={false} style={[styles.searchInput, { color: colors.fg }]} />
+            {!!query && <IconButton label="Limpar busca" icon="close-circle-outline" colors={colors} onPress={() => setQuery('')} />}
+          </View>
+          {term ? <View style={[styles.group, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+            {results.length ? results.map(row) : <Text style={{ padding: 14, color: colors.muted }}>Nenhuma área encontrada.</Text>}
+          </View> : <>
+            <View style={styles.shortcuts}>
+              {shortcuts.map(link => <Pressable key={link.path} accessibilityRole="button" onPress={() => navigate(link.path)}
+                style={({ pressed }) => [styles.shortcut, { borderColor: colors.border, backgroundColor: pressed ? colors.border : colors.surface }]}>
+                <Ionicons name={link.icon} color={colors.accent} size={21} />
+                <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ color: colors.fg, fontSize: 10, fontWeight: '700' }}>{link.label}</Text>
+              </Pressable>)}
+            </View>
+            <View style={[styles.group, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+              {groups.map(group => group.label ? (
+                <View key={group.label} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }}>
+                  <Pressable accessibilityRole="button" accessibilityState={{ expanded: expanded === group.label }} style={styles.row}
+                    onPress={() => setExpanded(expanded === group.label ? null : group.label ?? null)}>
+                    <Text style={{ flex: 1, color: colors.fg, fontWeight: '800' }}>{group.label}</Text>
+                    <Ionicons name={expanded === group.label ? 'chevron-up' : 'chevron-down'} size={16} color={colors.muted} />
+                  </Pressable>
+                  {expanded === group.label && <View style={{ paddingBottom: 6 }}>{group.links.map(row)}</View>}
+                </View>
+              ) : <View key="conta">{group.links.map(row)}</View>)}
+            </View>
+            <Pressable accessibilityRole="button" style={styles.row} onPress={logout}>
+              <Ionicons name="log-out-outline" color={colors.accent} size={20} />
+              <Text style={{ color: colors.accent, fontWeight: '700' }}>Sair da conta</Text>
+            </Pressable>
+          </>}
         </ScrollView>
       </SafeAreaView>
       <Pressable accessibilityRole="button" accessibilityLabel="Fechar menu" onPress={close} style={{ flex: 1 }} />
@@ -202,9 +314,25 @@ export function WebArea({ path, requestId, visible, colors, onBack, onPath, onAu
 }
 
 const styles = StyleSheet.create({
-  iconButton: { alignItems: 'center', justifyContent: 'center', width: 44, height: 44 },
+  topBar: { minHeight: 62, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingHorizontal: 12, paddingVertical: 7, borderBottomWidth: StyleSheet.hairlineWidth },
+  topActions: { width: 92, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  iconButton: { alignItems: 'center', justifyContent: 'center', width: 44, height: 44, borderRadius: 15 },
+  brand: { width: 48, height: 48, borderRadius: 17, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth },
+  brandImage: { width: '100%', height: '100%' },
+  dockFrame: { paddingHorizontal: 12, paddingTop: 5, paddingBottom: 5 },
+  dock: { flexDirection: 'row', padding: 4, gap: 3, borderRadius: 23, borderWidth: 1, elevation: 3 },
+  dockItem: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: 18 },
   scrim: { flex: 1, flexDirection: 'row', backgroundColor: '#0008' },
-  drawer: { width: '82%', maxWidth: 360, height: '100%' },
-  drawerHeader: { flexDirection: 'row', alignItems: 'center', padding: 14, borderBottomWidth: StyleSheet.hairlineWidth },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 12, paddingHorizontal: 10 },
+  drawer: { width: '87%', maxWidth: 385, height: '100%', borderRightWidth: 1, elevation: 8 },
+  drawerHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 },
+  drawerContent: { paddingHorizontal: 14, paddingBottom: 22, gap: 11 },
+  account: { flexDirection: 'row', alignItems: 'center', gap: 11, padding: 11, borderRadius: 18, borderWidth: 1 },
+  search: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingLeft: 12, gap: 9, borderRadius: 16, borderWidth: 1 },
+  searchInput: { flex: 1, minHeight: 44, paddingRight: 8, fontSize: 14 },
+  shortcuts: { flexDirection: 'row', gap: 6 },
+  shortcut: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 14, borderWidth: 1 },
+  group: { borderWidth: 1, borderRadius: 18, overflow: 'hidden', padding: 5 },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 47, gap: 9, paddingHorizontal: 9, borderRadius: 13 },
+  menuGlyph: { width: 31, height: 31, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 });

@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {Animated,FlatList,Image,Modal,Pressable,RefreshControl,ScrollView,StatusBar,StyleSheet,Text,TextInput,View,useColorScheme} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import { NativeLibrary } from './NativeLibrary';
-import { dock, IconButton, NooklieDrawer, WebArea } from './NooklieShell';
+import { NooklieDock, NooklieDrawer, NooklieTopBar, WebArea } from './NooklieShell';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { PilotConnectionError, PilotError, imageUri, loadPilot, pilotRequest } from './pilot-api';
 const tabs=[{name:'Início',icon:'⌂'},{name:'Explorar',icon:'⌕'},{name:'Biblioteca',icon:'▤'},{name:'Chat',icon:'◌'},{name:'Perfil',icon:'◎'}];
@@ -122,6 +122,8 @@ function PilotFeed({ session, onExit }: {
   const [failedPage, setFailedPage] = useState(false);
   const pending = useRef(false);
   const currentPage = useRef(page);
+  const activePath = tab === 'web' ? (webPath || webDestination).split(/[?#]/)[0] : tab === 'feed' ? '/feed' : '/biblioteca';
+  const name = displayName(session.user);
 
   function navigate(path: string) {
     setDrawer(false);
@@ -129,6 +131,7 @@ function PilotFeed({ session, onExit }: {
     else if (path === '/biblioteca') setTab('library');
     else {
       setWebDestination(path);
+      setWebPath(path);
       setWebRequest(value => value + 1);
       setTab('web');
     }
@@ -188,18 +191,8 @@ function PilotFeed({ session, onExit }: {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
       <StatusBar barStyle={colors.dark ? 'light-content' : 'dark-content'} />
-      <View style={[s.header, { paddingVertical: 3, paddingHorizontal: 10, borderColor: colors.border, backgroundColor: colors.surface }]}>
-        <View style={{ minWidth: 88, flexDirection: 'row' }}>
-          <IconButton label="Abrir menu" icon="menu-outline" color={colors.accent} onPress={() => setDrawer(true)} />
-          {tab === 'web' && <IconButton label="Voltar" icon="arrow-back" color={colors.accent}
-            onPress={() => webBack.current ? webBack.current() : setTab('feed')} />}
-        </View>
-        <IconButton label="Ir para o início" icon="cloud" color={colors.accent} onPress={() => navigate('/inicio')} />
-        <View style={{ flexDirection: 'row' }}>
-          <IconButton label="Notificações" icon="notifications-outline" color={colors.accent} onPress={() => navigate('/notificacoes')} />
-          <IconButton label="Meu perfil" icon="person-circle-outline" color={colors.accent} onPress={() => navigate('/perfil')} />
-        </View>
-      </View>
+      <NooklieTopBar colors={colors} avatar={session.user.avatar_url} name={name} navigate={navigate} openMenu={() => setDrawer(true)}
+        back={tab === 'web' ? () => webBack.current ? webBack.current() : setTab('feed') : undefined} />
       {error && (tab === 'feed' || error.startsWith('Não foi possível encerrar a sessão')) ? <View style={{ padding: 16, gap: 8 }}>
         <Text accessibilityLiveRegion="polite" style={{ color: colors.error }}>{error}</Text>
         <Pressable accessibilityRole="button" disabled={action !== null} onPress={() => updateFeed('refresh')}>
@@ -241,21 +234,9 @@ function PilotFeed({ session, onExit }: {
       {tab === 'library' && <NativeLibrary colors={colors} onExit={onExit} onBack={() => setTab('feed')} queue={readingSaves} />}
       {!!webDestination && <WebArea path={webDestination} requestId={webRequest} visible={tab === 'web'} colors={colors} onPath={setWebPath}
         onBack={() => setTab('feed')} onAuthRequired={() => onExit('Sua sessão expirou. Entre novamente.')} backButton={webBack} />}
-      <View style={[s.nav, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-        {dock.map(section => {
-          const selectedPath = tab === 'web' ? (webPath || webDestination).split(/[?#]/)[0] : tab === 'feed' ? '/feed' : '/biblioteca';
-          const selected = selectedPath === section.path || selectedPath.startsWith(section.path + '/');
-          return <Pressable key={section.path} accessibilityRole="tab" accessibilityLabel={section.label}
-            accessibilityState={{ selected }} style={[s.tab, { paddingVertical: 7 }]} onPress={() => navigate(section.path)}>
-            <View style={{ paddingHorizontal: 11, paddingVertical: 5, borderRadius: 16,
-              backgroundColor: selected ? colors.border : 'transparent' }}>
-              <Ionicons name={section.icon} color={selected ? colors.accent : colors.muted} size={21} />
-            </View>
-          </Pressable>;
-        })}
-      </View>
+      <NooklieDock active={activePath} colors={colors} navigate={navigate} />
       <NooklieDrawer open={drawer} close={() => setDrawer(false)} navigate={navigate} colors={colors}
-        name={displayName(session.user)} username={session.user.username} logout={() => {
+        name={name} username={session.user.username} avatar={session.user.avatar_url} active={activePath} logout={() => {
           setDrawer(false);
           void logout();
         }} />
