@@ -50,12 +50,21 @@ export const workPageSize = 25;
 export const workStatuses: WorkStatus[] = ['draft', 'review', 'approved', 'published', 'todo', 'doing', 'done'];
 export type WorkListItem = Pick<WorkItem, 'id' | 'title' | 'status'> & { updated_at: string; author_name: string | null };
 
-export function listWork(db: NooklieD1, department: string, page: number, status: WorkStatus | null = null, author: string | null = null) {
+const workScope = `w.department_id=?1 AND (?2 IS NULL OR w.author_id=?2)
+  AND (?3 = '' OR instr(lower(w.title), lower(?3)) > 0)`;
+
+export function listWork(db: NooklieD1, department: string, page: number, status: WorkStatus | null = null, author: string | null = null, query = '') {
   return db.prepare(`SELECT w.id,w.title,w.status,w.updated_at,coalesce(p.display_name,p.username) AS author_name
     FROM team_work_items w LEFT JOIN profiles p ON p.user_id=w.author_id AND p.moderation_hidden_at IS NULL
-    WHERE w.department_id=?1 AND (?2 IS NULL OR w.status=?2) AND (?3 IS NULL OR w.author_id=?3)
-    ORDER BY w.updated_at DESC,w.id LIMIT ?4 OFFSET ?5`)
-    .bind(department, status, author, workPageSize + 1, (page - 1) * workPageSize).all<WorkListItem>();
+    WHERE ${workScope} AND (?4 IS NULL OR w.status=?4)
+    ORDER BY w.updated_at DESC,w.id LIMIT ?5 OFFSET ?6`)
+    .bind(department, author, query, status, workPageSize + 1, (page - 1) * workPageSize).all<WorkListItem>();
+}
+
+export function countWorkByStatus(db: NooklieD1, department: string, author: string | null, query: string) {
+  return db.prepare(`SELECT w.status,count(*) AS total FROM team_work_items w
+    WHERE ${workScope} GROUP BY w.status`)
+    .bind(department, author, query).all<{ status: WorkStatus; total: number }>();
 }
 
 export function readWork(db: NooklieD1, department: string, id: string) {

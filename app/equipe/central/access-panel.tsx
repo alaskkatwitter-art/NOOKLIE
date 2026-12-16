@@ -1,16 +1,22 @@
 'use client';
 
+import { LockKeyhole, ShieldCheck } from 'lucide-react';
+import { StaffMetric, StaffStatus } from '@/components/StaffDashboard';
 import { useState } from 'react';
 import type { WorkspaceMember } from '@/lib/database/d1-team-access';
 
 export default function AccessPanel({ initialMembers }: { initialMembers: WorkspaceMember[] }) {
   const [members, setMembers] = useState(initialMembers);
   const [search, setSearch] = useState('');
+  const [accessFilter, setAccessFilter] = useState('all');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const query = search.trim().replace(/^@/, '').toLocaleLowerCase('pt-BR');
-  const filtered = members.filter(member => `${member.username} ${member.departments}`.toLocaleLowerCase('pt-BR').includes(query));
+  const granted = members.filter(member => member.granted).length;
+  const filtered = members.filter(member =>
+    (accessFilter === 'all' || (accessFilter === 'granted' ? member.granted : !member.granted)) &&
+    `${member.username} ${member.departments}`.toLocaleLowerCase('pt-BR').includes(query));
 
   async function toggle(member: WorkspaceMember) {
     setBusy(member.id);
@@ -36,13 +42,20 @@ export default function AccessPanel({ initialMembers }: { initialMembers: Worksp
   }
 
   return (
-    <section className="rounded-2xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-5 sm:p-6">
+    <section className="staff-surface">
       <h2 className="text-xl font-bold">Gerenciar acessos</h2>
       <p className="mt-1 text-sm text-[var(--ui-muted)]">Libere a Central para cada membro depois da nomeação. A pessoa terá acesso às abas dos seus departamentos ativos.</p>
-      <label className="mt-5 block max-w-sm text-sm font-semibold">
+      <div className="staff-metrics my-4">
+        <button type="button" aria-pressed={accessFilter === 'granted'} onClick={() => setAccessFilter(accessFilter === 'granted' ? 'all' : 'granted')}>
+          <StaffMetric label="Com acesso" value={granted} icon={ShieldCheck} />
+        </button>
+        <button type="button" aria-pressed={accessFilter === 'pending'} onClick={() => setAccessFilter(accessFilter === 'pending' ? 'all' : 'pending')}>
+          <StaffMetric label="Sem acesso" value={members.length - granted} icon={LockKeyhole} />
+        </button>
+      </div>
+      <label className="staff-control max-w-sm">
         Buscar por @ ou departamento
-        <input type="search" value={search} onChange={event => setSearch(event.target.value)}
-          className="mt-2 w-full rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg)] px-3 py-2" />
+        <input type="search" value={search} onChange={event => setSearch(event.target.value)} />
       </label>
       {error && <p role="alert" className="mt-4 text-sm text-red-300">{error}</p>}
       <p role="status" className="mt-3 text-sm text-ui-accent">{notice}</p>
@@ -52,7 +65,8 @@ export default function AccessPanel({ initialMembers }: { initialMembers: Worksp
             <li key={member.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="min-w-0 break-words">
                 <p className="font-semibold">@{member.username}</p>
-                <p className="text-sm text-[var(--ui-muted)]">{member.departments}</p>
+                <p className="mb-1 text-sm text-[var(--ui-muted)]">{member.departments}</p>
+                <StaffStatus state={member.granted ? 'active' : 'pending'}>{member.granted ? 'Com acesso' : 'Sem acesso'}</StaffStatus>
               </div>
               <button type="button" disabled={busy !== null} onClick={() => toggle(member)}
                 aria-label={`${member.granted ? 'Revogar' : 'Liberar'} acesso de @${member.username}`}
@@ -62,7 +76,7 @@ export default function AccessPanel({ initialMembers }: { initialMembers: Worksp
             </li>
           ))}
         </ul>
-      ) : <p className="mt-4 text-sm text-[var(--ui-muted)]">{query ? 'Nenhum membro encontrado.' : 'Ainda não há membros ativos para liberar.'}</p>}
+      ) : <p className="mt-4 text-sm text-[var(--ui-muted)]">{query || accessFilter !== 'all' ? 'Nenhum integrante corresponde aos filtros.' : 'Ainda não há membros ativos para liberar.'}</p>}
     </section>
   );
 }

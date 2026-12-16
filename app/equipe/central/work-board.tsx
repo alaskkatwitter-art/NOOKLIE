@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { Archive, CheckCircle2, ChevronRight, ClipboardList, Clock3, FilePenLine, Inbox, Plus } from 'lucide-react';
+import { StaffMetric, StaffStatus } from '@/components/StaffDashboard';
 import EditorialEditor from '@/components/EditorialEditor';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
@@ -15,7 +17,11 @@ const labels: Record<WorkStatus, string> = {
 
 const button = 'min-h-11 rounded-xl border border-ui-accent/40 px-4 py-2 text-sm font-bold text-ui-accent hover:bg-ui-accent/10 disabled:opacity-50';
 const field = 'mt-2 w-full rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg)] px-3 py-2 font-normal';
-const panel = 'rounded-2xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-5';
+const panel = 'staff-surface';
+const statusIcons = {
+  draft: FilePenLine, review: Clock3, approved: CheckCircle2, published: Archive,
+  todo: ClipboardList, doing: Clock3, done: CheckCircle2,
+};
 
 const tasks: Record<string, { name: string; hint: string }> = {
   comunidade: { name: 'Atividade de comunidade', hint: 'Descreva a ação de acolhimento ou participação.' },
@@ -27,69 +33,93 @@ const tasks: Record<string, { name: string; hint: string }> = {
 };
 
 export default function WorkBoard({
-  department, items, selected, page, hasNext, actor, admin, journal, review, publish, article, appointmentId, unavailableAppointment, statusFilter, mine,
+  department, items, selected, page, hasNext, actor, admin, journal, review, publish, article, appointmentId, unavailableAppointment, statusFilter, mine, counts, query, creating, missingItem,
 }: {
   department: TeamDepartment; items: WorkListItem[]; selected?: WorkItem; page: number; hasNext: boolean; actor: string;
   admin: boolean; journal: boolean; review: boolean; publish: boolean;
   article?: RecruitmentArticle; appointmentId?: string; unavailableAppointment: boolean;
-  statusFilter?: WorkStatus; mine: boolean;
+  statusFilter?: WorkStatus; mine: boolean; counts: Partial<Record<WorkStatus, number>>;
+  query: string; creating: boolean; missingItem: boolean;
 }) {
   const href = `?area=${encodeURIComponent(department.slug)}`;
-  const filteredHref = href + (statusFilter ? `&status=${statusFilter}` : '') + (mine ? '&escopo=minhas' : '');
+  const filteredHref = href + (statusFilter ? `&status=${statusFilter}` : '') + (mine ? '&escopo=minhas' : '') + (query ? `&q=${encodeURIComponent(query)}` : '');
   const listHref = page > 1 ? `${filteredHref}&page=${page}` : filteredHref;
   const states: WorkStatus[] = journal ? ['draft', 'review', 'approved', 'published'] : ['todo', 'doing', 'done'];
-  function changeFilters(key: 'status' | 'escopo', value: string) {
+  function changeFilters(key: 'status' | 'escopo' | 'q', value: string) {
     const query = new URLSearchParams(filteredHref.slice(1));
     if (value) query.set(key, value);
     else query.delete(key);
     return '?' + query.toString();
   }
   const task = tasks[department.slug] ?? { name: 'Tarefa', hint: 'Descreva a atividade e os próximos passos.' };
+  const showEditor = selected || creating || article || unavailableAppointment;
   return (
-    <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-      <aside className={panel}>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-bold">{journal ? 'Matérias' : department.name}</h2>
-          <Link href={filteredHref} className={button}>{journal ? 'Nova matéria' : 'Criar tarefa'}</Link>
-        </div>
-        <nav aria-label="Filtrar por estado" className="mb-4 flex flex-wrap gap-1.5">
-          <Link className="nook-choice" href={changeFilters('status', '')} aria-current={!statusFilter ? 'page' : undefined}>Tudo</Link>
-          {states.map(status => <Link key={status} className="nook-choice" href={changeFilters('status', status)}
-            aria-current={statusFilter === status ? 'page' : undefined}>{labels[status]}</Link>)}
-        </nav>
-        <Link href={changeFilters('escopo', mine ? '' : 'minhas')} aria-current={mine ? 'page' : undefined}
-          className="mb-4 inline-flex min-h-10 items-center text-sm font-semibold text-ui-accent underline">
-          {mine ? 'Ver itens de toda a equipe' : 'Ver somente os meus'}
+    <section className="space-y-4">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-bold">{department.name}</h2>
+        <Link href={`${listHref}&novo=1#editor-de-trabalho`} className="staff-link">
+          <Plus size={17} aria-hidden="true" /> {journal ? 'Nova matéria' : 'Criar tarefa'}
         </Link>
-        {items.length ? (
-          <ul className="space-y-2">
-            {items.map(item => (
-              <li key={item.id}>
-                <Link href={`${listHref}&item=${item.id}#editor-de-trabalho`} prefetch={false}
-                  aria-current={selected?.id === item.id ? 'page' : undefined}
-                  className={`block break-words rounded-xl px-3 py-2 hover:bg-ui-accent/10 ${selected?.id === item.id ? 'bg-ui-accent/15' : ''}`}>
-                  <span className="block font-semibold">{item.title}</span>
-                  <span className="mt-1 inline-flex rounded-full bg-ui-accent/10 px-2 py-0.5 text-xs font-semibold text-ui-accent">{labels[item.status]}</span>
-                  <span className="mt-1 block text-xs text-[var(--ui-muted)]">
-                    {item.author_name ? `${item.author_name} · ` : ''}
-                    <time dateTime={item.updated_at}>{new Date(item.updated_at).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</time>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="text-sm text-[var(--ui-muted)]">{statusFilter || mine ? 'Nenhum item corresponde aos filtros.' : journal ? 'Ainda não há matérias.' : 'Ainda não há tarefas.'}</p>}
-        {(page > 1 || hasNext) && (
-          <nav aria-label="Páginas de trabalho" className="mt-4 flex flex-wrap gap-3 text-sm font-semibold text-ui-accent">
-            {page > 1 && <Link href={`${filteredHref}&page=${page - 1}`}>Anterior</Link>}
-            {hasNext && <Link href={`${filteredHref}&page=${page + 1}`}>Próxima</Link>}
+      </header>
+      <div className="staff-metrics" role="group" aria-label={journal ? 'Etapas das matérias' : 'Etapas das tarefas'}>
+        <Link href={changeFilters('status', '')} aria-current={!statusFilter ? 'page' : undefined}>
+          <StaffMetric label="Todas" icon={Inbox} value={states.reduce((total, state) => total + (counts[state] ?? 0), 0)} />
+        </Link>
+        {states.map(status => <Link key={status} href={changeFilters('status', status)} aria-current={statusFilter === status ? 'page' : undefined}>
+          <StaffMetric label={labels[status]} icon={statusIcons[status]} value={counts[status] ?? 0} />
+        </Link>)}
+      </div>
+      <div className={showEditor ? "grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.55fr)]" : "grid gap-4"}>
+        <div className={panel}>
+          <nav className="mb-3 flex flex-wrap gap-2" aria-label="Escopo dos itens">
+            <Link className="nook-choice" href={changeFilters('escopo', '')} aria-current={!mine ? 'page' : undefined}>Toda a equipe</Link>
+            <Link className="nook-choice" href={changeFilters('escopo', 'minhas')} aria-current={mine ? 'page' : undefined}>Meus itens</Link>
           </nav>
-        )}
-      </aside>
-      <WorkEditor key={selected ? `${selected.id}:${selected.revision}` : article?.title ?? 'new'} item={selected} href={href}
-        department={department.slug} actor={actor} admin={admin} journal={journal} review={review}
-        publish={publish} task={task} article={article} appointmentId={appointmentId} unavailableAppointment={unavailableAppointment} />
-    </div>
+          <form className="staff-controls mb-4" action="/equipe/central">
+            <input type="hidden" name="area" value={department.slug} />
+            {mine && <input type="hidden" name="escopo" value="minhas" />}
+            {statusFilter && <input type="hidden" name="status" value={statusFilter} />}
+            <label className="staff-control">Buscar por título
+              <input key={query} type="search" name="q" defaultValue={query} maxLength={160} />
+            </label>
+            <button type="submit" className="staff-link">Buscar</button>
+            {query && <Link className="staff-link" href={changeFilters('q', '')}>Limpar</Link>}
+          </form>
+          {missingItem && <p role="status" className="mb-3 text-sm text-[var(--ui-muted)]">O item solicitado não está disponível neste departamento.</p>}
+          {items.length ? (
+            <ul className="divide-y divide-[var(--ui-border)]">
+              {items.map(item => (
+                <li key={item.id}>
+                  <Link href={`${listHref}&item=${item.id}#editor-de-trabalho`} prefetch={false}
+                    aria-current={selected?.id === item.id ? 'page' : undefined}
+                    className="flex items-center gap-3 rounded-xl px-2 py-3 hover:bg-ui-accent/10 aria-current:bg-ui-accent/15">
+                    <span className="min-w-0 flex-1 break-words">
+                      <span className="block font-semibold">{item.title}</span>
+                      <span className="mt-1 block text-xs text-[var(--ui-muted)]">
+                        {item.author_name ? `${item.author_name} · ` : ''}
+                        <time dateTime={item.updated_at}>{new Date(item.updated_at).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</time>
+                      </span>
+                    </span>
+                    <StaffStatus state={item.status}>{labels[item.status]}</StaffStatus>
+                    <ChevronRight size={16} className="shrink-0 text-ui-accent" aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-[var(--ui-muted)]">{statusFilter || mine || query ? 'Nenhum item corresponde aos filtros.' : journal ? 'Ainda não há matérias.' : 'Ainda não há tarefas.'}</p>}
+          {(page > 1 || hasNext) && (
+            <nav aria-label="Páginas de trabalho" className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+              {page > 1 && <Link className="staff-link" href={`${filteredHref}&page=${page - 1}`}>Anterior</Link>}
+              <span>Página {page}</span>
+              {hasNext && <Link className="staff-link" href={`${filteredHref}&page=${page + 1}`}>Próxima</Link>}
+            </nav>
+          )}
+        </div>
+        {showEditor && <WorkEditor key={selected ? `${selected.id}:${selected.revision}` : article?.title ?? 'new'} item={selected} href={listHref}
+          department={department.slug} actor={actor} admin={admin} journal={journal} review={review}
+          publish={publish} task={task} article={article} appointmentId={appointmentId} unavailableAppointment={unavailableAppointment} />}
+      </div>
+    </section>
   );
 }
 
@@ -127,7 +157,7 @@ function WorkEditor({ item, href, department, actor, admin, journal, review, pub
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Não foi possível salvar.');
       const destination = `${href}&item=${encodeURIComponent(result.id)}`;
-      if (window.location.search === destination) router.refresh();
+      if (item?.id === result.id) router.refresh();
       else router.push(`${destination}#editor-de-trabalho`);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Não foi possível salvar.');
@@ -136,9 +166,10 @@ function WorkEditor({ item, href, department, actor, admin, journal, review, pub
   }
 
   return (
-    <form id="editor-de-trabalho" onSubmit={save} className={`${panel} space-y-4`}>
+    <form id="editor-de-trabalho" onSubmit={save} className={`${panel} scroll-mt-24 space-y-4`}>
       <div>
-        <h2 className="text-xl font-bold">{item ? labels[item.status] : journal ? 'Nova matéria' : task.name}</h2>
+        <h2 className="break-words text-xl font-bold">{item?.title ?? (journal ? 'Nova matéria' : task.name)}</h2>
+        {item && <div className="mt-2"><StaffStatus state={item.status}>{labels[item.status]}</StaffStatus></div>}
         {!journal && !item && <p className="mt-1 text-sm text-[var(--ui-muted)]">{task.hint}</p>}
         {unavailableAppointment && <p role="status" className="mt-2 text-sm text-[var(--ui-muted)]">O anúncio desta nomeação está indisponível.</p>}
         {item?.status === 'published' && <Link href={`/noticias/materia/${item.id}`} className="text-sm font-semibold text-ui-accent hover:underline">Ver no Jornal</Link>}
