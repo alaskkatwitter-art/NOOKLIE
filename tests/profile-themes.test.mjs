@@ -6,7 +6,7 @@ import ts from 'typescript';
 
 const source = await readFile(new URL('../lib/profile/themes.ts', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText;
-const { parseProfileTheme, parseProfileThemeCollection, profileThemePresets } =
+const { parseProfileTheme, parseProfileThemeCollection, profileThemePresets, readActiveProfileTheme } =
   await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
 
 test('profile themes accept all presets and reject unreadable palettes and arbitrary CSS', () => {
@@ -24,6 +24,17 @@ test('profile themes accept all presets and reject unreadable palettes and arbit
   assert.deepEqual(parseProfileThemeCollection({
     drafts: [original], active: profileThemePresets[1], revision: 2,
   }), { drafts: [original], active: profileThemePresets[1], revision: 2 });
+});
+
+test('winter can be stored with or without a published palette', async () => {
+  const { winterProfileSeasonOpen } = await import('../lib/profile/winter.ts');
+  const palette = profileThemePresets[0];
+  assert.deepEqual(readActiveProfileTheme(palette), { theme: palette, winter: false });
+  assert.deepEqual(readActiveProfileTheme({ ...palette, winter: true }), { theme: palette, winter: true });
+  assert.deepEqual(readActiveProfileTheme({ winter: true }), { theme: null, winter: true });
+  assert.equal(parseProfileThemeCollection({ drafts: [], active: null, revision: 1, winter: 'true' }), null);
+  assert.equal(winterProfileSeasonOpen(Date.parse('2027-02-01T02:59:59.999Z')), true);
+  assert.equal(winterProfileSeasonOpen(Date.parse('2027-02-01T03:00:00Z')), false);
 });
 
 test('theme collection migration isolates drafts from browser roles and validates storage shape', async () => {

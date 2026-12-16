@@ -10,7 +10,7 @@ export const themeColors = {
 export const themeFonts = { dm: 'DM Sans', outfit: 'Outfit', georgia: 'Georgia' } as const;
 type ThemeColor = keyof typeof themeColors;
 export type ProfileTheme = Record<ThemeColor, string> & { name: string; font: keyof typeof themeFonts };
-export type ProfileThemeCollection = { drafts: ProfileTheme[]; active: ProfileTheme | null; revision: number };
+export type ProfileThemeCollection = { drafts: ProfileTheme[]; active: ProfileTheme | null; revision: number; winter?: boolean };
 export const emptyProfileThemes: ProfileThemeCollection = { drafts: [], active: null, revision: 0 };
 export const maxProfileThemes = 12;
 
@@ -75,7 +75,17 @@ export function parseProfileThemeCollection(value: unknown): ProfileThemeCollect
   if (drafts.some(theme => !theme) || (input.active !== null && !active)) return null;
   const themes = drafts as ProfileTheme[];
   if (new Set(themes.map(theme => themeNameKey(theme.name))).size !== themes.length) return null;
-  return { drafts: themes, active, revision: input.revision };
+  if (input.winter !== undefined && typeof input.winter !== 'boolean') return null;
+  return { drafts: themes, active, revision: input.revision, ...(input.winter !== undefined && { winter: input.winter }) };
+}
+
+// The active JSON can also carry the seasonal effect independently of the palette.
+export function readActiveProfileTheme(value: unknown): { theme: ProfileTheme | null; winter: boolean } {
+  if (value && typeof value === 'object' && Object.hasOwn(value, 'winter')) {
+    const { winter, ...palette } = value as Record<string, unknown>;
+    return { theme: parseProfileTheme(palette), winter: winter === true };
+  }
+  return { theme: parseProfileTheme(value), winter: false };
 }
 
 export function profileThemeVariables(theme: ProfileTheme) {

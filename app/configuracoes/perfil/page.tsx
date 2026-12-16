@@ -16,7 +16,7 @@ import { parseProfileThemeCollection, type ProfileThemeCollection } from '@/lib/
 import type { ProfileAvatarPosition, ProfileHeaderLayout } from '@/lib/profile/appearance';
 import { contentMediaUrl } from '@/lib/security/content-media';
 
-type User = { full_height_cover?: boolean | number; spotify_link?: SpotifyLink | null; pronouns?: string | null; username: string; display_name: string | null; bio: string | null; avatar_url: string | null; cover_url: string | null; avatar_animation?: ProfileAnimation | null; cover_animation?: ProfileAnimation | null; header_layout?: ProfileHeaderLayout; avatar_position?: ProfileAvatarPosition };
+type User = { id: string; full_height_cover?: boolean | number; spotify_link?: SpotifyLink | null; pronouns?: string | null; username: string; display_name: string | null; bio: string | null; avatar_url: string | null; cover_url: string | null; avatar_animation?: ProfileAnimation | null; cover_animation?: ProfileAnimation | null; header_layout?: ProfileHeaderLayout; avatar_position?: ProfileAvatarPosition };
 type Kind = 'avatar' | 'cover';
 
 export default function EditProfilePage() {
@@ -125,7 +125,7 @@ export default function EditProfilePage() {
         <label className="my-4 flex min-h-11 items-center gap-3 text-sm">
           <input type="checkbox" checked={portraitCover} onChange={event => setPortraitCover(event.target.checked)} /> Capa vertical de tela inteira
         </label>
-        {themes ? <ProfileThemeEditor collection={themes} onChange={setThemes} cover={user.cover_url} username={user.username} expanded/> : <p role="status">{themes === undefined ? 'Carregando temas do perfil…' : 'Temas indisponíveis no momento.'}</p>}
+        {themes ? <ProfileThemeEditor collection={themes} onChange={setThemes} cover={user.cover_url} username={user.username} profileId={user.id} expanded/> : <p role="status">{themes === undefined ? 'Carregando temas do perfil…' : 'Temas indisponíveis no momento.'}</p>}
       </section>}
       {tab === 'details' && <fieldset disabled={saving} className="profile-editor-details"><label>Nome de exibição<input maxLength={50} value={name} onChange={event => setName(event.target.value)}/></label><label>Biografia<textarea rows={4} maxLength={500} value={bio} onChange={event => setBio(event.target.value)}/></label>
         <label>Pronomes (opcional)<input maxLength={40} value={pronouns} placeholder="Ex. ela/dela" onChange={event => setPronouns(event.target.value)} /></label><SpotifyField label="Música do perfil" value={spotifyUrl} onChange={url => { setMusicEdited(true); setSpotifyUrl(url); setSpotifyTitle(''); setSpotifyArtists(''); }} saved={user.spotify_link} />{spotifyUrl.trim() && <><label>Nome da música<input className="nook-input w-full" maxLength={300} placeholder="Título do vídeo, se disponível" value={spotifyTitle} onChange={event => { setMusicEdited(true); setSpotifyTitle(event.target.value); }} /></label><label>Artistas<input className="nook-input w-full" maxLength={300} placeholder="Opcional" value={spotifyArtists} onChange={event => { setMusicEdited(true); setSpotifyArtists(event.target.value); }} /></label></>}<Link href="/configuracoes">Configurações da conta</Link></fieldset>}
