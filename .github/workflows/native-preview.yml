@@ -27,11 +27,20 @@ jobs:
       - run: npx expo install --check
       - run: npm run typecheck
       - run: npx expo prebuild --platform android --no-install
-      - run: ./gradlew assembleDebug --no-daemon
+      - run: ./gradlew assembleRelease --no-daemon
         working-directory: native/android
+      - name: Verify embedded JavaScript and APK signature
+        run: |
+          set -euo pipefail
+          apk=$(find android/app/build/outputs/apk/release -name '*.apk' | head -n 1)
+          test -n "$apk"
+          unzip -Z1 "$apk" | grep -x 'assets/index.android.bundle'
+          unzip -t "$apk" >/dev/null
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          "$apksigner" verify "$apk"
       - uses: actions/upload-artifact@v4
         with:
           name: nooklie-native-preview
-          path: native/android/app/build/outputs/apk/debug/*.apk
+          path: native/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 3
