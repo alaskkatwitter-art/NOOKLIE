@@ -1,7 +1,11 @@
 'use client';
 
 import { useState, type CSSProperties } from 'react';
+import { Snowflake } from 'lucide-react';
 import ProfileBanner from '@/components/ProfileBanner';
+import { ProfileWinterSnow } from '@/components/ProfileWinter';
+import { useWinterProfileSeason } from '@/lib/profile/use-winter-season';
+import { winterProfileOwner } from '@/lib/profile/winter';
 import {
   maxProfileThemes, parseProfileTheme, parseProfileThemeCollection, profileThemePresets, profileThemeVariables,
   themeColors, themeContrastIsReadable, themeFonts, themeNameKey,
@@ -13,17 +17,21 @@ type Props = {
   onChange: (value: ProfileThemeCollection) => void;
   cover: string | null;
   username: string;
+  profileId: string;
   expanded?: boolean;
 };
 
-export default function ProfileThemeEditor({ collection, onChange, cover, username, expanded = false }: Props) {
+export default function ProfileThemeEditor({ collection, onChange, cover, username, profileId, expanded = false }: Props) {
   const [draft, setDraft] = useState(collection.active ?? profileThemePresets[0]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const readable = themeContrastIsReadable(draft);
+  const winterSeason = useWinterProfileSeason();
+  const ownsWinter = profileId === winterProfileOwner;
+  const winter = winterSeason && collection.winter === true;
 
-  async function persist(mode: 'save' | 'publish' | 'reset' | 'delete') {
+  async function persist(mode: 'save' | 'publish' | 'reset' | 'delete' | 'winter') {
     const validated = parseProfileTheme(draft);
     const existing = collection.drafts.findIndex(theme => themeNameKey(theme.name) === themeNameKey(draft.name));
     let drafts = collection.drafts;
@@ -45,7 +53,7 @@ export default function ProfileThemeEditor({ collection, onChange, cover, userna
       const response = await fetch('/api/profile/themes', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ drafts, active, revision: collection.revision }),
+        body: JSON.stringify({ drafts, active, revision: collection.revision, winter: mode === 'winter' ? !winter : winter }),
       });
       const result = await response.json();
       const saved = parseProfileThemeCollection(result);
@@ -56,6 +64,7 @@ export default function ProfileThemeEditor({ collection, onChange, cover, userna
         publish: 'Tema publicado no seu perfil.',
         reset: 'Tema padrão restaurado.',
         delete: 'Rascunho excluído.',
+        winter: saved.winter ? 'Neve animada ativada.' : winter ? 'Neve animada desativada.' : 'O período da neve animada terminou.',
       };
       setNotice(notices[mode]);
     } catch (failure) {
@@ -119,13 +128,26 @@ export default function ProfileThemeEditor({ collection, onChange, cover, userna
         </details>
         <div aria-label="Prévia do tema" data-profile-theme="" className="profile-theme-preview overflow-hidden rounded-2xl border"
           style={profileThemeVariables(draft) as CSSProperties}>
-          <ProfileBanner cover={cover} />
+          <ProfileBanner cover={cover}>
+            {(ownsWinter || winter) && <ProfileWinterSnow />}
+          </ProfileBanner>
           <div className="profile-themed-surface space-y-2 border-t p-4">
             <p className="font-bold">@{username}</p>
             <p className="text-sm">Prévia do texto e dos cartões do perfil.</p>
             <span className="profile-themed-action inline-flex rounded-full px-3 py-2 text-xs font-bold">Seguir</span>
           </div>
         </div>
+        {winterSeason && !ownsWinter && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-200/20 bg-sky-200/5 p-3">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-semibold"><Snowflake size={16} aria-hidden="true" /> Neve animada</h3>
+              <p className="mt-1 text-xs text-white/75">Neve na capa e moldura de gelo no avatar até 31 de janeiro.</p>
+            </div>
+            <button type="button" aria-pressed={winter} onClick={() => void persist('winter')} className="nook-choice">
+              {winter ? 'Desativar neve' : 'Ativar neve'}
+            </button>
+          </div>
+        )}
         {!readable && <p role="status" className="text-sm text-amber-200">Escolha uma cor de texto com mais contraste com o fundo, os cartões e o degradê.</p>}
         {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}
         {notice && <p role="status" className="text-sm text-emerald-200">{notice}</p>}

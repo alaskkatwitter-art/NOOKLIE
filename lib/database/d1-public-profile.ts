@@ -1,7 +1,8 @@
 import { staffGroupSql } from '../team/roles';
 import type { NooklieD1 } from './d1';
 import { readWallMessages } from './d1-wall-messages';
-import { parseProfileTheme } from '@/lib/profile/themes';
+import { readActiveProfileTheme } from '@/lib/profile/themes';
+import { winterProfileSeasonOpen } from '@/lib/profile/winter';
 import { readingListImageUrl } from '@/lib/reading-lists/image';
 
 const profileColumns = `p.id,p.username,p.display_name,p.bio,p.pronouns,p.avatar_url,p.cover_url,p.header_layout,
@@ -85,6 +86,7 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
           AND r.status='active' AND d.status='active'))))`).bind(user_id,Number(is_self)).first<{frame:number;background:number}>(),
   ]);
   if ([stories,posts,lists,clubs,badges].some(result=>!result.success)) throw Error('Profile unavailable');
+  const appearanceTheme = readActiveProfileTheme(theme?.active ? JSON.parse(theme.active) : null);
   return {
     restricted:false,is_self,wall_messages,
     can_write_wall: Boolean(viewer && !is_self),
@@ -92,8 +94,8 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
       avatar_animation:avatar_animation ? JSON.parse(avatar_animation) : null,
       cover_animation:cover_animation ? JSON.parse(cover_animation) : null,
       moderation_hidden_at, pinned_story_id:stories.results.some(s=>s.id===pinned_story_id) ? pinned_story_id : null,
-      staff_badges:badges.results, collection_frame:Boolean(appearance?.frame), collection_background:Boolean(appearance?.background)},
-    theme:parseProfileTheme(theme?.active ? JSON.parse(theme.active) : null),
+      staff_badges:badges.results, winter_profile: winterProfileSeasonOpen() && appearanceTheme.winter, collection_frame:Boolean(appearance?.frame), collection_background:Boolean(appearance?.background)},
+    theme: appearanceTheme.theme,
     stories:stories.results.map(story=>({...story,
       work_has_ai:Boolean(story.work_has_ai),cover_has_ai:Boolean(story.cover_has_ai),
       has_content_warnings:Boolean(story.has_content_warnings),accepts_translation:Boolean(story.accepts_translation),

@@ -13,6 +13,8 @@ import AnimatedProfileImage from '@/components/AnimatedProfileImage';
 import type { ProfileAnimation } from '@/lib/profile/animation';
 import ProfileBanner from '@/components/ProfileBanner';
 import { ProfileWinterFrame, ProfileWinterSnow } from '@/components/ProfileWinter';
+import { useWinterProfileSeason } from '@/lib/profile/use-winter-season';
+import { winterProfileOwner } from '@/lib/profile/winter';
 import NookPostComposer from '@/components/NookPostComposer';
 import Link from 'next/link';
 import { fetchProfileResource } from '@/lib/profile/client-fetch';
@@ -52,6 +54,7 @@ type User = {
   pronouns?: string | null;
   avatar_url: string | null;
   collection_frame?: boolean;
+  winter_profile?: boolean;
   collection_background?: boolean;
   cover_url: string | null;
   avatar_animation?: ProfileAnimation | null;
@@ -364,6 +367,7 @@ export default function PublicProfilePage() {
 
   const router =
     useRouter();
+  const winterSeason = useWinterProfileSeason();
 
   const usernameParam =
     params?.username;
@@ -863,8 +867,7 @@ export default function PublicProfilePage() {
     );
   }
 
-  // Temporary winter preview for @astriddy. Scope it to the account, even if renamed.
-  const showWinter = !restricted && user.id === 'be272a49-1f7b-49ca-998f-d265029f4b34';
+  const showWinter = !restricted && (user.id === winterProfileOwner || (winterSeason && user.winter_profile === true));
 
   return (
     <main data-social-page="profile" data-profile-theme={theme ? '' : undefined}
@@ -887,7 +890,7 @@ export default function PublicProfilePage() {
 
           <div className="profile-header-details relative px-5 pb-5 sm:px-8">
             <div className="profile-header-row--visitor -mt-14 flex items-end justify-between gap-2 sm:gap-4">
-              <div className="profile-header-avatar shrink-0" data-winter-avatar={showWinter ? '' : undefined} data-collection-frame={user.collection_frame || undefined}>
+              <div className="profile-header-avatar shrink-0" data-winter-avatar={showWinter ? '' : undefined} data-collection-frame={(!showWinter && user.collection_frame) || undefined}>
                 {user.avatar_animation ? (
                   <AnimatedProfileImage poster={user.avatar_url} animation={user.avatar_animation} kind="avatar" alt={getDisplayName(user)}
                     className="size-24 rounded-full border-4 border-[#151015] bg-[#211a21] shadow-xl sm:size-32" />

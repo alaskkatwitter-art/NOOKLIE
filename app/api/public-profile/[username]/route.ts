@@ -4,7 +4,8 @@ import { getSessionTokenHash } from '@/lib/auth/session';
 import { d1PublicProfile } from '@/lib/database/d1-public-profile';
 import { readingListImageUrl } from '@/lib/reading-lists/image';
 import { NextRequest, NextResponse } from "next/server";
-import { parseProfileTheme } from '@/lib/profile/themes';
+import { readActiveProfileTheme } from '@/lib/profile/themes';
+import { winterProfileSeasonOpen } from '@/lib/profile/winter';
 import { createClient } from "@supabase/supabase-js";
 import { getPublicStaffBadges } from "@/lib/admin/public-badges";
 import { getPublicProfileIds, currentViewerProfileId, isLoadedProfileVisible, canViewerAccessLoadedProfile } from '@/lib/moderation/content-visibility';
@@ -508,11 +509,12 @@ export async function GET(
       pinnedChapterQuery,
     ]);
 
+    const appearanceTheme = readActiveProfileTheme(publicTheme.data?.active);
     return NextResponse.json({
       restricted: false,
       is_self: viewerId === profile.id,
-      user: { ...publicProfile, pinned_story_id: pinnedChapter?.data && pinnedStory ? pinnedStory.id : null, staff_badges: staffBadges },
-      theme: parseProfileTheme(publicTheme.data?.active),
+      user: { ...publicProfile, pinned_story_id: pinnedChapter?.data && pinnedStory ? pinnedStory.id : null, staff_badges: staffBadges, winter_profile: winterProfileSeasonOpen() && appearanceTheme.winter },
+      theme: appearanceTheme.theme,
       stories: stories || [],
       posts: postsWithMedia,
       reading_lists:

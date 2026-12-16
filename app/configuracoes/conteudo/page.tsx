@@ -3452,7 +3452,7 @@ export default function PerfilPage() {
                 username={user.username}
                 disabled={saving}
               />
-              {themes ? <ProfileThemeEditor collection={themes} onChange={setThemes} cover={user.cover_url} username={user.username} /> :
+              {themes ? <ProfileThemeEditor collection={themes} onChange={setThemes} cover={user.cover_url} username={user.username} profileId={user.id} /> :
                 <p role="status" className="text-sm text-white/75">{themes === undefined ? 'Carregando seus temas…' : 'Meus temas está indisponível no momento.'}</p>}
               <div>
                 <div className="mb-2 flex items-center justify-between">

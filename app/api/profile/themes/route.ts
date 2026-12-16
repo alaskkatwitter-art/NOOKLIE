@@ -4,7 +4,8 @@ import {d1Auth} from '@/lib/database/d1-auth';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { getAuthenticatedUserContext } from '@/lib/auth/session';
-import { emptyProfileThemes, parseProfileThemeCollection } from '@/lib/profile/themes';
+import { emptyProfileThemes, parseProfileThemeCollection, readActiveProfileTheme } from '@/lib/profile/themes';
+import { winterProfileSeasonOpen } from '@/lib/profile/winter';
 
 const supabase = createClient(
   process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -45,11 +46,20 @@ export async function GET() {
     const d1Session=d1&&hash?await d1Auth(d1).session(hash):null;
     const account=d1?(d1Session?{userId:d1Session.user_id}:null):await getAuthenticatedUserContext();
     if (!account) return response({ error: 'Entre para ver seus temas.' }, 401);
-    if(d1){const row=await d1.prepare('SELECT drafts,active,revision FROM profile_themes WHERE user_id=?').bind(account.userId).first<{drafts:string;active:string|null;revision:number}>();const collection=row?parseProfileThemeCollection({drafts:JSON.parse(row.drafts),active:row.active===null?null:JSON.parse(row.active),revision:row.revision}):emptyProfileThemes;if(!collection)throw Error('Invalid saved theme collection');return response(collection);}
-    const { data, error } = await supabase.from('profile_themes')
-      .select('drafts, active, revision').eq('user_id', account.userId).maybeSingle();
-    if (error) throw error;
-    const collection = data ? parseProfileThemeCollection(data) : emptyProfileThemes;
+    let stored: { drafts: unknown; active: unknown; revision: number } | null;
+    if (d1) {
+      const row = await d1.prepare('SELECT drafts,active,revision FROM profile_themes WHERE user_id=?')
+        .bind(account.userId).first<{ drafts: string; active: string | null; revision: number }>();
+      stored = row && { drafts: JSON.parse(row.drafts), active: row.active && JSON.parse(row.active), revision: row.revision };
+    } else {
+      const { data, error } = await supabase.from('profile_themes')
+        .select('drafts, active, revision').eq('user_id', account.userId).maybeSingle();
+      if (error) throw error;
+      stored = data;
+    }
+    if (!stored) return response(emptyProfileThemes);
+    const { theme, winter } = readActiveProfileTheme(stored.active);
+    const collection = parseProfileThemeCollection({ ...stored, active: theme, winter: winterProfileSeasonOpen() && winter });
     if (!collection) throw Error('Invalid saved theme collection');
     return response(collection);
   } catch {
@@ -70,12 +80,24 @@ export async function PUT(request: Request) {
     const collection = parseProfileThemeCollection(JSON.parse(raw));
     if (!collection) return response({ error: 'Confira os nomes, as cores e o contraste dos temas.' }, 400);
     const { drafts, active, revision } = collection;
-    const next = { drafts, active, revision: revision + 1 };
-    if(d1){const row=revision===0?await d1.prepare('INSERT INTO profile_themes(user_id,drafts,active,revision) VALUES(?,?,?,?) ON CONFLICT DO NOTHING RETURNING revision').bind(account.userId,JSON.stringify(drafts),active===null?null:JSON.stringify(active),next.revision).first():await d1.prepare('UPDATE profile_themes SET drafts=?,active=?,revision=? WHERE user_id=? AND revision=? RETURNING revision').bind(JSON.stringify(drafts),active===null?null:JSON.stringify(active),next.revision,account.userId,revision).first();if(!row)return response({error:'Seus temas mudaram em outra sessão. Atualize a página e tente novamente.'},409);return response(next);}
+    const winter = winterProfileSeasonOpen() && collection.winter === true;
+    const next = { drafts, active, revision: revision + 1, winter };
+    const stored = { drafts, active: winter ? { ...active, winter } : active, revision: next.revision };
+    if (d1) {
+      const draftsJson = JSON.stringify(drafts);
+      const activeJson = stored.active === null ? null : JSON.stringify(stored.active);
+      const row = revision === 0
+        ? await d1.prepare('INSERT INTO profile_themes(user_id,drafts,active,revision) VALUES(?,?,?,?) ON CONFLICT DO NOTHING RETURNING revision')
+          .bind(account.userId, draftsJson, activeJson, next.revision).first()
+        : await d1.prepare('UPDATE profile_themes SET drafts=?,active=?,revision=? WHERE user_id=? AND revision=? RETURNING revision')
+          .bind(draftsJson, activeJson, next.revision, account.userId, revision).first();
+      if (!row) return response({ error: 'Seus temas mudaram em outra sessão. Atualize a página e tente novamente.' }, 409);
+      return response(next);
+    }
     const table = supabase.from('profile_themes');
     const { data, error } = revision === 0
-      ? await table.insert({ user_id: account.userId, ...next }).select('revision').single()
-      : await table.update(next).eq('user_id', account.userId).eq('revision', revision).select('revision').maybeSingle();
+      ? await table.insert({ user_id: account.userId, ...stored }).select('revision').single()
+      : await table.update(stored).eq('user_id', account.userId).eq('revision', revision).select('revision').maybeSingle();
     if (error?.code === '23505' || (!error && !data)) {
       return response({ error: 'Seus temas mudaram em outra sessão. Atualize a página e tente novamente.' }, 409);
     }
