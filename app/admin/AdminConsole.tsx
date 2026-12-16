@@ -127,7 +127,8 @@ export default function AdminConsole({
   canViewUsers: boolean; canManageUsers: boolean; canViewModeration: boolean; canManageModeration: boolean; canViewOpportunities: boolean; canViewApplications: boolean; canReviewApplications: boolean;
   reviewableDepartmentIds: string[]; recruitmentScoped: boolean; recruitmentOnly: boolean;
 }) {
-  const [tab, setTab] = useState<Tab>(recruitmentScoped && (canViewOpportunities || canManageOpportunities) ? 'opportunities' : recruitmentOnly ? 'applications' : 'overview');
+  const firstRecruitmentTab = canViewOpportunities || canManageOpportunities ? 'opportunities' : 'applications';
+  const [tab, setTab] = useState<Tab>(recruitmentOnly ? firstRecruitmentTab : 'overview');
   const [stats, setStats] = useState<{ users: number | null; departments: number; roles: number; members: number } | null>(null);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
