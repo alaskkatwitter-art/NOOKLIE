@@ -2,6 +2,8 @@ import React,{useEffect,useRef,useState} from 'react';
 import {Animated,FlatList,Image,Modal,Pressable,RefreshControl,ScrollView,StatusBar,StyleSheet,Text,TextInput,View,useColorScheme} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import { NativeLibrary } from './NativeLibrary';
+import { dock, IconButton, NooklieDrawer, WebArea } from './NooklieShell';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { PilotConnectionError, PilotError, imageUri, loadPilot, pilotRequest } from './pilot-api';
 const tabs=[{name:'Início',icon:'⌂'},{name:'Explorar',icon:'⌕'},{name:'Biblioteca',icon:'▤'},{name:'Chat',icon:'◌'},{name:'Perfil',icon:'◎'}];
 const posts=[{id:'1',name:'Nooklie',handle:'nooklie',body:'Bem-vinda ao seu refúgio de histórias. Qual foi a última história que fez você perder a noção do tempo?',likes:12},{id:'2',name:'Clube de leitura',handle:'clube',body:'Uma nova semana, uma nova leitura. Compartilhe suas descobertas literárias com a comunidade.',likes:8},{id:'3',name:'Diário de escrita',handle:'diario',body:'Cada palavra é um pequeno passo. O que você está escrevendo hoje?',likes:5}];
@@ -68,7 +70,7 @@ function usePilotColors() {
   };
 }
 
-function PilotPost({ item, colors }: { item: FeedPost; colors: ReturnType<typeof usePilotColors> }) {
+function PilotPost({ item, colors, open }: { item: FeedPost; colors: ReturnType<typeof usePilotColors>; open: () => void }) {
   const avatar = imageUri(item.author?.avatar_url);
   const image = imageUri(item.media?.find(media => media.media_type === 'image')?.media_url)
     ?? imageUri(item.image_url);
@@ -76,7 +78,8 @@ function PilotPost({ item, colors }: { item: FeedPost; colors: ReturnType<typeof
   const reposter = displayName(item.repost?.author);
 
   return (
-    <View style={[s.post, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <Pressable accessibilityRole="button" accessibilityHint="Abre a publicação com comentários e reações" onPress={open}
+      style={[s.post, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       {reposter ? <Text style={{ color: colors.muted, marginBottom: 10 }}>{reposter} republicou</Text> : null}
       <View style={s.line}>
         {avatar ? (
@@ -92,8 +95,11 @@ function PilotPost({ item, colors }: { item: FeedPost; colors: ReturnType<typeof
       {body ? <Text style={{ color: colors.fg, fontSize: 16, lineHeight: 24, marginTop: 12 }}>{body}</Text> : null}
       {image && <Image source={{ uri: image }} accessibilityLabel="Imagem da publicação"
         style={{ width: '100%', aspectRatio: 1.5, borderRadius: 12, marginTop: 12 }} resizeMode="contain" />}
-      {!body && !image && <Text style={{ color: colors.muted, marginTop: 12 }}>Abra o Nooklie na web para ver o conteúdo desta publicação.</Text>}
-    </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
+        <Ionicons name="chatbubble-outline" size={16} color={colors.accent} />
+        <Text style={{ color: colors.accent }}>Abrir publicação</Text>
+      </View>
+    </Pressable>
   );
 }
 
@@ -106,11 +112,27 @@ function PilotFeed({ session, onExit }: {
   const [loaded, setLoaded] = useState(false);
   const [action, setAction] = useState<'refresh' | 'more' | 'logout' | null>(null);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState<'feed' | 'library'>('feed');
+  const [tab, setTab] = useState<'feed' | 'library' | 'web'>('feed');
+  const [webDestination, setWebDestination] = useState('');
+  const [webRequest, setWebRequest] = useState(0);
+  const [webPath, setWebPath] = useState('');
+  const [drawer, setDrawer] = useState(false);
+  const webBack = useRef<(() => void) | null>(null);
   const readingSaves = useRef(Promise.resolve());
   const [failedPage, setFailedPage] = useState(false);
   const pending = useRef(false);
   const currentPage = useRef(page);
+
+  function navigate(path: string) {
+    setDrawer(false);
+    if (path === '/feed') setTab('feed');
+    else if (path === '/biblioteca') setTab('library');
+    else {
+      setWebDestination(path);
+      setWebRequest(value => value + 1);
+      setTab('web');
+    }
+  }
 
   async function updateFeed(mode: 'refresh' | 'more') {
     const previous = currentPage.current;
@@ -166,13 +188,19 @@ function PilotFeed({ session, onExit }: {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
       <StatusBar barStyle={colors.dark ? 'light-content' : 'dark-content'} />
-      <View style={[s.header, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-        <Text style={{ color: colors.accent, fontSize: 24, fontWeight: '800' }}>☁ nooklie</Text>
-        <Pressable accessibilityRole="button" disabled={action !== null} onPress={logout} hitSlop={12}>
-          <Text style={{ color: colors.accent }}>{action === 'logout' ? 'Saindo…' : 'Sair'}</Text>
-        </Pressable>
+      <View style={[s.header, { paddingVertical: 3, paddingHorizontal: 10, borderColor: colors.border, backgroundColor: colors.surface }]}>
+        <View style={{ minWidth: 88, flexDirection: 'row' }}>
+          <IconButton label="Abrir menu" icon="menu-outline" color={colors.accent} onPress={() => setDrawer(true)} />
+          {tab === 'web' && <IconButton label="Voltar" icon="arrow-back" color={colors.accent}
+            onPress={() => webBack.current ? webBack.current() : setTab('feed')} />}
+        </View>
+        <IconButton label="Ir para o início" icon="cloud" color={colors.accent} onPress={() => navigate('/inicio')} />
+        <View style={{ flexDirection: 'row' }}>
+          <IconButton label="Notificações" icon="notifications-outline" color={colors.accent} onPress={() => navigate('/notificacoes')} />
+          <IconButton label="Meu perfil" icon="person-circle-outline" color={colors.accent} onPress={() => navigate('/perfil')} />
+        </View>
       </View>
-      {error && tab === 'feed' ? <View style={{ padding: 16, gap: 8 }}>
+      {error && (tab === 'feed' || error.startsWith('Não foi possível encerrar a sessão')) ? <View style={{ padding: 16, gap: 8 }}>
         <Text accessibilityLiveRegion="polite" style={{ color: colors.error }}>{error}</Text>
         <Pressable accessibilityRole="button" disabled={action !== null} onPress={() => updateFeed('refresh')}>
           <Text style={{ color: colors.accent }}>Tentar carregar o feed</Text>
@@ -183,10 +211,18 @@ function PilotFeed({ session, onExit }: {
         data={page.posts}
         keyExtractor={postKey}
         contentContainerStyle={s.content}
-        renderItem={({ item }) => <PilotPost item={item} colors={colors} />}
-        ListHeaderComponent={<Text style={[s.title, { color: colors.fg, marginBottom: 8 }]}>
-          {displayName(session.user) ? 'Olá, ' + displayName(session.user) : 'Seu feed'}
-        </Text>}
+        renderItem={({ item }) => <PilotPost item={item} colors={colors} open={() => navigate('/feed?post=' + encodeURIComponent(item.id))} />}
+        ListHeaderComponent={<View style={{ gap: 10, marginBottom: 10 }}>
+          <Text accessibilityRole="header" style={[s.title, { color: colors.fg }]}>Feed</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 20 }}>
+            <Pressable accessibilityRole="button" onPress={() => navigate('/feed?buscar=1')}>
+              <Text style={{ color: colors.accent, fontWeight: '700' }}>Buscar publicações</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => navigate('/feed?view=complete')}>
+              <Text style={{ color: colors.accent, fontWeight: '700' }}>Abrir feed completo</Text>
+            </Pressable>
+          </View>
+        </View>}
         ListEmptyComponent={error ? null : <Text style={{ color: colors.muted }}>
           {loaded ? 'Nenhuma publicação por aqui ainda.' : 'Carregando seu feed…'}
         </Text>}
@@ -203,16 +239,26 @@ function PilotFeed({ session, onExit }: {
       />
       </View>
       {tab === 'library' && <NativeLibrary colors={colors} onExit={onExit} onBack={() => setTab('feed')} queue={readingSaves} />}
+      {!!webDestination && <WebArea path={webDestination} requestId={webRequest} visible={tab === 'web'} colors={colors} onPath={setWebPath}
+        onBack={() => setTab('feed')} onAuthRequired={() => onExit('Sua sessão expirou. Entre novamente.')} backButton={webBack} />}
       <View style={[s.nav, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-        {(['feed', 'library'] as const).map(section => (
-          <Pressable key={section} accessibilityRole="tab" accessibilityState={{ selected: tab === section }}
-            style={s.tab} onPress={() => setTab(section)}>
-            <Text style={{ color: tab === section ? colors.accent : colors.muted, fontWeight: '700' }}>
-              {section === 'feed' ? 'Início' : 'Biblioteca'}
-            </Text>
-          </Pressable>
-        ))}
+        {dock.map(section => {
+          const selectedPath = tab === 'web' ? (webPath || webDestination).split(/[?#]/)[0] : tab === 'feed' ? '/feed' : '/biblioteca';
+          const selected = selectedPath === section.path || selectedPath.startsWith(section.path + '/');
+          return <Pressable key={section.path} accessibilityRole="tab" accessibilityLabel={section.label}
+            accessibilityState={{ selected }} style={[s.tab, { paddingVertical: 7 }]} onPress={() => navigate(section.path)}>
+            <View style={{ paddingHorizontal: 11, paddingVertical: 5, borderRadius: 16,
+              backgroundColor: selected ? colors.border : 'transparent' }}>
+              <Ionicons name={section.icon} color={selected ? colors.accent : colors.muted} size={21} />
+            </View>
+          </Pressable>;
+        })}
       </View>
+      <NooklieDrawer open={drawer} close={() => setDrawer(false)} navigate={navigate} colors={colors}
+        name={displayName(session.user)} username={session.user.username} logout={() => {
+          setDrawer(false);
+          void logout();
+        }} />
     </SafeAreaView>
   );
 }
