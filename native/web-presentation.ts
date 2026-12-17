@@ -10,6 +10,12 @@ html[data-nooklie-app="feed"] .feed-story:has(.feed-story-create),
 html[data-nooklie-app="feed"] .feed-timeline-tabs > a[href="/explorar"],
 html[data-nooklie-app="feed"] .feed-timeline-tabs > a[href*="clube="] { display: none !important }
 html[data-nooklie-app="feed"] .editorial-feed-shortcuts { gap: 8px; margin-top: 8px }
+html[data-nooklie-app="feed"] .nooklie-app-feed-search {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; margin-top: 10px;
+  border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-surface); color: var(--ui-muted)
+}
+html[data-nooklie-app="feed"] .nooklie-app-feed-search svg { width: 19px; color: var(--ui-accent) }
+html[data-nooklie-app="feed"] .feed-author-line a[aria-label="Abrir publicação"] { pointer-events: none; cursor: default }
 html[data-nooklie-app="feed"] .editorial-shortcuts > * { min-height: 42px; padding-block: 8px }
 html[data-nooklie-app="feed"] .feed-story-strip { margin-bottom: 8px; padding-block: 8px }
 html[data-nooklie-app="feed"] .feed-timeline-tabs {
@@ -72,8 +78,33 @@ html[data-nooklie-app="chat"] :is(.chat-header,.chat-info-trigger,.chat-composer
 }
 html[data-nooklie-app="chat"] .chat-message-row.mine .chat-bubble { background: var(--ui-surface-raised); color: var(--ui-text) }
 html[data-nooklie-app="chat"] .chat-page .shell-icon { color: var(--ui-accent) }
-html[data-nooklie-app="explorar"] main > header,
+html[data-nooklie-app="explorar"] main > header > div:first-child,
+html[data-nooklie-app="explorar"] main > header nav a:not([href="/fandoms"],[href="/noticias"]),
 html[data-nooklie-app="explorar"] main > footer { display: none }
+html[data-nooklie-app="explorar"] main > header { position: static; background: var(--ui-bg); border-color: var(--ui-border) }
+html[data-nooklie-app="explorar"] main > header > div:has(nav a[href="/fandoms"]) { display: block; border: 0 }
+html[data-nooklie-app="explorar"] main > header > div:first-child:has(nav) { display: none }
+html[data-nooklie-app="explorar"] main > header nav {
+  width: 100%; justify-content: start; gap: 8px; min-width: 0; padding: 10px 1.25rem 0
+}
+html[data-nooklie-app="explorar"] main > header nav a {
+  min-height: 42px; display: flex; align-items: center; border-radius: 12px;
+  background: var(--ui-surface); color: var(--ui-text); border: 1px solid var(--ui-border)
+}
+html[data-nooklie-app="criar"] [data-writing-page] { min-height: 100dvh; background: var(--ui-bg); color: var(--ui-text) }
+html[data-nooklie-app="criar"] [data-writing-page] > div { padding-block: 18px }
+html[data-nooklie-app="criar"] [data-writing-page] > div > div:first-child { margin-bottom: 14px }
+html[data-nooklie-app="criar"] [data-writing-page] > div > div:first-child > p:first-child { display: none }
+html[data-nooklie-app="criar"] [data-writing-page] h1 { margin: 0; font-size: 1.85rem }
+html[data-nooklie-app="criar"] [data-writing-page] form section {
+  padding: 15px; border-radius: 17px; background: var(--ui-surface); border-color: var(--ui-border); color: var(--ui-text)
+}
+html[data-nooklie-app="criar"] [data-writing-page] :is(input:not([type=checkbox],[type=radio],[type=file]),select,textarea) {
+  background: var(--ui-surface-raised); color: var(--ui-text); border-color: var(--ui-border)
+}
+html[data-nooklie-app="criar"] [data-writing-page] [class*="text-white/"] { color: var(--ui-muted) }
+html[data-nooklie-app="criar"] .writing-steps { overflow-x: auto; margin-bottom: 14px; border-color: var(--ui-border) }
+html[data-nooklie-app="criar"] .writing-steps [aria-current=step] { color: var(--ui-accent); border-color: var(--ui-accent) }
 html[data-nooklie-app="explorar"] main section:has(> h1):has(input) {
    display: flex; flex-direction: column; gap: 10px; margin: 14px 0 16px; padding: 16px;
    border: 1px solid var(--ui-border); border-radius: 18px; background: var(--ui-surface); color: var(--ui-text)
@@ -128,6 +159,7 @@ export const webPresentation = `(() => {
   let previousLocation = '';
   let frame = 0;
   let clubRail;
+  let feedSearch;
   let chatPreviews = new Map();
   let chatLoading = false;
   let chatRefreshAt = 0;
@@ -172,6 +204,26 @@ export const webPresentation = `(() => {
     if (menu) {
       const hidden = !enabled || !!document.querySelector('dialog[open]');
       if (menu.hidden !== hidden) menu.hidden = hidden;
+    }
+  }
+  function feedControls() {
+    const header = document.querySelector('.editorial-feed-title');
+    if (header && !document.querySelector('a[href="/feed?buscar=1"]:not(.site-shell *)') && !feedSearch?.isConnected) {
+      feedSearch = document.createElement('a');
+      feedSearch.href = '/feed?buscar=1';
+      feedSearch.className = 'nooklie-app-feed-search';
+      feedSearch.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>Buscar no feed';
+      header.after(feedSearch);
+    }
+    for (const photo of document.querySelectorAll('article.feed-post img.nook-post-image:not([data-nook-image])')) {
+      photo.setAttribute('data-nook-image','');
+      photo.setAttribute('role','button');
+      photo.setAttribute('tabindex','0');
+      photo.setAttribute('aria-label','Abrir imagem da publicação');
+    }
+    for (const time of document.querySelectorAll('.feed-author-line a[aria-label="Abrir publicação"]:not([tabindex])')) {
+      time.setAttribute('tabindex','-1');
+      time.setAttribute('aria-hidden','true');
     }
   }
   function pinnedClubs(tabs) {
@@ -280,6 +332,7 @@ export const webPresentation = `(() => {
       }
     }
     const feed = route === 'feed';
+    if (feed) feedControls();
     compose(feed && !!document.querySelector('.editorial-feed-title .editorial-action[data-primary]'));
     pinnedClubs(feed ? document.querySelector('.feed-timeline-tabs') : null);
     const inbox = route === 'chat' && !new URLSearchParams(location.search).has('thread');
@@ -287,6 +340,12 @@ export const webPresentation = `(() => {
     chatActive = inbox;
     if (inbox) { updateChat(); void refreshInbox(); }
   }
+  document.addEventListener('keydown', event => {
+    if ((event.key === 'Enter' || event.key === ' ') && event.target instanceof HTMLImageElement && event.target.hasAttribute('data-nook-image')) {
+      event.preventDefault();
+      event.target.click();
+    }
+  });
   document.addEventListener('click', event => {
     if (location.pathname !== '/feed' || !(event.target instanceof Element)) return;
     const image = event.target.closest('article.feed-post img.nook-post-image');
@@ -301,6 +360,11 @@ export const webPresentation = `(() => {
       event.preventDefault();
       event.stopPropagation();
       send('image', { id, url:url.href, number });
+      return;
+    }
+    if (event.target.closest('.feed-author-line a[aria-label="Abrir publicação"]')) {
+      event.preventDefault();
+      event.stopPropagation();
       return;
     }
     const article = event.target.closest('article.feed-post');

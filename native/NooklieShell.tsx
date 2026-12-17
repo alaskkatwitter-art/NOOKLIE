@@ -291,8 +291,10 @@ export function WebArea({ path, requestId, visible, colors, onBack, onPath, onAu
       }}
       onOpenWindow={event => {
         const target = event.nativeEvent.targetUrl;
-        if (sitePath(target) && !onNativePath(sitePath(target)!)) web.current?.injectJavaScript(`location.assign(${JSON.stringify(target)}); true;`);
-        else external(target);
+        const current = sitePath(target);
+        if (current) {
+          if (!onNativePath(current)) web.current?.injectJavaScript(`location.assign(${JSON.stringify(target)}); true;`);
+        } else external(target);
       }}
       onNavigationStateChange={state => {
         canGoBack.current = state.canGoBack;

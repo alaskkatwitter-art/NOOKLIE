@@ -146,6 +146,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   useEffect(()=>{
     let active = true;
     let pending = false;
+    let lastUnread: number | undefined;
     async function refresh() {
       if (pending || AppState.currentState!=='active') return;
       pending = true;
@@ -155,7 +156,12 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
         const response = await pilotRequest('/api/notifications?summary=1',{timeoutMs:10000});
         if (!response.ok) return;
         const data = await response.json();
-        if (active && Number.isFinite(data.unread_count)) setUnread(Math.max(0,Math.floor(data.unread_count)));
+        if (active && Number.isFinite(data.unread_count)) {
+          const count = Math.max(0,Math.floor(data.unread_count));
+          setUnread(count);
+          if (lastUnread !== undefined && count !== lastUnread) void nooklieDevice?.scheduleNotices().catch(()=>{});
+          lastUnread = count;
+        }
       } catch {
         // Keep the previous badge while offline.
       } finally { pending = false; }
