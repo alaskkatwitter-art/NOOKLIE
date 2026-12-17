@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Keyboard, Pressable, StatusBar, Text, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Keyboard, Pressable, StatusBar, Text, View, useColorScheme } from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import { NativeLibrary } from './NativeLibrary';
 import { NooklieDock, NooklieDrawer, NooklieTopBar, WebArea } from './NooklieShell';
@@ -238,6 +238,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
 export default function App() {
   const colors = usePilotColors();
   const [showLogin, setShowLogin] = useState(false);
+  const [restoring, setRestoring] = useState(Boolean(nooklieDevice));
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -247,6 +248,23 @@ export default function App() {
   const [session, setSession] = useState<PilotSession | null>(null);
   const loggingIn = useRef(false);
   const canLogin = (pendingProfile || Boolean(username.trim() && password)) && !busy;
+
+  useEffect(() => {
+    if (!nooklieDevice) return;
+    let active = true;
+    void (async () => {
+      try {
+        if (!await nooklieDevice.hasSession()) return;
+        const profile = await loadPilot('profile',{}, {timeoutMs:6000});
+        if (active && profile?.authenticated && profile.user && typeof profile.user==='object') {
+          setSession({user:profile.user});
+        }
+      } catch {
+        // The welcome screen stays available if the existing session cannot be restored.
+      } finally { if (active) setRestoring(false); }
+    })();
+    return () => { active = false; };
+  }, []);
 
   function goBackToWelcome() {
     Keyboard.dismiss();
@@ -319,7 +337,7 @@ export default function App() {
       }} /> : (
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
           <StatusBar barStyle={colors.dark ? 'light-content' : 'dark-content'} />
-          {showLogin ? (
+          {restoring ? <ActivityIndicator accessibilityLabel="Carregando o Nooklie" color={colors.accent} style={{flex:1}} /> : showLogin ? (
             <SignInScreen colors={colors} username={username} password={password} busy={busy} checkingProfile={checkingProfile}
               pendingProfile={pendingProfile} canLogin={canLogin} error={error} onUsername={setUsername} onPassword={setPassword}
               onSubmit={login} onBack={goBackToWelcome} onSwitchAccount={() => {

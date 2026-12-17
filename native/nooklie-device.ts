@@ -2,6 +2,7 @@ import { requireOptionalNativeModule } from 'expo';
 import { PermissionsAndroid, Platform } from 'react-native';
 
 type NooklieDevice = {
+  hasSession: () => Promise<boolean>;
   scheduleNotices: () => Promise<void>;
   clearNotices: () => Promise<void>;
   takeNoticePath: () => Promise<string | null>;
