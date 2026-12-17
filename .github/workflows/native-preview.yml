@@ -27,6 +27,36 @@ jobs:
       - run: npx expo install --check
       - run: npm run typecheck
       - run: npx expo prebuild --platform android --no-install
+      - name: Select a complete Android NDK 27 installation
+        shell: bash
+        run: |
+          set -euo pipefail
+          required=27.1.12297006
+          is_complete() {
+            test -f "$1/source.properties" && test -x "$1/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++"
+          }
+          selected=
+          if is_complete "$ANDROID_HOME/ndk/$required"; then
+            selected="$required"
+          else
+            for candidate in "$ANDROID_HOME"/ndk/27.*; do
+              if is_complete "$candidate"; then selected="${candidate##*/}"; fi
+            done
+          fi
+          if [ -z "$selected" ]; then
+            for attempt in 1 2 3; do
+              rm -rf "$ANDROID_HOME/ndk/$required"
+              if sdkmanager "ndk;$required" && is_complete "$ANDROID_HOME/ndk/$required"; then
+                selected="$required"
+                break
+              fi
+              test "$attempt" -lt 3
+              sleep 10
+            done
+          fi
+          [[ "$selected" =~ ^27\.[0-9]+\.[0-9]+$ ]]
+          echo "Using Android NDK $selected"
+          sed -i "/^apply plugin: \"expo-root-project\"/i ext.ndkVersion = '$selected'" android/build.gradle
       - name: Build standalone APK with dependency retry
         run: |
           for attempt in 1 2 3; do

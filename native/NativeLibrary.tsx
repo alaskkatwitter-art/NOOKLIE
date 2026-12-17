@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BackHandler, FlatList, Image, Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
 import { NativeReader, type Chapter, type PilotColors } from './NativeReader';
-import { contentUri, loadPilot, PilotError } from './pilot-api';
+import { contentUri, loadPilot, PilotError, send } from './pilot-api';
 
 type Author = { username?: string; display_name?: string };
 type LibraryBook = {
@@ -41,6 +41,9 @@ export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, ini
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
+  const [savingBook,setSavingBook] = useState(false);
+  const [bookFeedback,setBookFeedback] = useState('');
+
   const exit = useRef(onExit);
   exit.current = onExit;
 
@@ -72,6 +75,18 @@ export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, ini
     void load();
     return () => { active = false; };
   }, [book, revision, queue]);
+
+  async function saveBook() {
+    if (!book || savingBook) return;
+    setSavingBook(true);
+    setBookFeedback('');
+    try {
+      await send('/api/library', { story_id:book.story_id });
+      setBookFeedback('História salva na Biblioteca.');
+    } catch (failure) {
+      setBookFeedback(failure instanceof Error ? failure.message : 'Não foi possível salvar a história.');
+    } finally {setSavingBook(false);}
+  }
 
   function back() {
     if (chapter) {
@@ -122,6 +137,11 @@ export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, ini
           {!!authorName(detail.story.author) && <Text style={{ color: colors.muted }}>{authorName(detail.story.author)}</Text>}
           {!!detail.story.description && <Text style={{ color: colors.fg, lineHeight: 23 }}>{detail.story.description}</Text>}
           {!!detail.story.rating && <Text style={{ color: colors.muted }}>Classificação {detail.story.rating}</Text>}
+          {initialStory && !savingBook && !bookFeedback && <Action colors={colors} label="Salvar na Biblioteca" onPress={()=>void saveBook()}/>}
+          {!!bookFeedback && <Text accessibilityLiveRegion="polite" style={{color:colors.muted}}>{bookFeedback}</Text>}
+          {initialStory && !!bookFeedback && bookFeedback!=='História salva na Biblioteca.' &&
+            <Action colors={colors} label="Tentar salvar novamente" onPress={()=>void saveBook()}/>}
+
           {warn && <View style={{ padding: 14, gap: 8, backgroundColor: colors.surface, borderRadius: 12 }}>
             <Text style={{ color: colors.accent, fontWeight: '700' }}>Aviso de conteúdo</Text>
             <Text style={{ color: colors.fg }}>{detail.story.content_warnings || (detail.story.has_content_warnings
