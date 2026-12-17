@@ -189,6 +189,11 @@ test('D1 preview edits and revokes encrypted chat messages within two hours', as
     const inbox = await chat.GET(f.request('/api/chat'));
     assert.equal(inbox.status, 200);
     assert.equal((await inbox.json()).threads[0].peer.id, peer);
+    const preview = async () => (await (await chat.GET(f.request('/api/chat?previews=1'))).json()).threads[0];
+    const firstPreview = await preview();
+    assert.equal(firstPreview.last_message.text,'original');
+    assert.equal(firstPreview.last_message.sender_id,f.profile);
+    assert.equal(JSON.stringify(firstPreview).includes('body_cipher'),false);
     const conversation = await chat.GET(f.request('/api/chat?thread=' + thread + '&before=2021-01-01T00:00:00Z'));
     assert.equal(conversation.status, 503, 'ciphertext bound to a different message cannot be opened');
     const latest = await chat.GET(f.request('/api/chat?thread=' + thread + '&before=2019-01-01T00:00:00Z'));
@@ -198,12 +203,14 @@ test('D1 preview edits and revokes encrypted chat messages within two hours', as
       { thread_id: thread, body: 'updated' }), { params: Promise.resolve({ id }) });
     assert.equal((await call('PATCH', expired)).status, 409);
     assert.equal((await call('PATCH', message)).status, 200);
+    assert.equal((await preview()).last_message.text,'updated');
     const query = f.sqlite.prepare('SELECT body_cipher, revoked_at FROM chat_messages WHERE id = ?');
     const saved = query.get(message);
     assert.equal(crypto.decryptChat(crypto.decodeChatBody(saved.body_cipher), thread + ':' + message + ':body').toString(), 'updated');
     assert.equal((await call('DELETE', message)).status, 200);
     assert.ok(query.get(message).revoked_at);
     f.sqlite.prepare('DELETE FROM chat_messages WHERE id = ?').run(expired);
+    assert.equal((await preview()).last_message,null);
     const opened = await chat.GET(f.request('/api/chat?thread=' + thread));
     assert.equal(opened.status, 200);
     const messages = (await opened.json()).messages;
@@ -230,11 +237,28 @@ test('D1 preview edits and revokes encrypted chat messages within two hours', as
     const downloaded = await media.GET(f.request('/api/chat/media/' + sentId), { params: Promise.resolve({ id: sentId }) });
     assert.equal(downloaded.status, 200);
     assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()), png);
+    const peerHash = 'c'.repeat(64);
+    f.sqlite.prepare("INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES('peer-chat-session',?,?,'2099-01-01T00:00:00Z')")
+      .run(peer,peerHash);
+    const notifications = f.load(root + '/app/api/notifications/route.ts');
+    f.setToken(peerHash);
+    const inboxNotices = await notifications.GET(f.request('/api/notifications?section=messages'));
+    assert.equal(inboxNotices.status,200);
+    const inboxNoticeData = await inboxNotices.json();
+    assert.ok(inboxNoticeData.notifications.some(item => item.body === 'message with attachment'));
+    assert.equal(JSON.stringify(inboxNoticeData).includes('body_cipher'),false);
+    const deviceNotices = await notifications.GET(f.request('/api/notifications?device=1'));
+    assert.equal(deviceNotices.status,200);
+    const deviceData = await deviceNotices.json();
+    assert.ok(deviceData.items.some(item => item.body === 'message with attachment'));
+    assert.equal(deviceData.unread_count,deviceData.items.length);
+    f.setToken(f.hash);
     const action = action => chat.PATCH(f.request('/api/chat', 'PATCH', { thread_id: thread, action }));
     assert.equal((await action('block')).status, 200);
     assert.equal((await action('block')).status, 200);
     const blocked = await chat.GET(f.request('/api/chat?thread=' + thread));
     assert.equal((await blocked.json()).thread.blocked_by_me, true);
+    assert.equal((await preview()).last_message,null);
     assert.equal((await media.GET(f.request('/api/chat/media/' + sentId), { params: Promise.resolve({ id: sentId }) })).status, 404);
     assert.equal((await action('unblock')).status, 200);
     assert.equal((await action('unblock')).status, 200);
@@ -2629,6 +2653,44 @@ test('D1 writing clubs require membership, support pins, and filter the normal f
     assert.deepEqual((await (await timeline()).json()).posts.map(item => item.id),[post]);
     assert.equal((await send({ action:'leave',club:club.id })).status,200);
     assert.equal((await timeline()).status,403);
+  } finally { f.sqlite.close(); }
+});
+
+test('D1 club directory preserves private memberships and only owners can change covers', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const route = f.load(root + '/app/api/writing-clubs/route.ts');
+    const covers = f.load(root + '/app/api/writing-clubs/[id]/cover/route.ts');
+    const send = payload => route.POST(f.request('/api/writing-clubs','POST',payload));
+    const browse = async () => (await (await route.GET(f.request('/api/writing-clubs?browse=1'))).json()).clubs;
+    const club = async data => (await (await send({action:'create',...data})).json()).club.id;
+    const privateId = await club({name:'Clube privado'});
+    const publicId = await club({name:'Leitura em grupo',description:'Leituras do mês',discoverable:true});
+    const coverArgs = {params:Promise.resolve({id:publicId})};
+    const png = Buffer.from('89504e470d0a1a0a00000000','hex');
+    const upload = () => {
+      const form = new FormData();
+      form.set('cover',new File([png],'cover.png',{type:'image/png'}));
+      return covers.PUT(new Request('https://preview.invalid/api/writing-clubs/'+publicId+'/cover',{method:'PUT',headers:{origin:'https://preview.invalid'},body:form}),coverArgs);
+    };
+    assert.equal((await upload()).status,200);
+    f.setToken(peer.hash);
+    const directory = await browse();
+    assert.equal(directory.length,1);
+    assert.equal(directory[0].status,'available');
+    assert.equal(directory[0].description,'Leituras do mês');
+    assert.ok(directory[0].cover_url.includes(publicId));
+    assert.equal((await upload()).status,403);
+    assert.equal((await send({action:'join',club:privateId})).status,409);
+    assert.equal((await send({action:'join',club:publicId})).status,200);
+    assert.equal((await send({action:'pin',club:publicId,pinned:true})).status,200);
+    const cover = await covers.GET(f.request(directory[0].cover_url),coverArgs);
+    assert.equal(cover.status,200);
+    assert.deepEqual(Buffer.from(await cover.arrayBuffer()),png);
+    assert.equal((await browse())[0].pinned,1);
+    f.setToken(null);
+    assert.equal((await covers.GET(f.request(directory[0].cover_url),coverArgs)).status,404);
   } finally { f.sqlite.close(); }
 });
 
