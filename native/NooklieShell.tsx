@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BackHandler, Image, Linking, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Image, Linking, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { WebView } from 'react-native-webview';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -236,8 +236,8 @@ const siteChrome = `(() => {
 })(); true;`;
 
 export function WebArea({ path, requestId, visible, colors, onBack, onPath, onAuthRequired, backButton }: {
-  path: string; requestId: number; visible: boolean; colors: PilotColors; onBack: () => void; onPath: (path: string) => void;
-  onAuthRequired: () => void; backButton: React.RefObject<(() => void) | null>;
+  path: string; requestId: number; visible: boolean; colors: PilotColors; onBack: () => boolean; onPath: (path: string) => void;
+  onAuthRequired: () => void; backButton: React.RefObject<(() => boolean) | null>;
 }) {
   const web = useRef<WebView>(null);
   const canGoBack = useRef(false);
@@ -261,11 +261,14 @@ export function WebArea({ path, requestId, visible, colors, onBack, onPath, onAu
   useEffect(() => {
     if (!visible) return;
     const back = () => {
-      if (!error && canGoBack.current) web.current?.goBack();
-      else onBack();
+      if (!error && canGoBack.current) {
+        web.current?.goBack();
+        return true;
+      }
+      return onBack();
     };
     backButton.current = back;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => { back(); return true; });
+    const subscription = BackHandler.addEventListener('hardwareBackPress', back);
     return () => { subscription.remove(); backButton.current = null; };
   }, [visible, error, onBack, backButton]);
 
@@ -275,6 +278,10 @@ export function WebArea({ path, requestId, visible, colors, onBack, onPath, onAu
 
   return <View style={{ flex: 1, display: visible ? 'flex' : 'none', backgroundColor: colors.bg }}>
     <WebView key={revision} ref={web} source={{ uri: source }} style={{ backgroundColor: colors.bg }}
+      startInLoadingState renderLoading={() => <View accessibilityRole="progressbar" accessibilityLabel="Carregando página"
+        style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }]}>
+        <ActivityIndicator color={colors.accent} />
+      </View>}
       originWhitelist={['*']} sharedCookiesEnabled thirdPartyCookiesEnabled={false} mixedContentMode="never"
       allowFileAccess={false} allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false}
       setSupportMultipleWindows javaScriptCanOpenWindowsAutomatically={false} injectedJavaScript={siteChrome}
