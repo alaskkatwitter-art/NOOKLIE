@@ -5,6 +5,7 @@ import { WebView } from 'react-native-webview';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { PilotColors } from './NativeReader';
 import { imageUri } from './pilot-api';
+import { webPresentation } from './web-presentation';
 
 const origin = 'https://nooklie.app';
 export type Icon = React.ComponentProps<typeof Ionicons>['name'];
@@ -84,45 +85,48 @@ function Avatar({ avatar, name, colors, size }: { avatar?: string | null; name?:
   </View>;
 }
 
-export function NooklieTopBar({ colors, avatar, name, navigate, openMenu, back }: {
-  colors: PilotColors; avatar?: string | null; name?: string; navigate: (path: string) => void;
-  openMenu: () => void; back?: () => void;
+export function NooklieTopBar({ colors, avatar, name, navigate, openMenu, back, unread }: {
+  colors: PilotColors & { onAccent: string }; avatar?: string | null; name?: string; navigate: (path: string) => void;
+  openMenu: () => void; back?: () => void; unread: number;
 }) {
+  const badge = unread > 9 ? '9+' : String(unread);
   return <View style={[styles.topBar, { backgroundColor: colors.bg, borderColor: colors.border }]}>
     <View style={styles.topActions}>
-      <IconButton label="Abrir menu" icon="menu-outline" colors={colors} onPress={openMenu} />
-      {!!back && <IconButton label="Voltar" icon="arrow-back" colors={colors} onPress={back} />}
+      <IconButton label={back ? "Voltar" : "Abrir menu"} icon={back ? "arrow-back" : "menu-outline"} colors={colors} onPress={back ?? openMenu} />
     </View>
-    <Pressable accessibilityRole="button" accessibilityLabel="Nooklie, ir para o início" onPress={() => navigate('/inicio')}
-      style={({ pressed }) => [styles.brand, { opacity: pressed ? .72 : 1, borderColor: colors.border }]}>
-      <Image source={require('./assets/nooklie-cloud.png')} style={styles.brandImage} />
+    <Pressable accessibilityRole="button" accessibilityLabel="Nooklie, abrir feed" onPress={() => navigate('/feed')}
+      style={({ pressed }) => [styles.brand, { opacity: pressed ? .65 : 1 }]}>
+      <Ionicons name="cloud" size={34} color={colors.accent} />
     </Pressable>
     <View style={[styles.topActions, { justifyContent: 'flex-end' }]}>
-      <IconButton label="Notificações" icon="notifications-outline" colors={colors} onPress={() => navigate('/notificacoes')} />
+      <Pressable accessibilityRole="button" accessibilityLabel={unread ? 'Notificações, ' + badge + ' não lidas' : 'Notificações'}
+        onPress={() => navigate('/notificacoes')} style={({ pressed })=>[styles.iconButton,{ opacity:pressed ? .65 : 1 }]}>
+        <Ionicons name={unread ? 'notifications' : 'notifications-outline'} color={unread ? colors.accent : colors.fg} size={23} />
+        {unread>0 && <View style={[styles.badge,{ backgroundColor: colors.accent, borderColor: colors.bg }]}>
+          <Text allowFontScaling={false} style={{color:colors.onAccent,fontSize:10,fontWeight:'800'}}>{badge}</Text>
+        </View>}
+      </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Meu perfil" onPress={() => navigate('/perfil')}
-        style={({ pressed }) => [styles.iconButton, { opacity: pressed ? .7 : 1 }]}>
-        <Avatar avatar={avatar} name={name} size={38} colors={colors} />
+        style={({ pressed }) => [styles.iconButton, { opacity: pressed ? .65 : 1 }]}>
+        <Avatar avatar={avatar} name={name} size={34} colors={colors} />
       </Pressable>
     </View>
   </View>;
 }
 
 export function NooklieDock({ active, colors, navigate }: { active: string; colors: PilotColors; navigate: (path: string) => void }) {
-  return <View style={[styles.dockFrame, { backgroundColor: colors.bg }]}>
-    <View accessibilityRole="tablist" style={[styles.dock, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      {dock.map(section => {
-        const selected = isCurrent(active, section.path);
-        return <Pressable key={section.path} accessibilityRole="tab" accessibilityLabel={section.label}
-          accessibilityState={{ selected }} onPress={() => navigate(section.path)}
-          style={({ pressed }) => [styles.dockItem, { backgroundColor: selected || pressed ? colors.accent + '22' : 'transparent' }]}>
-          <Ionicons name={selected ? section.filled : section.icon} color={selected ? colors.accent : colors.fg} size={21} />
-          <Text allowFontScaling maxFontSizeMultiplier={1.25} numberOfLines={1}
-            style={{ color: selected ? colors.accent : colors.muted, fontWeight: selected ? '800' : '600', fontSize: 10 }}>
-            {section.label}
-          </Text>
-        </Pressable>;
-      })}
-    </View>
+  return <View accessibilityRole="tablist" style={[styles.dock,{backgroundColor:colors.bg,borderColor:colors.border}]}>
+    {dock.map(section => {
+      const selected = isCurrent(active,section.path) || (section.path === '/feed' && active === '/clubes')
+        || (section.path === '/escrever' && ['/criar','/minhas-historias'].includes(active));
+      return <Pressable key={section.path} accessibilityRole="tab" accessibilityLabel={section.label}
+        accessibilityState={{ selected }} onPress={() => navigate(section.path)}
+        style={({ pressed }) => [styles.dockItem, { backgroundColor: selected || pressed ? colors.surface : 'transparent' }]}>
+        <Ionicons name={selected ? section.filled : section.icon} color={selected ? colors.accent : colors.muted} size={23} />
+        <Text numberOfLines={1} maxFontSizeMultiplier={1.2}
+          style={{ color:selected ? colors.accent : colors.muted,fontWeight:selected ? '800' : '600',fontSize:10 }}>{section.label}</Text>
+      </Pressable>;
+    })}
   </View>;
 }
 
@@ -227,17 +231,9 @@ export function sitePath(url: string) {
   return url.startsWith(`${origin}/`) ? url.slice(origin.length) : undefined;
 }
 
-const siteChrome = `(() => {
-  if (location.origin !== ${JSON.stringify(origin)} || document.getElementById('nooklie-native-shell')) return;
-  const style = document.createElement('style');
-  style.id = 'nooklie-native-shell';
-  style.textContent = 'body .site-shell, body .site-navigation, body .nook-nav-reveal { display: none !important; } body { padding-bottom: 0 !important; } :root { --site-shell-height: 0px !important; }';
-  document.head.appendChild(style);
-})(); true;`;
-
-export function WebArea({ path, requestId, visible, colors, onBack, onPath, onAuthRequired, backButton }: {
+export function WebArea({ path, requestId, visible, colors, onBack, onPath, onAuthRequired, backButton, onNativePath, onBridge }: {
   path: string; requestId: number; visible: boolean; colors: PilotColors; onBack: () => boolean; onPath: (path: string) => void;
-  onAuthRequired: () => void; backButton: React.RefObject<(() => boolean) | null>;
+  onAuthRequired: () => void; onNativePath: (path:string) => boolean; onBridge: (value:string) => void; backButton: React.RefObject<(() => boolean) | null>;
 }) {
   const web = useRef<WebView>(null);
   const canGoBack = useRef(false);
@@ -284,15 +280,18 @@ export function WebArea({ path, requestId, visible, colors, onBack, onPath, onAu
       </View>}
       originWhitelist={['*']} sharedCookiesEnabled thirdPartyCookiesEnabled={false} mixedContentMode="never"
       allowFileAccess={false} allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false}
-      setSupportMultipleWindows javaScriptCanOpenWindowsAutomatically={false} injectedJavaScript={siteChrome}
+      setSupportMultipleWindows javaScriptCanOpenWindowsAutomatically={false} injectedJavaScriptBeforeContentLoaded={webPresentation}
+      injectedJavaScript={webPresentation} setBuiltInZoomControls={false} setDisplayZoomControls={false}
+      onMessage={event => { if (sitePath(event.nativeEvent.url)) onBridge(event.nativeEvent.data); }}
       onShouldStartLoadWithRequest={request => {
-        if (sitePath(request.url)) return true;
+        const current = sitePath(request.url);
+        if (current) return request.isTopFrame === false || !onNativePath(current);
         if (request.isTopFrame !== false) external(request.url);
         return false;
       }}
       onOpenWindow={event => {
         const target = event.nativeEvent.targetUrl;
-        if (sitePath(target)) web.current?.injectJavaScript(`location.assign(${JSON.stringify(target)}); true;`);
+        if (sitePath(target) && !onNativePath(sitePath(target)!)) web.current?.injectJavaScript(`location.assign(${JSON.stringify(target)}); true;`);
         else external(target);
       }}
       onNavigationStateChange={state => {
@@ -300,7 +299,7 @@ export function WebArea({ path, requestId, visible, colors, onBack, onPath, onAu
         const current = sitePath(state.url);
         if (!current) return;
         url.current = state.url;
-        onPath(current);
+        if (visible && (state.loading || !onNativePath(current))) onPath(current);
         if (visible && !state.loading && /^\/login(?:[?#]|$)/.test(current)) onAuthRequired();
       }}
       onError={() => setError('Não foi possível abrir esta tela do Nooklie.')}
@@ -321,15 +320,14 @@ export function WebArea({ path, requestId, visible, colors, onBack, onPath, onAu
 }
 
 const styles = StyleSheet.create({
-  topBar: { minHeight: 62, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 12, paddingVertical: 7, borderBottomWidth: StyleSheet.hairlineWidth },
+  topBar: { minHeight: 55, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingHorizontal: 12, paddingVertical: 4, borderBottomWidth: StyleSheet.hairlineWidth },
   topActions: { width: 92, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  iconButton: { alignItems: 'center', justifyContent: 'center', width: 44, height: 44, borderRadius: 15 },
-  brand: { width: 48, height: 48, borderRadius: 17, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth },
-  brandImage: { width: '100%', height: '100%' },
-  dockFrame: { paddingHorizontal: 12, paddingTop: 5, paddingBottom: 5 },
-  dock: { flexDirection: 'row', padding: 4, gap: 3, borderRadius: 23, borderWidth: 1, elevation: 3 },
-  dockItem: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: 18 },
+  iconButton: { alignItems: 'center', justifyContent: 'center', width: 44, height: 44, borderRadius: 14 },
+  brand: { width: 48, height: 44, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: 1, right: 0, borderWidth: 1.5, borderRadius: 12, minWidth: 19, minHeight: 18, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center' },
+  dock: { flexDirection: 'row', paddingHorizontal: 10, paddingVertical: 4, gap: 4, borderTopWidth: StyleSheet.hairlineWidth },
+  dockItem: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: 12 },
   scrim: { flex: 1, flexDirection: 'row', backgroundColor: '#0008' },
   drawer: { width: '87%', maxWidth: 385, height: '100%', borderRightWidth: 1, elevation: 8 },
   drawerHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 },

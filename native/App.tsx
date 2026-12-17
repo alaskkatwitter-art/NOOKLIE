@@ -1,11 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BackHandler, Keyboard, Pressable, StatusBar, Text, View, useColorScheme } from 'react-native';
+import { AppState, BackHandler, Keyboard, Pressable, StatusBar, Text, View, useColorScheme } from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import { NativeLibrary } from './NativeLibrary';
 import { NooklieDock, NooklieDrawer, NooklieTopBar, WebArea } from './NooklieShell';
 import { PilotConnectionError, PilotError, loadPilot, pilotRequest } from './pilot-api';
 
 import { SignInScreen, WelcomeScreen } from './WelcomeAccess';
+import { NativeClubs, NativeWriting } from './NativeSections';
+import { PostImageViewer, type PostImage } from './PostImageViewer';
+import { enableDeviceNotices, nooklieDevice } from './nooklie-device';
 
 type Profile = {
   username?: string;
@@ -33,75 +36,201 @@ function usePilotColors() {
     surface: dark ? '#28212c' : '#ffffff',
     border: dark ? '#443541' : '#f0dfe8',
     accent: dark ? '#ffb6d9' : '#a33e70',
+    onAccent: dark ? '#21131c' : '#ffffff',
     error: dark ? '#ffb5c4' : '#a32d48',
   };
 }
 
+type AppColors = ReturnType<typeof usePilotColors>;
+const colorKeys = ['bg','surface','fg','muted','accent','onAccent','border'] as const;
+const rootPaths = new Set(['/feed','/explorar','/biblioteca','/chat','/escrever','/inicio']);
+const nativeRoots = new Set(['/biblioteca','/clubes','/escrever']);
+const cleanPath = (path: string) => path.split(/[?#]/)[0];
+
+function internalPath(value: unknown): value is string {
+  return typeof value === 'string' && /^\/(?![\/\\])[^\\\s]*$/.test(value) && value.length<2048;
+}
+
+function parsedImage(value: Record<string, unknown>): PostImage | null {
+  if (typeof value.url !== 'string' || typeof value.number !== 'number' || !Number.isInteger(value.number) || value.number<1) return null;
+  try {
+    const url = new URL(value.url);
+    if (url.origin!=='https://nooklie.app' || url.pathname!=='/api/content-media' || url.searchParams.get('bucket')!=='nook-media') return null;
+    const id = typeof value.id==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value.id) ? value.id : null;
+    return {url:url.href,id,number:value.number};
+  } catch { return null; }
+}
+
 function PilotHome({ session, onExit }: { session: PilotSession; onExit: (message: string) => void }) {
-  const colors = usePilotColors();
-  const [logoutError, setLogoutError] = useState('');
-  const [libraryOpen, setLibraryOpen] = useState(false);
-  const [webDestination, setWebDestination] = useState('/feed');
-  const [webPath, setWebPath] = useState('/feed');
-  const [webRequest, setWebRequest] = useState(0);
-  const [drawer, setDrawer] = useState(false);
+  const fallback = usePilotColors();
+  const [palette,setPalette] = useState<Partial<AppColors>>({});
+  const colors = {...fallback,...palette};
+  const [logoutError,setLogoutError] = useState('');
+  const [localPath,setLocalPath] = useState<string | null>(null);
+  const [localReturn,setLocalReturn] = useState('/feed');
+  const [webDestination,setWebDestination] = useState('/feed');
+  const [webPath,setWebPath] = useState('/feed');
+  const [webRequest,setWebRequest] = useState(0);
+  const [drawer,setDrawer] = useState(false);
+  const [unread,setUnread] = useState(0);
+  const [image,setImage] = useState<PostImage | null>(null);
   const webBack = useRef<(() => boolean) | null>(null);
   const readingSaves = useRef(Promise.resolve());
   const loggingOut = useRef(false);
-  const activePath = libraryOpen ? '/biblioteca' : webPath.split(/[?#]/)[0];
+  const navigation = useRef<(path:string)=>void>(()=>{});
+  const activePath = cleanPath(localPath ?? webPath);
   const name = displayName(session.user);
 
   function navigate(path: string) {
     setDrawer(false);
     setLogoutError('');
-    setLibraryOpen(path === '/biblioteca');
-    if (path === '/biblioteca') return;
+    if (nativeRoots.has(path)) {
+      if (localPath === path) return;
+      setLocalReturn(path==='/clubes' ? '/feed' : cleanPath(webPath));
+      setLocalPath(path);
+      return;
+    }
+    setLocalPath(null);
+    if (path === webPath && !localPath) return;
     setWebDestination(path);
     setWebPath(path);
-    setWebRequest(value => value + 1);
+    setWebRequest(value=>value+1);
+  }
+  navigation.current = navigate;
+
+  function nativePath(path: string) {
+    const target = cleanPath(path);
+    if (!nativeRoots.has(target)) return false;
+    navigate(target);
+    return true;
   }
 
   function goToFeed() {
-    if (webPath === '/feed') return false;
+    if (webPath==='/feed' && !localPath) return false;
     navigate('/feed');
     return true;
   }
 
-  async function logout() {
-    if (loggingOut.current) return;
-    loggingOut.current = true;
-    setLogoutError('');
+  function onBridge(raw: string) {
+    if (raw.length>4096) return;
     try {
-      const response = await pilotRequest('/api/auth/logout', { method: 'POST' });
-      if (!response.ok && response.status !== 401) throw new Error();
-      onExit('');
+      const value = JSON.parse(raw);
+      if (value?.type==='theme' && value.palette && typeof value.palette==='object') {
+        const updated: Partial<AppColors> = {};
+        for (const key of colorKeys) {
+          const color: unknown = value.palette[key];
+          if (typeof color==='string' && /^(#[0-9a-f]{3,8}|rgba?\([0-9., %]+\))$/i.test(color)) updated[key]=color;
+        }
+        if (typeof value.palette.dark==='boolean') updated.dark=value.palette.dark;
+        setPalette(prior=>JSON.stringify(prior)===JSON.stringify(updated) ? prior : updated);
+      }
+      if (value?.type==='image' && !localPath) {
+        const selected = parsedImage(value);
+        if (selected) setImage(selected);
+      }
+      if (value?.type==='path' && !localPath && internalPath(value.path) && !nativePath(value.path)) setWebPath(value.path);
     } catch {
-      setLogoutError('Não foi possível encerrar a sessão. Tente novamente.');
-    } finally {
-      loggingOut.current = false;
+      // Ignore messages from unrelated website integrations.
     }
   }
 
+  useEffect(()=>{
+    if (!localPath) return;
+    const back = BackHandler.addEventListener('hardwareBackPress',()=>{
+      navigate(localReturn);
+      return true;
+    });
+    return ()=>back.remove();
+  },[localPath,localReturn,webPath]);
+
+  useEffect(()=>{
+    let active = true;
+    let pending = false;
+    async function refresh() {
+      if (pending || AppState.currentState!=='active') return;
+      pending = true;
+      try {
+        const path = await nooklieDevice?.takeNoticePath().catch(()=>null);
+        if (active && internalPath(path)) navigation.current(path);
+        const response = await pilotRequest('/api/notifications?summary=1',{timeoutMs:10000});
+        if (!response.ok) return;
+        const data = await response.json();
+        if (active && Number.isFinite(data.unread_count)) setUnread(Math.max(0,Math.floor(data.unread_count)));
+      } catch {
+        // Keep the previous badge while offline.
+      } finally { pending = false; }
+    }
+    void refresh();
+    const timer = setInterval(()=>void refresh(),12000);
+    const change = AppState.addEventListener('change',state=>{
+      if (state!=='active') return;
+      void refresh();
+      void nooklieDevice?.scheduleNotices().catch(()=>{});
+    });
+    void enableDeviceNotices().catch(()=>{});
+    return ()=>{active=false;clearInterval(timer);change.remove();};
+  },[]);
+
+  useEffect(()=>{
+    if (activePath!=='/notificacoes') return;
+    const timer=setTimeout(()=>{
+      void pilotRequest('/api/notifications?summary=1').then(async response=>{
+        if (!response.ok) return;
+        const data=await response.json();
+        if (Number.isFinite(data.unread_count)) setUnread(Math.max(0,Math.floor(data.unread_count)));
+        await nooklieDevice?.scheduleNotices();
+      }).catch(()=>{});
+    },2200);
+    return ()=>clearTimeout(timer);
+  },[activePath]);
+
+  async function logout() {
+    if (loggingOut.current) return;
+    loggingOut.current=true;
+    setLogoutError('');
+    try {
+      const response = await pilotRequest('/api/auth/logout',{method:'POST'});
+      if (!response.ok && response.status!==401) throw new Error();
+      await nooklieDevice?.clearNotices().catch(()=>{});
+      onExit('');
+    } catch {
+      setLogoutError('Não foi possível encerrar a sessão. Tente novamente.');
+    } finally { loggingOut.current=false; }
+  }
+
+  const thread = activePath==='/chat' && webPath.includes('thread=');
+  const needsBack = localPath==='/clubes' || (!rootPaths.has(activePath) && !localPath);
+  const parent = activePath==='/criar' || activePath==='/minhas-historias' ? '/escrever' : null;
+  function goBack() {
+    if (localPath) navigate(localReturn);
+    else if (parent) navigate(parent);
+    else if (!webBack.current?.()) goToFeed();
+  }
+
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView style={{flex:1,backgroundColor:colors.bg}}>
       <StatusBar barStyle={colors.dark ? 'light-content' : 'dark-content'} />
-      <NooklieTopBar colors={colors} avatar={session.user.avatar_url} name={name} navigate={navigate} openMenu={() => setDrawer(true)}
-        back={!libraryOpen && webPath !== '/feed' ? () => { if (!webBack.current?.()) goToFeed(); } : undefined} />
-      {!!logoutError && <View style={{ padding: 16, gap: 8 }}>
-        <Text accessibilityLiveRegion="polite" style={{ color: colors.error }}>{logoutError}</Text>
+      {!thread && <NooklieTopBar colors={colors} avatar={session.user.avatar_url} name={name} navigate={navigate} unread={unread}
+        openMenu={()=>setDrawer(true)} back={needsBack ? goBack : undefined}/>}
+      {!!logoutError && <View style={{padding:16,gap:8}}>
+        <Text accessibilityLiveRegion="polite" style={{color:colors.error}}>{logoutError}</Text>
         <Pressable accessibilityRole="button" onPress={logout}>
-          <Text style={{ color: colors.accent }}>Tentar sair novamente</Text>
+          <Text style={{color:colors.accent}}>Tentar sair novamente</Text>
         </Pressable>
       </View>}
-      {libraryOpen && <NativeLibrary colors={colors} onExit={onExit} onBack={() => navigate('/feed')} queue={readingSaves} />}
-      <WebArea path={webDestination} requestId={webRequest} visible={!libraryOpen} colors={colors} onPath={setWebPath}
-        onBack={goToFeed} onAuthRequired={() => onExit('Sua sessão expirou. Entre novamente.')} backButton={webBack} />
-      <NooklieDock active={activePath} colors={colors} navigate={navigate} />
-      <NooklieDrawer open={drawer} close={() => setDrawer(false)} navigate={navigate} colors={colors}
-        name={name} username={session.user.username} avatar={session.user.avatar_url} active={activePath} logout={() => {
+      {localPath==='/biblioteca' && <NativeLibrary colors={colors} onExit={onExit} onBack={()=>navigate('/feed')} queue={readingSaves} />}
+      {localPath==='/clubes' && <NativeClubs colors={colors} navigate={navigate} />}
+      {localPath==='/escrever' && <NativeWriting colors={colors} navigate={navigate} />}
+      <WebArea path={webDestination} requestId={webRequest} visible={!localPath} colors={colors} onPath={setWebPath}
+        onNativePath={nativePath} onBridge={onBridge} onBack={goToFeed}
+        onAuthRequired={()=>{void nooklieDevice?.clearNotices().catch(()=>{});onExit('Sua sessão expirou. Entre novamente.');}} backButton={webBack} />
+      {!thread ? <NooklieDock active={activePath} colors={colors} navigate={navigate} /> : null}
+      <NooklieDrawer open={drawer} close={()=>setDrawer(false)} navigate={navigate} colors={colors}
+        name={name} username={session.user.username} avatar={session.user.avatar_url} active={activePath} logout={()=>{
           setDrawer(false);
           void logout();
-        }} />
+        }}/>
+      <PostImageViewer image={image} colors={colors} close={()=>setImage(null)} />
     </SafeAreaView>
   );
 }

@@ -12,7 +12,7 @@ export class PilotConnectionError extends Error {
   }
 }
 
-type RequestOptions = { method?: 'POST' | 'PUT'; body?: string; account?: string; timeoutMs?: number };
+type RequestOptions = { method?: 'POST' | 'PUT' | 'PATCH'; body?: string | FormData; account?: string; timeoutMs?: number };
 
 export async function pilotRequest(path: string, options: RequestOptions = {}) {
   const { account, timeoutMs = 20000, ...request } = options;
@@ -25,7 +25,7 @@ export async function pilotRequest(path: string, options: RequestOptions = {}) {
       signal: controller.signal,
       headers: {
         Accept: 'application/json',
-        ...(request.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(typeof request.body === 'string' ? { 'Content-Type': 'application/json' } : {}),
         ...(account ? { 'X-Discovery-Account': account } : {}),
       },
     });

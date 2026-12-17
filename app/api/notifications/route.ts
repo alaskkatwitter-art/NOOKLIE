@@ -25,17 +25,17 @@ export async function GET(request: NextRequest) {
     const db = getD1PreviewDatabase('auth');
     if (db) {
       if (params.get('device') === '1') {
-        const notices = await db.prepare(`SELECT n.id,n.notification_type,n.title,n.body,n.href,${chatNotificationColumns}
+        const notices = await db.prepare(`SELECT n.id,n.notification_type,n.title,n.body,n.href,COUNT(*) OVER () AS unread_count,${chatNotificationColumns}
           FROM user_notifications n JOIN d1_social_actors a ON a.user_id=n.user_id
           ${chatNotificationJoin}
           WHERE a.token_hash=? AND n.read_at IS NULL AND ${showsNotification}
             AND n.created_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days')
             AND (n.notification_type<>'chat_message' OR message.id IS NOT NULL)
           ORDER BY n.created_at DESC,n.id DESC LIMIT 20`).bind(user.sessionTokenHash)
-          .all<Parameters<typeof devicePreview>[0]>();
+          .all<Parameters<typeof devicePreview>[0] & {unread_count:number}>();
         if (!notices.success) throw Error('Unable to load device notifications');
         const items = await Promise.all(notices.results.map(item => devicePreview(item, process.env.CHAT_ENCRYPTION_KEY_V2)));
-        return NextResponse.json({ account: user.userId, items }, { headers: noStore });
+        return NextResponse.json({ account: user.userId, items, unread_count:notices.results[0]?.unread_count ?? 0 }, { headers: noStore });
       }
       if (summary) {
         const count = await db.prepare(`SELECT count(*) AS unread_count FROM (
@@ -44,19 +44,27 @@ export async function GET(request: NextRequest) {
         ) WHERE read_at IS NULL`).bind(user.sessionTokenHash).first<{ unread_count: number }>();
         return NextResponse.json({ unread_count: count?.unread_count ?? 0 }, { headers: noStore });
       }
+      const previews = section === 'messages' || params.get('previews') === '1';
       const result = await db.prepare(`SELECT n.id,n.notification_type,n.title,n.body,n.href,n.created_at,n.read_at,n.actor_id,
+        ${previews ? chatNotificationColumns + ',' : ''}
         CASE WHEN p.id IS NULL THEN NULL ELSE json_object('id',p.id,'username',p.username,'display_name',p.display_name,'avatar_url',p.avatar_url,
           'verified',json(CASE WHEN p.display_verified THEN 'true' ELSE 'false' END),
           'is_official',json(CASE WHEN p.is_official THEN 'true' ELSE 'false' END)) END AS actor
         FROM user_notifications n JOIN d1_social_actors a ON a.user_id=n.user_id
         LEFT JOIN d1_profiles_with_badges p ON p.id=n.actor_id AND p.moderation_hidden_at IS NULL
+        ${previews ? chatNotificationJoin : ''}
         WHERE a.token_hash=? AND ${showsNotification}${sectionSql} ORDER BY n.created_at DESC,n.id DESC LIMIT 50`).bind(user.sessionTokenHash)
-        .all<{read_at:string|null;actor:string|null}>();
+        .all<Parameters<typeof devicePreview>[0] & {read_at:string|null;actor:string|null}>();
       if (!result.success) throw Error('Unable to read notifications');
       const unread_count = result.results.filter(item => !item.read_at).length;
-      return NextResponse.json({
-        unread_count, notifications: result.results.map(row => ({ ...row, actor: row.actor ? JSON.parse(row.actor) : null })),
-      }, { headers: noStore });
+      const notifications = await Promise.all(result.results.map(async row => {
+        const { body_cipher, message_id, thread_id, media_type, is_sticker, author_name, author_username, actor, ...item } = row;
+        const preview = item.notification_type === 'chat_message' && message_id
+          ? await devicePreview({ ...item, body_cipher, message_id, thread_id, media_type, is_sticker, author_name, author_username }, process.env.CHAT_ENCRYPTION_KEY_V2)
+          : null;
+        return { ...item, body:preview?.body ?? item.body, actor:actor ? JSON.parse(actor) : null };
+      }));
+      return NextResponse.json({ unread_count, notifications }, { headers: noStore });
     }
     if (summary) {
       const { data, error } = await supabase.from('user_notifications')

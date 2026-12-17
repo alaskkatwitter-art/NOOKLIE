@@ -1,3 +1,4 @@
+import { chatPreview, type PreviewMessage } from '@/lib/chat/preview';
 import { chatCipherVersion, decodeChatBody, decryptChat } from '@/lib/chat/crypto';
 import type { NooklieD1 } from './d1';
 
@@ -31,15 +32,27 @@ export async function readD1Chat(db: NooklieD1, hash: string | null, request: Re
   const params = new URL(request.url).searchParams;
   const id = params.get('thread');
   if (!id) {
-    const rows = await db.prepare(`SELECT ${threadFields},
-      CASE WHEN p.id IS NULL THEN NULL ELSE json_object(${profileFields}) END AS peer
+    const previews = params.get('previews') === '1';
+    const lastMessage = previews ? `, CASE WHEN t.member_status='accepted' AND t.blocked=0 THEN (
+        SELECT json_object('id',m.id,'thread_id',m.thread_id,'sender_id',m.sender_id,'body_cipher',m.body_cipher,
+          'media_type',m.media_type,'is_sticker',m.is_sticker,'created_at',m.created_at)
+        FROM chat_messages m JOIN profiles sender ON sender.id=m.sender_id AND sender.moderation_hidden_at IS NULL
+        WHERE m.thread_id=t.id AND m.cipher_version=?2 AND m.revoked_at IS NULL
+        ORDER BY m.created_at DESC,m.id DESC LIMIT 1
+      ) END AS preview` : '';
+    const query = db.prepare(`SELECT ${threadFields},
+      CASE WHEN p.id IS NULL THEN NULL ELSE json_object(${profileFields}) END AS peer${lastMessage}
       FROM d1_chat_access t LEFT JOIN d1_profiles_with_badges p ON t.kind = 'direct'
         AND p.id = CASE WHEN t.initiator_id = t.actor_id THEN t.recipient_id ELSE t.initiator_id END
-      WHERE t.token_hash = ? ORDER BY t.updated_at DESC, t.id LIMIT 100`)
-      .bind(hash).all<{ peer: string | null }>();
+      WHERE t.token_hash = ?1 ORDER BY t.updated_at DESC, t.id LIMIT 100`);
+    const rows = await (previews ? query.bind(hash,chatCipherVersion()) : query.bind(hash))
+      .all<{ peer: string | null; preview?: string | null }>();
     if (!rows.success) throw Error('Unable to list chat threads');
     return reply({ me: actor.profile_id, is_admin: Boolean(actor.is_admin),
-      threads: rows.results.map(t => ({ ...t, peer: t.peer ? JSON.parse(t.peer) : null })) });
+      threads: rows.results.map(({preview,peer,...thread}) => ({
+        ...thread, peer:peer ? JSON.parse(peer) : null,
+        ...(previews ? { last_message:chatPreview(preview ? JSON.parse(preview) as PreviewMessage : null) } : {}),
+      })) });
   }
 
   const thread = await db.prepare(`SELECT ${threadFields}, t.blocked,
