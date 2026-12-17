@@ -1,14 +1,11 @@
-import React, { useRef, useState } from 'react';
-import { Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { BackHandler, Keyboard, Pressable, StatusBar, Text, View, useColorScheme } from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import { NativeLibrary } from './NativeLibrary';
 import { NooklieDock, NooklieDrawer, NooklieTopBar, WebArea } from './NooklieShell';
 import { PilotConnectionError, PilotError, loadPilot, pilotRequest } from './pilot-api';
 
-const styles = StyleSheet.create({
-  title: { fontSize: 26, fontWeight: '800' },
-  input: { borderWidth: 1, borderRadius: 14, padding: 14 },
-});
+import { SignInScreen, WelcomeScreen } from './WelcomeAccess';
 
 type Profile = {
   username?: string;
@@ -111,6 +108,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
 
 export default function App() {
   const colors = usePilotColors();
+  const [showLogin, setShowLogin] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -121,9 +119,26 @@ export default function App() {
   const loggingIn = useRef(false);
   const canLogin = (pendingProfile || Boolean(username.trim() && password)) && !busy;
 
+  function goBackToWelcome() {
+    Keyboard.dismiss();
+    setPassword('');
+    setError('');
+    setShowLogin(false);
+  }
+
+  useEffect(() => {
+    if (!showLogin || session) return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!busy) goBackToWelcome();
+      return true;
+    });
+    return () => back.remove();
+  }, [showLogin, busy, session]);
+
   async function login() {
     if (!canLogin || loggingIn.current) return;
     loggingIn.current = true;
+    Keyboard.dismiss();
     setBusy(true);
     setError('');
     let signedIn = pendingProfile;
@@ -168,33 +183,21 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      {session ? <PilotHome session={session} onExit={message => { setSession(null); setError(message); }} /> : (
+      {session ? <PilotHome session={session} onExit={message => {
+        setSession(null);
+        setError(message);
+        setShowLogin(Boolean(message));
+      }} /> : (
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
           <StatusBar barStyle={colors.dark ? 'light-content' : 'dark-content'} />
-          <ScrollView contentContainerStyle={{ padding: 24, gap: 16, flexGrow: 1, justifyContent: 'center' }}
-            keyboardShouldPersistTaps="handled">
-            <Text style={{ fontSize: 42, color: colors.accent, textAlign: 'center' }}>☁ nooklie</Text>
-            <Text style={[styles.title, { color: colors.fg }]}>Acesso experimental</Text>
-            <Text style={{ color: colors.muted }}>Entre com uma conta autorizada para testar o app.</Text>
-            <TextInput autoCapitalize="none" autoCorrect={false} autoComplete="username" value={username}
-              onChangeText={setUsername} placeholder="Nome de usuário" accessibilityLabel="Nome de usuário"
-              placeholderTextColor={colors.muted} editable={!busy && !pendingProfile}
-              style={[styles.input, { borderColor: colors.border, backgroundColor: colors.surface, color: colors.fg }]} />
-            <TextInput secureTextEntry autoComplete="current-password" value={password} onChangeText={setPassword}
-              placeholder="Senha" accessibilityLabel="Senha" placeholderTextColor={colors.muted} editable={!busy && !pendingProfile}
-              onSubmitEditing={login} style={[styles.input, { borderColor: colors.border, backgroundColor: colors.surface, color: colors.fg }]} />
-            <Pressable accessibilityRole="button" disabled={!canLogin} onPress={login}
-              style={{ backgroundColor: '#a33e70', padding: 16, borderRadius: 14, opacity: canLogin ? 1 : 0.5 }}>
-              <Text style={{ color: 'white', textAlign: 'center' }}>
-                {checkingProfile ? 'Confirmando seu perfil…' : busy ? 'Entrando…' : pendingProfile ? 'Tentar novamente' : 'Entrar'}
-              </Text>
-            </Pressable>
-            {error ? <Text accessibilityLiveRegion="polite" style={{ color: colors.error }}>{error}</Text> : null}
-            {pendingProfile && <Pressable accessibilityRole="button" disabled={busy} onPress={() => {
-              setPendingProfile(false);
-              setError('');
-            }}><Text style={{ color: colors.accent, textAlign: 'center' }}>Voltar ao login</Text></Pressable>}
-          </ScrollView>
+          {showLogin ? (
+            <SignInScreen colors={colors} username={username} password={password} busy={busy} checkingProfile={checkingProfile}
+              pendingProfile={pendingProfile} canLogin={canLogin} error={error} onUsername={setUsername} onPassword={setPassword}
+              onSubmit={login} onBack={goBackToWelcome} onSwitchAccount={() => {
+                setPendingProfile(false);
+                setError('');
+              }} />
+          ) : <WelcomeScreen colors={colors} onContinue={() => setShowLogin(true)} />}
         </SafeAreaView>
       )}
     </SafeAreaProvider>
