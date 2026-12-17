@@ -1,0 +1,268 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Alert, FlatList, Image, Pressable, Text, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { type Account, type Colors, type Navigate, Action, Avatar, Field, Glyph, Label, NativeAudio, Page, Status, Tabs, attach, dateOf, messageOf, nameOf, styles, useResource } from './NativeUI';
+import { api, imageUri, queryPath, send } from './pilot-api';
+
+type Thread = { id:string; kind:'direct'|'group'; initiator_id:string; recipient_id?:string; status:string; name?:string; avatar_path?:string;
+  peer?:Account; updated_at?:string; blocked?:boolean; blocked_by_me?:boolean; last_message?:{sender_id:string;text:string;created_at:string} };
+type Message = { id:string; sender_id:string; body:string; media_url?:string; media_type?:string; created_at:string;
+  revoked_at?:string; edited_at?:string; reply_to?:string; reactions?:{ emoji:string;count:number;mine:boolean }[] };
+type Inbox = { threads:Thread[]; me:string };
+type Conversation = {thread:Thread;messages:Message[];changes?:Message[];me:string;has_more:boolean};
+type Notice = {id:string;title:string;body?:string;href?:string;read_at?:string;created_at:string;actor?:Account};
+
+function threadName(thread:Thread) { return thread.kind==='group' ? thread.name || 'Grupo' : nameOf(thread.peer); }
+function threadPath(id:string) { return queryPath('/chat',{thread:id}); }
+function teamPhoto(thread:Thread) {
+  return thread.kind==='group' && thread.avatar_path
+    ? queryPath('/api/chat/groups/'+encodeURIComponent(thread.id)+'/avatar',{v:thread.avatar_path}) : undefined;
+}
+
+export function NativeInbox({ colors, navigate }: { colors:Colors; navigate:Navigate }) {
+  const [tab,setTab] = useState('Conversas');
+  const inbox = useResource<Inbox>('/api/chat?previews=1',12000);
+  const coversPreviews = inbox.value?.threads.some(thread=>'last_message' in thread);
+  const device = useResource<{items:{section:string;body:string;href?:string}[]}>(inbox.value && !coversPreviews ? '/api/notifications?device=1' : null,30000);
+  const threads = (inbox.value?.threads ?? []).filter(thread=>{
+    const initiated = thread.kind==='direct' && thread.initiator_id===inbox.value?.me;
+    return tab==='Spam' ? thread.status==='spam' :
+      tab==='Convites' ? ['pending','invited'].includes(thread.status) && !initiated :
+      thread.status==='accepted' || (initiated && thread.status==='pending');
+  });
+  return <View style={{flex:1,backgroundColor:colors.bg}}>
+    <View style={{paddingHorizontal:16,paddingVertical:13,gap:12}}>
+      <View style={[styles.row,{justifyContent:'space-between'}]}>
+        <Label colors={colors} title>Mensagens</Label>
+        <Glyph colors={colors} label="Nova conversa ou grupo" icon="add" onPress={()=>navigate('/chat/novo')}/>
+      </View>
+      <Tabs colors={colors} items={['Conversas','Convites','Spam']} value={tab} change={setTab}/>
+    </View>
+    <FlatList data={threads} keyExtractor={item=>item.id} refreshing={inbox.busy && !!inbox.value} onRefresh={()=>void inbox.refresh()}
+      contentContainerStyle={{paddingHorizontal:16,paddingBottom:12,flexGrow:1}}
+      ListEmptyComponent={<Status colors={colors} error={inbox.error} busy={inbox.busy} retry={()=>void inbox.refresh()}
+        empty={tab==='Convites' ? 'Seus novos convites aparecem aqui.' : 'Nenhuma conversa por aqui.'}/>}
+      renderItem={({item})=>{
+        const fallback = device.value?.items.find(message=>message.section==='messages' && message.href===threadPath(item.id));
+        const preview = item.last_message?.text ? (item.last_message.sender_id===inbox.value?.me ? 'Você: ' : '') + item.last_message.text : fallback?.body;
+        return <Pressable accessibilityRole="button" onPress={()=>navigate(threadPath(item.id))} style={({pressed})=>[styles.row,{
+          minHeight:72,paddingVertical:8,borderBottomWidth:1,borderColor:colors.border,backgroundColor:pressed ? colors.surface : 'transparent',
+        }]}>
+          <Avatar colors={colors} person={item.peer} source={teamPhoto(item)} size={46}/>
+          <View style={{flex:1,gap:4}}>
+            <Text numberOfLines={1} style={{color:colors.fg,fontWeight:'800',fontSize:16}}>{threadName(item)}</Text>
+            <Text numberOfLines={1} style={{color:colors.muted}}>{preview || (item.status==='accepted' ? 'Abra a conversa' : 'Convite para conversar')}</Text>
+          </View>
+          <Text style={{color:colors.muted,fontSize:11}}>{dateOf(item.last_message?.created_at ?? item.updated_at)}</Text>
+        </Pressable>;
+      }}/>
+  </View>;
+}
+
+export function NativeNewChat({ colors, navigate }: {colors:Colors;navigate:Navigate}) {
+  const [tab,setTab] = useState('Conversa');
+  const [query,setQuery] = useState('');
+  const [term,setTerm] = useState('');
+  const [name,setName] = useState('');
+  const [people,setPeople] = useState('');
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState('');
+  const matches = useResource<{people:(Account & {id:string})[]}>(term.length>=2 ? queryPath('/api/chat/people',{q:term}) : null);
+  async function create(target?:string) {
+    if (busy) return;
+    setBusy(true);setError('');
+    try {
+      const result = target ? await send<{thread_id:string}>('/api/chat',{target}) :
+        await send<{thread_id:string}>('/api/chat/groups',{name:name.trim(),usernames:people.toLowerCase().split(/[\s,;]+/).map(x=>x.replace(/^@/,'')).filter(Boolean)});
+      navigate(threadPath(result.thread_id));
+    } catch (failure) {setError(messageOf(failure));}
+    finally {setBusy(false);}
+  }
+  return <Page colors={colors}>
+    <Label colors={colors} title>Nova conversa</Label>
+    <Tabs colors={colors} items={['Conversa','Grupo']} value={tab} change={setTab}/>
+    {tab==='Grupo' ? <>
+      <Field colors={colors} placeholder="Nome do grupo" value={name} onChangeText={setName} maxLength={80}/>
+      <Field colors={colors} placeholder="Usuários separados por vírgula" value={people} onChangeText={setPeople} autoCapitalize="none" autoCorrect={false}/>
+      <Action colors={colors} label="Criar grupo" primary disabled={busy || !name.trim() || !people.trim()} onPress={()=>void create()}/>
+    </> : <>
+      <View style={styles.row}><Field colors={colors} placeholder="Buscar por @usuário" value={query} onChangeText={setQuery} autoCapitalize="none"
+        style={{flex:1}} returnKeyType="search" onSubmitEditing={()=>setTerm(query.trim().replace(/^@/,''))}/>
+        <Glyph colors={colors} label="Buscar" icon="search" onPress={()=>setTerm(query.trim().replace(/^@/,''))}/></View>
+      <Status colors={colors} busy={matches.busy} error={matches.error} empty={matches.value && !matches.value.people.length ? 'Nenhuma pessoa encontrada.' : undefined}/>
+      {matches.value?.people.map(item=><Pressable key={item.id} disabled={busy} onPress={()=>void create(item.id)} style={[styles.card,{borderColor:colors.border}]}>
+        <View style={styles.row}><Avatar colors={colors} person={item}/><Label colors={colors}>{nameOf(item)}</Label></View>
+      </Pressable>)}
+    </>}
+    <Status colors={colors} busy={busy} error={error}/>
+  </Page>;
+}
+
+export function NativeConversation({ id, colors, back }: {id:string;colors:Colors;back:()=>void}) {
+  const since = useRef(new Date().toISOString());
+  const [first,setFirst] = useState<string>();
+  const data = useResource<Conversation>(queryPath('/api/chat',{thread:id,visible_since:first,changed_since:since.current}),4500);
+  const inbox = useResource<Inbox>('/api/chat');
+  const [messages,setMessages] = useState<Message[]>([]);
+  const [olderPage,setOlderPage] = useState<boolean>();
+  const [text,setText] = useState('');
+  const [target,setTarget] = useState<Message>();
+  const [editing,setEditing] = useState<Message>();
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState('');
+  const lock = useRef(false);
+  const list = useRef<FlatList<Message>>(null);
+  const autoScroll = useRef(true);
+  const thread = data.value?.thread;
+  const display = {...thread,...inbox.value?.threads.find(item=>item.id===id)} as Thread;
+  const me = data.value?.me;
+  useEffect(()=>{
+    const value = data.value;
+    if (!value) return;
+    if (!first && value.messages.length) setFirst(value.messages[0].created_at);
+    setMessages(old=>[...new Map([...old,...value.messages,...(value.changes ?? [])].map(item=>[item.id,item])).values()]
+      .sort((a,b)=>a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)));
+  },[data.value,first]);
+
+  async function execute(work:()=>Promise<unknown>, after?:()=>void) {
+    if (lock.current) return;
+    lock.current=true;setBusy(true);setError('');
+    try {await work();after?.();void data.refresh(true);}
+    catch (failure){setError(messageOf(failure));}
+    finally {lock.current=false;setBusy(false);}
+  }
+  function sendMessage(file?:ImagePicker.ImagePickerAsset) {
+    if (!file && !text.trim()) return;
+    autoScroll.current = true;
+    if (editing) {
+      void execute(()=>send('/api/chat/messages/'+editing.id,{thread_id:id,body:text.trim()},'PATCH'),()=>{setText('');setEditing(undefined);});
+      return;
+    }
+    const form=new FormData();form.append('thread_id',id);form.append('body',text.trim());
+    if (target) form.append('reply_to',target.id);
+    if (file) attach(form,'file',file);
+    void execute(()=>send('/api/chat',form),()=>{setText('');setTarget(undefined);});
+  }
+  async function media() {
+    try {
+      const picked = await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:.9});
+      if (!picked.canceled) sendMessage(picked.assets[0]);
+    } catch (failure) {setError(messageOf(failure));}
+  }
+  function action(actionName:string) {
+    void execute(()=>send('/api/chat',{thread_id:id,action:actionName},'PATCH'),actionName==='leave' ? back : undefined);
+  }
+  function options(message:Message) {
+    if (message.revoked_at) return;
+    Alert.alert('Mensagem',undefined,[
+      {text:'Responder',onPress:()=>{setEditing(undefined);setTarget(message);}},
+      ...(message.sender_id===me ? [
+        {text:'Editar',onPress:()=>{setTarget(undefined);setEditing(message);setText(message.body);}},
+        {text:'Cancelar envio',style:'destructive' as const,onPress:()=>Alert.alert('Cancelar envio para todos?','',[
+          {text:'Voltar',style:'cancel'},
+          {text:'Cancelar envio',style:'destructive',onPress:()=>void execute(()=>send('/api/chat/messages/'+message.id,{thread_id:id},'DELETE'))},
+        ])},
+      ] : [{text:'Reagir ❤️',onPress:()=>void execute(()=>send('/api/chat/messages/'+message.id+'/reactions',{thread_id:id,emoji:'❤️'}))}]),
+      {text:'Fechar',style:'cancel'},
+    ]);
+  }
+  function older() {
+    if (!messages[0]) return;
+    autoScroll.current=false;
+    void execute(async()=>{
+      const result=await api<Conversation>(queryPath('/api/chat',{thread:id,before:messages[0].created_at}));
+      setOlderPage(result.has_more);setFirst(result.messages[0]?.created_at || first);
+      setMessages(old=>[...result.messages.filter(item=>!old.some(message=>message.id===item.id)),...old]);
+    });
+  }
+  return <View style={{flex:1,backgroundColor:colors.bg}}>
+    <View style={[styles.row,{paddingHorizontal:8,minHeight:62,borderBottomWidth:1,borderColor:colors.border}]}>
+      <Glyph colors={colors} label="Voltar às conversas" icon="arrow-back" onPress={back}/>
+      <Avatar colors={colors} person={display.peer} source={display.kind ? teamPhoto(display) : undefined}/>
+      <Text numberOfLines={1} style={{color:colors.fg,fontWeight:'800',fontSize:17,flex:1}}>{thread?.id ? threadName(display) : 'Conversa'}</Text>
+      {thread && <Glyph colors={colors} icon="ellipsis-vertical" label="Opções da conversa" onPress={()=>Alert.alert('Opções da conversa',undefined,[
+        thread.kind==='group' ? {text:'Sair do grupo',style:'destructive',onPress:()=>action('leave')} :
+          {text:thread.blocked_by_me ? 'Desbloquear' : 'Bloquear',onPress:()=>action(thread.blocked_by_me ? 'unblock' : 'block')},
+        {text:'Fechar',style:'cancel'},
+      ])}/>}
+    </View>
+    <FlatList ref={list} data={messages} keyExtractor={item=>item.id} keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{padding:14,gap:9,flexGrow:1}} maintainVisibleContentPosition={{minIndexForVisible:0}}
+      onScroll={({nativeEvent:{contentOffset,contentSize,layoutMeasurement}})=>{autoScroll.current=contentSize.height-layoutMeasurement.height-contentOffset.y<90;}}
+      scrollEventThrottle={100} onContentSizeChange={()=>{ if(autoScroll.current && messages.length) list.current?.scrollToEnd({animated:false}); }}
+      ListHeaderComponent={(olderPage ?? data.value?.has_more) ? <Action colors={colors} label="Carregar mensagens anteriores" disabled={busy} onPress={older}/> : null}
+      ListEmptyComponent={<Status colors={colors} busy={data.busy} error={data.error} retry={()=>void data.refresh()} empty="Ainda não há mensagens nesta conversa."/>}
+      renderItem={({item})=>{
+        const mine = item.sender_id===me;
+        const uri = imageUri(item.media_url);
+        return <Pressable accessibilityLabel={item.revoked_at ? 'Mensagem removida' : item.body || 'Mensagem com anexo'} onLongPress={()=>options(item)}
+          style={{alignSelf:mine ? 'flex-end' : 'flex-start',maxWidth:'86%',borderRadius:16,borderWidth:1,borderColor:colors.border,
+            padding:11,gap:5,backgroundColor:mine ? colors.accent+'22' : colors.surface}}>
+          {item.reply_to && <Text numberOfLines={1} style={{color:colors.accent}}>{messages.find(message=>message.id===item.reply_to)?.body || 'Resposta a uma mensagem'}</Text>}
+          {!!item.body && !item.revoked_at && <Text selectable style={{color:colors.fg,fontSize:15,lineHeight:21}}>{item.body}</Text>}
+          {item.revoked_at && <Label colors={colors} muted>Mensagem removida</Label>}
+          {uri && !item.revoked_at && (item.media_type?.startsWith('audio/') ? <View style={{width:225}}><NativeAudio source={uri}/></View> :
+            <Image source={{uri}} style={{width:210,height:160,borderRadius:10}} resizeMode="contain"/>)}
+          {!!item.reactions?.length && <Text style={{color:colors.muted}}>{item.reactions.map(r=>r.emoji+' '+r.count).join('  ')}</Text>}
+          <Text style={{color:colors.muted,fontSize:10}}>{dateOf(item.created_at)}{item.edited_at ? ' · editada' : ''}</Text>
+        </Pressable>;
+      }}/>
+    {!!error && <Status colors={colors} error={error}/>}
+    {thread?.status==='accepted' && !thread.blocked ? <View style={{padding:10,gap:6,borderColor:colors.border,borderTopWidth:1}}>
+      {(target || editing) && <Action colors={colors} label={editing ? 'Editando · Cancelar' : 'Respondendo · Cancelar'}
+        onPress={()=>{setTarget(undefined);if(editing) setText('');setEditing(undefined);}}/>}
+      <View style={styles.row}>
+        {!editing && <Glyph colors={colors} label="Anexar imagem" icon="image-outline" disabled={busy} onPress={()=>void media()}/>}
+        <Field colors={colors} placeholder="Escrever mensagem" value={text} onChangeText={setText} maxLength={4000} style={{flex:1}}/>
+        <Glyph colors={colors} label="Enviar" icon="send" disabled={!text.trim() || busy} onPress={()=>sendMessage()}/>
+      </View>
+    </View> : thread && !thread.blocked && (thread.status==='invited' || (thread.status==='pending' && thread.initiator_id!==me))
+      ? <View style={[styles.wrap,{padding:12}]}><Action colors={colors} label="Aceitar" primary disabled={busy} onPress={()=>action('accept')}/>
+        <Action colors={colors} label="Recusar" disabled={busy} onPress={()=>action('deny')}/></View>
+      : thread ? <View style={{padding:12}}><Label colors={colors} muted>{thread.blocked ? 'Conversa bloqueada.' : 'Aguardando aceitação da conversa.'}</Label></View> : null}
+  </View>;
+}
+
+export function NativeNotices({ colors, navigate, changed }: {colors:Colors;navigate:Navigate;changed:()=>void}) {
+  const [tab,setTab] = useState('Gerais');
+  const [filter,setFilter] = useState('Todas');
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState('');
+  const section = tab==='Mensagens' ? 'messages' : 'general';
+  const entries = useResource<{notifications:Notice[]}>(queryPath('/api/notifications',{section}));
+  const items = (entries.value?.notifications ?? []).filter(item=>filter==='Todas' || !item.read_at);
+  async function mark(item?:Notice) {
+    await send('/api/notifications',item ? {id:item.id,section} : {all:true,section},'PATCH');
+    changed();
+    await entries.refresh(true);
+  }
+  async function all() {
+    if(busy) return;
+    setBusy(true);setError('');
+    try {await mark();}catch(error){setError(messageOf(error));}finally{setBusy(false);}
+  }
+  return <View style={{flex:1,backgroundColor:colors.bg}}>
+    <View style={{padding:16,gap:10}}>
+      <Label colors={colors} title>Notificações</Label>
+      <Tabs colors={colors} items={['Gerais','Mensagens']} value={tab} change={setTab}/>
+      <Tabs colors={colors} items={['Todas','Não lidas']} value={filter} change={setFilter}/>
+      {entries.value?.notifications.some(item=>!item.read_at) && <Action colors={colors} label="Marcar todas como lidas" disabled={busy} onPress={()=>void all()}/>}
+      <Status colors={colors} error={error}/>
+    </View>
+    <FlatList data={items} keyExtractor={item=>item.id} refreshing={entries.busy && !!entries.value} onRefresh={()=>void entries.refresh()}
+      contentContainerStyle={{paddingHorizontal:16,gap:10,paddingBottom:16}}
+      ListEmptyComponent={<Status colors={colors} busy={entries.busy} error={entries.error} retry={()=>void entries.refresh()} empty="Nenhuma notificação por aqui."/>}
+      renderItem={({item})=><Pressable accessibilityRole="button" style={[styles.card,{backgroundColor:colors.surface,borderColor:item.read_at ? colors.border : colors.accent}]}
+        onPress={()=>{
+          if (!item.read_at) void mark(item).catch(failure=>setError(messageOf(failure)));
+          if (item.href) navigate(item.href);
+        }}>
+        <View style={styles.row}>
+          {item.actor && <Avatar colors={colors} person={item.actor} size={36}/>}
+          <Text style={{color:colors.fg,fontWeight:'800',flex:1}}>{item.title}</Text>
+          <Text style={{color:colors.muted,fontSize:11}}>{dateOf(item.created_at)}</Text>
+        </View>
+        {!!item.body && <Label colors={colors} muted>{item.body}</Label>}
+      </Pressable>}/>
+  </View>;
+}

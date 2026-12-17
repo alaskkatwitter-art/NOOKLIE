@@ -2,15 +2,24 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, Keyboard, Pressable, StatusBar, Text, View, useColorScheme } from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import { NativeLibrary } from './NativeLibrary';
-import { NooklieDock, NooklieDrawer, NooklieTopBar, WebArea } from './NooklieShell';
+import { NooklieDock, NooklieDrawer, NooklieTopBar } from './NooklieShell';
 import { PilotConnectionError, PilotError, loadPilot, pilotRequest } from './pilot-api';
 
 import { SignInScreen, WelcomeScreen } from './WelcomeAccess';
 import { NativeClubs, NativeWriting } from './NativeSections';
 import { PostImageViewer, type PostImage } from './PostImageViewer';
 import { enableDeviceNotices, nooklieDevice } from './nooklie-device';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { NativeFeed, NativePost } from './NativeFeed';
+import { NativeConversation, NativeInbox, NativeNewChat, NativeNotices } from './NativeChat';
+import { NativeCalendar, NativeExplore, NativeFandoms, NativeProfile, NativeSettings } from './NativeDiscovery';
+import { NativeChapterEditor, NativeCreateStory, NativeDocs, NativeDocument, NativeManageStory, NativeMyStories } from './NativeWritingFlow';
+import { NativeHelp, NativeNews, NativeReadingLists, NativeReviews, NativeSavedReplies } from './NativeExtras';
+import { Action, Label, Page, useResource } from './NativeUI';
+import { nativePalette } from './native-themes';
 
 type Profile = {
+  id?: string;
   username?: string;
   display_name?: string | null;
   avatar_url?: string | null;
@@ -41,107 +50,87 @@ function usePilotColors() {
   };
 }
 
-type AppColors = ReturnType<typeof usePilotColors>;
-const colorKeys = ['bg','surface','fg','muted','accent','onAccent','border'] as const;
-const rootPaths = new Set(['/feed','/explorar','/biblioteca','/chat','/escrever','/inicio']);
-const nativeRoots = new Set(['/biblioteca','/clubes','/escrever']);
-const cleanPath = (path: string) => path.split(/[?#]/)[0];
+const rootPaths = new Set(['/feed','/explorar','/biblioteca','/chat','/escrever']);
+const themeKey = 'nooklie:android-theme';
 
-function internalPath(value: unknown): value is string {
-  return typeof value === 'string' && /^\/(?![\/\\])[^\\\s]*$/.test(value) && value.length<2048;
-}
-
-function parsedImage(value: Record<string, unknown>): PostImage | null {
-  if (typeof value.url !== 'string' || typeof value.number !== 'number' || !Number.isInteger(value.number) || value.number<1) return null;
+function route(value: string) {
+  if (value.length>2048 || /[\\\s]/.test(value)) return null;
   try {
-    const url = new URL(value.url);
-    if (url.origin!=='https://nooklie.app' || url.pathname!=='/api/content-media' || url.searchParams.get('bucket')!=='nook-media') return null;
-    const id = typeof value.id==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value.id) ? value.id : null;
-    return {url:url.href,id,number:value.number};
+    const url = new URL(value,'https://nooklie.app');
+    if (url.origin!=='https://nooklie.app' || url.username || url.password) return null;
+    return url.pathname + url.search;
   } catch { return null; }
 }
 
+function ChapterRoute({ id, colors, back, onExit, queue }: {
+  id:string;colors:ReturnType<typeof nativePalette>;back:()=>void;onExit:(message:string)=>void;queue:React.RefObject<Promise<void>>;
+}) {
+  const result=useResource<{chapter:{story_id:string}}>(id ? '/api/chapters/'+encodeURIComponent(id) : null);
+  if (result.value?.chapter?.story_id) return <NativeLibrary key={id} colors={colors} onBack={back} onExit={onExit}
+    initialStory={result.value.chapter.story_id} initialChapter={id} queue={queue}/>;
+  return <Page colors={colors}><Label colors={colors}>{result.error || 'Abrindo capítulo…'}</Label></Page>;
+}
+
+function decodePart(value:string) {
+  try {return decodeURIComponent(value);} catch {return undefined;}
+}
+
 function PilotHome({ session, onExit }: { session: PilotSession; onExit: (message: string) => void }) {
-  const fallback = usePilotColors();
-  const [palette,setPalette] = useState<Partial<AppColors>>({});
-  const colors = {...fallback,...palette};
+  const [theme,setTheme] = useState('dark');
+  const colors = nativePalette(theme);
   const [logoutError,setLogoutError] = useState('');
-  const [localPath,setLocalPath] = useState<string | null>(null);
-  const [localReturn,setLocalReturn] = useState('/feed');
-  const [webDestination,setWebDestination] = useState('/feed');
-  const [webPath,setWebPath] = useState('/feed');
-  const [webRequest,setWebRequest] = useState(0);
+  const [stack,setStack] = useState(['/feed']);
   const [drawer,setDrawer] = useState(false);
   const [unread,setUnread] = useState(0);
+  const [noticeRevision,setNoticeRevision] = useState(0);
   const [image,setImage] = useState<PostImage | null>(null);
-  const webBack = useRef<(() => boolean) | null>(null);
   const readingSaves = useRef(Promise.resolve());
   const loggingOut = useRef(false);
   const navigation = useRef<(path:string)=>void>(()=>{});
-  const activePath = cleanPath(localPath ?? webPath);
+  const current = stack[stack.length-1];
+  const url = new URL('https://nooklie.app'+current);
+  const activePath = url.pathname;
+  const query = (name:string) => url.searchParams.get(name) || undefined;
+  const [, section, piece, third] = activePath.split('/');
+  const id = piece ? decodePart(piece) : undefined;
   const name = displayName(session.user);
 
-  function navigate(path: string) {
-    setDrawer(false);
-    setLogoutError('');
-    if (nativeRoots.has(path)) {
-      if (localPath === path) return;
-      setLocalReturn(path==='/clubes' ? '/feed' : cleanPath(webPath));
-      setLocalPath(path);
-      return;
-    }
-    setLocalPath(null);
-    if (path === webPath && !localPath) return;
-    setWebDestination(path);
-    setWebPath(path);
-    setWebRequest(value=>value+1);
+  function navigate(destination: string) {
+    const path = route(destination);
+    if (!path) return;
+    const target = path==='/' || path==='/inicio' ? '/feed' : path;
+    setDrawer(false);setLogoutError('');
+    setStack(old=>{
+      if (old.at(-1)===target) return old;
+      if (rootPaths.has(target)) return target==='/feed' ? [target] : ['/feed',target];
+      const existing = old.lastIndexOf(target);
+      return existing===-1 ? [...old,target] : old.slice(0,existing+1);
+    });
   }
   navigation.current = navigate;
 
-  function nativePath(path: string) {
-    const target = cleanPath(path);
-    if (!nativeRoots.has(target)) return false;
-    navigate(target);
+  function goBack() {
+    if (stack.length<2) return false;
+    setStack(old=>old.length>1 ? old.slice(0,-1) : old);
     return true;
-  }
-
-  function goToFeed() {
-    if (webPath==='/feed' && !localPath) return false;
-    navigate('/feed');
-    return true;
-  }
-
-  function onBridge(raw: string) {
-    if (raw.length>4096) return;
-    try {
-      const value = JSON.parse(raw);
-      if (value?.type==='theme' && value.palette && typeof value.palette==='object') {
-        const updated: Partial<AppColors> = {};
-        for (const key of colorKeys) {
-          const color: unknown = value.palette[key];
-          if (typeof color==='string' && /^(#[0-9a-f]{3,8}|rgba?\([0-9., %]+\))$/i.test(color)) updated[key]=color;
-        }
-        if (typeof value.palette.dark==='boolean') updated.dark=value.palette.dark;
-        setPalette(prior=>JSON.stringify(prior)===JSON.stringify(updated) ? prior : updated);
-      }
-      if (value?.type==='image' && !localPath) {
-        const selected = parsedImage(value);
-        if (selected) setImage(selected);
-      }
-      if (value?.type==='path' && !localPath && internalPath(value.path) && !nativePath(value.path)) setWebPath(value.path);
-    } catch {
-      // Ignore messages from unrelated website integrations.
-    }
   }
 
   useEffect(()=>{
-    if (!localPath) return;
-    const back = BackHandler.addEventListener('hardwareBackPress',()=>{
-      navigate(localReturn);
-      return true;
-    });
-    return ()=>back.remove();
-  },[localPath,localReturn,webPath]);
+    let active=true;
+    void AsyncStorage.getItem(themeKey).then(value=>{if(active && value) setTheme(value);}).catch(()=>{});
+    return ()=>{active=false;};
+  },[]);
+
+  function changeTheme(value:string) {
+    setTheme(value);
+    void AsyncStorage.setItem(themeKey,value).catch(()=>{});
+  }
+
+  useEffect(()=>{
+    if (activePath==='/biblioteca' || section==='historia' || section==='ler') return;
+    const listener=BackHandler.addEventListener('hardwareBackPress',goBack);
+    return ()=>listener.remove();
+  },[stack.length,activePath,section]);
 
   useEffect(()=>{
     let active = true;
@@ -152,8 +141,13 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
       pending = true;
       try {
         const path = await nooklieDevice?.takeNoticePath().catch(()=>null);
-        if (active && internalPath(path)) navigation.current(path);
+        if (active && typeof path==='string') navigation.current(path);
         const response = await pilotRequest('/api/notifications?summary=1',{timeoutMs:10000});
+        if (response.status===401 && active && !loggingOut.current) {
+          await nooklieDevice?.clearNotices().catch(()=>{});
+          onExit('Sua sessão expirou. Entre novamente.');
+          return;
+        }
         if (!response.ok) return;
         const data = await response.json();
         if (active && Number.isFinite(data.unread_count)) {
@@ -188,7 +182,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
       }).catch(()=>{});
     },2200);
     return ()=>clearTimeout(timer);
-  },[activePath]);
+  },[activePath,noticeRevision]);
 
   async function logout() {
     if (loggingOut.current) return;
@@ -204,14 +198,45 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
     } finally { loggingOut.current=false; }
   }
 
-  const thread = activePath==='/chat' && webPath.includes('thread=');
-  const needsBack = localPath==='/clubes' || (!rootPaths.has(activePath) && !localPath);
-  const parent = activePath==='/criar' || activePath==='/minhas-historias' ? '/escrever' : null;
-  function goBack() {
-    if (localPath) navigate(localReturn);
-    else if (parent) navigate(parent);
-    else if (!webBack.current?.()) goToFeed();
-  }
+  const thread = activePath==='/chat' && query('thread');
+  const needsBack = !rootPaths.has(activePath);
+  const profileName = id ?? session.user.username ?? '';
+  const bookId = section==='historia' ? id : undefined;
+  const post = query('post');
+  let screen: React.ReactNode;
+  if (activePath==='/feed') screen = post
+    ? <NativePost key={current} id={post} colors={colors} navigate={navigate} openImage={setImage}/>
+    : <NativeFeed key={current} colors={colors} navigate={navigate} account={session.user} club={query('clube')}
+        search={query('buscar')==='1'} following={query('scope')==='following'} openImage={setImage}/>;
+  else if (activePath==='/explorar') screen = <NativeExplore key={current} colors={colors} navigate={navigate} fandom={query('fandom')}/>;
+  else if (activePath==='/biblioteca' || bookId) screen = <NativeLibrary key={current} colors={colors} onExit={onExit}
+    onBack={goBack} queue={readingSaves} initialStory={bookId}/>;
+  else if (section==='ler' && id) screen = <ChapterRoute key={current} id={id} colors={colors} back={goBack} onExit={onExit} queue={readingSaves}/>;
+  else if (activePath==='/clubes') screen = <NativeClubs colors={colors} navigate={navigate}/>;
+  else if (activePath==='/chat') screen = thread
+    ? <NativeConversation key={thread} colors={colors} id={thread} back={goBack}/>
+    : <NativeInbox colors={colors} navigate={navigate}/>;
+  else if (activePath==='/chat/novo') screen = <NativeNewChat colors={colors} navigate={navigate}/>;
+  else if (activePath==='/notificacoes') screen = <NativeNotices colors={colors} navigate={navigate} changed={()=>setNoticeRevision(value=>value+1)}/>;
+  else if (activePath==='/escrever') screen = <NativeWriting colors={colors} navigate={navigate}/>;
+  else if (activePath==='/criar') screen = <NativeCreateStory colors={colors} navigate={navigate}/>;
+  else if (activePath==='/minhas-historias') screen = <NativeMyStories colors={colors} navigate={navigate}/>;
+  else if (section==='editar-historia' && id) screen = <NativeManageStory key={current} id={id} colors={colors} navigate={navigate}/>;
+  else if (section==='capitulo' && id && query('historia')) screen = <NativeChapterEditor key={current} story={query('historia')!}
+    id={id==='novo' ? undefined : id} colors={colors} navigate={navigate}/>;
+  else if (section==='perfil' && profileName) screen = <NativeProfile key={current} colors={colors} navigate={navigate} self={session.user} username={profileName}/>;
+  else if (activePath==='/configuracoes' || activePath==='/preferencias') screen = <NativeSettings colors={colors} theme={theme} change={changeTheme}/>;
+  else if (activePath==='/calendario' || section==='eventos') screen = <NativeCalendar colors={colors}/>;
+  else if (activePath==='/fandoms') screen = <NativeFandoms colors={colors} navigate={navigate}/>;
+  else if (section==='noticias') screen = <NativeNews key={current} colors={colors} navigate={navigate} id={id==='materia' ? third : id}/>;
+  else if (activePath==='/nookview') screen = <NativeReviews colors={colors} navigate={navigate}/>;
+  else if (section==='nookdocs') screen = id ? <NativeDocument key={id} colors={colors} id={id}/> : <NativeDocs colors={colors} navigate={navigate}/>;
+  else if (section==='listas-de-leitura' || activePath==='/ler-depois') screen = <NativeReadingLists key={current} colors={colors} navigate={navigate} id={id}/>;
+  else if (activePath==='/respostas-salvas') screen = <NativeSavedReplies colors={colors} navigate={navigate}/>;
+  else if (activePath==='/ajuda') screen = <NativeHelp colors={colors}/>;
+  else screen = <Page colors={colors}><Label colors={colors} title>Área indisponível</Label>
+    <Label colors={colors} muted>Esta área ainda está em desenvolvimento para Android.</Label>
+    <Action colors={colors} label="Voltar ao Feed" onPress={()=>navigate('/feed')}/></Page>;
 
   return (
     <SafeAreaView style={{flex:1,backgroundColor:colors.bg}}>
@@ -224,12 +249,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
           <Text style={{color:colors.accent}}>Tentar sair novamente</Text>
         </Pressable>
       </View>}
-      {localPath==='/biblioteca' && <NativeLibrary colors={colors} onExit={onExit} onBack={()=>navigate('/feed')} queue={readingSaves} />}
-      {localPath==='/clubes' && <NativeClubs colors={colors} navigate={navigate} />}
-      {localPath==='/escrever' && <NativeWriting colors={colors} navigate={navigate} />}
-      <WebArea path={webDestination} requestId={webRequest} visible={!localPath} colors={colors} onPath={setWebPath}
-        onNativePath={nativePath} onBridge={onBridge} onBack={goToFeed}
-        onAuthRequired={()=>{void nooklieDevice?.clearNotices().catch(()=>{});onExit('Sua sessão expirou. Entre novamente.');}} backButton={webBack} />
+      {screen}
       {!thread ? <NooklieDock active={activePath} colors={colors} navigate={navigate} /> : null}
       <NooklieDrawer open={drawer} close={()=>setDrawer(false)} navigate={navigate} colors={colors}
         name={name} username={session.user.username} avatar={session.user.avatar_url} active={activePath} logout={()=>{

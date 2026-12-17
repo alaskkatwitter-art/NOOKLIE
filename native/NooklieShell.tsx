@@ -1,13 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Image, Linking, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { WebView } from 'react-native-webview';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { PilotColors } from './NativeReader';
 import { imageUri } from './pilot-api';
-import { webPresentation } from './web-presentation';
 
-const origin = 'https://nooklie.app';
 export type Icon = React.ComponentProps<typeof Ionicons>['name'];
 type Destination = { label: string; path: string; icon: Icon };
 const dock: (Destination & { filled: Icon })[] = [
@@ -19,49 +16,28 @@ const dock: (Destination & { filled: Icon })[] = [
 ];
 
 const shortcuts: Destination[] = [
-  { label: 'Início', path: '/inicio', icon: 'home-outline' },
+  { label: 'Feed', path: '/feed', icon: 'home-outline' },
   { label: 'NookDocs', path: '/nookdocs', icon: 'document-text-outline' },
   { label: 'Configurações', path: '/configuracoes', icon: 'settings-outline' },
 ];
 
 const groups: { label?: string; links: Destination[] }[] = [
   { links: [
-    { label: 'Respostas salvas', path: '/respostas-salvas', icon: 'bookmark-outline' },
-    { label: 'Planos do Nooklie', path: '/planos', icon: 'sparkles-outline' },
+    { label:'Respostas salvas',path:'/respostas-salvas',icon:'bookmark-outline' },
+    { label:'Listas de leitura',path:'/listas-de-leitura',icon:'list-outline' },
   ] },
-  { label: 'Escrita', links: [
-    { label: 'Minhas histórias e planejamento', path: '/minhas-historias', icon: 'library-outline' },
-    { label: 'Leitura beta', path: '/leitura-beta', icon: 'eye-outline' },
-    { label: 'Designers e serviços', path: '/designers-e-servicos', icon: 'briefcase-outline' },
+  { label:'Escrita', links:[
+    { label:'Minhas histórias',path:'/minhas-historias',icon:'library-outline' },
+    { label:'NookDocs',path:'/nookdocs',icon:'document-text-outline' },
   ] },
-  { label: 'Comunidade', links: [
-    { label: 'Calendário e eventos', path: '/calendario', icon: 'calendar-outline' },
-    { label: 'Conexões e convites', path: '/conexoes', icon: 'people-outline' },
-    { label: 'Entre Nooks', path: '/entre-nooks', icon: 'heart-outline' },
-    { label: 'Jornal Nooklie', path: '/noticias', icon: 'newspaper-outline' },
-    { label: 'Clubes de leitura', path: '/clubes', icon: 'bookmarks-outline' },
-    { label: 'Universos e favoritos', path: '/fandoms', icon: 'planet-outline' },
-    { label: 'Equipe e oportunidades', path: '/equipe', icon: 'people-circle-outline' },
+  { label:'Comunidade', links:[
+    { label:'Calendário e eventos',path:'/calendario',icon:'calendar-outline' },
+    { label:'Jornal Nooklie',path:'/noticias',icon:'newspaper-outline' },
+    { label:'Clubes de leitura',path:'/clubes',icon:'bookmarks-outline' },
+    { label:'Fandoms',path:'/fandoms',icon:'planet-outline' },
+    { label:'NookView',path:'/nookview',icon:'star-outline' },
   ] },
-  { label: 'Ferramentas Nooklie', links: [
-    { label: 'NookRoom', path: '/nookroom', icon: 'home-outline' },
-    { label: 'NookView', path: '/nookview', icon: 'bar-chart-outline' },
-    { label: 'Nooklie Labs', path: '/labs', icon: 'flask-outline' },
-    { label: 'Listas de leitura', path: '/listas-de-leitura', icon: 'list-outline' },
-    { label: 'Ler depois', path: '/ler-depois', icon: 'time-outline' },
-  ] },
-  { label: 'Centrais da equipe', links: [
-    { label: 'Central da equipe', path: '/equipe/central', icon: 'briefcase-outline' },
-    { label: 'Moderação', path: '/moderacao', icon: 'shield-outline' },
-    { label: 'NookCare', path: '/moderacao/nookcare', icon: 'shield-checkmark-outline' },
-    { label: 'Administração', path: '/admin', icon: 'settings-outline' },
-  ] },
-  { label: 'Ajuda', links: [
-    { label: 'Medidas de imagens', path: '/medidas-de-imagens', icon: 'image-outline' },
-    { label: 'Ouvidoria e ajuda', path: '/ouvidoria', icon: 'help-buoy-outline' },
-    { label: 'Políticas da comunidade', path: '/politicas', icon: 'shield-outline' },
-    { label: 'Doação voluntária', path: '/doacoes', icon: 'heart-outline' },
-  ] },
+  { links:[{label:'Ajuda',path:'/ajuda',icon:'help-buoy-outline'}] },
 ];
 
 function isCurrent(path: string, destination: string) {
@@ -118,7 +94,7 @@ export function NooklieDock({ active, colors, navigate }: { active: string; colo
   return <View accessibilityRole="tablist" style={[styles.dock,{backgroundColor:colors.bg,borderColor:colors.border}]}>
     {dock.map(section => {
       const selected = isCurrent(active,section.path) || (section.path === '/feed' && active === '/clubes')
-        || (section.path === '/escrever' && ['/criar','/minhas-historias'].includes(active));
+        || (section.path === '/escrever' && ['/criar','/minhas-historias','/editar-historia','/capitulo'].some(path=>isCurrent(active,path)));
       return <Pressable key={section.path} accessibilityRole="tab" accessibilityLabel={section.label}
         accessibilityState={{ selected }} onPress={() => navigate(section.path)}
         style={({ pressed }) => [styles.dockItem, { backgroundColor: selected || pressed ? colors.surface : 'transparent' }]}>
@@ -131,7 +107,7 @@ export function NooklieDock({ active, colors, navigate }: { active: string; colo
 }
 
 const menuDestinations: Destination[] = [
-  ...dock, ...shortcuts, ...groups.flatMap(group => group.links),
+  ...new Map([...dock,...shortcuts,...groups.flatMap(group=>group.links)].map(item=>[item.path,item])).values(),
   { label: 'Meu perfil', path: '/perfil', icon: 'person-outline' },
   { label: 'Notificações', path: '/notificacoes', icon: 'notifications-outline' },
 ];
@@ -224,101 +200,6 @@ export function NooklieDrawer({ open, close, navigate, name, username, avatar, a
       <Pressable accessibilityRole="button" accessibilityLabel="Fechar menu" onPress={close} style={{ flex: 1 }} />
     </View>
   </Modal>;
-}
-
-export function sitePath(url: string) {
-  if (url === origin) return '/';
-  return url.startsWith(`${origin}/`) ? url.slice(origin.length) : undefined;
-}
-
-export function WebArea({ path, requestId, visible, colors, onBack, onPath, onAuthRequired, backButton, onNativePath, onBridge }: {
-  path: string; requestId: number; visible: boolean; colors: PilotColors; onBack: () => boolean; onPath: (path: string) => void;
-  onAuthRequired: () => void; onNativePath: (path:string) => boolean; onBridge: (value:string) => void; backButton: React.RefObject<(() => boolean) | null>;
-}) {
-  const web = useRef<WebView>(null);
-  const canGoBack = useRef(false);
-  const url = useRef(origin + path);
-  const requested = useRef(origin + path);
-  const [error, setError] = useState('');
-  const [revision, setRevision] = useState(0);
-  const [source, setSource] = useState(origin + path);
-
-  useEffect(() => {
-    const next = origin + path;
-    setError('');
-    if (requested.current !== next) {
-      requested.current = next;
-      setSource(next);
-    } else if (url.current !== next) {
-      web.current?.injectJavaScript(`location.assign(${JSON.stringify(next)}); true;`);
-    }
-  }, [path, requestId]);
-
-  useEffect(() => {
-    if (!visible) return;
-    const back = () => {
-      if (!error && canGoBack.current) {
-        web.current?.goBack();
-        return true;
-      }
-      return onBack();
-    };
-    backButton.current = back;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', back);
-    return () => { subscription.remove(); backButton.current = null; };
-  }, [visible, error, onBack, backButton]);
-
-  function external(link: string) {
-    if (/^(https:\/\/|mailto:)/i.test(link)) void Linking.openURL(link).catch(() => {});
-  }
-
-  return <View style={{ flex: 1, display: visible ? 'flex' : 'none', backgroundColor: colors.bg }}>
-    <WebView key={revision} ref={web} source={{ uri: source }} style={{ backgroundColor: colors.bg }}
-      startInLoadingState renderLoading={() => <View accessibilityRole="progressbar" accessibilityLabel="Carregando página"
-        style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }]}>
-        <ActivityIndicator color={colors.accent} />
-      </View>}
-      originWhitelist={['*']} sharedCookiesEnabled thirdPartyCookiesEnabled={false} mixedContentMode="never"
-      allowFileAccess={false} allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false}
-      setSupportMultipleWindows javaScriptCanOpenWindowsAutomatically={false} injectedJavaScriptBeforeContentLoaded={webPresentation}
-      injectedJavaScript={webPresentation} setBuiltInZoomControls={false} setDisplayZoomControls={false}
-      onMessage={event => { if (sitePath(event.nativeEvent.url)) onBridge(event.nativeEvent.data); }}
-      onShouldStartLoadWithRequest={request => {
-        const current = sitePath(request.url);
-        if (current) return request.isTopFrame === false || !onNativePath(current);
-        if (request.isTopFrame !== false) external(request.url);
-        return false;
-      }}
-      onOpenWindow={event => {
-        const target = event.nativeEvent.targetUrl;
-        const current = sitePath(target);
-        if (current) {
-          if (!onNativePath(current)) web.current?.injectJavaScript(`location.assign(${JSON.stringify(target)}); true;`);
-        } else external(target);
-      }}
-      onNavigationStateChange={state => {
-        canGoBack.current = state.canGoBack;
-        const current = sitePath(state.url);
-        if (!current) return;
-        url.current = state.url;
-        if (visible && (state.loading || !onNativePath(current))) onPath(current);
-        if (visible && !state.loading && /^\/login(?:[?#]|$)/.test(current)) onAuthRequired();
-      }}
-      onError={() => setError('Não foi possível abrir esta tela do Nooklie.')}
-      onRenderProcessGone={() => setError('Esta tela foi interrompida pelo Android.')}
-      onHttpError={event => {
-        const { statusCode, url: failedUrl } = event.nativeEvent;
-        if (statusCode >= 500 && failedUrl === url.current) setError('O Nooklie não conseguiu carregar esta tela.');
-      }} />
-    {!!error && <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg, padding: 22, justifyContent: 'center', gap: 16 }]}>
-      <Text accessibilityLiveRegion="polite" style={{ color: colors.error }}>{error}</Text>
-      <Pressable accessibilityRole="button" onPress={() => {
-        setError(''); setSource(url.current); requested.current = url.current; setRevision(value => value + 1);
-      }}>
-        <Text style={{ color: colors.accent, fontWeight: '700' }}>Tentar novamente</Text>
-      </Pressable>
-    </View>}
-  </View>;
 }
 
 const styles = StyleSheet.create({

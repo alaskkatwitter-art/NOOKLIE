@@ -1,2 +1,5 @@
-# Integração piloto
-Base auditada: release/cloudflare. PlatformActivity.java usa WebView. POST /api/auth/login recebe username/password e emite cookie HttpOnly toriland_session; GET /api/auth/me e GET /api/feed usam a sessão. Não habilitar credenciais reais no protótipo antes de validar a versão implantada e a gestão segura de cookies nativos. Criar autorização de piloto no servidor com quatro IDs de conta confirmados, negar por padrão, validar sessão ativa e autorização a cada endpoint piloto, inclusive paginação. Não confiar em username enviado pelo cliente ou esconder telas como controle de acesso. Manter logout/revogação, rate limits e regras de moderação existentes. Testar em staging antes de produção. Feed retorna posts e next_cursor. Não armazenar senha nem registrar cookies. APK debug contém apenas dados fictícios.
+# Integração Android
+
+A entrada continua sujeita ao piloto em `/api/native/pilot?resource=profile`. O app reutiliza a sessão HttpOnly recebida em `/api/auth/login` para consultar as APIs existentes e a encerra em `/api/auth/logout`. A interface é renderizada em React Native. O código descarta respostas que não sejam JSON. Capas e anexos usam os endereços autorizados de mídia e o leitor converte o conteúdo dos capítulos em componentes nativos.
+
+O menu lista os fluxos implementados para Android. Uma notificação ou outro vínculo para uma rota ainda não implementada recebe uma tela nativa de área indisponível.

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BackHandler, FlatList, Image, Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
 import { NativeReader, type Chapter, type PilotColors } from './NativeReader';
-import { imageUri, loadPilot, PilotError } from './pilot-api';
+import { contentUri, loadPilot, PilotError } from './pilot-api';
 
 type Author = { username?: string; display_name?: string };
 type LibraryBook = {
@@ -24,15 +24,17 @@ function Action({ label, colors, onPress }: { label: string; colors: PilotColors
   </Pressable>;
 }
 
-export function NativeLibrary({ colors, onExit, onBack, queue }: {
+export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, initialChapter }: {
   colors: PilotColors;
+  initialStory?: string;
+  initialChapter?: string;
   onExit: (message: string) => void;
   onBack: () => void;
   queue: React.RefObject<Promise<void>>;
 }) {
   const [items, setItems] = useState<LibraryBook[]>([]);
   const [query, setQuery] = useState('');
-  const [book, setBook] = useState<LibraryBook | null>(null);
+  const [book, setBook] = useState<LibraryBook | null>(()=>initialStory ? {story_id:initialStory,title:'História'} : null);
   const [detail, setDetail] = useState<StoryScreen | null>(null);
   const [chapter, setChapter] = useState<Chapter | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
@@ -74,6 +76,8 @@ export function NativeLibrary({ colors, onExit, onBack, queue }: {
   function back() {
     if (chapter) {
       setChapter(null);
+    } else if (book && initialStory) {
+      onBack();
     } else if (book) {
       setBook(null);
       setDetail(null);
@@ -86,13 +90,13 @@ export function NativeLibrary({ colors, onExit, onBack, queue }: {
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => { back(); return true; });
     return () => listener.remove();
-  }, [book, chapter, onBack]);
+  }, [book, chapter, initialStory, onBack]);
 
   const heading = book ? detail?.story.title ?? book.title : 'Biblioteca';
   const previous = chapter && detail?.chapters[detail.chapters.findIndex(item => item.id === chapter.id) - 1];
   const next = chapter && detail?.chapters[detail.chapters.findIndex(item => item.id === chapter.id) + 1];
   const retry = () => setRevision(value => value + 1);
-  const resume = detail?.chapters.find(item => item.id === book?.chapter_id);
+  const resume = detail?.chapters.find(item => item.id === initialChapter || item.id === book?.chapter_id);
   const warn = !!(detail?.story.content_warnings || detail?.story.has_content_warnings || /18/.test(detail?.story.rating ?? ''));
   const canRead = !warn || acknowledged;
   const term = query.trim().toLocaleLowerCase();
@@ -143,7 +147,7 @@ export function NativeLibrary({ colors, onExit, onBack, queue }: {
           <Action label="Tentar novamente" colors={colors} onPress={retry} /></> : null}
         ListEmptyComponent={!busy && !error ? <Text style={{ color: colors.muted }}>{term ? 'Nenhuma obra encontrada.' : 'Sua biblioteca está vazia.'}</Text> : null}
         renderItem={({ item }) => {
-          const uri = imageUri(item.cover_url);
+          const uri = contentUri(item.cover_url);
           return <Pressable accessibilityRole="button" onPress={() => { setAcknowledged(false); setBook(item); }}
             style={{ flexDirection: 'row', alignItems: 'center', padding: 12, gap: 13, borderRadius: 12, backgroundColor: colors.surface }}>
             {uri ? <Image source={{ uri }} style={{ width: 50, height: 70, borderRadius: 7 }} /> :

@@ -35,13 +35,22 @@ jobs:
             sleep $((attempt * 20))
           done
         working-directory: native/android
-      - name: Verify embedded JavaScript and APK signature
+      - name: Verify native screens, embedded JavaScript and APK signature
         run: |
           set -euo pipefail
           apk=$(find android/app/build/outputs/apk/release -name '*.apk' | head -n 1)
           test -n "$apk"
           unzip -Z1 "$apk" | grep -x 'assets/index.android.bundle'
           unzip -t "$apk" >/dev/null
+          python3 - "$apk" <<'PY'
+          from sys import argv
+          from zipfile import ZipFile
+          with ZipFile(argv[1]) as package:
+              dex = [name for name in package.namelist() if name.startswith("classes") and name.endswith(".dex")]
+              assert dex, "Missing Android classes"
+              markers = (b"com/reactnativecommunity/webview", b"expo/modules/domwebview")
+              assert not any(marker in package.read(name) for name in dex for marker in markers), "Embedded WebView found in APK"
+          PY
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
           "$apksigner" verify "$apk"
       - uses: actions/upload-artifact@v4
