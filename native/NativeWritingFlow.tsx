@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Image, Text, View } from 'react-native';
+import { Alert, Image, Switch, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { type Colors, type Navigate, Action, Field, Label, Page, Status, Tabs, attach, dateOf, messageOf, styles, useResource } from './NativeUI';
 import { type Book, Cover } from './NativeDiscovery';
@@ -8,6 +8,14 @@ import { queryPath, send } from './pilot-api';
 type Chapter = {id:string;title:string;body?:string;published?:boolean;scheduled_for?:string;author_notes?:string};
 const ratings = ['Livre','10','12','14','16','18'];
 const stages = ['Sua história','Capa e descoberta','Avisos e permissões'];
+const formats = {romance:'Romance',novela:'Novela',conto:'Conto',coletanea:'Coletânea',poesia:'Poesia'};
+const kinds = {original:'Obra original',fanfic:'Fanfic'};
+const permissionLabels = {
+  work_has_ai:'A obra contém conteúdo de IA',
+  cover_has_ai:'A capa contém conteúdo de IA',
+  accepts_translation:'Aceito propostas de tradução',
+  allows_download:'Permito baixar a obra',
+};
 
 export function NativeCreateStory({colors,navigate}:{colors:Colors;navigate:Navigate}) {
   const [step,setStep]=useState(0);
@@ -15,6 +23,11 @@ export function NativeCreateStory({colors,navigate}:{colors:Colors;navigate:Navi
   const [description,setDescription]=useState('');
   const [status,setStatus]=useState('Em andamento');
   const [genre,setGenre]=useState('');
+  const [kind,setKind]=useState<keyof typeof kinds>('original');
+  const [format,setFormat]=useState<keyof typeof formats>();
+  const [permissions,setPermissions]=useState({
+    work_has_ai:false,cover_has_ai:false,accepts_translation:false,allows_download:false,
+  });
   const [rating,setRating]=useState('');
   const [tags,setTags]=useState('');
   const [warnings,setWarnings]=useState('');
@@ -34,7 +47,8 @@ export function NativeCreateStory({colors,navigate}:{colors:Colors;navigate:Navi
     try {
       const form=new FormData();
       for(const [key,value] of Object.entries({title:title.trim(),description:description.trim(),status,genre,rating,tags,
-        content_warnings:warnings,fandom,cover_orientation:'portrait'})) form.append(key,value);
+        content_warnings:warnings,has_content_warnings:Boolean(warnings.trim()),fandom,story_kind:kind,
+        story_format:kind==='original' ? format ?? '' : '',cover_orientation:'portrait',...permissions})) form.append(key,String(value));
       if (cover) attach(form,'cover',cover);
       const result=await send<{story:{id:string}}>('/api/stories/create',form);
       navigate('/editar-historia/'+result.story.id);
@@ -51,6 +65,10 @@ export function NativeCreateStory({colors,navigate}:{colors:Colors;navigate:Navi
       {step===0 && <>
         <Label colors={colors}>Título</Label><Field colors={colors} placeholder="Título da história" value={title} onChangeText={setTitle} maxLength={150}/>
         <Label colors={colors}>Sinopse</Label><Field colors={colors} placeholder="Escreva a sinopse" value={description} onChangeText={setDescription} multiline maxLength={5000}/>
+        <Label colors={colors}>Tipo de obra</Label>
+        <Tabs colors={colors} items={Object.values(kinds)} value={kinds[kind]} change={value=>setKind(value===kinds.original ? 'original' : 'fanfic')}/>
+        {kind==='original' && <View style={styles.wrap}>{Object.entries(formats).map(([key,label])=><Action key={key} colors={colors}
+          label={label} primary={key===format} onPress={()=>setFormat(key as keyof typeof formats)}/>)}</View>}
         <Label colors={colors}>Status da história</Label>
         <Tabs colors={colors} items={['Em andamento','Concluída']} value={status} change={setStatus}/>
       </>}
@@ -59,14 +77,19 @@ export function NativeCreateStory({colors,navigate}:{colors:Colors;navigate:Navi
         {cover && <Image source={{uri:cover.uri}} style={{height:190,width:'100%'}} resizeMode="contain"/>}
         <Action colors={colors} label={cover ? 'Trocar capa' : 'Escolher capa'} icon="image-outline" onPress={()=>void choose()}/>
         <Field colors={colors} placeholder="Gênero" value={genre} onChangeText={setGenre} maxLength={80}/>
-        <Field colors={colors} placeholder="Fandom (opcional)" value={fandom} onChangeText={setFandom} maxLength={120}/>
+        {kind==='fanfic' && <Field colors={colors} placeholder="Fandom" value={fandom} onChangeText={setFandom} maxLength={200}/>}
         <Field colors={colors} placeholder="Tags separadas por vírgula" value={tags} onChangeText={setTags}/>
       </>}
       {step===2 && <>
         <Label colors={colors}>Classificação indicativa</Label>
         <View style={styles.wrap}>{ratings.map(item=><Action key={item} colors={colors} label={item} primary={item===rating} onPress={()=>setRating(item)}/>)}</View>
         <Label colors={colors}>Avisos de conteúdo</Label>
-        <Field colors={colors} placeholder="Avisos relevantes (opcional)" multiline value={warnings} onChangeText={setWarnings} maxLength={500}/>
+        <Field colors={colors} placeholder="Avisos relevantes (opcional)" multiline value={warnings} onChangeText={setWarnings} maxLength={2000}/>
+        {(Object.keys(permissionLabels) as (keyof typeof permissionLabels)[]).map(key=><View key={key} style={styles.row}>
+          <Text style={{flex:1,color:colors.fg}}>{permissionLabels[key]}</Text>
+          <Switch accessibilityLabel={permissionLabels[key]} value={permissions[key]} trackColor={{true:colors.accent}}
+            onValueChange={value=>setPermissions(old=>({...old,[key]:value}))}/>
+        </View>)}
       </>}
     </View>
     <Status colors={colors} error={error}/>

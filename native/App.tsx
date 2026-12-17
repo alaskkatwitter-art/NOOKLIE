@@ -214,7 +214,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   else if (section==='ler' && id) screen = <ChapterRoute key={current} id={id} colors={colors} back={goBack} onExit={onExit} queue={readingSaves}/>;
   else if (activePath==='/clubes') screen = <NativeClubs colors={colors} navigate={navigate}/>;
   else if (activePath==='/chat') screen = thread
-    ? <NativeConversation key={thread} colors={colors} id={thread} back={goBack}/>
+    ? <NativeConversation key={thread} colors={colors} id={thread} back={()=>navigate('/chat')}/>
     : <NativeInbox colors={colors} navigate={navigate}/>;
   else if (activePath==='/chat/novo') screen = <NativeNewChat colors={colors} navigate={navigate}/>;
   else if (activePath==='/notificacoes') screen = <NativeNotices colors={colors} navigate={navigate} changed={()=>setNoticeRevision(value=>value+1)}/>;

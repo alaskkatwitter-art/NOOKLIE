@@ -35,7 +35,33 @@ const presets = [
 
 export const themes = presets.map(([id,label])=>({id,label}));
 
+function channels(color: string) {
+  return [1,3,5].map(index=>parseInt(color.slice(index,index+2),16));
+}
+
+function luminance(color: string) {
+  const [r,g,b] = channels(color).map(value=>{
+    const channel = value/255;
+    return channel<=.04045 ? channel/12.92 : ((channel+.055)/1.055)**2.4;
+  });
+  return .2126*r+.7152*g+.0722*b;
+}
+
+function contrast(first: string, second: string) {
+  const a=luminance(first), b=luminance(second);
+  return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+}
+
+function mix(first: string, second: string, weight: number) {
+  const additional=channels(second);
+  return '#'+channels(first).map((value,index)=>Math.round(value*(1-weight)+additional[index]*weight).toString(16).padStart(2,'0')).join('');
+}
+
 export function nativePalette(theme: string): Colors {
-  const [, , dark, bg, surface, fg, accent, onAccent] = presets.find(([id])=>id===theme) ?? presets[0];
-  return { dark,bg,surface,fg,accent,onAccent,muted:fg+'bb',border:accent+'42',error:dark ? '#ffb5c4' : '#a32d48' };
+  const [id, , dark, bg, surface, fg, brand, ink] = presets.find(([option])=>option===theme) ?? presets[0];
+  const accent = [0,.15,.3,.45,.6,.75,1].map(weight=>mix(brand,fg,weight))
+    .find(color=>contrast(color,surface)>=4.5) ?? fg;
+  const onAccent = contrast(ink,accent)>=4.5 ? ink : contrast('#000000',accent)>contrast('#ffffff',accent) ? '#000000' : '#ffffff';
+  const muted = id==='dark' ? '#bcaab5' : id==='light' ? '#66525f' : mix(fg,surface,.25);
+  return { dark,bg,surface,fg,accent,onAccent,muted,border:brand+'42',error:dark ? '#ffb5c4' : '#a32d48' };
 }

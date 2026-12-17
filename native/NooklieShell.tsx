@@ -188,7 +188,7 @@ export function NooklieDrawer({ open, close, navigate, name, username, avatar, a
                   </Pressable>
                   {expanded === group.label && <View style={{ paddingBottom: 6 }}>{group.links.map(row)}</View>}
                 </View>
-              ) : <View key="conta">{group.links.map(row)}</View>)}
+              ) : <View key={group.links[0].path}>{group.links.map(row)}</View>)}
             </View>
             <Pressable accessibilityRole="button" style={styles.row} onPress={logout}>
               <Ionicons name="log-out-outline" color={colors.accent} size={20} />
