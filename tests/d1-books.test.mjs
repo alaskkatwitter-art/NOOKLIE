@@ -107,3 +107,12 @@ test('Offline books require author permission and an active reader, and exclude 
     sqlite.close();
   }
 });
+
+test('chapter definitions survive the HTML sanitizer as plain text and keep the selected occurrence', () => {
+  const html = '<p>Âmbar e <mark data-chapter-definition="  Resina &amp; &quot;fóssil&quot; &lt;b&gt;  " onclick="ignored" role="link" tabindex="8"><em>âmbar</em></mark>.</p>';
+  const sanitized = safeChapterHtml(html);
+  assert.equal(sanitized, '<p>Âmbar e <mark data-chapter-definition="Resina &amp; &quot;fóssil&quot; &lt;b&gt;" role="button" tabindex="0" aria-haspopup="dialog"><em>âmbar</em></mark>.</p>');
+  assert.equal(safeChapterHtml(sanitized), sanitized);
+  assert.equal(safeChapterHtml('<mark data-chapter-definition=" ">palavra</mark>'), '<span>palavra</span>');
+  assert.doesNotMatch(safeChapterHtml('<span data-chapter-definition="texto">palavra</span>'), /data-chapter-definition/);
+});

@@ -4,6 +4,8 @@ import type { SpotifyLink } from '@/lib/spotify/link';
 import ChapterPolls, { type ChapterPoll } from '@/components/ChapterPolls';
 import ChapterHighlights, { type ChapterHighlight } from '@/components/ChapterHighlights';
 import ChapterBanner from '@/components/ChapterBanner';
+import '@/components/chapter-glossary.css';
+import { chapterDefinitionAttribute, chapterDefinitionSelector } from '@/lib/stories/chapter-glossary';
 
 import AccountBadge from '@/components/AccountBadge';
 import Link from 'next/link';
@@ -100,6 +102,8 @@ export default function CapituloPage() {
     try { setWideReading(localStorage.getItem('nooklie:reader:wide') === '1'); } catch { /* Optional browser preference. */ }
   }, []);
   const chapterBodyRef = useRef<HTMLElement | null>(null);
+  const definitionDialog = useRef<HTMLDialogElement>(null);
+  const [activeDefinition, setActiveDefinition] = useState<{ term: string; meaning: string } | null>(null);
   const [readerTools, setReaderTools] = useState<{ chapterId: string; polls: ChapterPoll[]; highlights: ChapterHighlight[] } | null>(null);
   const readerData = readerTools?.chapterId === id ? readerTools : null;
 
@@ -822,6 +826,19 @@ export default function CapituloPage() {
     );
   }
 
+  function openChapterDefinition(target: EventTarget) {
+    const mark = target instanceof Element ? target.closest<HTMLElement>(chapterDefinitionSelector) : null;
+    if (!mark || !chapterBodyRef.current?.contains(mark)) return;
+    const meaning = mark.getAttribute(chapterDefinitionAttribute);
+    if (!meaning) return;
+
+    const term = mark.textContent?.trim();
+    if (!term) return;
+    setActiveDefinition({ term, meaning });
+    mark.focus({ preventScroll: true });
+    definitionDialog.current?.showModal();
+  }
+
   function renderChapterBody() {
     if (!chapter?.body) {
       return (
@@ -845,6 +862,18 @@ export default function CapituloPage() {
         <div
           className="chapter-content"
           ref={element => { chapterBodyRef.current = element; }}
+          onClick={event => {
+            const selection = window.getSelection();
+            if (selection && !selection.isCollapsed && event.currentTarget.contains(selection.anchorNode)) return;
+            openChapterDefinition(event.target);
+          }}
+          onKeyDown={event => {
+            if ((event.key === 'Enter' || event.key === ' ') &&
+                event.target instanceof Element && event.target.matches(chapterDefinitionSelector)) {
+              event.preventDefault();
+              openChapterDefinition(event.target);
+            }
+          }}
           dangerouslySetInnerHTML={{
             __html: body,
           }}
@@ -1005,6 +1034,33 @@ export default function CapituloPage() {
         <section className="chapter-reader-text" aria-label="Texto do capítulo">
           <InlineCommentMarkers comments={comments} onOpen={setActiveCommentGroup}>{renderChapterBody()}</InlineCommentMarkers>
         </section>
+
+        <dialog
+          key={id}
+          ref={definitionDialog}
+          className="chapter-definition-dialog"
+          aria-labelledby="chapter-definition-title"
+          onClick={event => {
+            if (event.target === event.currentTarget) event.currentTarget.close();
+          }}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm text-[var(--reader-muted)]">Significado</p>
+              <h2 id="chapter-definition-title" className="mt-1 break-words text-xl font-semibold">{activeDefinition?.term}</h2>
+            </div>
+            <button
+              type="button"
+              autoFocus
+              aria-label="Fechar significado"
+              className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-[var(--reader-highlight)]"
+              onClick={() => definitionDialog.current?.close()}
+            >
+              <X size={20} aria-hidden="true" />
+            </button>
+          </div>
+          <p className="mt-4 whitespace-pre-wrap break-words leading-relaxed">{activeDefinition?.meaning}</p>
+        </dialog>
 
         {media.length > 0 && (
           <section className="chapter-reader-media" aria-label="Imagens do capítulo">

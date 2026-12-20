@@ -1,4 +1,5 @@
 import sanitizeHtml from "sanitize-html";
+import { chapterDefinitionAttribute, maxChapterDefinitionLength } from "../stories/chapter-glossary.ts";
 export function safeChapterHtml(
   value: string,
   uploads?: ReadonlyMap<string, { id: string; url: string }>,
@@ -9,6 +10,7 @@ export function safeChapterHtml(
       "p",
       "div",
       "span",
+      "mark",
       "br",
       "strong",
       "b",
@@ -28,6 +30,7 @@ export function safeChapterHtml(
       ...(offline ? [] : ["a", "img"]),
     ],
     allowedAttributes: {
+      mark: [chapterDefinitionAttribute, "role", "tabindex", "aria-haspopup"],
       img: ["src", "alt", "title", "data-media-id"],
       a: ["href", "title", "target", "rel"],
       "*": ["style"],
@@ -43,6 +46,17 @@ export function safeChapterHtml(
       },
     },
     transformTags: {
+      mark: (_tag, attrs): sanitizeHtml.Tag => {
+        const definition = attrs[chapterDefinitionAttribute]?.trim().slice(0, maxChapterDefinitionLength);
+        return definition
+          ? { tagName: "mark", attribs: {
+              [chapterDefinitionAttribute]: definition,
+              role: "button",
+              tabindex: "0",
+              "aria-haspopup": "dialog",
+            } }
+          : { tagName: "span", attribs: {} };
+      },
       div: (tagName, attribs) => {
         const upload = uploads?.get(attribs["data-pending-media-id"]);
         return upload
