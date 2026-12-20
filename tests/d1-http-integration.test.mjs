@@ -3349,7 +3349,7 @@ test('D1 art credits are gated by verification and read back from the feed', asy
     const verified = '5685e19f-3d1e-4551-918d-036f7fa78aee';
     const hash = 'f'.repeat(64);
     f.sqlite.prepare("INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,'verified_art','pw','art-key')").run(verified);
-    f.sqlite.prepare("INSERT INTO profiles(id,user_id,username) VALUES(?,?,'verified_art')").run(verified,verified);
+    f.sqlite.prepare("INSERT INTO profiles(id,user_id,username,public_verification) VALUES(?,?,'verified_art',1)").run(verified,verified);
     f.sqlite.prepare("INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES('art-session',?,?,'2099-01-01')").run(verified,hash);
     f.setToken(hash);
     assert.equal((await post()).status,201);
