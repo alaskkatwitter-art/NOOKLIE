@@ -31,7 +31,7 @@ type Member = {
   department: { name: string } | null;
 };
 type Candidate = { user_id: string; username: string; display_name: string | null; avatar_url: string | null };
-type AdminUser = { user_id: string; username: string; display_name: string | null; avatar_url: string | null; created_at: string; account_status: 'active' | 'suspended' };
+type AdminUser = { user_id: string; username: string; display_name: string | null; avatar_url: string | null; created_at: string; account_status: 'active' | 'suspended'; verified?: number };
 type Opportunity = {
   id: string; department_id: string; title: string; description: string; requirements: string;
   openings: number; questions: OpportunityQuestion[]; opens_at: string; closes_at: string;
@@ -119,12 +119,12 @@ function dateLabel(value: string | null) {
 export default function AdminConsole({
   canPreviewAgreement, isPlatformAdmin, canManageMembers, manageableDepartmentIds,
   canManageOpportunities, manageableOpportunityDepartmentIds,
-  canViewUsers, canManageUsers, canViewModeration, canManageModeration, canViewOpportunities, canViewApplications, canReviewApplications,
+  canViewUsers, canManageUsers, canManageVerification, canViewModeration, canManageModeration, canViewOpportunities, canViewApplications, canReviewApplications,
   reviewableDepartmentIds, recruitmentScoped, recruitmentOnly,
 }: {
   canPreviewAgreement: boolean; isPlatformAdmin: boolean; canManageMembers: boolean; manageableDepartmentIds: string[];
   canManageOpportunities: boolean; manageableOpportunityDepartmentIds: string[];
-  canViewUsers: boolean; canManageUsers: boolean; canViewModeration: boolean; canManageModeration: boolean; canViewOpportunities: boolean; canViewApplications: boolean; canReviewApplications: boolean;
+  canViewUsers: boolean; canManageUsers: boolean; canManageVerification: boolean; canViewModeration: boolean; canManageModeration: boolean; canViewOpportunities: boolean; canViewApplications: boolean; canReviewApplications: boolean;
   reviewableDepartmentIds: string[]; recruitmentScoped: boolean; recruitmentOnly: boolean;
 }) {
   const firstRecruitmentTab = canViewOpportunities || canManageOpportunities ? 'opportunities' : 'applications';
@@ -208,6 +208,23 @@ export default function AdminConsole({
     const data = await request<{ applications: AdminApplication[] }>('/api/admin/applications' + (opportunityId ? '?opportunity_id=' + encodeURIComponent(opportunityId) : ''));
     setApplications(data.applications);
   }, []);
+  async function changeUserVerification(user: AdminUser) {
+    const verified = !user.verified;
+    setBusy(true); setError(''); setMessage('');
+    try {
+      await request('/api/admin/manage', { method: 'POST', body: JSON.stringify({
+        resource: 'user_verification', user_id: user.user_id, verified,
+      }) });
+      setAdminUsers((users) => users.map((item) =>
+        item.user_id === user.user_id ? { ...item, verified: Number(verified) } : item));
+      setMessage(verified ? `Selo concedido a @${user.username}.` : `Selo removido de @${user.username}.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível atualizar o selo.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function changeUserStatus(user: AdminUser) {
     const status = user.account_status === 'active' ? 'suspended' : 'active';
     const label = user.display_name || user.username;
@@ -654,7 +671,16 @@ export default function AdminConsole({
                     <p className="truncate text-xs text-[var(--ui-muted)]">@{item.username}</p>
                     <p className="mt-1 text-[10px] text-[var(--ui-muted)]">Criada em {dateLabel(item.created_at)} · {item.account_status === 'active' ? 'Ativa' : 'Suspensa'}</p>
                   </div>
-                  {canManageUsers && <button type="button" disabled={busy} onClick={() => void changeUserStatus(item)} className={item.account_status === 'active' ? 'rounded-lg border border-red-400/20 px-3 py-2 text-xs font-semibold text-red-200 disabled:opacity-50' : 'rounded-lg border border-green-400/20 px-3 py-2 text-xs font-semibold text-green-200 disabled:opacity-50'}>{item.account_status === 'active' ? 'Suspender' : 'Reativar'}</button>}
+                  <div className="flex shrink-0 flex-col items-stretch gap-2">
+                    {canManageVerification && (
+                      <button type="button" disabled={busy} onClick={() => void changeUserVerification(item)}
+                        className="rounded-lg border border-ui-accent/30 px-3 py-2 text-xs font-semibold text-ui-accent disabled:opacity-50"
+                        aria-label={item.verified ? `Remover selo de @${item.username}` : `Verificar @${item.username}`}>
+                        {item.verified ? 'Remover selo' : 'Verificar conta'}
+                      </button>
+                    )}
+                    {canManageUsers && <button type="button" disabled={busy} onClick={() => void changeUserStatus(item)} className={item.account_status === 'active' ? 'rounded-lg border border-red-400/20 px-3 py-2 text-xs font-semibold text-red-200 disabled:opacity-50' : 'rounded-lg border border-green-400/20 px-3 py-2 text-xs font-semibold text-green-200 disabled:opacity-50'}>{item.account_status === 'active' ? 'Suspender' : 'Reativar'}</button>}
+                  </div>
                 </article>
               ))}
               {!loading && userSearch.trim().length >= 2 && adminUsers.length === 0 && <p className="text-sm text-[var(--ui-muted)]">Nenhum usuário encontrado.</p>}

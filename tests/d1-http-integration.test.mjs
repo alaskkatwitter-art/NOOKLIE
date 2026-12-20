@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';import test from 'node:test';import {readFileSync,readdirSync} from 'node:fs';import {DatabaseSync} from 'node:sqlite';import {createRequire} from 'node:module';import path from 'node:path';import ts from 'typescript';
 const nativeRequire=createRequire(import.meta.url),root=path.resolve(import.meta.dirname,'..');
-function fixture(){const sqlite=new DatabaseSync(':memory:');for(const name of readdirSync(root+'/d1/migrations').filter(n=>n.endsWith('.sql')).sort())sqlite.exec(readFileSync(root+'/d1/migrations/'+name,'utf8'));sqlite.exec('PRAGMA foreign_keys=ON');const hash='a'.repeat(64),user='11000000-0000-4000-8000-000000000001',profile='11000000-0000-4000-8000-000000000002';sqlite.prepare('INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,?,?,?)').run(user,'http_reader','synthetic','synthetic');sqlite.prepare('INSERT INTO profiles(id,user_id,username) VALUES(?,?,?)').run(profile,user,'http_reader');sqlite.prepare('INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES(?,?,?,?)').run('session',user,hash,'2099-01-01T00:00:00Z');let token=hash, sessionCookie=null;
+function fixture(beforeMigration){const sqlite=new DatabaseSync(':memory:');for(const name of readdirSync(root+'/d1/migrations').filter(n=>n.endsWith('.sql')).sort()){beforeMigration?.(sqlite,name);sqlite.exec(readFileSync(root+'/d1/migrations/'+name,'utf8'));}sqlite.exec('PRAGMA foreign_keys=ON');const hash='a'.repeat(64),user='11000000-0000-4000-8000-000000000001',profile='11000000-0000-4000-8000-000000000002';sqlite.prepare('INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,?,?,?)').run(user,'http_reader','synthetic','synthetic');sqlite.prepare('INSERT INTO profiles(id,user_id,username) VALUES(?,?,?)').run(profile,user,'http_reader');sqlite.prepare('INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES(?,?,?,?)').run('session',user,hash,'2099-01-01T00:00:00Z');let token=hash, sessionCookie=null;
 const db={async batch(statements){
   sqlite.exec('BEGIN');
   try {
@@ -1244,7 +1244,6 @@ test('D1 Nookulture can manage events without platform administration', async ()
     f.setToken(hash);
     assert.equal((await create()).status,201);
     assert.equal((await (await route.GET(f.request('/api/events'))).json()).can_manage,true);
-    assert.equal(f.sqlite.prepare('SELECT display_verified FROM d1_profiles_with_badges WHERE user_id=?').get(account).display_verified,1);
     const admin = f.load(root+'/app/api/admin/access/route.ts');
     assert.equal((await (await admin.GET()).json()).allowed,false);
   } finally { f.sqlite.close(); }
@@ -2363,7 +2362,20 @@ test('D1 story stats use recorded visits, distinct readers and owner visibility'
 });
 
 test('D1 separates team seals from public verification in feed, comments and profiles', async () => {
-  const f = fixture();
+  const owner = 'be272a49-1f7b-49ca-998f-d265029f4b34';
+  const nookulture = 'fef49e1b-a494-4bb7-af84-68ffa23bcc36';
+  const ownerHash = 'e'.repeat(64);
+  const f = fixture((db, migration) => {
+    if (!migration.startsWith('0077_')) return;
+    for (const [id, username] of [[owner, 'renamed_owner'], [nookulture, 'renamed_events']]) {
+      db.prepare('INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,?,?,?)')
+        .run(id,username,'synthetic',username);
+      db.prepare('INSERT INTO profiles(id,user_id,username) VALUES(?,?,?)').run(id,id,username);
+    }
+    db.prepare('INSERT INTO platform_admins(user_id) VALUES (?)').run(owner);
+    db.prepare("INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES('owner-session',?,?,'2099-01-01')")
+      .run(owner,ownerHash);
+  });
   try {
     const peer = addMigrationPeer(f);
     const postId = '11000000-0000-4000-8000-000000000119';
@@ -2399,23 +2411,36 @@ test('D1 separates team seals from public verification in feed, comments and pro
     f.sqlite.prepare('UPDATE profiles SET verified=1 WHERE id=?').run(peer.profile);
     assert.equal((await readFeed()).verified,false);
 
-    const approved = [
-      'be272a49-1f7b-49ca-998f-d265029f4b34',
-      '5c55af8e-7e04-4673-988a-9805e3568ffe',
-      'eefc06b0-b923-4d4c-aa24-2a0bc10a3a2e',
-      '145959b8-4cb1-4ceb-a559-cc3401129e49',
-      '5685e19f-3d1e-4551-918d-036f7fa78aee',
-      '671e7229-e92a-4a43-ac85-22ab0c8950bf',
-    ];
-    for (const [index, user] of approved.entries()) {
-      const username = 'renamed_' + index;
-      f.sqlite.prepare("INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,?,'synthetic',?)").run(user,username,'synthetic-' + index);
-      f.sqlite.prepare("INSERT INTO profiles(id,user_id,username) VALUES(?,?,?)").run('approved_' + index,user,username);
-      const { user: card } = await profile.d1PublicProfile(f.db,f.hash,username);
-      assert.equal(card.verified,true);
-      assert.equal(card.is_official,false);
-    }
-    assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM d1_profiles_with_badges WHERE display_verified=1').get().n,approved.length);
+    const ownerProfile = await profile.d1PublicProfile(f.db, f.hash, 'renamed_owner');
+    const eventsProfile = await profile.d1PublicProfile(f.db, f.hash, 'renamed_events');
+    assert.equal(ownerProfile.user.verified, true);
+    assert.equal(eventsProfile.user.verified, true);
+    assert.equal(eventsProfile.user.official_team_profile, true);
+    assert.equal(eventsProfile.user.is_official, false);
+
+    const endpoint = f.load(root+'/app/api/admin/manage/route.ts');
+    const setVerification = (verified, userId = peer.user) => endpoint.POST(f.request('/api/admin/manage', 'POST', {
+      resource: 'user_verification', user_id: userId, verified,
+    }));
+    assert.equal((await setVerification(true)).status, 403);
+    f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES (?)').run(f.user);
+    assert.equal((await setVerification(true)).status, 403);
+    f.setToken(null);
+    assert.equal((await setVerification(true)).status, 401);
+    f.setToken(ownerHash);
+    assert.equal((await setVerification('true')).status, 400);
+    assert.equal((await setVerification(true, 'missing')).status, 404);
+    assert.equal((await setVerification(true)).status, 200);
+    assert.equal((await setVerification(true)).status, 200);
+    f.setToken(f.hash);
+    assert.equal((await readProfile()).verified, true);
+    assert.equal((await readFeed()).verified, true);
+    assert.equal((await readComments()).verified, true);
+    assert.equal((await readFeed()).staff_group, null);
+    f.setToken(ownerHash);
+    assert.equal((await setVerification(false)).status, 200);
+    assert.equal((await readProfile()).verified, false);
+    assert.equal(f.sqlite.prepare("SELECT count(*) AS n FROM admin_audit_log WHERE action='profile.verification_updated' AND actor_user_id=?").get(owner).n, 2);
   } finally { f.sqlite.close(); }
 });
 
@@ -3324,7 +3349,7 @@ test('D1 art credits are gated by verification and read back from the feed', asy
     const verified = '5685e19f-3d1e-4551-918d-036f7fa78aee';
     const hash = 'f'.repeat(64);
     f.sqlite.prepare("INSERT INTO auth_accounts(id,username,password_hash,recovery_key_hash) VALUES(?,'verified_art','pw','art-key')").run(verified);
-    f.sqlite.prepare("INSERT INTO profiles(id,user_id,username) VALUES(?,?,'verified_art')").run(verified,verified);
+    f.sqlite.prepare("INSERT INTO profiles(id,user_id,username,public_verification) VALUES(?,?,'verified_art',1)").run(verified,verified);
     f.sqlite.prepare("INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES('art-session',?,?,'2099-01-01')").run(verified,hash);
     f.setToken(hash);
     assert.equal((await post()).status,201);

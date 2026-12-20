@@ -2,6 +2,7 @@ import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { d1Permissions } from '@/lib/database/d1-permissions';
 import { d1AdminMutation, d1AdminResource } from '@/lib/database/d1-admin-manage';
+import { ownerId } from '@/lib/database/d1-team-access';
 import type { NooklieD1 } from '@/lib/database/d1';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
@@ -261,6 +262,22 @@ export async function POST(request: NextRequest) {
       db ? d1AdminMutation(db,operation,args) : supabase.rpc(operation,args);
     const body = await request.json();
     if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ error: 'Dados inválidos.' }, { status: 400, headers: noStore });
+
+    if (body.resource === 'user_verification') {
+      if (!db || staff.userId !== ownerId || !(await can(db, staff, 'badges.manage'))) {
+        return staffPermissionErrorResponse(403);
+      }
+      if (typeof body.user_id !== 'string' || typeof body.verified !== 'boolean') {
+        return NextResponse.json({ error: 'Informe a conta e o estado do selo.' }, { status: 400, headers: noStore });
+      }
+      const { data, error } = await d1AdminMutation(db, 'admin_set_profile_verification', {
+        p_session_token_hash: staff.sessionTokenHash,
+        p_target_user_id: body.user_id,
+        p_verified: body.verified,
+      });
+      if (error) return dbError(error, 'POST admin verification');
+      return NextResponse.json({ updated: Boolean(data) }, { headers: noStore });
+    }
 
     if (body.resource === 'user_status') {
       if (!(await can(db, staff, 'users.manage'))) return staffPermissionErrorResponse(403);

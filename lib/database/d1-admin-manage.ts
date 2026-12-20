@@ -1,4 +1,5 @@
 import type { D1Value, NooklieD1 } from './d1';
+import { ownerId } from './d1-team-access';
 import { d1Moderation } from './d1-moderation';
 import { recruitmentScopeSql, recruitmentVisibilitySql } from './d1-recruitment';
 import { d1Permissions, isRecruitmentPermission } from './d1-permissions';
@@ -66,10 +67,10 @@ export async function d1AdminResource(db:NooklieD1, hash:string, resource:string
   if (resource==='users' || resource==='candidates') {
     const users=resource==='users';
     if (!await authorized(users?'users.view':'members.manage')) return null;
-    const term=(params.get('q')||'').trim().replace(/[^a-zA-Z0-9À-ÿ _.-]/g,'').slice(0,40);
+    const term=(params.get('q')||'').trim().replace(/^@/, '').replace(/[^a-zA-Z0-9À-ÿ _.-]/g,'').slice(0,40);
     if (term.length<2) return {[resource]:[]};
     return {[resource]:await rows(`SELECT p.user_id,p.username,p.display_name,p.avatar_url
-      ${users?',p.created_at,u.account_status':''} FROM profiles p JOIN auth_accounts u ON u.id=p.user_id
+      ${users?',p.created_at,u.account_status,p.public_verification AS verified':''} FROM profiles p JOIN auth_accounts u ON u.id=p.user_id
       CROSS JOIN ${actorSql} AND ${allowed(users?'users.view':'members.manage')}
       AND (p.username LIKE ?2 OR p.display_name LIKE ?2)
       ORDER BY ${users?'julianday(p.created_at) DESC':'p.username'},p.id LIMIT ${users?50:20}`,hash,'%'+term+'%')};
@@ -113,6 +114,29 @@ export async function d1AdminMutation(db:NooklieD1, operation:string, args:Args)
   const success=(data:string|boolean)=>({data,error:null});
   const moderation=d1Moderation(db);
   try {
+    if (operation === 'admin_set_profile_verification') {
+      const userId = text('p_target_user_id');
+      if (typeof args.p_verified !== 'boolean') return failed('22023');
+      const verified = Number(args.p_verified);
+      const actor = `SELECT a.user_id FROM ${actorSql} AND a.user_id=?2 AND a.is_root=1`;
+      const result = await db.batch([
+        db.prepare(`UPDATE profiles SET public_verification=?4
+          WHERE user_id=?3 AND public_verification<>?4 AND EXISTS(${actor})`)
+          .bind(hash, ownerId, userId, verified),
+        db.prepare(`INSERT INTO admin_audit_log(id,actor_user_id,action,subject_type,subject_id,details)
+          SELECT ?5,actor.user_id,'profile.verification_updated','user',?3,
+            json_object('verified',json(CASE ?4 WHEN 1 THEN 'true' ELSE 'false' END))
+          FROM (${actor}) actor WHERE changes()>0`)
+          .bind(hash, ownerId, userId, verified, crypto.randomUUID()),
+        db.prepare(`SELECT EXISTS(${actor}) AS authorized,
+          EXISTS(SELECT 1 FROM profiles WHERE user_id=?3) AS found`)
+          .bind(hash, ownerId, userId),
+      ]);
+      if (result.some(item => !item.success)) throw Error('Profile verification failed');
+      const state = result[2].results?.[0];
+      if (!state?.authorized) return failed('42501');
+      return state.found ? success(true) : failed('P0002');
+    }
     if (operation==='admin_set_account_status') {
       await moderation.setAccountStatus(hash,crypto.randomUUID(),text('p_target_user_id'),text('p_status'),text('p_reason'));
       return success(true);
