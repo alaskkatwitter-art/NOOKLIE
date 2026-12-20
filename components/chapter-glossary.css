@@ -1,0 +1,37 @@
+:is(.chapter-content, .chapter-editor, .chapter-preview) mark[data-chapter-definition] {
+  padding-inline: .08em;
+  border-radius: .15em;
+  background: #ffe298;
+  color: #30220e;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.chapter-content mark[data-chapter-definition] {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: .2em;
+}
+
+.chapter-content mark[data-chapter-definition]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.chapter-definition-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(calc(100% - 2rem), 28rem);
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 1.25rem;
+  overflow: auto;
+  border: 1px solid var(--reader-rule, var(--ui-border));
+  border-radius: 1rem;
+  background: var(--reader-background, var(--ui-surface));
+  color: var(--reader-foreground, var(--ui-text));
+}
+
+.chapter-definition-dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}

@@ -2,7 +2,9 @@
 
 import { countChapterWords } from '@/lib/stories/reading-labels';
 import { profilePhotoAccept, profilePhotoType } from '@/lib/profile/photo-client';
-import { AlignJustify } from 'lucide-react';
+import { AlignJustify, Highlighter } from 'lucide-react';
+import '@/components/chapter-glossary.css';
+import { chapterDefinitionAttribute, chapterDefinitionSelector, maxChapterDefinitionLength } from '@/lib/stories/chapter-glossary';
 import ChapterTextTools, { replaceTypedSymbol, type TextReplacement } from '@/components/ChapterTextTools';
 
 import StoryCoverFormatPicker from '@/components/StoryCoverFormatPicker';
@@ -374,6 +376,13 @@ export default function EditarHistoriaPage() {
   const [linkValue, setLinkValue] =
     useState('');
 
+  const definitionDialog = useRef<HTMLDialogElement>(null);
+  const definitionSelection = useRef<{ editor: HTMLDivElement; range: Range; mark: HTMLElement | null } | null>(null);
+  const [definition, setDefinition] = useState('');
+  const [definitionTerm, setDefinitionTerm] = useState('');
+  const [editingDefinition, setEditingDefinition] = useState(false);
+  const [definitionError, setDefinitionError] = useState('');
+
   function saveSelection() {
     if (!editorRef.current) return;
 
@@ -406,6 +415,95 @@ export default function EditarHistoriaPage() {
     selection.addRange(
       savedSelectionRef.current
     );
+  }
+
+  function openDefinitionEditor() {
+    saveSelection();
+    const editor = editorRef.current;
+    const range = savedSelectionRef.current;
+    if (!editor || !range || !editor.contains(range.commonAncestorContainer)) {
+      setDefinitionError('Selecione uma palavra ou expressão no texto para grifar.');
+      return;
+    }
+
+    const elementAt = (node: Node) => node instanceof Element ? node : node.parentElement;
+    const start = elementAt(range.startContainer);
+    const end = elementAt(range.endContainer);
+    const firstMark = start?.closest<HTMLElement>(chapterDefinitionSelector);
+    const lastMark = end?.closest<HTMLElement>(chapterDefinitionSelector);
+    const mark = firstMark && firstMark === lastMark ? firstMark : null;
+    const term = (mark?.textContent ?? range.toString()).trim();
+
+    if (!term) {
+      setDefinitionError('Selecione uma palavra ou expressão no texto para grifar.');
+      return;
+    }
+
+    const blocks = 'div, p, li, h1, h2, h3, h4, blockquote';
+    const contents = range.cloneContents();
+    if (!mark && (firstMark || lastMark || start?.closest('a') || end?.closest('a') ||
+        start?.closest(blocks) !== end?.closest(blocks) ||
+        contents.querySelector(`${blocks}, ul, ol, a, img, hr, br, ${chapterDefinitionSelector}`))) {
+      setDefinitionError('Selecione um trecho do mesmo parágrafo, sem incluir links, imagens ou outros grifos.');
+      return;
+    }
+
+    const selected = range.cloneRange();
+    if (mark) {
+      selected.selectNode(mark);
+    } else if (selected.startContainer === selected.endContainer && selected.startContainer.nodeType === Node.TEXT_NODE) {
+      const text = selected.toString();
+      selected.setStart(selected.startContainer, selected.startOffset + text.length - text.trimStart().length);
+      selected.setEnd(selected.endContainer, selected.endOffset - (text.length - text.trimEnd().length));
+    }
+    definitionSelection.current = { editor, range: selected, mark };
+    setDefinitionTerm(term);
+    setDefinition(mark?.getAttribute(chapterDefinitionAttribute) ?? '');
+    setEditingDefinition(Boolean(mark));
+    setDefinitionError('');
+    definitionDialog.current?.showModal();
+  }
+
+  function changeDefinition(remove = false) {
+    const value = definition.trim();
+    if (!remove && !value) return;
+    const target = definitionSelection.current;
+    definitionDialog.current?.close();
+    if (!target || editorRef.current !== target.editor || !target.editor.contains(target.range.commonAncestorContainer)) return;
+
+    const replacement = document.createElement('div');
+    const contents = target.mark ? target.mark.cloneNode(true) as HTMLElement : document.createElement('mark');
+    if (!target.mark) contents.append(target.range.cloneContents());
+
+    // Inserting HTML can replace the enclosing inline format when the whole word is selected.
+    const ancestor = target.range.commonAncestorContainer;
+    let format = ancestor instanceof Element ? ancestor : ancestor.parentElement;
+    while (format?.matches('strong, b, em, i, u, s, span')) {
+      const wrapper = format.cloneNode(false) as Element;
+      wrapper.append(...contents.childNodes);
+      contents.append(wrapper);
+      format = format.parentElement;
+    }
+    if (remove) {
+      replacement.append(...contents.childNodes);
+    } else {
+      contents.setAttribute(chapterDefinitionAttribute, value);
+      contents.setAttribute('role', 'button');
+      contents.setAttribute('tabindex', '0');
+      contents.setAttribute('aria-haspopup', 'dialog');
+      replacement.append(contents);
+    }
+
+    target.editor.focus({ preventScroll: true });
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(target.range);
+    if (!document.execCommand('insertHTML', false, replacement.innerHTML)) {
+      setDefinitionError('O grifo não pôde ser atualizado. Selecione o trecho e tente de novo.');
+      return;
+    }
+    saveSelection();
+    syncEditorBody();
   }
 
   function syncEditorBody() {
@@ -3149,6 +3247,18 @@ export default function EditarHistoriaPage() {
                               Separador
                             </button>
 
+                            <button
+                              type="button"
+                              className="editor-toolbar-button gap-1.5 text-xs"
+                              aria-haspopup="dialog"
+                              title="Selecione uma palavra ou expressão para adicionar ou editar o significado"
+                              onPointerDown={saveSelection}
+                              onMouseDown={event => event.preventDefault()}
+                              onClick={openDefinitionEditor}
+                            >
+                              <Highlighter size={15} aria-hidden="true" /> Grifar
+                            </button>
+
                             <span className="ml-auto px-2 text-[11px] text-gray-600">
                               {
                                 chapterMedia.length
@@ -3156,6 +3266,32 @@ export default function EditarHistoriaPage() {
                               /{MAX_MEDIA}
                             </span>
                           </div>
+
+                          {definitionError && <p role="alert" className="px-3 pb-2 text-sm text-ui-accent">{definitionError}</p>}
+
+                          <dialog ref={definitionDialog} className="chapter-definition-dialog" aria-labelledby="edit-chapter-definition-title">
+                            <h2 id="edit-chapter-definition-title" className="text-lg font-semibold">
+                              {editingDefinition ? 'Editar significado' : 'Grifar com significado'}
+                            </h2>
+                            <p className="mb-4 mt-2 break-words"><mark className="rounded bg-amber-200 px-1 text-amber-950">{definitionTerm}</mark></p>
+                            <label className="block text-sm font-medium" htmlFor="chapter-definition-input">Significado</label>
+                            <textarea
+                              id="chapter-definition-input"
+                              autoFocus
+                              rows={4}
+                              maxLength={maxChapterDefinitionLength}
+                              value={definition}
+                              onChange={event => setDefinition(event.target.value)}
+                              className="mt-2 w-full rounded-lg border border-[var(--ui-border)] bg-[var(--ui-bg)] p-3"
+                            />
+                            <div className="mt-4 flex flex-wrap justify-end gap-2 text-sm">
+                              {editingDefinition && <button type="button" className="rounded-lg px-3 py-2 text-ui-accent" onClick={() => changeDefinition(true)}>Remover grifo</button>}
+                              <button type="button" className="rounded-lg px-3 py-2" onClick={() => definitionDialog.current?.close()}>Cancelar</button>
+                              <button type="button" className="rounded-lg bg-ui-action px-3 py-2 font-medium text-ui-on-action disabled:opacity-50" disabled={!definition.trim()} onClick={() => changeDefinition()}>
+                                Salvar grifo
+                              </button>
+                            </div>
+                          </dialog>
 
                           {showLinkBox && (
                             <div className="border-t border-white/10 p-3">
