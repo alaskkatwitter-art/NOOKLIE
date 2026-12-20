@@ -2,7 +2,7 @@ import type { NooklieD1 } from './d1';
 import { d1StaffContext } from './d1-staff';
 
 // Same stable account identity recorded by the platform-admin seed migration.
-const ownerId = 'be272a49-1f7b-49ca-998f-d265029f4b34';
+export const ownerId = 'be272a49-1f7b-49ca-998f-d265029f4b34';
 type Staff = NonNullable<Awaited<ReturnType<typeof d1StaffContext>>>;
 
 export function isWorkspaceOwner(staff: Staff) {

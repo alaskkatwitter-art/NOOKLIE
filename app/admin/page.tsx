@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import AdminConsole from './AdminConsole';
+import { ownerId } from '@/lib/database/d1-team-access';
 import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { canSeeAllRecruitment, recruitmentDepartments } from '@/lib/database/d1-recruitment';
 import { getStaffContext, hasStaffPermission } from '@/lib/admin/authorization';
@@ -39,6 +40,7 @@ export default async function AdminPage() {
       canManageOpportunities={recruitment === null ? staff.isPlatformAdmin || manageableOpportunityDepartmentIds.length > 0 : recruitment.length > 0}
       manageableOpportunityDepartmentIds={manageableOpportunityDepartmentIds}
       canViewUsers={staff.isPlatformAdmin || await hasStaffPermission(staff, 'users.view')}
+      canManageVerification={Boolean(db && staff.userId === ownerId && staff.isPlatformAdmin)}
       canManageUsers={staff.isPlatformAdmin || await hasStaffPermission(staff, 'users.manage')}
       canViewModeration={staff.isPlatformAdmin || await hasStaffPermission(staff, 'moderation.view') || await hasStaffPermission(staff, 'moderation.manage')}
       canManageModeration={staff.isPlatformAdmin || await hasStaffPermission(staff, 'moderation.manage')}

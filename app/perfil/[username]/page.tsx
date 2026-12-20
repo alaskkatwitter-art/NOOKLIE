@@ -63,6 +63,7 @@ type User = {
   avatar_position?: ProfileAvatarPosition;
   verified?: boolean;
   is_official?: boolean;
+  official_team_profile?: boolean;
   donation_supporter?: boolean;
   mood?: string | null;
   full_height_cover?: boolean | number;
@@ -973,6 +974,9 @@ export default function PublicProfilePage() {
                 @{user.username}
                 {user.pronouns && <span className="ml-2 break-words font-normal">{user.pronouns}</span>}
               </p>
+              {user.official_team_profile && (
+                <p className="mt-1 text-xs font-bold text-ui-accent">Equipe oficial do Nooklie</p>
+              )}
               {!restricted && user.bio && <p className="profile-themed-text mt-2 whitespace-pre-wrap break-words text-sm leading-6">{user.bio}</p>}
               {followError && <p role="alert" className="profile-themed-text mt-2 text-sm">{followError}</p>}
               {user.staff_badges?.map((badge, index) => (

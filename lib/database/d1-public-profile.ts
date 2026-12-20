@@ -6,7 +6,7 @@ import { profileWinterEnabled, winterProfileSeasonOpen } from '@/lib/profile/win
 import { readingListImageUrl } from '@/lib/reading-lists/image';
 
 const profileColumns = `p.id,p.username,p.display_name,p.bio,p.pronouns,p.avatar_url,p.cover_url,p.header_layout,
-  p.avatar_position,p.full_height_cover,p.is_private,p.display_verified AS verified,p.is_official`;
+  p.avatar_position,p.full_height_cover,p.is_private,p.display_verified AS verified,p.is_official,p.official_team_profile`;
 const storyJson = `json_object('id',s.id,'title',s.title,'description',s.description,'cover_url',s.cover_url,'cover_orientation',s.cover_orientation,
   'status',s.status,'rating',s.rating,'created_at',s.created_at,'updated_at',s.updated_at)`;
 const storyVisibility = `p.moderation_hidden_at IS NULL AND a.account_status='active'
@@ -28,13 +28,13 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
     WHERE (p.username=?2 OR p.id=(SELECT profile_id FROM profile_username_aliases WHERE username=?2))
       AND p.moderation_hidden_at IS NULL AND a.account_status='active'`)
     .bind(hash,username).first<Record<string,unknown> & {
-      donation_supporter:number;id:string;user_id:string;viewer:string|null;allowed:number|null;verified:number;is_official:number;is_private:number;
+      donation_supporter:number;id:string;user_id:string;viewer:string|null;allowed:number|null;verified:number;is_official:number;is_private:number;official_team_profile:number;
       spotify_link:string|null;avatar_animation:string|null;cover_animation:string|null;pinned_story_id:string|null;moderation_hidden_at:null;
     }>();
   if (!row) return null;
   const {user_id,viewer,allowed,verified,is_official,is_private,spotify_link,avatar_animation,cover_animation,pinned_story_id,
-    moderation_hidden_at,donation_supporter,mood,staff_group,...publicCard} = row;
-  const user = {...publicCard,verified:Boolean(verified),is_official:Boolean(is_official),is_private:Boolean(is_private),donation_supporter:Boolean(donation_supporter)};
+    moderation_hidden_at,donation_supporter,mood,staff_group,official_team_profile,...publicCard} = row;
+  const user = {...publicCard,verified:Boolean(verified),is_official:Boolean(is_official),is_private:Boolean(is_private),donation_supporter:Boolean(donation_supporter),official_team_profile:Boolean(official_team_profile)};
   const is_self = row.id===viewer;
   if (!allowed) return {user,is_self,restricted:true,stories:[],posts:[],reading_lists:[],fic_clubs:[]};
   const [stories,posts,lists,clubs,badges,theme,wall_messages,appearance] = await Promise.all([
