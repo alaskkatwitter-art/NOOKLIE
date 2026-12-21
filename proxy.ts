@@ -25,7 +25,12 @@ export function proxy(request: NextRequest) {
     url.port = '';
     return NextResponse.redirect(url, 308);
   }
-  if (hostname === CLOUDFLARE_HOST && !isApi && ['GET', 'HEAD'].includes(request.method)) {
+  if (hostname === CLOUDFLARE_HOST) {
+    if (!['GET', 'HEAD'].includes(request.method)) {
+      return NextResponse.json({ error: 'Use nooklie.app para acessar sua conta.' }, {
+        status: 421, headers: { 'Cache-Control': 'no-store' },
+      });
+    }
     const url = request.nextUrl.clone();
     url.protocol = 'https:';
     url.hostname = CUSTOM_HOST;

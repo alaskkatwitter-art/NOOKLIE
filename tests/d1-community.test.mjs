@@ -12,7 +12,7 @@ import { isReaderPreferences } from '../lib/reader/preferences.ts';
 import { safeBetaHtml } from '../lib/security/beta-html.ts';
 
 function fixture(){const sqlite=new DatabaseSync(':memory:');sqlite.exec('PRAGMA foreign_keys=ON');
- for(const file of ['0001_auth_foundation.sql','0002_profiles_social_permissions.sql','0003_books_reading.sql','0004_comments_reader_beta.sql','0005_feed_events.sql','0006_notification_import_guard.sql','0025_team_display_verification.sql','0030_feed_quotes.sql','0032_story_cover_orientation.sql'])sqlite.exec(readFileSync(new URL('../d1/migrations/'+file,import.meta.url),'utf8'));
+ for(const file of ['0001_auth_foundation.sql','0002_profiles_social_permissions.sql','0003_books_reading.sql','0004_comments_reader_beta.sql','0005_feed_events.sql','0006_notification_import_guard.sql','0025_team_display_verification.sql','0030_feed_quotes.sql','0032_story_cover_orientation.sql','0065_event_entry_removals.sql','0070_feed_design_credit.sql','0071_nookulture_events_access.sql'])sqlite.exec(readFileSync(new URL('../d1/migrations/'+file,import.meta.url),'utf8'));
  sqlite.exec('ALTER TABLE comments ADD COLUMN chapter_media_id TEXT REFERENCES chapter_media(id) ON DELETE SET NULL');
  const db={prepare(sql){let params=[];return{bind(...p){params=p;return this;},async first(){return sqlite.prepare(sql).get(...params)??null;},async all(){return{success:true,results:sqlite.prepare(sql).all(...params)};},async run(){const r=sqlite.prepare(sql).run(...params);return{success:true,meta:{changes:Number(r.changes)}};}};},async batch(statements){sqlite.exec('BEGIN');try{const r=[];for(const s of statements)r.push(await s.run());sqlite.exec('COMMIT');return r;}catch(e){sqlite.exec('ROLLBACK');throw e;}}};return{sqlite,db};}
 

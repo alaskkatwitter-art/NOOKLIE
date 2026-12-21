@@ -1,3 +1,4 @@
+import * as newsArticles from '../lib/news/articles.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -21,6 +22,8 @@ function load(path, modules) {
   ).outputText;
   new Function('require', 'exports', code)(
     (name) => {
+      if (name === '@/lib/news/articles') return newsArticles;
+      if (name === '@/lib/database/d1-news-reference') return load('lib/database/d1-news-reference.ts', modules);
       if (name === '@/lib/database/d1-mentions') return { notifyFeedMentions: unusedModule };
       if (name === '@/lib/nookcare/server') return { checkCare: unusedModule, holdCare: unusedModule, readCareWrite: unusedModule };
       return modules[name] || require(name);

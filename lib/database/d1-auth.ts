@@ -61,12 +61,16 @@ export function d1Auth(db: NooklieD1) {
           AND julianday(s.expires_at) > julianday('now')`)
         .bind(tokenHash).first<{ user_id: string; expires_at: string }>();
     },
-    async createSession(id: string, userId: string, tokenHash: string, expiresAt: string, expectedPasswordHash?: string) {
+    async createSession(id: string, userId: string, tokenHash: string, expiresAt: string, expectedPasswordHash?: string, mfa?: { enrollmentId: string; counter: number }) {
       requireHash(tokenHash);
       if (!Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.now()) {
         throw new Error('Invalid session expiry');
       }
-      const result = expectedPasswordHash === undefined
+      const result = mfa
+        ? await db.prepare(`INSERT INTO auth_sessions (id,user_id,token_hash,expires_at,mfa_enrollment_id,mfa_counter)
+          SELECT ?1,id,?3,?4,?6,?7 FROM auth_accounts WHERE id=?2 AND password_hash=?5`)
+          .bind(id,userId,tokenHash,expiresAt,expectedPasswordHash ?? null,mfa.enrollmentId,mfa.counter).run()
+        : expectedPasswordHash === undefined
         ? await db.prepare('INSERT INTO auth_sessions (id, user_id, token_hash, expires_at) VALUES (?, ?, ?, ?)')
           .bind(id, userId, tokenHash, expiresAt).run()
         : await db.prepare(`INSERT INTO auth_sessions (id, user_id, token_hash, expires_at)

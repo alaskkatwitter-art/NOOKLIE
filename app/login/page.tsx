@@ -26,7 +26,7 @@ export default function LoginPage() {
     const timer = window.setTimeout(() => {
       if (destination) setRoomDestination(destination);
       if (reprimands) setReturnToReprimands(true);
-      if (destination || reprimands) setMode("login");
+      if (destination || reprimands || query.has("entrar")) setMode("login");
       if (/^[a-z0-9_]{3,30}$/.test(author)) setInvitedBy(author);
     }, 0);
     return () => window.clearTimeout(timer);
@@ -34,6 +34,8 @@ export default function LoginPage() {
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [authenticatorCode, setAuthenticatorCode] = useState("");
+  const [authenticatorRequired, setAuthenticatorRequired] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
   const [officialSignupCode, setOfficialSignupCode] = useState("");
 
@@ -99,12 +101,14 @@ export default function LoginPage() {
         body: JSON.stringify({
           username,
           password,
+          authenticatorCode,
         }),
       });
 
       const data = await response.json();
 
       if (!response.ok) {
+        if (data.requiresAuthenticator) setAuthenticatorRequired(true);
         if (Array.isArray(data.reprimands)) setRestrictedCases(data.reprimands);
         setError(data.error || "Username ou senha incorretos.");
         return;
@@ -382,6 +386,8 @@ export default function LoginPage() {
                   value={password}
                   onChange={(event) => {
                     setPassword(event.target.value);
+                    setAuthenticatorRequired(false);
+                    setAuthenticatorCode("");
                     setRestrictedCases([]);
                   }}
                   placeholder="Sua senha"
@@ -401,6 +407,22 @@ export default function LoginPage() {
                   </p>
                 )}
               </div>
+            )}
+
+            {mode === "login" && authenticatorRequired && (
+              <label className="grid gap-2 text-sm font-semibold">
+                Código do autenticador
+                <input
+                  className="rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3.5"
+                  value={authenticatorCode}
+                  onChange={event => setAuthenticatorCode(event.target.value)}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  required
+                  autoFocus
+                />
+              </label>
             )}
 
             {mode === "signup" && (

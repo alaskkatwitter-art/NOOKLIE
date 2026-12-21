@@ -1,6 +1,7 @@
 'use client';
 
 import PasswordChange from './PasswordChange';
+import StaffAuthenticator from './StaffAuthenticator';
 
 
 import { SetVideoAutoplay } from '@/components/VideoAutoplayPreference';
@@ -507,6 +508,7 @@ export default function ConfiguracoesPage() {
               <AccountPreferences />
             </section>
             <PasswordChange />
+            <StaffAuthenticator />
             <AccountDeletion />
           </div>
         </section>
