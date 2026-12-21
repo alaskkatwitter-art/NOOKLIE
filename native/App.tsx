@@ -267,13 +267,15 @@ export default function App() {
   const [restoring, setRestoring] = useState(Boolean(nooklieDevice));
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [authenticatorCode, setAuthenticatorCode] = useState('');
+  const [authenticatorRequired, setAuthenticatorRequired] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [checkingProfile, setCheckingProfile] = useState(false);
   const [pendingProfile, setPendingProfile] = useState(false);
   const [session, setSession] = useState<PilotSession | null>(null);
   const loggingIn = useRef(false);
-  const canLogin = (pendingProfile || Boolean(username.trim() && password)) && !busy;
+  const canLogin = (pendingProfile || Boolean(username.trim() && password && (!authenticatorRequired || /^\d{6}$/.test(authenticatorCode)))) && !busy;
 
   useEffect(() => {
     if (!nooklieDevice) return;
@@ -295,6 +297,8 @@ export default function App() {
   function goBackToWelcome() {
     Keyboard.dismiss();
     setPassword('');
+    setAuthenticatorCode('');
+    setAuthenticatorRequired(false);
     setError('');
     setShowLogin(false);
   }
@@ -320,15 +324,18 @@ export default function App() {
       if (!signedIn) {
         const response = await pilotRequest('/api/auth/login', {
           method: 'POST',
-          body: JSON.stringify({ username: username.trim(), password }),
+          body: JSON.stringify({ username: username.trim(), password, authenticatorCode }),
           timeoutMs: 35000,
         });
         if (!response.ok) {
           const result = await response.json().catch(() => null);
+          if (result?.requiresAuthenticator) setAuthenticatorRequired(true);
           throw new Error(typeof result?.error === 'string' ? result.error : 'Não foi possível entrar. Tente novamente.');
         }
         signedIn = true;
         setPassword('');
+        setAuthenticatorCode('');
+        setAuthenticatorRequired(false);
       }
       setCheckingProfile(true);
       const profile = await loadPilot('profile');
@@ -365,7 +372,13 @@ export default function App() {
           <StatusBar barStyle={colors.dark ? 'light-content' : 'dark-content'} />
           {restoring ? <ActivityIndicator accessibilityLabel="Carregando o Nooklie" color={colors.accent} style={{flex:1}} /> : showLogin ? (
             <SignInScreen colors={colors} username={username} password={password} busy={busy} checkingProfile={checkingProfile}
-              pendingProfile={pendingProfile} canLogin={canLogin} error={error} onUsername={setUsername} onPassword={setPassword}
+              pendingProfile={pendingProfile} canLogin={canLogin} error={error}
+              authenticatorRequired={authenticatorRequired} authenticatorCode={authenticatorCode}
+              onAuthenticatorCode={setAuthenticatorCode} onUsername={value => {
+                setUsername(value);
+                setAuthenticatorCode('');
+                setAuthenticatorRequired(false);
+              }} onPassword={setPassword}
               onSubmit={login} onBack={goBackToWelcome} onSwitchAccount={() => {
                 setPendingProfile(false);
                 setError('');
