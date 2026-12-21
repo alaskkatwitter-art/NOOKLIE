@@ -46,9 +46,10 @@ export function WelcomeScreen({ onContinue, colors }: { onContinue: () => void; 
 }
 
 export function SignInScreen({ colors, username, password, busy, checkingProfile, pendingProfile, canLogin, error,
-  onUsername, onPassword, onBack, onSubmit, onSwitchAccount }: {
+  authenticatorRequired, authenticatorCode, onAuthenticatorCode, onUsername, onPassword, onBack, onSubmit, onSwitchAccount }: {
   colors: PilotColors; username: string; password: string; busy: boolean; checkingProfile: boolean;
-  pendingProfile: boolean; canLogin: boolean; error: string; onUsername: (value: string) => void;
+  pendingProfile: boolean; canLogin: boolean; error: string;
+  authenticatorRequired: boolean; authenticatorCode: string; onAuthenticatorCode: (value: string) => void; onUsername: (value: string) => void;
   onPassword: (value: string) => void; onBack: () => void; onSubmit: () => void; onSwitchAccount: () => void;
 }) {
   const [showPassword, setShowPassword] = useState(false);
@@ -94,6 +95,16 @@ export function SignInScreen({ colors, username, password, busy, checkingProfile
             </Pressable>
           </View>
         </View>
+        {authenticatorRequired && <View style={styles.fieldGroup}>
+          <Text style={[styles.label, { color: colors.fg }]}>Código do autenticador</Text>
+          <View style={[inputColors, { borderColor: colors.border }]}>
+            <Ionicons name="shield-checkmark-outline" size={19} color={colors.accent} />
+            <TextInput accessibilityLabel="Código do autenticador" value={authenticatorCode}
+              onChangeText={onAuthenticatorCode} keyboardType="number-pad" autoComplete="one-time-code"
+              maxLength={6} editable={!busy} onSubmitEditing={onSubmit} returnKeyType="go"
+              style={[styles.input, { color: colors.fg }]} />
+          </View>
+        </View>}
       </View>
       {!!error && <View style={[styles.error, { backgroundColor: colors.error + '14', borderColor: colors.error + '40' }]}>
         <Ionicons name="alert-circle-outline" size={20} color={colors.error} />
