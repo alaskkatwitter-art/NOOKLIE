@@ -57,6 +57,9 @@ if(d1Features && !prepareD1Production){
   if(production||process.env.NOOKLIE_D1_MIGRATION!=='1'||d1Features.split(',').some(f=>!['auth','news','wiki','themes'].includes(f)))throw Error('D1 features require isolated migration preview');
   config.vars.NOOKLIE_D1_PREVIEW='1';config.vars.NOOKLIE_D1_PREVIEW_FEATURES=d1Features;
 }
+if (!production) {
+  config.workers_dev = process.env.NOOKLIE_PREVIEW_WORKERS_DEV === '1';
+}
 if (production) {
   config.name = 'nooklie';
   config.vars.NOOKLIE_CLOUDFLARE_PRODUCTION = '1';

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';import{test}from'node:test';import{readFileSync}from'node:fs';import{createRequire}from'node:module';import ts from'typescript';
 const require=createRequire(import.meta.url);function load(p){const exports={};const js=ts.transpileModule(readFileSync(new URL('../'+p,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true,target:ts.ScriptTarget.ES2022}}).outputText;new Function('require','exports',js)(require,exports);return exports;}
-const crypto=load('lib/chat/crypto.ts'),safety=load('lib/chat/safety.ts'),html=load('lib/security/html.ts');
+const crypto=load('lib/chat/crypto.ts'),safety=load('lib/chat/safety.ts'),html=await import('../lib/security/html.ts');
 const media=load('lib/security/content-media.ts');
 const rate=load('lib/security/rate-key.ts');
 test('distributed rate limits receive the 64-character digest required by PostgreSQL',()=>{assert.match(rate.rateLimitKey('follow','actor'),/^[a-f0-9]{64}$/);assert.notEqual(rate.rateLimitKey('follow','actor'),rate.rateLimitKey('chat-report','actor'));assert.notEqual(rate.rateLimitKey('follow','actor'),rate.rateLimitKey('follow','other'));});

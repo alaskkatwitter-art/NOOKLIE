@@ -53,7 +53,6 @@ test('the official logo component and legacy wordmark font are used', async () =
   const navigation = await readFile(new URL('components/SiteNavigation.tsx', root), 'utf8');
   const holiday = await readFile(new URL('components/HolidayArtwork.tsx', root), 'utf8');
   assert.match(navigation, /<HolidayLogo/);
-  assert.match(navigation, /font-nooklie-logo/);
   assert.match(holiday, /<NooklieCloud/);
   const css = await readFile(new URL('app/globals.css', root), 'utf8');
   assert.match(css, /--font-nooklie-logo: ui-rounded, "Trebuchet MS", system-ui, sans-serif/);

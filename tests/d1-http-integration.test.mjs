@@ -1778,7 +1778,7 @@ test('D1 admin access and post detail respect session and account permissions', 
     const request = f.request('/api/nook-posts/detail?id=' + id);
     assert.equal((await (await admin.GET()).json()).allowed, false);
     f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES (?)').run(f.user);
-    assert.deepEqual(await (await admin.GET()).json(), { allowed: true, moderation_allowed: true, workspace_allowed: true });
+    assert.deepEqual(await (await admin.GET()).json(), { allowed: true, moderation_allowed: true, workspace_allowed: true, plans_pilot_allowed: false });
     const post = await detail.GET(request);
     assert.equal(post.status, 200);
     assert.equal((await post.json()).post.author.id, f.profile);
@@ -2053,7 +2053,7 @@ test('Reprimand HTTP flow validates permissions, stores private evidence, expire
     f.setToken(stranger.hash);
     assert.equal((await send(randomUUID())).status,403);
     f.setToken(secretary.hash);
-    assert.deepEqual(await (await access.GET()).json(),{allowed:false,moderation_allowed:true,workspace_allowed:false});
+    assert.deepEqual(await (await access.GET()).json(),{allowed:false,moderation_allowed:true,workspace_allowed:false,plans_pilot_allowed:false});
     assert.equal((await send(randomUUID(),{level:'4',days:'3'},true)).status,403);
     assert.equal((await send(randomUUID(),{level:'5'})).status,403);
     assert.equal(count(),0);

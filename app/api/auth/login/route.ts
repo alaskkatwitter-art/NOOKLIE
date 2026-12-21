@@ -1,3 +1,4 @@
+import { staffAuthenticator, staffAuthenticatorCounter } from '@/lib/auth/staff-authenticator';
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import bcrypt from 'bcryptjs';
@@ -108,15 +109,32 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Esta conta está suspensa. Entre em contato com o suporte do Nooklie.' }, { status: 403, headers: noStoreHeaders() });
     }
 
+    const enrollment = db ? await staffAuthenticator(db, account.id) : null;
+    const enabled = enrollment?.enabled_at != null ? enrollment : null;
+    let mfa: { enrollmentId: string; counter: number } | undefined;
+    if (enabled) {
+      const counter = await staffAuthenticatorCounter(enabled, account.id, payload.authenticatorCode);
+      if (counter === null) return NextResponse.json({
+        error: payload.authenticatorCode ? 'Código inválido. Aguarde um novo código se ele já foi usado.' :
+          'Digite o código do seu aplicativo autenticador.',
+        requiresAuthenticator: true,
+      }, { status: 401, headers: noStoreHeaders() });
+      mfa = { enrollmentId: enabled.enrollment_id, counter };
+    }
+    const sessionSeconds = mfa ? 8 * 60 * 60 : SESSION_SECONDS;
     const sessionToken = crypto.randomBytes(32).toString('hex');
     const tokenHash = crypto.createHash('sha256').update(sessionToken).digest('hex');
-    const expiresAt = new Date(Date.now() + SESSION_SECONDS * 1000).toISOString();
+    const expiresAt = new Date(Date.now() + sessionSeconds * 1000).toISOString();
     if (auth) {
       try {
-        await auth.createSession(crypto.randomUUID(), account.id, tokenHash, expiresAt, account.password_hash);
+        await auth.createSession(crypto.randomUUID(), account.id, tokenHash, expiresAt, account.password_hash, mfa);
       } catch (error) {
         const restriction = await restrictedResponse();
         if (restriction) return restriction;
+        if (mfa && error instanceof Error && error.message.includes('Authenticator code required or already used')) {
+          return NextResponse.json({ error: 'Aguarde um novo código e tente novamente.', requiresAuthenticator: true },
+            { status: 401, headers: noStoreHeaders() });
+        }
         throw error;
       }
     }
@@ -144,7 +162,7 @@ export async function POST(request: Request) {
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       path: '/',
-      maxAge: SESSION_SECONDS,
+      maxAge: sessionSeconds,
     });
     return response;
   } catch (error) {

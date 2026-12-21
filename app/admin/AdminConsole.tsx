@@ -238,16 +238,16 @@ export default function AdminConsole({
         resource: 'user_status', user_id: user.user_id, status, reason, confirm: true,
       }) });
       setMessage(status === 'suspended' ? 'Conta suspensa e sessões revogadas.' : 'Conta reativada.');
-      await loadUsers();
+      await loadUsers(userSearch);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível atualizar a conta.'); }
     finally { setBusy(false); }
   }
 
-  const loadUsers = useCallback(async () => {
-    if (userSearch.trim().length < 2) { setAdminUsers([]); return; }
-    const data = await request<{ users: AdminUser[] }>('/api/admin/manage?resource=users&q=' + encodeURIComponent(userSearch));
+  const loadUsers = useCallback(async (search: string) => {
+    if (search.trim().length < 2) { setAdminUsers([]); return; }
+    const data = await request<{ users: AdminUser[] }>('/api/admin/manage?resource=users&q=' + encodeURIComponent(search));
     setAdminUsers(data.users);
-  }, [userSearch]);
+  }, []);
 
   const loadAudit = useCallback(async () => {
     const data = await request<{ entries: AuditEntry[] }>('/api/admin/manage?resource=audit');
@@ -267,13 +267,13 @@ export default function AdminConsole({
       : tab === 'members' ? Promise.all([loadDepartments(), loadRoles(), loadMembers()]).then(() => undefined)
       : tab === 'opportunities' ? Promise.all([loadDepartments(), loadOpportunities()]).then(() => undefined)
       : tab === 'applications' ? Promise.all([loadDepartments(), loadRoles(), loadApplications()]).then(() => undefined)
-      : tab === 'users' ? loadUsers()
+      : tab === 'users' ? loadUsers(userSearch)
       : tab === 'moderation' || tab === 'donations' ? Promise.resolve()
       : loadAudit();
     work.catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : 'Falha ao carregar o painel.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [tab, memberStatus, loadOverview, loadDepartments, loadRoles, loadMembers, loadOpportunities, loadApplications, loadUsers, loadAudit]);
+  }, [tab, memberStatus, loadOverview, loadDepartments, loadRoles, loadMembers, loadOpportunities, loadApplications, loadUsers, loadAudit, userSearch]);
 
 
   function resetDepartmentForm() {
@@ -657,7 +657,7 @@ export default function AdminConsole({
             <div className="rounded-2xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-4 sm:p-6">
               <h2 className="text-xl font-bold">Gerenciar usuários</h2>
               <p className="mb-4 mt-1 text-sm text-[var(--ui-muted)]">Consulte contas pelo nome de usuário ou nome de exibição. Dados de autenticação permanecem privados.</p>
-              <form onSubmit={(event) => { event.preventDefault(); setLoading(true); void loadUsers().finally(() => setLoading(false)); }} className="flex flex-col gap-2 sm:flex-row">
+              <form onSubmit={(event) => { event.preventDefault(); setLoading(true); void loadUsers(userSearch).finally(() => setLoading(false)); }} className="flex flex-col gap-2 sm:flex-row">
                 <input className={inputClass} minLength={2} maxLength={40} value={userSearch} onChange={(event) => setUserSearch(event.target.value)} placeholder="Buscar usuário" />
                 <button className={secondaryButton} disabled={busy || userSearch.trim().length < 2}>Buscar</button>
               </form>
