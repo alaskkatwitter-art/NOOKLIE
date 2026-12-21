@@ -68,9 +68,15 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm run build
-      - if: github.base_ref == 'release/nookcare' || github.ref == 'refs/heads/release/nookcare'
-        run: npm run build:vinext
       - run: npm test
+      - if: github.base_ref == 'release/nookcare' || github.ref == 'refs/heads/release/nookcare'
+        name: Build and validate the Cloudflare production package
+        env:
+          NOOKLIE_CLOUDFLARE_PRODUCTION: '1'
+          NOOKLIE_NOOKCARE: '1'
+        run: |
+          npm run build:vinext
+          node cloudflare/deploy-preview.mjs --prepare-d1-production --dry-run
 
   save-initial-lockfile:
     needs: [prepare-dependencies, verify]

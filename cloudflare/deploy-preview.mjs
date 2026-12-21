@@ -1,10 +1,12 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { browserPushAssetModule } from './push-assets.mjs';
 
-const output = '.cloudflare/output/v0/workers/default';
+const availableBuilds = ['v1', 'v0'].map(version => '.cloudflare/output/' + version + '/workers/default');
+const output = availableBuilds.find(directory => existsSync(join(directory, 'bundle', 'index.js')));
+if (!output) throw new Error('Run the Vinext build before preparing the Worker.');
 const production = process.env.NOOKLIE_CLOUDFLARE_PRODUCTION === '1';
 const args = process.argv.slice(2);
 const prepareD1Production = args.includes('--prepare-d1-production');
