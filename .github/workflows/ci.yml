@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, release/nookcare]
   pull_request:
-    branches: [main]
+    branches: [main, release/nookcare]
   workflow_dispatch:
 
 permissions:
@@ -68,6 +68,8 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm run build
+      - if: github.base_ref == 'release/nookcare' || github.ref == 'refs/heads/release/nookcare'
+        run: npm run build:vinext
       - run: npm test
 
   save-initial-lockfile:

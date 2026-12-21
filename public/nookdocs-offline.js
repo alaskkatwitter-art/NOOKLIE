@@ -3,9 +3,21 @@ const list = document.querySelector('#documents');
 const reader = document.querySelector('#document');
 const title = document.querySelector('#title');
 const text = document.querySelector('#text');
+let locked = false;
+
+navigator.serviceWorker?.addEventListener('message', ({ data }) => {
+  if (data?.type !== 'nookdocs-offline-lock') return;
+  locked = true;
+  list.replaceChildren();
+  reader.hidden = true;
+  title.textContent = '';
+  text.textContent = '';
+  status.textContent = 'Sua sessão mudou. Reabra o leitor para acessar seus documentos.';
+});
 
 async function offline(action, id) {
   const worker = navigator.serviceWorker?.controller || (await navigator.serviceWorker?.getRegistration())?.active;
+  if (locked) throw Error('Sua sessão mudou. Reabra o leitor para acessar seus documentos.');
   if (!worker) throw Error('Nenhuma cópia offline está disponível.');
   return new Promise((resolve, reject) => {
     const channel = new MessageChannel();
@@ -16,7 +28,8 @@ async function offline(action, id) {
     channel.port1.onmessage = ({ data }) => {
       clearTimeout(timer);
       channel.port1.close();
-      if (data.error) reject(Error(data.error));
+      if (locked) reject(Error('Sua sessão mudou. Reabra o leitor para acessar seus documentos.'));
+      else if (data.error) reject(Error(data.error));
       else resolve(data);
     };
     worker.postMessage({ type: 'nookdocs-offline', action, id }, [channel.port2]);
