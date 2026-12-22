@@ -81,8 +81,8 @@ export function PostCard({ post, colors, navigate, openImage, changed, quote }: 
       </Pressable>
       <View style={feedStyles.postContent}>
         <View style={feedStyles.byline}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Abrir publicação" onPress={openPost}
-            disabled={Boolean(quote)} style={{flex:1,minWidth:0,gap:3}}>
+          <Pressable accessibilityRole="button" accessibilityLabel={'Perfil de '+nameOf(author)} onPress={openAuthor}
+            disabled={!profile} style={{flex:1,minWidth:0,gap:3}}>
             <View style={{flexDirection:'row',alignItems:'center',gap:5}}>
               <Text numberOfLines={1} style={{color:colors.fg,fontWeight:'800',fontSize:15,flexShrink:1}}>{nameOf(author)}</Text>
               {(author?.verified || author?.is_official) && <Ionicons name="checkmark-circle" size={15} color={colors.accent} accessibilityLabel="Verificado"/>}

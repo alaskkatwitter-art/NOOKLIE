@@ -349,7 +349,10 @@ function EditProfile({colors,person,close}:{colors:Colors;person:Person;close:()
   }
   const coverUri=contentUri(cover);
   return <Page colors={colors}>
-    <Label colors={colors} title>Editar perfil</Label>
+    <View style={styles.row}>
+      <Glyph colors={colors} label="Voltar ao perfil" icon="arrow-back" disabled={busy} onPress={close}/>
+      <Label colors={colors} title>Editar perfil</Label>
+    </View>
     {!!coverUri && <Image source={{uri:coverUri}} style={{width:'100%',height:120,borderRadius:15}} resizeMode="cover"/>}
     <Avatar person={{...person,avatar_url:avatar}} colors={colors} size={70}/>
     <View style={styles.wrap}>
@@ -368,7 +371,6 @@ function EditProfile({colors,person,close}:{colors:Colors;person:Person;close:()
       await send('/api/profile/update',{display_name:name.trim(),bio:bio.trim(),pronouns:pronouns.trim() || null},'PATCH');
       close();
     })}/>
-    <Action colors={colors} label="Voltar ao perfil" disabled={busy} onPress={close}/>
   </Page>;
 }
 
