@@ -17,7 +17,7 @@ import { NativeChapterEditor, NativeCreateStory, NativeDocs, NativeDocument, Nat
 import { NativeHelp, NativeNews, NativeReadingLists, NativeReviewEditor, NativeReviews, NativeSavedReplies } from './NativeExtras';
 import { Action, Label, Page, useResource } from './NativeUI';
 import { nativePalette } from './native-themes';
-import { NativeContentSettings, NativeDeleteAccount, NativeMutedWords, NativeRegistration, NativeSettings } from './NativeAccount';
+import { NativeContentSettings, NativeDeleteAccount, NativeMutedWords, NativePolicyGate, NativeRegistration, NativeSettings } from './NativeAccount';
 
 type Profile = {
   id?: string;
@@ -408,11 +408,19 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      {session ? <PilotHome session={session} onExit={message => {
-        setSession(null);
-        setError(message);
-        setShowLogin(Boolean(message));
-      }} /> : (
+      {session ? <NativePolicyGate colors={colors} account={session.user.id || session.user.username || ''}
+        onExit={() => {
+          void pilotRequest('/api/auth/logout', {method:'POST'}).then(response => {
+            if (!response.ok && response.status!==401) throw new Error();
+            setSession(null);setShowLogin(false);setError('');
+          }).catch(()=>Alert.alert('Não foi possível encerrar a sessão. Tente novamente.'));
+        }}>
+        <PilotHome session={session} onExit={message => {
+          setSession(null);
+          setError(message);
+          setShowLogin(Boolean(message));
+        }}/>
+      </NativePolicyGate> : (
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
           <StatusBar barStyle={colors.dark ? 'light-content' : 'dark-content'} />
           {restoring ? <ActivityIndicator accessibilityLabel="Carregando o Nooklie" color={colors.accent} style={{flex:1}} /> : accountFlow ? (

@@ -1,3 +1,5 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, BackHandler, Linking, Switch, Text, View } from 'react-native';
 import { Action, Field, Label, Page, Status, messageOf, styles, useResource, type Colors, type Navigate } from './NativeUI';
@@ -15,6 +17,54 @@ function PolicyLinks({ colors }: { colors: Colors }) {
     <Action key={path} colors={colors} label={label} onPress={() => {
       void Linking.openURL('https://nooklie.app' + path).catch(() => Alert.alert('Não foi possível abrir a página.'));
     }}/>)}</View>;
+}
+
+export function NativePolicyGate({ account, colors, children, onExit }: React.PropsWithChildren<{
+  account: string; colors: Colors; onExit: () => void;
+}>) {
+  const key = 'nooklie:community-terms:v1:' + account;
+  const [accepted, setAccepted] = useState<boolean>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const lock = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    void AsyncStorage.getItem(key).then(value => {
+      if (active) setAccepted(value === 'accepted');
+    }).catch(() => {
+      if (active) setAccepted(false);
+    });
+    return () => { active = false; };
+  }, [key]);
+
+  async function accept() {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      await AsyncStorage.setItem(key, 'accepted');
+      setAccepted(true);
+    } catch {
+      setError('Não foi possível registrar o aceite. Tente novamente.');
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+
+  if (accepted) return children;
+  return <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}><Page colors={colors}>
+    {accepted === undefined ? <Status colors={colors} busy/> : <>
+      <Label colors={colors} title>Termos da comunidade</Label>
+      <Label colors={colors}>Para participar do Nooklie, leia e aceite os termos de uso e as políticas da comunidade.</Label>
+      <PolicyLinks colors={colors}/>
+      <Status colors={colors} busy={busy} error={error}/>
+      <Action colors={colors} label="Aceitar e continuar" primary disabled={busy} onPress={() => void accept()}/>
+      <Action colors={colors} label="Voltar à entrada" disabled={busy} onPress={onExit}/>
+    </>}
+  </Page></SafeAreaView>;
 }
 
 export function NativeRegistration({ colors, recover, back, done }: {
