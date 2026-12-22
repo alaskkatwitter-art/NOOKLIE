@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Image, Switch, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { type Colors, type Navigate, Action, Field, Label, Page, Status, Tabs, attach, dateOf, messageOf, styles, useResource } from './NativeUI';
@@ -228,7 +228,7 @@ export function NativeDocs({colors,navigate}:{colors:Colors;navigate:Navigate}) 
   </Page>;
 }
 
-function DocumentForm({initial,colors}:{initial:Doc;colors:Colors}) {
+function DocumentForm({initial,colors,writing}:{initial:Doc;colors:Colors;writing:React.RefObject<boolean>}) {
   const [doc,setDoc]=useState(initial);
   const [title,setTitle]=useState(initial.title);
   const [text,setText]=useState(initial.body);
@@ -236,29 +236,46 @@ function DocumentForm({initial,colors}:{initial:Doc;colors:Colors}) {
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
+  const saving=useRef(false);
   const editable=doc.access!=='read' && !doc.archived;
-  async function save(){
-    if (busy || !editable) return;
+  const dirty=title.trim()!==doc.title || text!==doc.body || notes!==(doc.notes || '');
+
+  useEffect(()=>{
+    writing.current=editable && dirty;
+    return ()=>{writing.current=false;};
+  },[dirty,editable,writing]);
+
+  const save=useCallback(async ()=>{
+    if (saving.current || !editable || !dirty || !title.trim()) return;
+    saving.current=true;
     setBusy(true);setError('');setNotice('');
     try {
       const updated=await send<{document:Doc}>('/api/nookdocs',{
         id:doc.id,revision:doc.revision,title,body:text,notes,word_goal:doc.word_goal,alignment:doc.alignment,
       },'PATCH');
       setDoc(updated.document);setNotice('Documento salvo.');
-    }catch(error){setError(messageOf(error));}finally{setBusy(false);}
-  }
+    }catch(error){setError(messageOf(error));}
+    finally{saving.current=false;setBusy(false);}
+  },[dirty,doc,editable,notes,text,title]);
+
+  useEffect(()=>{
+    if (!editable || !dirty || !title.trim()) return;
+    const timer=setTimeout(()=>void save(),1500);
+    return ()=>clearTimeout(timer);
+  },[dirty,editable,save,title]);
+
   return <Page colors={colors}>
-    <Field colors={colors} accessibilityLabel="Título" value={title} onChangeText={setTitle} editable={editable && !busy} maxLength={160}/>
-    <Field colors={colors} accessibilityLabel="Texto" value={text} onChangeText={setText} editable={editable && !busy} multiline maxLength={50000} style={{minHeight:260}}/>
-    <Field colors={colors} placeholder="Notas" value={notes} onChangeText={setNotes} editable={editable && !busy} multiline maxLength={10000}/>
-    {editable && <Action colors={colors} label={busy ? 'Salvando…' : 'Salvar documento'} primary disabled={!title.trim() || busy} onPress={()=>void save()}/>}
-    {!!notice && <Text accessibilityLiveRegion="polite" style={{color:colors.accent}}>{notice}</Text>}
+    <Field colors={colors} accessibilityLabel="Título" value={title} onChangeText={setTitle} editable={editable} maxLength={160}/>
+    <Field colors={colors} accessibilityLabel="Texto" value={text} onChangeText={setText} editable={editable} multiline maxLength={50000} style={{minHeight:260}}/>
+    <Field colors={colors} placeholder="Notas" value={notes} onChangeText={setNotes} editable={editable} multiline maxLength={10000}/>
+    {editable && <Action colors={colors} label={busy ? 'Salvando…' : 'Salvar documento'} primary disabled={!title.trim() || busy || !dirty} onPress={()=>void save()}/>}
+    {editable && !busy && (dirty || notice) && <Text accessibilityLiveRegion="polite" style={{color:colors.accent}}>{dirty ? 'Alterações ainda não salvas.' : notice}</Text>}
     <Status colors={colors} error={error}/>
   </Page>;
 }
 
-export function NativeDocument({id,colors}:{id:string;colors:Colors}) {
+export function NativeDocument({id,colors,writing}:{id:string;colors:Colors;writing:React.RefObject<boolean>}) {
   const result=useResource<{document:Doc}>(queryPath('/api/nookdocs',{id}));
-  return result.value?.document ? <DocumentForm initial={result.value.document} colors={colors}/> :
+  return result.value?.document ? <DocumentForm initial={result.value.document} colors={colors} writing={writing}/> :
     <Page colors={colors}><Status colors={colors} busy={result.busy} error={result.error} retry={()=>void result.refresh()}/></Page>;
 }

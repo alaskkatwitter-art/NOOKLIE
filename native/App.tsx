@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, BackHandler, Keyboard, Pressable, StatusBar, Text, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, Alert, AppState, BackHandler, Keyboard, Pressable, StatusBar, Text, View, useColorScheme } from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import { NativeLibrary } from './NativeLibrary';
 import { NooklieDock, NooklieDrawer, NooklieTopBar } from './NooklieShell';
@@ -88,6 +88,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   const [noticeRevision,setNoticeRevision] = useState(0);
   const [image,setImage] = useState<PostImage | null>(null);
   const readingSaves = useRef(Promise.resolve());
+  const writing = useRef(false);
   const loggingOut = useRef(false);
   const navigation = useRef<(path:string)=>void>(()=>{});
   const current = stack[stack.length-1];
@@ -98,23 +99,40 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   const id = piece ? decodePart(piece) : undefined;
   const name = displayName(session.user);
 
+  function leaveDraft(proceed:()=>void) {
+    if (!writing.current) {
+      proceed();
+      return;
+    }
+    Alert.alert('Alterações ainda não salvas', 'Aguarde o salvamento ou saia sem manter as últimas alterações neste documento.', [
+      {text:'Continuar editando',style:'cancel'},
+      {text:'Sair do documento',style:'destructive',onPress:()=>{
+        writing.current=false;
+        proceed();
+      }},
+    ]);
+  }
+
   function navigate(destination: string) {
     const path = route(destination);
     if (!path) return;
     const target = path==='/' || path==='/inicio' ? '/feed' : path;
-    setDrawer(false);setLogoutError('');
-    setStack(old=>{
-      if (old.at(-1)===target) return old;
-      if (rootPaths.has(target)) return target==='/feed' ? [target] : ['/feed',target];
-      const existing = old.lastIndexOf(target);
-      return existing===-1 ? [...old,target] : old.slice(0,existing+1);
+    if (target===current) {setDrawer(false);return;}
+    leaveDraft(()=>{
+      setDrawer(false);setLogoutError('');
+      setStack(old=>{
+        if (old.at(-1)===target) return old;
+        if (rootPaths.has(target)) return target==='/feed' ? [target] : ['/feed',target];
+        const existing = old.lastIndexOf(target);
+        return existing===-1 ? [...old,target] : old.slice(0,existing+1);
+      });
     });
   }
   navigation.current = navigate;
 
   function goBack() {
     if (stack.length<2) return false;
-    setStack(old=>old.length>1 ? old.slice(0,-1) : old);
+    leaveDraft(()=>setStack(old=>old.length>1 ? old.slice(0,-1) : old));
     return true;
   }
 
@@ -256,7 +274,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   else if (section==='noticias') screen = <NativeNews key={current} colors={colors} navigate={navigate} id={id==='materia' ? third : id}/>;
   else if (activePath==='/nookview') screen = <NativeReviews key={current} colors={colors} navigate={navigate} diary={query('diario')==='1'}/>;
   else if (activePath==='/nookview/editar' && query('historia')) screen = <NativeReviewEditor key={current} colors={colors} navigate={navigate} story={query('historia')!}/>;
-  else if (section==='nookdocs') screen = id ? <NativeDocument key={id} colors={colors} id={id}/> : <NativeDocs colors={colors} navigate={navigate}/>;
+  else if (section==='nookdocs') screen = id ? <NativeDocument key={id} colors={colors} id={id} writing={writing}/> : <NativeDocs colors={colors} navigate={navigate}/>;
   else if (section==='listas-de-leitura' || activePath==='/ler-depois') screen = <NativeReadingLists key={current} colors={colors} navigate={navigate} id={id} story={query('story')}/>;
   else if (activePath==='/respostas-salvas') screen = <NativeSavedReplies colors={colors} navigate={navigate}/>;
   else if (activePath==='/ajuda') screen = <NativeHelp colors={colors}/>;
@@ -280,7 +298,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
       <NooklieDrawer open={drawer} close={()=>setDrawer(false)} navigate={navigate} colors={colors}
         name={name} username={session.user.username} avatar={session.user.avatar_url} active={activePath} logout={()=>{
           setDrawer(false);
-          void logout();
+          leaveDraft(()=>void logout());
         }}/>
       <PostImageViewer image={image} colors={colors} close={()=>setImage(null)} />
     </SafeAreaView>
