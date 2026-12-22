@@ -2816,6 +2816,51 @@ test('D1 writing clubs require membership, support pins, and filter the normal f
   } finally { f.sqlite.close(); }
 });
 
+test('D1 club directory preserves private memberships and only owners can change covers', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const route = f.load(root + '/app/api/writing-clubs/route.ts');
+    const covers = f.load(root + '/app/api/writing-clubs/[id]/cover/route.ts');
+    const send = payload => route.POST(f.request('/api/writing-clubs','POST',payload));
+    const browse = async () => (await (await route.GET(f.request('/api/writing-clubs?browse=1'))).json()).clubs;
+    const club = async data => (await (await send({action:'create',...data})).json()).club.id;
+    const privateId = await club({name:'Clube privado'});
+    const publicId = await club({name:'Leitura em grupo',description:'Leituras do mês',discoverable:true});
+    const coverArgs = {params:Promise.resolve({id:publicId})};
+    const png = Buffer.from('89504e470d0a1a0a00000000','hex');
+    const upload = () => {
+      const form = new FormData();
+      form.set('cover',new File([png],'cover.png',{type:'image/png'}));
+      return covers.PUT(new Request('https://preview.invalid/api/writing-clubs/'+publicId+'/cover',{method:'PUT',headers:{origin:'https://preview.invalid'},body:form}),coverArgs);
+    };
+    assert.equal((await upload()).status,200);
+    f.setToken(peer.hash);
+    const directory = await browse();
+    assert.equal(directory.length,1);
+    const get = suffix => route.GET(f.request('/api/writing-clubs'+suffix));
+    assert.equal((await get('?id='+privateId)).status,404);
+    assert.equal((await (await get('?id='+publicId)).json()).club.name,'Leitura em grupo');
+    assert.deepEqual((await (await get('?browse=1&scope=mine')).json()).clubs,[]);
+    assert.equal((await (await get('?browse=1&scope=discover')).json()).clubs[0].id,publicId);
+    assert.equal(directory[0].status,'available');
+    assert.equal(directory[0].description,'Leituras do mês');
+    assert.ok(directory[0].cover_url.includes(publicId));
+    assert.equal((await upload()).status,403);
+    assert.equal((await send({action:'join',club:privateId})).status,409);
+    assert.equal((await send({action:'join',club:publicId})).status,200);
+    assert.equal((await send({action:'pin',club:publicId,pinned:true})).status,200);
+    const cover = await covers.GET(f.request(directory[0].cover_url),coverArgs);
+    assert.equal(cover.status,200);
+    assert.deepEqual(Buffer.from(await cover.arrayBuffer()),png);
+    assert.equal((await browse())[0].pinned,1);
+    assert.equal((await (await get('?browse=1&scope=mine')).json()).clubs[0].id,publicId);
+    assert.deepEqual((await (await get('?browse=1&scope=discover')).json()).clubs,[]);
+    f.setToken(null);
+    assert.equal((await covers.GET(f.request(directory[0].cover_url),coverArgs)).status,404);
+  } finally { f.sqlite.close(); }
+});
+
 test('D1 direct writing challenges are private, monthly, and require recipient acceptance', async () => {
   const f = fixture();
   try {
