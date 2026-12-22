@@ -146,7 +146,7 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
   const last = page.at(-1);
   return {
     posts: page.map(({ author_json, media_json, reactions_json, selected_json, repost_json, quote_json, quote_post_id,
-      event_time, event_key, pinned, saved, staff_observed, nookread_json, ...post }) => ({
+      event_time, event_key, pinned, saved, staff_observed, nookread_json, viewer_reposted, ...post }) => ({
       ...post, pinned: Boolean(pinned), saved: Boolean(saved), viewer_reposted:Boolean(viewer_reposted), author: JSON.parse(author_json),
       media: JSON.parse(media_json), reaction_counts: JSON.parse(reactions_json), user_reactions: JSON.parse(selected_json),
       ...(quote_post_id ? { quote: quote_json ? quotedPostExcerpt(JSON.parse(quote_json)) : null } : {}),
