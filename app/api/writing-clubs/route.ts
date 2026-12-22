@@ -18,7 +18,12 @@ export async function GET(request: Request) {
     if (!ctx) return reply({ error: 'Entre para abrir seus clubes.' },401);
     const params = new URL(request.url).searchParams;
     const pinned = params.get('pinned') === '1';
-    if (params.get('browse') === '1' && !pinned) {
+    const id = params.get('id');
+    if (id && !uuid.test(id)) return reply({ error: 'Clube inválido.' },400);
+    if ((id || params.get('browse') === '1') && !pinned) {
+      const scope = params.get('scope') ?? '';
+      const filter = scope === 'mine' ? "AND m.status='active'" : scope === 'invited' ? "AND m.status='invited'"
+        : scope === 'discover' ? "AND m.profile_id IS NULL" : "";
       const search = (params.get('q') || '').trim().slice(0,60);
       const page = Math.min(100, Math.max(1, Math.trunc(Number(params.get('page')) || 1)));
       const rows = await ctx.db.prepare(`SELECT c.id,c.name,c.description,c.discoverable,
@@ -33,9 +38,11 @@ export async function GET(request: Request) {
             WHERE (b.blocker_id=a.profile_id AND b.blocked_id=c.owner_id)
               OR (b.blocked_id=a.profile_id AND b.blocker_id=c.owner_id))))
           AND (?2='' OR instr(lower(c.name),lower(?2))>0)
+          AND (?4 IS NULL OR c.id=?4) ${filter}
         ORDER BY coalesce(m.pinned,0) DESC, m.profile_id IS NULL, c.name COLLATE NOCASE,c.id
-        LIMIT 26 OFFSET ?3`).bind(ctx.hash,search,(page-1)*25).all();
+        LIMIT 26 OFFSET ?3`).bind(ctx.hash,search,(page-1)*25,id).all();
       if (!rows.success) throw Error('Cannot load club directory');
+      if (id) return rows.results[0] ? reply({ club: rows.results[0] }) : reply({ error: 'Clube indisponível.' },404);
       return reply({ clubs:rows.results.slice(0,25), has_more:rows.results.length>25 });
     }
     const rows = await ctx.db.prepare(`SELECT c.id,c.name,c.description,m.status,m.pinned,c.owner_id=m.profile_id AS owner,

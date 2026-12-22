@@ -46,12 +46,27 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
       .bind(row.id,viewer).all<Record<string,unknown> & {id:string;spotify_link:string|null}>(),
     db.prepare(`SELECT n.id,n.user_id,n.body,n.image_url,n.story_id,n.news_slug,n.pinned,n.created_at,n.updated_at,
       EXISTS(SELECT 1 FROM nook_post_revisions history WHERE history.post_id=n.id) AS has_revisions,
+      (SELECT json_group_object(emoji,total) FROM (
+        SELECT emoji,count(*) AS total FROM nook_post_reactions WHERE post_id=n.id GROUP BY emoji
+      )) AS reactions,
+      (SELECT json_group_array(emoji) FROM nook_post_reactions WHERE post_id=n.id AND user_id=?2) AS selected,
+      (SELECT count(*) FROM nook_comments WHERE post_id=n.id) AS comments_count,
+      EXISTS(SELECT 1 FROM nook_saved_posts WHERE post_id=n.id AND user_id=?2) AS saved,
+      EXISTS(SELECT 1 FROM nook_reposts WHERE post_id=n.id AND user_id=?2 AND comment IS NULL) AS viewer_reposted,
+      (SELECT count(*) FROM nook_reposts r JOIN profiles p ON p.id=r.user_id
+        JOIN auth_accounts a ON a.id=p.user_id WHERE r.post_id=n.id AND r.comment IS NULL
+        AND (p.reposts_private=0 OR p.id=?2) AND ${storyVisibility}
+        AND NOT EXISTS(SELECT 1 FROM profile_mutes WHERE user_id=?2 AND target_id=p.id)) AS reposts_count,
+      (SELECT count(*) FROM nook_posts q JOIN profiles p ON p.id=q.user_id
+        JOIN auth_accounts a ON a.id=p.user_id WHERE q.quote_post_id=n.id AND q.moderation_hidden_at IS NULL
+        AND (p.reposts_private=0 OR p.id=?2) AND ${storyVisibility}
+        AND NOT EXISTS(SELECT 1 FROM profile_mutes WHERE user_id=?2 AND target_id=p.id)) AS quotes_count,
       (SELECT json_group_array(json_object('id',m.id,'post_id',m.post_id,'media_url',m.media_url,
         'media_type',m.media_type,'position',m.position,'created_at',m.created_at))
         FROM (SELECT * FROM nook_post_media WHERE post_id=n.id ORDER BY position,created_at,id LIMIT 4) m) AS media
-      FROM nook_posts n WHERE n.user_id=? AND n.moderation_hidden_at IS NULL AND n.quote_post_id IS NULL
-      ORDER BY n.pinned DESC,julianday(n.created_at) DESC,n.id`).bind(row.id)
-      .all<Record<string,unknown> & {pinned:number;media:string}>(),
+      FROM nook_posts n WHERE n.user_id=?1 AND n.moderation_hidden_at IS NULL AND n.quote_post_id IS NULL
+      ORDER BY n.pinned DESC,julianday(n.created_at) DESC,n.id`).bind(row.id,viewer)
+      .all<Record<string,unknown> & {pinned:number;media:string;reactions:string;selected:string;saved:number;viewer_reposted:number}>(),
     db.prepare(`SELECT l.id,l.user_id,l.name,l.description,l.is_public,l.image_path,l.created_at,
       (SELECT json_group_array(json_object('id',i.id,'list_id',i.list_id,'story_id',i.story_id,
         'position',i.position,'added_at',i.added_at,'story',json(
@@ -96,7 +111,10 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
       has_content_warnings:Boolean(story.has_content_warnings),accepts_translation:Boolean(story.accepts_translation),
       allows_download:Boolean(story.allows_download),spotify_link:story.spotify_link ? JSON.parse(story.spotify_link) : null,
     })),
-    posts:posts.results.map(({pinned,media,...post})=>({...post,pinned:Boolean(pinned),media:JSON.parse(media)})),
+    posts:posts.results.map(({pinned,media,reactions,selected,saved,viewer_reposted,...post})=>({
+      ...post,pinned:Boolean(pinned),media:JSON.parse(media),reaction_counts:JSON.parse(reactions),
+      user_reactions:JSON.parse(selected),saved:Boolean(saved),viewer_reposted:Boolean(viewer_reposted),
+    })),
     reading_lists:lists.results.map(({image_path,items,is_public,...list})=>({...list,is_public:Boolean(is_public),
       image_url:readingListImageUrl(list.id,image_path),items:JSON.parse(items)})),
     fic_clubs:clubs.results.map(({story,...club})=>({...club,story:JSON.parse(story)})),

@@ -2,11 +2,11 @@
   "expo": {
     "name": "Nooklie Native",
     "slug": "nooklie-native-preview",
-    "version": "0.6.2",
+    "version": "0.6.3",
     "orientation": "default",
     "android": {
       "package": "app.nooklie.nativepreview",
-      "versionCode": 12,
+      "versionCode": 13,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",

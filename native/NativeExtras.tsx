@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Alert, Switch, Text, View } from 'react-native';
+import { Alert, Image, Share, Switch, Text, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { parseDocument } from 'htmlparser2';
-import { type Colors, type Navigate, Action, Field, Label, Page, Status, Tabs, messageOf, styles, useResource } from './NativeUI';
-import { queryPath, send } from './pilot-api';
+import { type Account, type Colors, type Navigate, Action, Avatar, Field, Glyph, Label, Page, Status, Tabs, attach, dateOf, messageOf, nameOf, styles, useResource } from './NativeUI';
+import { api, contentUri, queryPath, send } from './pilot-api';
 
 type Review = {id:string;story_id:string;title:string;display_name?:string;username:string;body:string;stars?:number;
   spoiler:boolean;liked:boolean;likes:number;own:boolean;is_public:boolean;favorite?:boolean;reading_status?:string;read_on?:string};
@@ -102,10 +103,10 @@ export function NativeSavedReplies({colors,navigate}:{colors:Colors;navigate:Nav
   </Page>;
 }
 
-type ListStory = {id:string;title:string};
-type ReadingList = {id:string;name:string;description?:string;containsStory?:boolean};
+type ListStory = {id:string;title:string;cover_url?:string};
+type ReadingList = {id:string;name:string;description?:string;containsStory?:boolean;image_url?:string;is_public?:boolean;count?:number};
 export function NativeReadingLists({colors,navigate,id,story}:{colors:Colors;navigate:Navigate;id?:string;story?:string}) {
-  const result=useResource<{lists?:ReadingList[];list?:ReadingList;stories?:ListStory[]}>(queryPath('/api/reading-lists',{id,story}));
+  const result=useResource<{lists?:ReadingList[];list?:ReadingList;stories?:ListStory[];order?:string[]}>(queryPath('/api/reading-lists',{id,story}));
   const [name,setName]=useState('');
   const [description,setDescription]=useState('');
   const [editing,setEditing]=useState(false);
@@ -118,18 +119,59 @@ export function NativeReadingLists({colors,navigate,id,story}:{colors:Colors;nav
     try {
       await send('/api/reading-lists',payload,method);
       setEditing(false);setName('');setDescription('');setNotice(message);
-      await result.refresh(true);
+      await result.refresh();
     } catch (failure) {setError(messageOf(failure));}
     finally {setBusy(false);}
   }
   const list=result.value?.list;
   const rows=result.value?.lists ?? [];
+  const stories=result.value?.stories ?? [];
+  const image=contentUri(list?.image_url);
+  async function move(index:number,target:number) {
+    if (!list || !result.value?.order || busy || target<0 || target>=stories.length) return;
+    const visible=stories.map(item=>item.id);
+    const [moved]=visible.splice(index,1);
+    visible.splice(target,0,moved);
+    const included=new Set(visible);
+    let position=0;
+    const ids=result.value.order.map(id=>included.has(id) ? visible[position++] : id);
+    await update({action:'reorder',listId:list.id,ids},'PATCH','Ordem salva.');
+  }
+  async function cover(remove=false) {
+    if(!list || busy) return;
+    setBusy(true);setError('');setNotice('');
+    try {
+      const endpoint='/api/reading-lists/'+encodeURIComponent(list.id)+'/image';
+      if(remove) await send(endpoint,{},'DELETE');
+      else {
+        const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:[3,1],quality:.8});
+        if(result.canceled) return;
+        const form=new FormData();
+        attach(form,'image',result.assets[0]);
+        await send(endpoint,form);
+      }
+      setNotice(remove ? 'Imagem removida.' : 'Imagem da lista atualizada.');
+      await result.refresh();
+    } catch (failure) {setError(messageOf(failure));}
+    finally {setBusy(false);}
+  }
   return <Page colors={colors}>
     <Label colors={colors} title>{list?.name || (story ? 'Adicionar a uma lista' : 'Listas de leitura')}</Label>
     <Status colors={colors} busy={result.busy} error={result.error} retry={()=>void result.refresh()}/>
     <Status colors={colors} error={error}/>
     {!!notice && <Text accessibilityLiveRegion="polite" style={{color:colors.accent}}>{notice}</Text>}
     {!!result.value && <>
+      {!!image && <Image source={{uri:image}} accessibilityLabel="Capa da lista" style={{aspectRatio:3,width:'100%',borderRadius:15}}/>}
+      {list && <View style={styles.wrap}>
+        <Action colors={colors} label={image ? 'Trocar imagem' : 'Adicionar imagem'} icon="image-outline" disabled={busy} onPress={()=>void cover()}/>
+        {!!image && <Action colors={colors} label="Remover imagem" disabled={busy} onPress={()=>void cover(true)}/>}
+      </View>}
+      {list && <View style={[styles.row,{justifyContent:'space-between'}]}>
+        <Label colors={colors}>{list.is_public ? 'Visível no perfil' : 'Lista privada'}</Label>
+        <Switch value={Boolean(list.is_public)} disabled={busy} accessibilityLabel="Exibir lista no perfil"
+          trackColor={{true:colors.accent}} onValueChange={value=>void update({action:'visibility',listId:list.id,is_public:value},
+            'PATCH',value ? 'Lista visível no perfil.' : 'Lista privada.')}/>
+      </View>}
       {list?.description && <Label colors={colors} muted>{list.description}</Label>}
       {editing ? <View style={[styles.card,{borderColor:colors.border}]}>
         <Field colors={colors} accessibilityLabel="Nome da lista" placeholder="Nome da lista" value={name} onChangeText={setName} maxLength={80} editable={!busy}/>
@@ -142,7 +184,9 @@ export function NativeReadingLists({colors,navigate,id,story}:{colors:Colors;nav
         disabled={busy} onPress={()=>{setName(list?.name || '');setDescription('');setEditing(true);}}/>}
       {!list && !rows.length && <Label colors={colors} muted>Nenhuma lista criada.</Label>}
       {rows.map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+        {!!contentUri(item.image_url) && <Image source={{uri:contentUri(item.image_url)}} style={{width:'100%',aspectRatio:3,borderRadius:12}}/>}
         <Label colors={colors}>{item.name}</Label>
+        {typeof item.count==='number' && <Label colors={colors} muted>{item.count} {item.count===1 ? 'obra' : 'obras'}</Label>}
         {!!item.description && <Label colors={colors} muted>{item.description}</Label>}
         {story ? <Action colors={colors} label={item.containsStory ? 'Remover da lista' : 'Adicionar à lista'} disabled={busy}
           onPress={()=>void update({listId:item.id,storyId:story},item.containsStory ? 'DELETE' : 'POST',
@@ -150,15 +194,24 @@ export function NativeReadingLists({colors,navigate,id,story}:{colors:Colors;nav
           <Action colors={colors} label="Ver lista" onPress={()=>navigate('/listas-de-leitura/'+item.id)}/>}
       </View>)}
       {list && !result.value.stories?.length && <Label colors={colors} muted>Esta lista está vazia.</Label>}
-      {list && result.value.stories?.map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
-        <Action colors={colors} label={item.title} onPress={()=>navigate('/historia/'+item.id)}/>
-        <Action colors={colors} label="Remover da lista" disabled={busy} onPress={()=>void update({listId:list.id,storyId:item.id},'DELETE','História removida da lista.')}/>
+      {list && stories.map((item,index)=><View key={item.id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+        <View style={styles.row}>
+          {!!contentUri(item.cover_url) && <Image source={{uri:contentUri(item.cover_url)}} style={{width:43,height:61,borderRadius:6}}/>}
+          <Action colors={colors} style={{flex:1}} label={item.title} onPress={()=>navigate('/historia/'+item.id)}/>
+        </View>
+        <View style={styles.wrap}>
+          <Glyph colors={colors} label={'Subir '+item.title} icon="arrow-up" disabled={busy || index===0} onPress={()=>void move(index,index-1)}/>
+          <Glyph colors={colors} label={'Descer '+item.title} icon="arrow-down" disabled={busy || index===stories.length-1} onPress={()=>void move(index,index+1)}/>
+          <Glyph colors={colors} label={'Remover '+item.title+' da lista'} icon="trash-outline" disabled={busy} onPress={()=>Alert.alert(
+            'Remover da lista?',item.title,[{text:'Cancelar',style:'cancel'},{text:'Remover',style:'destructive',
+              onPress:()=>void update({listId:list.id,storyId:item.id},'DELETE','História removida da lista.')}])}/>
+        </View>
       </View>)}
     </>}
   </Page>;
 }
 
-type Article = {id:string; title:string; summary?:string; description?:string; body?:string; body_html?:string; content?:string};
+type Article = {id:string; title:string; published_at?:string; summary?:string; description?:string; body?:string; body_html?:string; content?:string};
 type News = {articles:Article[]};
 function plainText(value:string) {
   const doc=parseDocument(value);
@@ -170,18 +223,105 @@ function plainText(value:string) {
   return extract(doc.children).trim();
 }
 
-export function NativeNews({colors,navigate,id}:{colors:Colors;navigate:Navigate;id?:string}) {
+export function NativeNews({colors,navigate,id,workspace}:{colors:Colors;navigate:Navigate;id?:string;workspace?:boolean}) {
   const result=useResource<News>('/api/news/article?'+(id ? 'id='+encodeURIComponent(id) : 'list=1'));
   return <Page colors={colors}>
     <Label colors={colors} title>{id ? result.value?.articles[0]?.title || 'Matéria' : 'Jornal Nooklie'}</Label>
+    {!id && workspace && <Action colors={colors} label="Central da Equipe" icon="create-outline" onPress={()=>navigate('/equipe/central')}/>}
     <Status colors={colors} busy={result.busy} error={result.error} retry={()=>void result.refresh()}
       empty={!result.value?.articles.length ? 'Nenhuma matéria disponível.' : undefined}/>
-    {result.value?.articles.map(item=>id ? <Label key={item.id} colors={colors}>{plainText(item.body_html || item.body || item.content || item.summary || item.description || '')}</Label> :
+    {result.value?.articles.map(item=>id ? <React.Fragment key={item.id}>
+      {!!item.published_at && <Label colors={colors} muted>{dateOf(item.published_at)}</Label>}
+      <Action colors={colors} label="Compartilhar matéria" icon="share-social-outline" onPress={()=>void Share.share({
+        message:item.title+'\nhttps://nooklie.app/noticias/materia/'+encodeURIComponent(item.id),
+      }).catch(()=>{})}/>
+      <Text selectable style={{color:colors.fg,fontSize:16,lineHeight:25}}>{item.body_html ? plainText(item.body_html) :
+        item.body || item.content || item.summary || item.description || ''}</Text>
+      <NewsComments colors={colors} article={item.id}/>
+    </React.Fragment> :
       <View key={item.id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
         <Label colors={colors}>{item.title}</Label>
         {!!(item.summary || item.description) && <Label colors={colors} muted>{item.summary || item.description}</Label>}
         <Action colors={colors} label="Ler matéria" onPress={()=>navigate('/noticias/materia/'+item.id)}/>
       </View>)}
+  </Page>;
+}
+
+type NewsComment = {id:string;body?:string;parent_id?:string;created_at:string;author?:Account;deleted?:boolean;can_delete?:boolean};
+type NewsDiscussion = {comments:NewsComment[];viewer_id?:string;can_moderate?:boolean;next_cursor?:{created_at:string;id:string}|null};
+function NewsComments({colors,article}:{colors:Colors;article:string}) {
+  const endpoint='/api/news/comments';
+  const discussion=useResource<NewsDiscussion>(queryPath(endpoint,{article}));
+  const [draft,setDraft]=useState('');
+  const [reply,setReply]=useState<NewsComment>();
+  const [older,setOlder]=useState<NewsComment[]>([]);
+  const [cursor,setCursor]=useState<NewsDiscussion['next_cursor']>();
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const next=cursor===undefined ? discussion.value?.next_cursor : cursor;
+  const items=[...new Map([...older,...(discussion.value?.comments ?? [])].map(item=>[item.id,item])).values()];
+  async function update(task:()=>Promise<void>) {
+    if(busy) return;
+    setBusy(true);setError('');
+    try {await task();}
+    catch(failure){setError(messageOf(failure));}
+    finally{setBusy(false);}
+  }
+  async function more() {
+    await update(async()=>{
+      const page=await api<NewsDiscussion>(queryPath(endpoint,{article,cursor:JSON.stringify(next)}));
+      setOlder(old=>[...page.comments,...old]);setCursor(page.next_cursor ?? null);
+    });
+  }
+  return <View style={{gap:10}}>
+    <Label colors={colors} title>Comentários</Label>
+    <Status colors={colors} busy={discussion.busy} error={discussion.error} retry={()=>void discussion.refresh()}/>
+    {!!next && <Action colors={colors} label="Ver comentários anteriores" disabled={busy} onPress={()=>void more()}/>}
+    {items.map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border,marginLeft:item.parent_id ? 18 : 0}]}>
+      {!item.deleted && <View style={styles.row}><Avatar colors={colors} person={item.author} size={28}/>
+        <Label colors={colors} muted>{nameOf(item.author)} · {dateOf(item.created_at)}</Label></View>}
+      <Label colors={colors} muted={item.deleted}>{item.deleted ? 'Comentário removido.' : item.body}</Label>
+      {!item.deleted && <View style={styles.wrap}>
+        {!!discussion.value?.viewer_id && <Action colors={colors} label="Responder" onPress={()=>setReply(item)}/>}
+        {(item.can_delete || discussion.value?.can_moderate) && <Action colors={colors} label="Remover" disabled={busy}
+          onPress={()=>Alert.alert('Remover comentário?', undefined,[{text:'Cancelar',style:'cancel'},{text:'Remover',style:'destructive',
+            onPress:()=>void update(async()=>{
+              await send(endpoint,{article,id:item.id},'DELETE');
+              setOlder(current=>current.map(row=>row.id===item.id ? {...row,deleted:true,author:undefined,body:undefined} : row));
+              await discussion.refresh(true);
+            })}])}/>}
+      </View>}
+    </View>)}
+    {!!discussion.value?.viewer_id && <>
+      {reply && <View style={styles.row}><Label colors={colors} muted>Respondendo a {nameOf(reply.author)}</Label>
+        <Glyph colors={colors} label="Cancelar resposta" icon="close" onPress={()=>setReply(undefined)}/></View>}
+      <Field colors={colors} placeholder="Escreva um comentário" accessibilityLabel="Comentário" value={draft} onChangeText={setDraft} maxLength={3000} multiline/>
+      <Action colors={colors} label="Publicar comentário" primary disabled={busy || !draft.trim()} onPress={()=>void update(async()=>{
+        await send(endpoint,{article,body:draft.trim(),parent_id:reply?.id});
+        setDraft('');setReply(undefined);await discussion.refresh(true);
+      })}/>
+    </>}
+    <Status colors={colors} busy={busy} error={error}/>
+  </View>;
+}
+
+export function NativeSavedPosts({colors,navigate}:{colors:Colors;navigate:Navigate}) {
+  const [page,setPage]=useState(0);
+  const data=useResource<{posts:{id:string;body:string;image_url?:string}[];hasMore:boolean}>(
+    queryPath('/api/nook-posts/save',{list:'1',offset:String(page*30)}));
+  return <Page colors={colors}>
+    <Label colors={colors} title>Publicações salvas</Label>
+    <Status colors={colors} busy={data.busy} error={data.error} retry={()=>void data.refresh()}
+      empty={data.value && !data.value.posts.length ? 'Nenhuma publicação salva por aqui.' : undefined}/>
+    {data.value?.posts.map(post=><View key={post.id} style={[styles.card,{borderColor:colors.border}]}>
+      {!!contentUri(post.image_url) && <Image source={{uri:contentUri(post.image_url)}} style={{height:120,borderRadius:10}} resizeMode="cover"/>}
+      {!!post.body && <Text numberOfLines={4} style={{color:colors.fg}}>{post.body}</Text>}
+      <Action colors={colors} label="Abrir publicação" onPress={()=>navigate(queryPath('/feed',{post:post.id}))}/>
+    </View>)}
+    <View style={styles.wrap}>
+      {page>0 && <Action colors={colors} label="Página anterior" onPress={()=>setPage(page-1)}/>}
+      {data.value?.hasMore && <Action colors={colors} label="Próxima página" onPress={()=>setPage(page+1)}/>}
+    </View>
   </Page>;
 }
 

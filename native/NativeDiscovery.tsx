@@ -1,17 +1,19 @@
 import React, { useRef, useState } from 'react';
-import { Alert, FlatList, Image, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
+import { Alert, FlatList, Image, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Account, Colors, Navigate, Action, Avatar, Field, Glyph, Label, Page, RailTabs, Status, attach, dateOf, messageOf, nameOf, styles, useResource } from './NativeUI';
+import { Account, Colors, Navigate, Action, Avatar, Field, Glyph, Label, Page, RailTabs, Status, dateOf, messageOf, nameOf, styles, useResource } from './NativeUI';
 import { api, contentUri, queryPath, send } from './pilot-api';
 import { NativeReport } from './NativeSafety';
 import { MotionIn } from './NativeMotion';
 import { PostCard, type Post } from './NativeFeed';
+import { LinearGradient } from 'expo-linear-gradient';
+import { profileThemeVariables, type ProfileTheme } from '../lib/profile/themes';
+import { NativeProfileEditor, ProfileMedia, type EditableProfile } from './NativeProfileEditor';
 import type { PostImage } from './PostImageViewer';
 
 export type Book = { id:string;title:string;description?:string;cover_url?:string;cover_orientation?:string;rating?:string;genre?:string;author?:Account;is_saved?:boolean };
 type Explore = { stories:Book[];users?:Account[];has_more?:boolean;tag?:{name:string} };
-type Person = Account & { id:string; bio?:string; cover_url?:string; pronouns?:string; mood?:string; is_self?:boolean; is_private?:boolean; pinned_story_id?:string; official_team_profile?:boolean };
+type Person = EditableProfile & { id:string; mood?:string; is_self?:boolean; is_private?:boolean; pinned_story_id?:string; official_team_profile?:boolean };
 
 export function Cover({ book, colors, height = 150 }: {book:Book;colors:Colors;height?:number}) {
   const uri=contentUri(book.cover_url);
@@ -109,7 +111,7 @@ type ProfileResponse = {
   wall_messages?:{id:string;body:string;created_at:string;author:Account;pinned?:boolean}[];
   reading_lists?:{id:string;name:string;description?:string;items?:{story?:Book;story_id:string}[]}[];
   fic_clubs?:{id:string;name:string;story?:Book}[];
-  theme?:{background:string;surface:string;text:string;accent:string;border:string;gradient:string};
+  theme?:ProfileTheme | null;
   restricted?:boolean;is_self?:boolean;can_write_wall?:boolean;
 };
 export function NativeProfile({ colors:baseColors, navigate, username, self, openImage, startEditing, back }: {
@@ -121,14 +123,17 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
   const theme=page.value?.theme;
   const validTheme=theme && [theme.background,theme.surface,theme.text,theme.accent,theme.border,theme.gradient].every(value=>/^#[0-9a-f]{6}$/i.test(value));
   const colors=validTheme ? {...baseColors,bg:theme.background,surface:theme.surface,fg:theme.text,border:theme.border,
-    accent:theme.accent,muted:theme.text+'CC'} : baseColors;
+    accent:theme.accent,muted:theme.text+'CC',onAccent:profileThemeVariables(theme)['--profile-theme-accent-text']} : baseColors;
   const [working,setWorking]=useState(false);
   const [error,setError]=useState('');
   const [tab,setTab]=useState('Publicações');
   const [limit,setLimit]=useState(12);
   const [wall,setWall]=useState('');
   const [listId,setListId]=useState<string>();
-  const cover=contentUri(user?.cover_url);
+  const cover=contentUri(user?.cover_animation?.url) ?? contentUri(user?.cover_url);
+  const animation=contentUri(user?.avatar_animation?.url);
+  const right=user?.avatar_position==='right';
+  const music=user?.spotify_link;
   const controls=useResource<{blocked:boolean;muted:boolean}>(user?.id && !own ? queryPath('/api/profile/control',{target:user.id}) : null);
   const follow=useResource<{is_following:boolean;requested:boolean;followers_count:number;following_count:number}>(user?.id ? queryPath('/api/follows',{user_id:user.id}) : null);
   const reposts=useResource<{posts:Post[]}>(tab==='Nookladas' && user?.id && !page.value?.restricted
@@ -179,14 +184,15 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
     catch(failure){setError(messageOf(failure));}
     finally {setWorking(false);}
   }
-  if (editing && own && page.value?.user && user) return <EditProfile colors={colors} person={user} close={()=>{
+  if (editing && own && page.value?.user && user) return <NativeProfileEditor colors={colors} person={user} navigate={navigate} close={()=>{
     setEditing(false);
     void page.refresh();
   }}/>;
   return <ScrollView style={{flex:1,backgroundColor:colors.bg}} keyboardShouldPersistTaps="handled"
     contentContainerStyle={{paddingBottom:26}}>
-    <View style={{height:175,backgroundColor:validTheme ? theme.gradient : colors.surface,overflow:'hidden'}}>
-      {!!cover && <Image source={{uri:cover}} accessibilityLabel="Capa do perfil" style={StyleSheet.absoluteFill} resizeMode="cover"/>}
+    <View style={{height:user?.header_layout==='immersive' ? 245 : 175,backgroundColor:validTheme ? theme.gradient : colors.surface,overflow:'hidden'}}>
+       {validTheme && <LinearGradient colors={[theme.gradient,theme.background]} style={StyleSheet.absoluteFill}/>}
+      {!!cover && <ProfileMedia uri={cover} framing={user?.cover_animation}/>}
       <View style={[styles.row,{justifyContent:'space-between',padding:12}]}>
         <Pressable accessibilityLabel="Voltar" accessibilityRole="button" onPress={back} style={profileStyles.coverButton}>
           <Ionicons name="arrow-back" size={21} color="#fff"/>
@@ -200,12 +206,12 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
     <Status colors={colors} busy={page.busy && !user} error={page.error || error} retry={()=>void page.refresh()}/>
     {user && <>
       <View style={{paddingHorizontal:16,gap:11}}>
-        <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'flex-end',gap:8}}>
+        <View style={{flexDirection:right ? 'row-reverse' : 'row',justifyContent:'space-between',alignItems:'flex-end',gap:8}}>
           <View style={{marginTop:-28,borderRadius:48,borderWidth:4,borderColor:colors.bg,backgroundColor:colors.bg}}>
-            <Avatar person={user} colors={colors} size={78}/>
+            {animation ? <View style={{width:78,height:78,borderRadius:39,overflow:'hidden'}}><ProfileMedia uri={animation} framing={user.avatar_animation}/></View> : <Avatar person={user} colors={colors} size={78}/>}
           </View>
-          <View style={[styles.wrap,{flex:1,justifyContent:'flex-end'}]}>
-            {own ? <Action colors={colors} label="Editar perfil" icon="create-outline" disabled={!page.value?.user} onPress={()=>setEditing(true)}/> :
+          <View style={[styles.wrap,{flex:1,justifyContent:right ? 'flex-start' : 'flex-end'}]}>
+            {own ? <Action colors={colors} label="Personalizar perfil" icon="create-outline" disabled={!page.value?.user} onPress={()=>setEditing(true)}/> :
               <>{follow.value && controls.value?.blocked===false && <Action colors={colors}
                 label={follow.value.is_following ? 'Seguindo' : follow.value.requested ? 'Solicitado' : 'Seguir'}
                 primary={!follow.value.is_following && !follow.value.requested} disabled={working}
@@ -218,13 +224,16 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
         </View>
         <View style={{gap:4}}>
           <View style={[styles.row,{flexWrap:'wrap'}]}>
-            <Text accessibilityRole="header" style={{color:colors.fg,fontSize:28,fontWeight:'900'}}>{nameOf(user)}</Text>
+            <Text accessibilityRole="header" style={{color:colors.fg,fontSize:28,fontWeight:'900',fontFamily:validTheme && theme.font==='georgia' ? 'serif' : undefined}}>{nameOf(user)}</Text>
             {(user.verified || user.is_official) && <Ionicons name="checkmark-circle" size={21} color={colors.accent} accessibilityLabel="Verificado"/>}
             {!!user.is_private && <Ionicons name="lock-closed-outline" size={17} color={colors.muted} accessibilityLabel="Perfil privado"/>}
           </View>
           <Text style={{color:colors.muted,fontSize:14}}>@{user.username}{user.pronouns ? ' · '+user.pronouns : ''}</Text>
           {!!user.official_team_profile && <Text style={{color:colors.accent,fontSize:13,fontWeight:'700'}}>Equipe oficial do Nooklie</Text>}
         </View>
+        {!!music?.url && /^https:\/\/(?:open\.spotify\.com|(?:www\.)?youtube\.com|youtu\.be)\//i.test(music.url) &&
+          <Action colors={colors} label={[music.title || 'Música do perfil',music.artists].filter(Boolean).join(' · ')} icon="musical-notes-outline"
+            onPress={()=>void Linking.openURL(music.url).catch(()=>setError('Não foi possível abrir a música.'))}/>}
         {!!user.bio && <Text style={{color:colors.fg,fontSize:15,lineHeight:22}}>{user.bio}</Text>}
         {!!user.mood && <View style={[styles.row,{alignSelf:'flex-start',backgroundColor:colors.surface,borderRadius:10,paddingHorizontal:10,paddingVertical:7}]}>
           <Ionicons name="sparkles-outline" size={15} color={colors.accent}/>
@@ -299,7 +308,7 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
         {tab==='Clubes' && <>
           {!page.value.fic_clubs?.length && <Label colors={colors} muted>Nenhum clube público.</Label>}
           {page.value.fic_clubs?.map(club=><Action key={club.id} colors={colors} label={club.name || club.story?.title || 'Clube de leitura'}
-            onPress={()=>navigate(queryPath('/feed',{clube:club.id}))}/>)}
+            onPress={()=>navigate(club.story ? '/historia/'+club.story.id : '/clubes')}/>)}
         </>}
         </View>
       </>}
@@ -311,68 +320,6 @@ const profileStyles=StyleSheet.create({
   coverButton:{backgroundColor:'#101223CC',height:44,width:44,borderRadius:16,alignItems:'center',justifyContent:'center'},
   stats:{flexDirection:'row',borderTopWidth:StyleSheet.hairlineWidth,borderBottomWidth:StyleSheet.hairlineWidth,paddingVertical:12},
 });
-
-function EditProfile({colors,person,close}:{colors:Colors;person:Person;close:()=>void}) {
-  const [name,setName]=useState(person.display_name || '');
-  const [bio,setBio]=useState(person.bio || '');
-  const [pronouns,setPronouns]=useState(person.pronouns || '');
-  const [avatar,setAvatar]=useState(person.avatar_url);
-  const [cover,setCover]=useState(person.cover_url);
-  const [busy,setBusy]=useState(false);
-  const [error,setError]=useState('');
-  const [notice,setNotice]=useState('');
-  const lock=useRef(false);
-  async function run(task:()=>Promise<void>) {
-    if (lock.current) return;
-    lock.current=true;setBusy(true);setError('');setNotice('');
-    try { await task(); }
-    catch (failure) { setError(messageOf(failure)); }
-    finally { lock.current=false;setBusy(false); }
-  }
-  async function upload(kind:'avatar'|'cover') {
-    await run(async ()=>{
-      const result=await ImagePicker.launchImageLibraryAsync({
-        mediaTypes:['images'],allowsEditing:true,aspect:kind==='avatar' ? [1,1] : [3,1],quality:.85,
-      });
-      if (result.canceled) return;
-      const payload=new FormData();
-      attach(payload,'file',result.assets[0]);
-      if (kind==='avatar') {
-        const response=await send<{avatar_url:string}>('/api/profile/avatar',payload);
-        setAvatar(response.avatar_url);
-      } else {
-        const response=await send<{cover_url:string}>('/api/profile/cover',payload);
-        setCover(response.cover_url);
-      }
-      setNotice('Imagem atualizada.');
-    });
-  }
-  const coverUri=contentUri(cover);
-  return <Page colors={colors}>
-    <View style={styles.row}>
-      <Glyph colors={colors} label="Voltar ao perfil" icon="arrow-back" disabled={busy} onPress={close}/>
-      <Label colors={colors} title>Editar perfil</Label>
-    </View>
-    {!!coverUri && <Image source={{uri:coverUri}} style={{width:'100%',height:120,borderRadius:15}} resizeMode="cover"/>}
-    <Avatar person={{...person,avatar_url:avatar}} colors={colors} size={70}/>
-    <View style={styles.wrap}>
-      <Action colors={colors} label="Trocar foto" icon="image-outline" disabled={busy} onPress={()=>void upload('avatar')}/>
-      <Action colors={colors} label="Trocar capa" icon="image-outline" disabled={busy} onPress={()=>void upload('cover')}/>
-    </View>
-    <Label colors={colors}>Nome de exibição</Label>
-    <Field colors={colors} accessibilityLabel="Nome de exibição" value={name} onChangeText={setName} maxLength={50} editable={!busy}/>
-    <Label colors={colors}>Biografia</Label>
-    <Field colors={colors} accessibilityLabel="Biografia" value={bio} onChangeText={setBio} maxLength={500} multiline editable={!busy}/>
-    <Label colors={colors}>Pronomes</Label>
-    <Field colors={colors} accessibilityLabel="Pronomes" value={pronouns} onChangeText={setPronouns} maxLength={40} editable={!busy}/>
-    <Status colors={colors} busy={busy} error={error}/>
-    {!!notice && <Text accessibilityLiveRegion="polite" style={{color:colors.accent}}>{notice}</Text>}
-    <Action colors={colors} label="Salvar perfil" primary disabled={busy} onPress={()=>void run(async ()=>{
-      await send('/api/profile/update',{display_name:name.trim(),bio:bio.trim(),pronouns:pronouns.trim() || null},'PATCH');
-      close();
-    })}/>
-  </Page>;
-}
 
 export function NativeFavoriteFandoms({colors}:{colors:Colors}) {
   const result=useResource<{account_id:string;favorite_fandoms:string[];catalog:string[]}>('/api/discovery/preferences');

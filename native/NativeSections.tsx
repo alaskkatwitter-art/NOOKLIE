@@ -2,15 +2,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
-import type { PilotColors } from './NativeReader';
-import { imageUri, pilotRequest } from './pilot-api';
+import type { Colors } from './NativeUI';
+import { RailTabs } from './NativeUI';
+import { imageUri, pilotRequest, queryPath } from './pilot-api';
 
-type Colors = PilotColors & { onAccent: string };
 type Club = {
   id: string; name: string; description: string; cover_url?: string | null;
   status: 'active' | 'invited' | 'available'; pinned: number; owner: number; members: number; discoverable?: number;
 };
 type ClubForm = { id?: string; name: string; description: string; discoverable: boolean; cover?: ImagePicker.ImagePickerAsset };
+const clubScopes = {'Todos':'','Meus clubes':'mine','Convites':'invited','Descobrir':'discover'} as const;
 const emptyForm: ClubForm = { name:'', description:'', discoverable:false };
 
 function Action({ label, onPress, colors, primary, disabled }: {
@@ -26,6 +27,7 @@ function Action({ label, onPress, colors, primary, disabled }: {
 export function NativeWriting({ colors, navigate }: { colors: Colors; navigate: (path: string) => void }) {
   const actions = [
     { title:'Nova história', description:'Comece pela capa, pelo título e pela sinopse.', icon:'add' as const, route:'/criar' },
+    { title:'NookDocs', description:'Escreva, organize e compartilhe seus manuscritos.', icon:'document-text-outline' as const, route:'/nookdocs' },
     { title:'Minhas histórias', description:'Retome seus rascunhos e gerencie os capítulos publicados.', icon:'library-outline' as const, route:'/minhas-historias' },
   ];
   return <ScrollView style={{flex:1,backgroundColor:colors.bg}} contentContainerStyle={styles.page}>
@@ -52,6 +54,7 @@ async function clubRequest(path = '', options?: Parameters<typeof pilotRequest>[
 }
 
 export function NativeClubs({ colors, navigate }: { colors: Colors; navigate: (path: string) => void }) {
+  const [scope,setScope] = useState<keyof typeof clubScopes>('Todos');
   const [clubs,setClubs] = useState<Club[]>([]);
   const [form,setForm] = useState<ClubForm | null>(null);
   const [nameFilter,setNameFilter] = useState('');
@@ -68,16 +71,18 @@ export function NativeClubs({ colors, navigate }: { colors: Colors; navigate: (p
   const [username,setUsername] = useState('');
   const requestId = useRef(0);
 
-  async function load(query = '', target = 1) {
+  async function load(query = '', target = 1, selected = scope) {
     const id = ++requestId.current;
-    const result = await clubRequest('?browse=1&q='+encodeURIComponent(query)+'&page='+target).catch((cause: Error) => {
+    const result = await clubRequest(queryPath('',{browse:'1',q:query,page:String(target),scope:clubScopes[selected]})).catch((cause: Error) => {
       if (id === requestId.current) setError(cause.message);
       return null;
     });
     if (!result || id !== requestId.current) return;
     const available = typeof result.has_more === 'boolean';
     const items: Club[] = Array.isArray(result.clubs) ? result.clubs : [];
-    const matching = available || !query ? items : items.filter(item => item.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+    const matching = available ? items : items.filter(item =>
+      item.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()) &&
+      (selected==='Todos' || (selected==='Meus clubes' && item.status==='active') || (selected==='Convites' && item.status==='invited')));
     setCatalog(available);
     setLoadedFilter(query);
     setClubs(current => target === 1 ? matching : [...current, ...matching.filter(item => !current.some(club => club.id === item.id))]);
@@ -174,6 +179,10 @@ export function NativeClubs({ colors, navigate }: { colors: Colors; navigate: (p
         <Action label="Cancelar" colors={colors} disabled={busy} onPress={()=>setForm(null)} />
       </View>
     </View> : <>
+      <RailTabs colors={colors} items={Object.keys(clubScopes)} value={scope} change={value=>{
+        const selected=value as keyof typeof clubScopes;
+        setScope(selected);setError('');setLoading(true);void load(nameFilter.trim(),1,selected).finally(()=>setLoading(false));
+      }}/>
       {pinned.length>0 && !loadedFilter && <View style={{gap:8}}>
         <Text accessibilityRole="header" style={[styles.cardTitle,{color:colors.fg}]}>Fixados</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:7}}>
@@ -188,7 +197,7 @@ export function NativeClubs({ colors, navigate }: { colors: Colors; navigate: (p
         {nameFilter !== loadedFilter && <Action label="Buscar" colors={colors} onPress={()=>{setError('');void load(nameFilter.trim());}} />}
       </View>
       {loading && <ActivityIndicator color={colors.accent} />}
-      {!loading && !error && clubs.length===0 && <Text style={{color:colors.muted}}>{loadedFilter ? 'Nenhum clube com esse nome.' : 'Seus clubes e convites aparecem aqui.'}</Text>}
+      {!loading && !error && clubs.length===0 && <Text style={{color:colors.muted}}>{loadedFilter ? 'Nenhum clube com esse nome.' : scope==='Convites' ? 'Você não tem convites pendentes.' : 'Nenhum clube nesta área.'}</Text>}
       {!loading && !error && catalog===false && <Text style={{color:colors.muted}}>Mostrando seus clubes e convites.</Text>}
       {clubs.map(club=><View key={club.id} style={[styles.club,{backgroundColor:colors.surface,borderColor:colors.border}]}>
         {club.cover_url && imageUri(club.cover_url) ? <Image source={{uri:imageUri(club.cover_url)}} style={styles.cover} resizeMode="cover" />

@@ -157,7 +157,7 @@ export function NativeSettings({ colors, theme, change, navigate }: {
     <Label colors={colors} title>Configurações</Label>
     <Label colors={colors}>Sua conta</Label>
     <View style={group}>
-      {row('Editar perfil','person-outline',()=>navigate('/perfil?editar=1'),'Foto, capa, nome e biografia')}
+      {row('Personalizar perfil','person-outline',()=>navigate('/configuracoes/perfil'),'Fotos, temas, cabeçalho e música')}
       {row('Fandoms favoritos','heart-outline',()=>navigate('/preferencias'),'Preferências de leitura')}
     </View>
     <Label colors={colors}>Privacidade e conteúdo</Label>

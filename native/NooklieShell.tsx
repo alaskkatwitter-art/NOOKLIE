@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { PilotColors } from './NativeReader';
 import { contentUri } from './pilot-api';
+import type { StaffAccess } from './NativeStaff';
 import { MotionIn } from './NativeMotion';
 
 export type Icon = React.ComponentProps<typeof Ionicons>['name'];
@@ -24,6 +25,7 @@ const shortcuts: Destination[] = [
 
 const groups: { label?: string; links: Destination[] }[] = [
   { links: [
+    { label:'Publicações salvas',path:'/publicacoes-salvas',icon:'bookmark-outline' },
     { label:'Respostas salvas',path:'/respostas-salvas',icon:'bookmark-outline' },
     { label:'Listas de leitura',path:'/listas-de-leitura',icon:'list-outline' },
   ] },
@@ -145,14 +147,19 @@ function simplify(value: string) {
   return value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 
-export function NooklieDrawer({ open, close, navigate, name, username, avatar, active, logout, colors }: {
+export function NooklieDrawer({ open, close, navigate, name, username, avatar, active, logout, colors, staff }: {
   open: boolean; close: () => void; navigate: (path: string) => void; name?: string; username?: string;
-  avatar?: string | null; active: string; logout: () => void; colors: PilotColors;
+  avatar?: string | null; active: string; logout: () => void; colors: PilotColors; staff: StaffAccess;
 }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const term = simplify(query);
-  const results = term ? menuDestinations.filter(destination => simplify(destination.label).includes(term)) : [];
+  const staffLinks:Destination[] = [];
+  if(staff.moderation_allowed) staffLinks.push({label:'Central de Moderação',path:'/moderacao',icon:'shield-checkmark-outline'});
+  if(staff.allowed) staffLinks.push({label:'Administração',path:'/admin',icon:'settings-outline'});
+  if(staff.workspace_allowed) staffLinks.push({label:'Central da Equipe',path:'/equipe/central',icon:'briefcase-outline'});
+  const drawerGroups = staffLinks.length ? [...groups,{label:'Equipe',links:staffLinks}] : groups;
+  const results = term ? [...menuDestinations,...staffLinks].filter(destination => simplify(destination.label).includes(term)) : [];
   const closeDrawer = useRef(close);
   closeDrawer.current = close;
   const swipe = useRef(PanResponder.create({
@@ -213,7 +220,7 @@ export function NooklieDrawer({ open, close, navigate, name, username, avatar, a
               </Pressable>)}
             </View>
             <View style={[styles.group, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-              {groups.map(group => group.label ? (
+              {drawerGroups.map(group => group.label ? (
                 <View key={group.label} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }}>
                   <Pressable accessibilityRole="button" accessibilityState={{ expanded: expanded === group.label }} style={styles.row}
                     onPress={() => setExpanded(expanded === group.label ? null : group.label ?? null)}>

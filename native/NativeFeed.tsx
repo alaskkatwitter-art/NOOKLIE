@@ -130,7 +130,7 @@ export function PostCard({ post, colors, navigate, openImage, changed, quote }: 
           <PostControl colors={colors} label={`Nooklar · ${reposts} sem comentário e ${quotes} com comentário`}
             icon="repeat-outline" count={reposts+quotes} active={post.viewer_reposted} disabled={busy} onPress={nooklar}/>
           <PostControl colors={colors} label={liked ? 'Descurtir' : 'Curtir'} icon={liked ? 'cloud' : 'cloud-outline'}
-            count={post.reaction_counts?.[heart]} active={liked} disabled={busy} onPress={()=>void mutate('/api/nook-posts/reactions')}/>
+            count={post.reaction_counts && Object.values(post.reaction_counts).reduce((total,count)=>total+count,0)} active={liked} disabled={busy} onPress={()=>void mutate('/api/nook-posts/reactions')}/>
           <PostControl colors={colors} label={post.saved ? 'Remover dos salvos' : 'Salvar'} icon={post.saved ? 'bookmark' : 'bookmark-outline'}
             active={post.saved} disabled={busy} onPress={()=>void mutate('/api/nook-posts/save')}/>
         </View>
@@ -146,11 +146,11 @@ function PostControl({colors,label,icon,count,active,disabled,onPress}:{
   colors:Colors;label:string;icon:React.ComponentProps<typeof Ionicons>['name'];count?:number;active?:boolean;disabled?:boolean;onPress:()=>void;
 }) {
   const tint=active ? colors.accent : colors.muted;
-  return <Pressable accessibilityRole="button" accessibilityLabel={count && !label.includes(' · ') ? `${label}, ${count}` : label}
+  return <Pressable accessibilityRole="button" accessibilityLabel={count !== undefined && !label.includes(' · ') ? `${label}, ${count}` : label}
     accessibilityState={{selected:active,disabled}} disabled={disabled} onPress={onPress}
     style={({pressed})=>[feedStyles.control,{opacity:disabled ? .55 : pressed ? .7 : 1}]}>
     <Ionicons name={icon} color={tint} size={18}/>
-    {!!count && <Text numberOfLines={1} style={{color:tint,fontSize:11,flexShrink:1}}>{compactCount.format(count)}</Text>}
+    {count !== undefined && <Text numberOfLines={1} style={{color:tint,fontSize:11,flexShrink:1}}>{compactCount.format(count)}</Text>}
   </Pressable>;
 }
 
@@ -295,6 +295,8 @@ export function NativeFeed({ colors, navigate, account, club, search, following,
   const endpoint = queryPath('/api/feed',{scope,club});
   const feed = useResource<Posts>(endpoint);
   const stories = useResource<{stories:Story[]}>('/api/stories');
+  const clubInfo = useResource<{club:{id:string;name:string;description?:string;cover_url?:string;members:number}}>(
+    club ? queryPath('/api/writing-clubs',{id:club}) : null);
   const pins = useResource<{clubs:{id:string;name:string}[]}>('/api/writing-clubs?pinned=1');
   const active = useRef(endpoint);
   active.current = endpoint;
@@ -316,7 +318,7 @@ export function NativeFeed({ colors, navigate, account, club, search, following,
 
   function refresh() {
     setOlder([]);setCursor(undefined);setPagingError('');
-    void feed.refresh();void stories.refresh(true);void pins.refresh(true);
+    void feed.refresh();void stories.refresh(true);void pins.refresh(true);void clubInfo.refresh(true);
   }
   async function more() {
     if (!next || paging) return;
@@ -338,7 +340,7 @@ export function NativeFeed({ colors, navigate, account, club, search, following,
       keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:86}}
       ListHeaderComponent={<View>
         <View style={[styles.row,{justifyContent:'space-between',paddingHorizontal:14}]}>
-          <Text style={{color:colors.fg,fontSize:21,fontWeight:'800'}}>{club ? pins.value?.clubs.find(item=>item.id===club)?.name || 'Feed do clube' : 'Feed'}</Text>
+          <Text style={{color:colors.fg,fontSize:21,fontWeight:'800'}}>{club ? clubInfo.value?.club.name || pins.value?.clubs.find(item=>item.id===club)?.name || 'Feed do clube' : 'Feed'}</Text>
           <View style={[styles.row,{gap:1}]}>
             <Glyph colors={colors} label={showSearch ? 'Fechar busca' : 'Buscar no feed'} icon={showSearch ? 'close' : 'search-outline'}
               onPress={()=>{if(showSearch) setQuery('');setShowSearch(!showSearch);}}/>
@@ -346,6 +348,10 @@ export function NativeFeed({ colors, navigate, account, club, search, following,
             {!club && <Glyph colors={colors} label="NookView" icon="star-outline" onPress={()=>navigate('/nookview')}/>}
           </View>
         </View>
+        {!!clubInfo.value?.club && <View style={{gap:8,padding:14}}>
+          {!!contentUri(clubInfo.value.club.cover_url) && <Image source={{uri:contentUri(clubInfo.value.club.cover_url)}} style={{width:'100%',aspectRatio:3,borderRadius:14}}/>}
+          <Label colors={colors} muted>{[clubInfo.value.club.description,clubInfo.value.club.members+' participantes'].filter(Boolean).join(' · ')}</Label>
+        </View>}
         {showSearch && <View style={{paddingHorizontal:14,paddingBottom:6}}><Field colors={colors} placeholder="Buscar nas publicações carregadas"
           accessibilityLabel="Buscar nas publicações carregadas" autoFocus value={query} onChangeText={setQuery} returnKeyType="search"/></View>}
         <RailTabs colors={colors} items={['Feed','Seguindo','Clubes']} value={club ? 'Clubes' : tab} change={choose}/>

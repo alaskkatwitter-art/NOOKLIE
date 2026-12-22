@@ -44,10 +44,12 @@ export async function POST(request: Request, { params }: ImageRoute) {
     if (!uuid.test(documentId) || image?.length || !await mayAccess(documentId, true)) {
       return reply({ error: 'Você não pode adicionar imagens a este documento.' }, 403);
     }
-    const type = request.headers.get('Content-Type') ?? '';
-    if (!imageTypes.has(type)) return reply({ error: 'Escolha uma imagem JPG, PNG, WebP ou GIF.' }, 415);
+    const contentType = request.headers.get('Content-Type') ?? '';
+    const multipart = contentType.startsWith('multipart/form-data;');
+    const limit = maxBytes + (multipart ? 64 * 1024 : 0);
+    if (!multipart && !imageTypes.has(contentType)) return reply({ error: 'Escolha uma imagem JPG, PNG, WebP ou GIF.' }, 415);
     const declaredSize = Number(request.headers.get('Content-Length'));
-    if (declaredSize > maxBytes) return reply({ error: 'A imagem pode ter até 5 MB.' }, 413);
+    if (declaredSize > limit) return reply({ error: 'A imagem pode ter até 5 MB.' }, 413);
     const reader = request.body?.getReader();
     if (!reader) return reply({ error: 'Escolha uma imagem.' }, 400);
     const chunks: Uint8Array[] = [];
@@ -56,17 +58,28 @@ export async function POST(request: Request, { params }: ImageRoute) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.length;
-      if (size > maxBytes) {
+      if (size > limit) {
         await reader.cancel();
         return reply({ error: 'A imagem pode ter até 5 MB.' }, 413);
       }
       chunks.push(value);
     }
-    const bytes = new Uint8Array(size);
+    let bytes = new Uint8Array(size);
     let offset = 0;
     for (const chunk of chunks) {
       bytes.set(chunk, offset);
       offset += chunk.length;
+    }
+    let type = contentType;
+    if (multipart) {
+      const form = await new Response(bytes, {headers:{'Content-Type':contentType}}).formData().catch(() => null);
+      const file = form?.get('image');
+      if (!file || typeof file === 'string' || !imageTypes.has(file.type)) {
+        return reply({ error: 'Escolha uma imagem JPG, PNG, WebP ou GIF.' }, 415);
+      }
+      if (file.size > maxBytes) return reply({ error: 'A imagem pode ter até 5 MB.' }, 413);
+      type = file.type;
+      bytes = new Uint8Array(await file.arrayBuffer());
     }
     if (!imageMatchesType(bytes, type)) return reply({ error: 'O arquivo não é uma imagem válida.' }, 415);
     const bucket = getMediaBucket();

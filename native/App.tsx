@@ -13,9 +13,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeFeed, NativePost } from './NativeFeed';
 import { NativeConversation, NativeInbox, NativeNewChat, NativeNotices } from './NativeChat';
 import { NativeCalendar, NativeExplore, NativeFandoms, NativeFavoriteFandoms, NativeProfile } from './NativeDiscovery';
-import { NativeChapterEditor, NativeCreateStory, NativeDocs, NativeDocument, NativeManageStory, NativeMyStories } from './NativeWritingFlow';
-import { NativeHelp, NativeNews, NativeReadingLists, NativeReviewEditor, NativeReviews, NativeSavedReplies } from './NativeExtras';
-import { Action, Label, Page, useResource } from './NativeUI';
+import { NativeChapterEditor, NativeCreateStory, NativeManageStory, NativeMyStories } from './NativeWritingFlow';
+import { NativeDocs, NativeDocument } from './NativeDocs';
+import { NativeHelp, NativeNews, NativeReadingLists, NativeReviewEditor, NativeReviews, NativeSavedPosts, NativeSavedReplies } from './NativeExtras';
+import { Action, Label, Page, Status, useResource } from './NativeUI';
+import { NativeAdmin, NativeModeration, NativeTeamWork, type StaffAccess } from './NativeStaff';
 import { MotionIn } from './NativeMotion';
 import { nativePalette } from './native-themes';
 import { NativeContentSettings, NativeDeleteAccount, NativeMutedWords, NativePolicyGate, NativeRegistration, NativeSettings } from './NativeAccount';
@@ -247,9 +249,12 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
     } finally { loggingOut.current=false; }
   }
 
+  const staffAccess = useResource<StaffAccess>('/api/admin/access?native=1');
+  const staff = staffAccess.value ?? {};
+  const staffScreen = section==='admin' || section==='moderacao' || activePath==='/equipe/central';
   const thread = activePath==='/chat' && query('thread');
   const needsBack = !rootPaths.has(activePath) || (activePath==='/feed' && Boolean(query('post')));
-  const profileName = id ?? session.user.username ?? '';
+  const profileName = (section==='perfil' ? id : undefined) ?? session.user.username ?? '';
   const bookId = section==='historia' && !third ? id : undefined;
   const post = query('post');
   let screen: React.ReactNode;
@@ -261,6 +266,13 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   else if (activePath==='/biblioteca' || bookId) screen = <NativeLibrary key={current} colors={colors} account={session.user.id || session.user.username} onExit={onExit}
     onBack={goBack} navigate={navigate} queue={readingSaves} initialStory={bookId}/>;
   else if ((section==='ler' || section==='capitulo-publicado') && id) screen = <ChapterRoute key={current} id={id} colors={colors} navigate={navigate} back={goBack} onExit={onExit} queue={readingSaves}/>;
+  else if (staffScreen && (staffAccess.busy || staffAccess.error)) screen = <Page colors={colors}>
+    <Status colors={colors} busy={staffAccess.busy} error={staffAccess.error} retry={()=>void staffAccess.refresh()}/></Page>;
+  else if (section==='admin' && staff.allowed) screen = <NativeAdmin colors={colors} navigate={navigate} access={staff}/>;
+  else if (section==='moderacao' && staff.moderation_allowed) screen = <NativeModeration colors={colors} navigate={navigate} access={staff}/>;
+  else if (activePath==='/equipe/central' && staff.workspace_allowed) screen = <NativeTeamWork key={current} colors={colors} navigate={navigate}
+    area={query('area')} item={query('item')}/>;
+  else if (staffScreen) screen = <Page colors={colors}><Label colors={colors} title>Acesso restrito à equipe</Label></Page>;
   else if (activePath==='/clubes') screen = <NativeClubs colors={colors} navigate={navigate}/>;
   else if (activePath==='/chat') screen = thread
     ? <NativeConversation key={thread} colors={colors} id={thread} back={()=>navigate('/chat')}/>
@@ -274,7 +286,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   else if (section==='historia' && id && third==='novo-capitulo') screen = <NativeChapterEditor key={current} story={id} colors={colors} navigate={navigate}/>;
   else if (section==='capitulo' && id && query('historia')) screen = <NativeChapterEditor key={current} story={query('historia')!}
     id={id==='novo' ? undefined : id} colors={colors} navigate={navigate}/>;
-  else if (section==='perfil' && profileName) screen = <NativeProfile key={current} back={()=>{if(!goBack()) navigate('/feed');}} openImage={setImage} startEditing={query('editar')==='1'} colors={colors} navigate={navigate} self={session.user} username={profileName}/>;
+  else if ((section==='perfil' || activePath==='/configuracoes/perfil') && profileName) screen = <NativeProfile key={current} back={()=>{if(!goBack()) navigate('/feed');}} openImage={setImage} startEditing={query('editar')==='1' || activePath==='/configuracoes/perfil'} colors={colors} navigate={navigate} self={session.user} username={profileName}/>;
   else if (activePath==='/configuracoes') screen = <NativeSettings colors={colors} theme={theme} change={changeTheme} navigate={navigate}/>;
   else if (activePath==='/configuracoes/conteudo') screen = <NativeContentSettings colors={colors}/>;
   else if (activePath==='/configuracoes/palavras-silenciadas') screen = <NativeMutedWords colors={colors} words={mutedWords} save={saveMutedWords}/>;
@@ -285,11 +297,17 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   else if (activePath==='/calendario' || section==='eventos') screen = <NativeCalendar colors={colors}/>;
   else if (activePath==='/preferencias') screen = <NativeFavoriteFandoms colors={colors}/>;
   else if (activePath==='/fandoms') screen = <NativeFandoms colors={colors} navigate={navigate}/>;
-  else if (section==='noticias') screen = <NativeNews key={current} colors={colors} navigate={navigate} id={id==='materia' ? third : id}/>;
+  else if (section==='noticias') screen = <NativeNews key={current} colors={colors} navigate={navigate} workspace={Boolean(staff.workspace_allowed)} id={id==='materia' ? third : id}/>;
   else if (activePath==='/nookview') screen = <NativeReviews key={current} colors={colors} navigate={navigate} diary={query('diario')==='1'}/>;
   else if (activePath==='/nookview/editar' && query('historia')) screen = <NativeReviewEditor key={current} colors={colors} navigate={navigate} story={query('historia')!}/>;
-  else if (section==='nookdocs') screen = id ? <NativeDocument key={id} colors={colors} id={id} writing={writing}/> : <NativeDocs colors={colors} navigate={navigate}/>;
+  else if (section==='nookdocs') {
+    const doc = id ?? query('documento');
+    const account = session.user.id || session.user.username || '';
+    screen = doc ? <NativeDocument key={current} colors={colors} id={doc} writing={writing} account={account} offline={query('offline')==='1'}/>
+      : <NativeDocs colors={colors} navigate={navigate} account={account}/>;
+  }
   else if (section==='listas-de-leitura' || activePath==='/ler-depois') screen = <NativeReadingLists key={current} colors={colors} navigate={navigate} id={id} story={query('story')}/>;
+  else if (activePath==='/publicacoes-salvas') screen = <NativeSavedPosts colors={colors} navigate={navigate}/>;
   else if (activePath==='/respostas-salvas') screen = <NativeSavedReplies colors={colors} navigate={navigate}/>;
   else if (activePath==='/ajuda') screen = <NativeHelp colors={colors}/>;
   else screen = <Page colors={colors}><Label colors={colors} title>Área indisponível</Label>
@@ -299,7 +317,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   return (
     <SafeAreaView style={{flex:1,backgroundColor:colors.bg}} {...(!thread && !drawer && !accountMenu ? openDrawer.panHandlers : {})}>
       <StatusBar barStyle={colors.dark ? 'light-content' : 'dark-content'} />
-      {!thread && section!=='perfil' && <NooklieTopBar colors={colors} avatar={session.user.avatar_url} name={name} navigate={navigate} unread={unread}
+      {!thread && section!=='perfil' && activePath!=='/configuracoes/perfil' && <NooklieTopBar colors={colors} avatar={session.user.avatar_url} name={name} navigate={navigate} unread={unread}
         openMenu={()=>setDrawer(true)} openAccount={()=>setAccountMenu(true)} back={needsBack ? goBack : undefined}/>}
       {!!logoutError && <View style={{padding:16,gap:8}}>
         <Text accessibilityLiveRegion="polite" style={{color:colors.error}}>{logoutError}</Text>
@@ -310,7 +328,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
       {screen}
       {!thread ? <NooklieDock active={activePath} colors={colors} navigate={navigate} /> : null}
       <NooklieDrawer open={drawer} close={()=>setDrawer(false)} navigate={navigate} colors={colors}
-        name={name} username={session.user.username} avatar={session.user.avatar_url} active={activePath} logout={()=>{
+        name={name} username={session.user.username} staff={staff} avatar={session.user.avatar_url} active={activePath} logout={()=>{
           setDrawer(false);
           leaveDraft(()=>void logout());
         }}/>

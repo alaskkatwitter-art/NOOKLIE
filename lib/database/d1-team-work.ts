@@ -5,18 +5,8 @@ import { isWorkspaceOwner, workspaceAccess } from './d1-team-access';
 import type { NooklieD1 } from './d1';
 import { getD1PreviewDatabase } from './preview';
 
-export type TeamDepartment = { id: string; name: string; slug: string };
-export type WorkStatus = 'draft' | 'review' | 'approved' | 'published' | 'todo' | 'doing' | 'done';
-export type WorkItem = {
-  id: string;
-  author_id: string;
-  title: string;
-  summary: string;
-  body: string;
-  status: WorkStatus;
-  review_note: string;
-  revision: number;
-};
+import type { TeamDepartment, WorkItem, WorkListItem, WorkStatus } from '../team/work-types';
+export type { TeamDepartment, WorkItem, WorkListItem, WorkStatus } from '../team/work-types';
 
 export const journalSlug = 'jornal-nooklie';
 
@@ -47,8 +37,6 @@ export async function workPermissions(db: NooklieD1, hash: string, department: T
 
 export const workPageSize = 25;
 export const workStatuses: WorkStatus[] = ['draft', 'review', 'approved', 'published', 'todo', 'doing', 'done'];
-export type WorkListItem = Pick<WorkItem, 'id' | 'title' | 'status'> & { updated_at: string; author_name: string | null };
-
 export function listWork(db: NooklieD1, department: string, page: number, status: WorkStatus | null = null, author: string | null = null) {
   return db.prepare(`SELECT w.id,w.title,w.status,w.updated_at,coalesce(p.display_name,p.username) AS author_name
     FROM team_work_items w LEFT JOIN profiles p ON p.user_id=w.author_id AND p.moderation_hidden_at IS NULL
