@@ -123,6 +123,8 @@ type Post = {
   reaction_counts: Record<string, number>;
   user_reactions: string[];
   comments_count: number;
+  reposts_count?: number;
+  quotes_count?: number;
   saved: boolean;
 };
 
@@ -1844,7 +1846,7 @@ const FeedPost = memo(function FeedPost({
             )}
           </button>
 
-          <RepostActions postId={post.id}/>
+          <RepostActions postId={post.id} reposts={post.reposts_count} quotes={post.quotes_count}/>
 
           <button
             type="button"

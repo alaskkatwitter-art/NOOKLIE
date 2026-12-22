@@ -1,3 +1,4 @@
+import { MotionIn, useReducedMotion } from './NativeMotion';
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, Image, Pressable, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
@@ -30,8 +31,8 @@ export function NativeInbox({ colors, navigate }: { colors:Colors; navigate:Navi
       tab==='Convites' ? ['pending','invited'].includes(thread.status) && !initiated :
       thread.status==='accepted' || (initiated && thread.status==='pending');
   });
-  return <View style={{flex:1,backgroundColor:colors.bg}}>
-    <View style={{paddingHorizontal:16,paddingVertical:13,gap:12}}>
+  return <MotionIn style={{flex:1,backgroundColor:colors.bg}} y={8}>
+    <View style={{margin:14,padding:13,gap:10,borderRadius:22,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface}}>
       <View style={[styles.row,{justifyContent:'space-between'}]}>
         <Label colors={colors} title>Mensagens</Label>
         <Glyph colors={colors} label="Nova conversa ou grupo" icon="add" onPress={()=>navigate('/chat/novo')}/>
@@ -39,14 +40,14 @@ export function NativeInbox({ colors, navigate }: { colors:Colors; navigate:Navi
       <Tabs colors={colors} items={['Conversas','Convites','Spam']} value={tab} change={setTab}/>
     </View>
     <FlatList data={threads} keyExtractor={item=>item.id} refreshing={inbox.busy && !!inbox.value} onRefresh={()=>void inbox.refresh()}
-      contentContainerStyle={{paddingHorizontal:16,paddingBottom:12,flexGrow:1}}
+      contentContainerStyle={{paddingHorizontal:14,paddingBottom:12,flexGrow:1,gap:8}}
       ListEmptyComponent={<Status colors={colors} error={inbox.error} busy={inbox.busy} retry={()=>void inbox.refresh()}
         empty={tab==='Convites' ? 'Seus novos convites aparecem aqui.' : 'Nenhuma conversa por aqui.'}/>}
       renderItem={({item})=>{
         const fallback = device.value?.items.find(message=>message.section==='messages' && message.href===threadPath(item.id));
         const preview = item.last_message?.text ? (item.last_message.sender_id===inbox.value?.me ? 'Você: ' : '') + item.last_message.text : fallback?.body;
         return <Pressable accessibilityRole="button" onPress={()=>navigate(threadPath(item.id))} style={({pressed})=>[styles.row,{
-          minHeight:72,paddingVertical:8,borderBottomWidth:1,borderColor:colors.border,backgroundColor:pressed ? colors.surface : 'transparent',
+          minHeight:72,padding:12,borderRadius:18,borderWidth:1,borderColor:colors.border,backgroundColor:pressed ? colors.border : colors.surface,
         }]}>
           <Avatar colors={colors} person={item.peer} source={teamPhoto(item)} size={46}/>
           <View style={{flex:1,gap:4}}>
@@ -56,7 +57,7 @@ export function NativeInbox({ colors, navigate }: { colors:Colors; navigate:Navi
           <Text style={{color:colors.muted,fontSize:11}}>{dateOf(item.last_message?.created_at ?? item.updated_at)}</Text>
         </Pressable>;
       }}/>
-  </View>;
+  </MotionIn>;
 }
 
 export function NativeNewChat({ colors, navigate }: {colors:Colors;navigate:Navigate}) {
@@ -175,8 +176,8 @@ export function NativeConversation({ id, colors, back }: {id:string;colors:Color
       setMessages(old=>[...result.messages.filter(item=>!old.some(message=>message.id===item.id)),...old]);
     });
   }
-  return <View style={{flex:1,backgroundColor:colors.bg}}>
-    <View style={[styles.row,{paddingHorizontal:8,minHeight:62,borderBottomWidth:1,borderColor:colors.border}]}>
+  return <MotionIn x={20} y={0} style={{flex:1,backgroundColor:colors.bg}}>
+    <View style={[styles.row,{paddingHorizontal:8,minHeight:66,borderBottomWidth:1,borderColor:colors.border,backgroundColor:colors.surface}]}>
       <Glyph colors={colors} label="Voltar às conversas" icon="arrow-back" onPress={back}/>
       <Avatar colors={colors} person={display.peer} source={display.kind ? teamPhoto(display) : undefined}/>
       <Text numberOfLines={1} style={{color:colors.fg,fontWeight:'800',fontSize:17,flex:1}}>{thread?.id ? threadName(display) : 'Conversa'}</Text>
@@ -196,7 +197,7 @@ export function NativeConversation({ id, colors, back }: {id:string;colors:Color
         const mine = item.sender_id===me;
         const uri = imageUri(item.media_url);
         return <Pressable accessibilityLabel={item.revoked_at ? 'Mensagem removida' : item.body || 'Mensagem com anexo'} onLongPress={()=>options(item)}
-          style={{alignSelf:mine ? 'flex-end' : 'flex-start',maxWidth:'86%',borderRadius:16,borderWidth:1,borderColor:colors.border,
+          style={{alignSelf:mine ? 'flex-end' : 'flex-start',maxWidth:'86%',borderRadius:18,borderBottomRightRadius:mine ? 5 : 18,borderBottomLeftRadius:mine ? 18 : 5,borderWidth:1,borderColor:mine ? colors.accent+'30' : colors.border,
             padding:11,gap:5,backgroundColor:mine ? colors.accent+'22' : colors.surface}}>
           {item.reply_to && <Text numberOfLines={1} style={{color:colors.accent}}>{messages.find(message=>message.id===item.reply_to)?.body || 'Resposta a uma mensagem'}</Text>}
           {!!item.body && !item.revoked_at && <Text selectable style={{color:colors.fg,fontSize:15,lineHeight:21}}>{item.body}</Text>}
@@ -208,7 +209,7 @@ export function NativeConversation({ id, colors, back }: {id:string;colors:Color
         </Pressable>;
       }}/>
     {!!error && <Status colors={colors} error={error}/>}
-    {thread?.status==='accepted' && !thread.blocked ? <View style={{padding:10,gap:6,borderColor:colors.border,borderTopWidth:1}}>
+    {thread?.status==='accepted' && !thread.blocked ? <View style={{padding:10,gap:6,borderColor:colors.border,borderTopWidth:1,backgroundColor:colors.surface}}>
       {(target || editing) && <Action colors={colors} label={editing ? 'Editando · Cancelar' : 'Respondendo · Cancelar'}
         onPress={()=>{setTarget(undefined);if(editing) setText('');setEditing(undefined);}}/>}
       <View style={styles.row}>
@@ -220,7 +221,7 @@ export function NativeConversation({ id, colors, back }: {id:string;colors:Color
       ? <View style={[styles.wrap,{padding:12}]}><Action colors={colors} label="Aceitar" primary disabled={busy} onPress={()=>action('accept')}/>
         <Action colors={colors} label="Recusar" disabled={busy} onPress={()=>action('deny')}/></View>
       : thread ? <View style={{padding:12}}><Label colors={colors} muted>{thread.blocked ? 'Conversa bloqueada.' : 'Aguardando aceitação da conversa.'}</Label></View> : null}
-  </View>;
+  </MotionIn>;
 }
 
 export function NativeNotices({ colors, navigate, changed }: {colors:Colors;navigate:Navigate;changed:()=>void}) {

@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, BackHandler, Keyboard, Pressable, StatusBar, Text, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, Alert, AppState, BackHandler, Keyboard, PanResponder, Pressable, StatusBar, Text, View, useColorScheme } from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import { NativeLibrary } from './NativeLibrary';
-import { NooklieDock, NooklieDrawer, NooklieTopBar } from './NooklieShell';
+import { NooklieAccountMenu, NooklieDock, NooklieDrawer, NooklieTopBar } from './NooklieShell';
 import { PilotConnectionError, PilotError, loadPilot, pilotRequest } from './pilot-api';
 
 import { SignInScreen, WelcomeScreen } from './WelcomeAccess';
@@ -12,10 +12,11 @@ import { enableDeviceNotices, nooklieDevice } from './nooklie-device';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeFeed, NativePost } from './NativeFeed';
 import { NativeConversation, NativeInbox, NativeNewChat, NativeNotices } from './NativeChat';
-import { NativeCalendar, NativeExplore, NativeFandoms, NativeProfile } from './NativeDiscovery';
+import { NativeCalendar, NativeExplore, NativeFandoms, NativeFavoriteFandoms, NativeProfile } from './NativeDiscovery';
 import { NativeChapterEditor, NativeCreateStory, NativeDocs, NativeDocument, NativeManageStory, NativeMyStories } from './NativeWritingFlow';
 import { NativeHelp, NativeNews, NativeReadingLists, NativeReviewEditor, NativeReviews, NativeSavedReplies } from './NativeExtras';
 import { Action, Label, Page, useResource } from './NativeUI';
+import { MotionIn } from './NativeMotion';
 import { nativePalette } from './native-themes';
 import { NativeContentSettings, NativeDeleteAccount, NativeMutedWords, NativePolicyGate, NativeRegistration, NativeSettings } from './NativeAccount';
 
@@ -86,6 +87,12 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   const [drawer,setDrawer] = useState(false);
   const [unread,setUnread] = useState(0);
   const [noticeRevision,setNoticeRevision] = useState(0);
+  const [accountMenu,setAccountMenu] = useState(false);
+  const openDrawer = useRef(PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (event, gesture) =>
+      gesture.x0>=14 && gesture.x0<=46 && gesture.dx>19 && gesture.dx>Math.abs(gesture.dy)*1.65,
+    onPanResponderRelease: (_,gesture)=>{if(gesture.dx>55) setDrawer(true);},
+  })).current;
   const [image,setImage] = useState<PostImage | null>(null);
   const readingSaves = useRef(Promise.resolve());
   const writing = useRef(false);
@@ -235,7 +242,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   }
 
   const thread = activePath==='/chat' && query('thread');
-  const needsBack = !rootPaths.has(activePath);
+  const needsBack = !rootPaths.has(activePath) || (activePath==='/feed' && Boolean(query('post')));
   const profileName = id ?? session.user.username ?? '';
   const bookId = section==='historia' && !third ? id : undefined;
   const post = query('post');
@@ -245,7 +252,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
     : <NativeFeed key={current} colors={colors} navigate={navigate} account={session.user} mutedWords={mutedWords} club={query('clube')}
         search={query('buscar')==='1'} following={query('scope')==='following'} openImage={setImage}/>;
   else if (activePath==='/explorar' || (section==='tag' && id)) screen = <NativeExplore key={current} colors={colors} navigate={navigate} fandom={query('fandom')} tag={section==='tag' ? id : undefined}/>;
-  else if (activePath==='/biblioteca' || bookId) screen = <NativeLibrary key={current} colors={colors} onExit={onExit}
+  else if (activePath==='/biblioteca' || bookId) screen = <NativeLibrary key={current} colors={colors} account={session.user.id || session.user.username} onExit={onExit}
     onBack={goBack} navigate={navigate} queue={readingSaves} initialStory={bookId}/>;
   else if ((section==='ler' || section==='capitulo-publicado') && id) screen = <ChapterRoute key={current} id={id} colors={colors} navigate={navigate} back={goBack} onExit={onExit} queue={readingSaves}/>;
   else if (activePath==='/clubes') screen = <NativeClubs colors={colors} navigate={navigate}/>;
@@ -253,7 +260,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
     ? <NativeConversation key={thread} colors={colors} id={thread} back={()=>navigate('/chat')}/>
     : <NativeInbox colors={colors} navigate={navigate}/>;
   else if (activePath==='/chat/novo') screen = <NativeNewChat colors={colors} navigate={navigate}/>;
-  else if (activePath==='/notificacoes') screen = <NativeNotices colors={colors} navigate={navigate} changed={()=>setNoticeRevision(value=>value+1)}/>;
+  else if (activePath==='/notificacoes') screen = <MotionIn y={-34} style={{flex:1}}><NativeNotices colors={colors} navigate={navigate} changed={()=>setNoticeRevision(value=>value+1)}/></MotionIn>;
   else if (activePath==='/escrever') screen = <NativeWriting colors={colors} navigate={navigate}/>;
   else if (activePath==='/criar') screen = <NativeCreateStory colors={colors} navigate={navigate}/>;
   else if (activePath==='/minhas-historias') screen = <NativeMyStories colors={colors} navigate={navigate}/>;
@@ -261,8 +268,8 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   else if (section==='historia' && id && third==='novo-capitulo') screen = <NativeChapterEditor key={current} story={id} colors={colors} navigate={navigate}/>;
   else if (section==='capitulo' && id && query('historia')) screen = <NativeChapterEditor key={current} story={query('historia')!}
     id={id==='novo' ? undefined : id} colors={colors} navigate={navigate}/>;
-  else if (section==='perfil' && profileName) screen = <NativeProfile key={current} colors={colors} navigate={navigate} self={session.user} username={profileName}/>;
-  else if (activePath==='/configuracoes' || activePath==='/preferencias') screen = <NativeSettings colors={colors} theme={theme} change={changeTheme} navigate={navigate}/>;
+  else if (section==='perfil' && profileName) screen = <NativeProfile key={current} openImage={setImage} startEditing={query('editar')==='1'} colors={colors} navigate={navigate} self={session.user} username={profileName}/>;
+  else if (activePath==='/configuracoes') screen = <NativeSettings colors={colors} theme={theme} change={changeTheme} navigate={navigate}/>;
   else if (activePath==='/configuracoes/conteudo') screen = <NativeContentSettings colors={colors}/>;
   else if (activePath==='/configuracoes/palavras-silenciadas') screen = <NativeMutedWords colors={colors} words={mutedWords} save={saveMutedWords}/>;
   else if (activePath==='/configuracoes/excluir-conta') screen = <NativeDeleteAccount colors={colors} onDeleted={()=>{
@@ -270,6 +277,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
     onExit('Sua conta foi excluída.');
   }}/>;
   else if (activePath==='/calendario' || section==='eventos') screen = <NativeCalendar colors={colors}/>;
+  else if (activePath==='/preferencias') screen = <NativeFavoriteFandoms colors={colors}/>;
   else if (activePath==='/fandoms') screen = <NativeFandoms colors={colors} navigate={navigate}/>;
   else if (section==='noticias') screen = <NativeNews key={current} colors={colors} navigate={navigate} id={id==='materia' ? third : id}/>;
   else if (activePath==='/nookview') screen = <NativeReviews key={current} colors={colors} navigate={navigate} diary={query('diario')==='1'}/>;
@@ -283,10 +291,10 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
     <Action colors={colors} label="Voltar ao Feed" onPress={()=>navigate('/feed')}/></Page>;
 
   return (
-    <SafeAreaView style={{flex:1,backgroundColor:colors.bg}}>
+    <SafeAreaView style={{flex:1,backgroundColor:colors.bg}} {...(!thread && !drawer && !accountMenu ? openDrawer.panHandlers : {})}>
       <StatusBar barStyle={colors.dark ? 'light-content' : 'dark-content'} />
       {!thread && <NooklieTopBar colors={colors} avatar={session.user.avatar_url} name={name} navigate={navigate} unread={unread}
-        openMenu={()=>setDrawer(true)} back={needsBack ? goBack : undefined}/>}
+        openMenu={()=>setDrawer(true)} openAccount={()=>setAccountMenu(true)} back={needsBack ? goBack : undefined}/>}
       {!!logoutError && <View style={{padding:16,gap:8}}>
         <Text accessibilityLiveRegion="polite" style={{color:colors.error}}>{logoutError}</Text>
         <Pressable accessibilityRole="button" onPress={logout}>
@@ -300,6 +308,8 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
           setDrawer(false);
           leaveDraft(()=>void logout());
         }}/>
+      <NooklieAccountMenu open={accountMenu} close={()=>setAccountMenu(false)} colors={colors} username={session.user.username}
+        navigate={navigate} logout={()=>leaveDraft(()=>void logout())}/>
       <PostImageViewer image={image} colors={colors} close={()=>setImage(null)} />
     </SafeAreaView>
   );

@@ -1,9 +1,11 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, BackHandler, Linking, Switch, Text, View } from 'react-native';
+import { Alert, BackHandler, Linking, Pressable, Switch, Text, View } from 'react-native';
 import { Action, Field, Label, Page, Status, messageOf, styles, useResource, type Colors, type Navigate } from './NativeUI';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { send } from './pilot-api';
+import type { Icon } from './NooklieShell';
 import { themes } from './native-themes';
 
 const policies = [
@@ -138,14 +140,43 @@ export function NativeRegistration({ colors, recover, back, done }: {
 export function NativeSettings({ colors, theme, change, navigate }: {
   colors: Colors; theme: string; change: (theme: string) => void; navigate: Navigate;
 }) {
+  const [expanded,setExpanded]=useState(false);
+  function row(label:string,icon:Icon,press:()=>void,detail?:string,isExpanded?:boolean) {
+    return <Pressable accessibilityRole="button" accessibilityState={isExpanded===undefined ? undefined : {expanded:isExpanded}}
+      onPress={press} style={({pressed})=>[styles.row,{padding:14,minHeight:58,borderRadius:12,backgroundColor:pressed ? colors.bg : colors.surface}]}>
+      <View style={{width:34,height:34,borderRadius:12,alignItems:'center',justifyContent:'center',backgroundColor:colors.accent+'17'}}>
+        <Ionicons name={icon} size={18} color={colors.accent}/>
+      </View>
+      <View style={{flex:1}}><Text style={{color:colors.fg,fontWeight:'700'}}>{label}</Text>
+        {!!detail && <Text style={{color:colors.muted,fontSize:12,marginTop:3}}>{detail}</Text>}</View>
+      <Ionicons name={isExpanded===undefined ? 'chevron-forward' : isExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.muted}/>
+    </Pressable>;
+  }
+  const group=[styles.card,{borderColor:colors.border,backgroundColor:colors.surface,padding:4,gap:0}];
   return <Page colors={colors}>
     <Label colors={colors} title>Configurações</Label>
-    <Action colors={colors} label="Conteúdo e privacidade" icon="options-outline" onPress={() => navigate('/configuracoes/conteudo')}/>
-    <Action colors={colors} label="Silenciar palavras no feed" icon="volume-mute-outline" onPress={() => navigate('/configuracoes/palavras-silenciadas')}/>
-    <Action colors={colors} label="Excluir conta" icon="trash-outline" onPress={() => navigate('/configuracoes/excluir-conta')}/>
-    <Label colors={colors}>Tema do aplicativo</Label>
-    <View style={styles.wrap}>{themes.map(item => <Action key={item.id} colors={colors} label={item.label} primary={theme === item.id} onPress={() => change(item.id)}/>)}</View>
-    <PolicyLinks colors={colors}/>
+    <Label colors={colors}>Sua conta</Label>
+    <View style={group}>
+      {row('Editar perfil','person-outline',()=>navigate('/perfil?editar=1'),'Foto, capa, nome e biografia')}
+      {row('Fandoms favoritos','heart-outline',()=>navigate('/preferencias'),'Preferências de leitura')}
+    </View>
+    <Label colors={colors}>Privacidade e conteúdo</Label>
+    <View style={group}>
+      {row('Privacidade e notificações','shield-outline',()=>navigate('/configuracoes/conteudo'),'Visibilidade do perfil, notificações e filtro de IA')}
+      {row('Palavras silenciadas','volume-mute-outline',()=>navigate('/configuracoes/palavras-silenciadas'),'Filtrar publicações neste aparelho')}
+    </View>
+    <Label colors={colors}>Aparência</Label>
+    <View style={group}>
+      {row('Tema do aplicativo','color-palette-outline',()=>setExpanded(value=>!value),themes.find(item=>item.id===theme)?.label,expanded)}
+      {expanded && <View style={[styles.wrap,{padding:10}]}>{themes.map(item=><Action key={item.id} colors={colors}
+        label={item.label} primary={theme===item.id} onPress={()=>change(item.id)}/>)}</View>}
+    </View>
+    <Label colors={colors}>Ajuda e termos</Label>
+    <View style={group}>
+      {row('Central de ajuda','help-circle-outline',()=>navigate('/ajuda'))}
+      <View style={{padding:10}}><PolicyLinks colors={colors}/></View>
+    </View>
+    <View style={group}>{row('Excluir conta','trash-outline',()=>navigate('/configuracoes/excluir-conta'))}</View>
   </Page>;
 }
 

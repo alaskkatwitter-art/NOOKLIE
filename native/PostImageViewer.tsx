@@ -1,12 +1,14 @@
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { PilotColors } from './NativeReader';
 import { pilotRequest } from './pilot-api';
 import { saveDeviceImage } from './nooklie-device';
+import { useReducedMotion } from './NativeMotion';
 
-export type PostImage = { url:string; id:string | null; number:number };
+type Photo = {url:string;id:string | null;number:number};
+export type PostImage = Photo & {photos?:Photo[]};
 const reasons = [
   { key:'inappropriate',label:'Conteúdo impróprio' },
   { key:'harassment',label:'Assédio ou ofensa' },
@@ -17,14 +19,27 @@ const reasons = [
 ];
 
 export function PostImageViewer({ image, colors, close }: { image:PostImage | null; colors:PilotColors; close:()=>void }) {
+  if (!image) return null;
+  return <OpenGallery key={image.id+':'+image.number+':'+image.url} image={image} colors={colors} close={close}/>;
+}
+
+function OpenGallery({image,colors,close}:{image:PostImage;colors:PilotColors;close:()=>void}) {
   const [menu,setMenu] = useState(false);
   const [report,setReport] = useState(false);
   const [busy,setBusy] = useState(false);
   const [feedback,setFeedback] = useState('');
-  const [failed,setFailed] = useState(false);
-  useEffect(()=>{setMenu(false);setReport(false);setBusy(false);setFeedback('');setFailed(false);},[image]);
-  if (!image) return null;
-  const current = image;
+  const [failed,setFailed] = useState<Record<string,boolean>>({});
+  const [width,setWidth] = useState(useWindowDimensions().width);
+  const photos = image.photos?.length ? image.photos : [image];
+  const [index,setIndex] = useState(()=>Math.max(0,photos.findIndex(photo=>photo.number===image.number)));
+  const rail = useRef<ScrollView>(null);
+  const reduced = useReducedMotion();
+  const current = photos[index];
+  function select(next:number) {
+    if (next<0 || next>=photos.length || busy) return;
+    setIndex(next);setFeedback('');setMenu(false);setReport(false);
+    rail.current?.scrollTo({x:next*width,animated:!reduced});
+  }
 
   async function save() {
     if (busy) return;
@@ -71,11 +86,30 @@ export function PostImageViewer({ image, colors, close }: { image:PostImage | nu
           <Ionicons name="ellipsis-vertical" size={23} color={colors.fg} />
         </Pressable>
       </View>
-      <View style={styles.stage}>
-        {failed ? <Text style={{color:colors.muted}}>Não foi possível abrir a imagem.</Text>
-          : <Image accessibilityLabel="Imagem da publicação" source={{uri:current.url}} style={StyleSheet.absoluteFill}
-              resizeMode="contain" onError={()=>setFailed(true)} />}
-      </View>
+      <ScrollView ref={rail} style={{flex:1}} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
+        scrollEnabled={!busy && !menu && !report && photos.length>1}
+        contentOffset={{x:index*width,y:0}}
+        onLayout={event=>{
+          const measured=event.nativeEvent.layout.width;
+          if(measured && measured!==width) setWidth(measured);
+        }}
+        onMomentumScrollEnd={event=>{
+          const next=Math.min(photos.length-1,Math.max(0,Math.round(event.nativeEvent.contentOffset.x/width)));
+          setIndex(next);setFeedback('');
+        }}>
+        {photos.map(photo=><View key={photo.number} style={[styles.stage,{width,flex:undefined}]}>
+          {failed[photo.url] ? <Text style={{color:colors.muted}}>Não foi possível abrir a imagem.</Text> :
+            <Image accessibilityLabel={`Imagem ${photo.number} da publicação`} source={{uri:photo.url}}
+              style={StyleSheet.absoluteFill} resizeMode="contain" onError={()=>setFailed(old=>({...old,[photo.url]:true}))}/>}
+        </View>)}
+      </ScrollView>
+      {photos.length>1 && <View style={[styles.bar,{justifyContent:'center',borderColor:colors.border}]}>
+        <Pressable accessibilityLabel="Imagem anterior" accessibilityRole="button" disabled={busy || index===0}
+          onPress={()=>select(index-1)} style={styles.icon}><Ionicons name="chevron-back" size={22} color={index===0 ? colors.muted : colors.accent}/></Pressable>
+        <Text accessibilityLiveRegion="polite" style={{color:colors.fg}}>{index+1} de {photos.length}</Text>
+        <Pressable accessibilityLabel="Próxima imagem" accessibilityRole="button" disabled={busy || index===photos.length-1}
+          onPress={()=>select(index+1)} style={styles.icon}><Ionicons name="chevron-forward" size={22} color={index===photos.length-1 ? colors.muted : colors.accent}/></Pressable>
+      </View>}
       {busy && <ActivityIndicator color={colors.accent} style={{padding:12}} />}
       {!!feedback && <Text accessibilityLiveRegion="polite" style={{color:colors.fg,padding:14}}>{feedback}</Text>}
       {(menu || report) && <View style={[styles.menu,{backgroundColor:colors.surface,borderColor:colors.border}]}>

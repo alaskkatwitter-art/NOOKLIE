@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { MotionIn } from './NativeMotion';
 import type { PilotColors } from './NativeReader';
 
 const cloud = require('./assets/nooklie-cloud.png');
@@ -21,7 +22,7 @@ export function WelcomeScreen({ onContinue, onRegister, colors }: { onContinue: 
   const compact = width < 360 || height < 680;
 
   return <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.welcomeScroll}>
-    <View style={[styles.welcome, { paddingHorizontal: compact ? 17 : 23 }]}>
+    <MotionIn y={18} style={[styles.welcome, { paddingHorizontal: compact ? 17 : 23 }]}>
       <View accessible={false} importantForAccessibility="no-hide-descendants"
         style={[styles.art, { height: compact ? 212 : 274 }]}>
         <View style={styles.artGlow} />
@@ -36,15 +37,21 @@ export function WelcomeScreen({ onContinue, onRegister, colors }: { onContinue: 
       <View style={styles.welcomeCopy}>
         <Text style={[styles.wordmark, { color: colors.accent }]}>nooklie</Text>
         <Text accessibilityRole="header" style={[styles.display, { color: colors.fg, fontSize: compact ? 36 : 44 }]}>
-          Um refúgio entre histórias.
+          Histórias para chamar de suas.
         </Text>
-        <Text style={[styles.body, { color: colors.muted }]}>Encontre sua próxima leitura e escreva no seu ritmo.</Text>
+        <Text style={[styles.body, { color: colors.muted }]}>Leia histórias originais e fanfics, escreva no seu ritmo e encontre pessoas que gostam das mesmas histórias.</Text>
+      </View>
+      <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>
+        {([['book-outline','Biblioteca'],['create-outline','NookDocs'],['people-outline','Clubes']] as const).map(([icon,label])=>
+          <View key={label} style={{flexDirection:'row',alignItems:'center',gap:5,paddingVertical:8,paddingHorizontal:10,borderRadius:20,backgroundColor:colors.surface}}>
+            <Ionicons name={icon} size={15} color={colors.accent}/><Text style={{color:colors.fg,fontSize:12,fontWeight:'600'}}>{label}</Text>
+          </View>)}
       </View>
       <AccessButton label="Entrar na minha conta" onPress={onContinue} />
       <Pressable accessibilityRole="button" onPress={onRegister} style={styles.switchAccount}>
         <Text style={{ color: colors.accent, fontWeight: '700' }}>Criar conta</Text>
       </Pressable>
-    </View>
+    </MotionIn>
   </ScrollView>;
 }
 
@@ -61,7 +68,7 @@ export function SignInScreen({ colors, username, password, busy, checkingProfile
   const inputColors = [styles.field, { backgroundColor: colors.surface }];
 
   return <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.signInScroll}>
-    <View style={styles.signIn}>
+    <MotionIn y={14} style={styles.signIn}>
       <View style={styles.signInBar}>
         <Pressable accessibilityRole="button" accessibilityLabel="Voltar às boas-vindas" disabled={busy} onPress={onBack}
           style={({ pressed }) => [styles.back, { backgroundColor: pressed ? colors.border : colors.surface, borderColor: colors.border }]}>
@@ -69,8 +76,8 @@ export function SignInScreen({ colors, username, password, busy, checkingProfile
         </Pressable>
         <Image source={cloud} style={styles.smallLogo} />
       </View>
-      <View style={styles.signInIntro}>
-        <Text accessibilityRole="header" style={[styles.display, { color: colors.fg, fontSize: 36 }]}>Entre no Nooklie</Text>
+      <View style={[styles.signInIntro,{padding:18,borderRadius:22,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface}]}>
+        <Text accessibilityRole="header" style={[styles.display, { color: colors.fg, fontSize: 36 }]}>Volte às suas histórias</Text>
         <Text style={[styles.body, { color: colors.muted }]}>Use seu nome de usuário e sua senha de sempre.</Text>
       </View>
       <View style={styles.fields}>
@@ -121,7 +128,7 @@ export function SignInScreen({ colors, username, password, busy, checkingProfile
       {pendingProfile && <Pressable accessibilityRole="button" disabled={busy} onPress={onSwitchAccount} style={styles.switchAccount}>
         <Text style={{ color: colors.accent, fontWeight: '700' }}>Usar outra conta</Text>
       </Pressable>}
-    </View>
+    </MotionIn>
   </ScrollView>;
 }
 

@@ -97,6 +97,8 @@ export function contentUri(value?: string | null) {
     const url = new URL(value, apiOrigin);
     if (url.origin === apiOrigin) return imageUri(value);
     if (url.origin !== 'https://fwwgoyburkdybbqmvljk.supabase.co') return;
+    const profileMedia = url.pathname.match(/^\/storage\/v1\/object\/public\/(avatars|profile-covers)\/(.+)$/);
+    if (profileMedia) return imageUri('/api/public-media/'+profileMedia[1]+'/'+profileMedia[2]);
     const match = url.pathname.match(/^\/storage\/v1\/object\/public\/(story-covers|stories|nook-media|chapter-media|social-stories)\/(.+)$/);
     return match && imageUri(queryPath('/api/content-media', { bucket: match[1], path: decodeURIComponent(match[2]) })) || undefined;
   } catch { return undefined; }

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Image, Modal, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { Alert, FlatList, Image, Modal, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
@@ -9,10 +9,10 @@ import type { PostImage } from './PostImageViewer';
 import { NativeReport } from './NativeSafety';
 import { normalizeMutedText } from './NativeAccount';
 
-type Post = {
+export type Post = {
   id:string; body?:string; image_url?:string; story_id?:string; news_slug?:string; author?:Account;
   media?:{id:string;media_url:string;media_type:string}[]; created_at:string; reaction_counts?:Record<string,number>;
-  user_reactions?:string[]; comments_count?:number; saved?:boolean;
+  user_reactions?:string[]; comments_count?:number; reposts_count?:number; quotes_count?:number; viewer_reposted?:boolean; saved?:boolean;
   repost?:{ id:string; author:Account }; quote?:{ id:string; body?:string; author?:Account };
 };
 type Posts = { posts:Post[]; next_cursor?:string };
@@ -29,15 +29,23 @@ export function PostCard({ post, colors, navigate, openImage, changed, quote }: 
   const [error,setError] = useState('');
   const locked = useRef(false);
   const [report,setReport] = useState(false);
-  async function mutate(path:string) {
+  const [quoting,setQuoting] = useState(false);
+  async function mutate(path:string,method:'POST'|'DELETE'='POST') {
     if (locked.current) return;
     locked.current=true;setBusy(true);setError('');
-    try { await send(path,{post_id:post.id,...(path.endsWith('/reactions') ? {emoji:heart} : {})});changed(); }
+    try { await send(path,{post_id:post.id,...(path.endsWith('/reactions') ? {emoji:heart} : {})},method);changed(); }
     catch (error) { setError(messageOf(error)); }
     finally { locked.current=false;setBusy(false); }
   }
   const pictures = post.media?.length ? post.media : post.image_url ? [{id:post.id,media_url:post.image_url,media_type:'image'}] : [];
+  const photos = pictures.flatMap((item,index)=>{
+    const url = item.media_type==='video' ? undefined : contentUri(item.media_url);
+    return url ? [{id:post.id,url,number:index+1}] : [];
+  });
   const profile = post.author?.username;
+  const openPost = () => navigate(queryPath('/feed',{post:post.id}));
+  const reposts = post.reposts_count ?? 0;
+  const quotes = post.quotes_count ?? 0;
   return <View style={[styles.card,{backgroundColor:colors.surface,borderColor:colors.border}]}>
     {post.repost && <Label colors={colors} muted>{nameOf(post.repost.author)} republicou</Label>}
     <Pressable disabled={!profile} onPress={()=>navigate('/perfil/'+encodeURIComponent(profile!))} style={styles.row}>
@@ -47,8 +55,13 @@ export function PostCard({ post, colors, navigate, openImage, changed, quote }: 
         {!!profile && <Text style={{color:colors.muted}}>@{profile}</Text>}
       </View>
       <Text style={{color:colors.muted,fontSize:11}}>{dateOf(post.created_at)}</Text>
+      {!quote && <Glyph colors={colors} label="Abrir publicação" icon="arrow-forward" onPress={openPost}/>}
     </Pressable>
-    {!!post.body && <Text selectable style={{color:colors.fg,fontSize:16,lineHeight:24}}>{post.body}</Text>}
+     {!!post.body && (quote
+      ? <Text selectable style={{color:colors.fg,fontSize:16,lineHeight:24}}>{post.body}</Text>
+      : <Pressable accessibilityRole="button" accessibilityHint="Abre a publicação e suas respostas" onPress={openPost}>
+          <Text style={{color:colors.fg,fontSize:16,lineHeight:24}}>{post.body}</Text>
+        </Pressable>)}
     {post.quote && <Pressable onPress={()=>navigate(queryPath('/feed',{post:post.quote!.id}))} style={[styles.card,{borderColor:colors.border}]}>
       <Label colors={colors} muted>{nameOf(post.quote.author)}</Label>
       {!!post.quote.body && <Text numberOfLines={3} style={{color:colors.fg}}>{post.quote.body}</Text>}
@@ -56,7 +69,7 @@ export function PostCard({ post, colors, navigate, openImage, changed, quote }: 
     {pictures.map((item,index)=>{
       if (item.media_type==='video') return <NativeVideo key={item.id} source={localUrl('/api/nook-posts/video/'+encodeURIComponent(item.id))}/>;
       const uri = contentUri(item.media_url);
-      return uri ? <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={'Abrir imagem '+(index+1)} onPress={()=>openImage({url:uri,id:post.id,number:index+1})}>
+      return uri ? <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={'Abrir imagem '+(index+1)} onPress={()=>openImage({url:uri,id:post.id,number:index+1,photos})}>
         <Image source={{uri}} style={{width:'100%',height:210,borderRadius:12,backgroundColor:colors.bg}} resizeMode="cover"/>
       </Pressable> : null;
     })}
@@ -67,7 +80,17 @@ export function PostCard({ post, colors, navigate, openImage, changed, quote }: 
         <Glyph colors={colors} label="Comentários" icon="chatbubble-outline" onPress={()=>navigate(queryPath('/feed',{post:post.id}))}/>
         {!!post.comments_count && <Text style={{color:colors.muted,fontSize:12}}>{post.comments_count}</Text>}
       </View>
-      <Glyph colors={colors} label="Republicar" icon="repeat-outline" disabled={busy} onPress={()=>void mutate('/api/nook-posts/reposts')}/>
+      <View style={[styles.row,{gap:0}]}>
+        <Glyph colors={colors} label={`Nooklar · ${reposts} sem comentário e ${quotes} com comentário`}
+          icon="repeat-outline" selected={post.viewer_reposted} disabled={busy} onPress={()=>Alert.alert('Nooklar',
+            `${reposts} sem comentário · ${quotes} com comentário`,[
+              {text:'Cancelar',style:'cancel'},
+              {text:post.viewer_reposted ? 'Desfazer nooklada' : 'Sem comentário',
+                onPress:()=>void mutate('/api/nook-posts/reposts',post.viewer_reposted ? 'DELETE' : 'POST')},
+              {text:'Com comentário',onPress:()=>quote ? quote(post) : setQuoting(true)},
+            ])}/>
+        {reposts+quotes>0 && <Text style={{color:colors.muted,fontSize:12}}>{reposts+quotes}</Text>}
+      </View>
       <View style={[styles.row,{gap:0}]}>
         <Glyph colors={colors} label="Curtir" icon={post.user_reactions?.includes(heart) ? 'cloud' : 'cloud-outline'}
           selected={post.user_reactions?.includes(heart)} disabled={busy} onPress={()=>void mutate('/api/nook-posts/reactions')}/>
@@ -76,10 +99,14 @@ export function PostCard({ post, colors, navigate, openImage, changed, quote }: 
       <Glyph colors={colors} label="Salvar" icon={post.saved ? 'bookmark' : 'bookmark-outline'} selected={post.saved} disabled={busy} onPress={()=>void mutate('/api/nook-posts/save')}/>
       <Glyph colors={colors} label="Compartilhar" icon="share-social-outline" onPress={()=>void Share.share({message:localUrl(queryPath('/feed',{post:post.id}))})}/>
     </View>
+    {quote && reposts+quotes>0 && <Label colors={colors} muted>
+      {reposts} sem comentário · {quotes} com comentário
+    </Label>}
     <View style={styles.wrap}>
       {quote && <Action colors={colors} label="Citar" onPress={()=>quote(post)}/>}
       <Action colors={colors} label="Denunciar publicação" icon="flag-outline" onPress={()=>setReport(true)}/>
     </View>
+    {quoting && <Compose colors={colors} mode="quote" target={post} close={()=>setQuoting(false)} saved={changed}/>}
     {report && <NativeReport colors={colors} type="post" id={post.id} close={()=>setReport(false)}/>}
     {!!error && <Status colors={colors} error={error}/>}
   </View>;

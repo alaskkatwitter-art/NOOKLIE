@@ -28,7 +28,7 @@ jobs:
         working-directory: native
     env:
       NOOKLIE_ANDROID_VARIANT: play
-      NOOKLIE_PLAY_VERSION_CODE: ${{ inputs.version_code || '20' }}
+      NOOKLIE_PLAY_VERSION_CODE: ${{ inputs.version_code || '21' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

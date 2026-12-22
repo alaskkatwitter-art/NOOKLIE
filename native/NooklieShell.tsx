@@ -3,7 +3,8 @@ import { Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, Te
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { PilotColors } from './NativeReader';
-import { imageUri } from './pilot-api';
+import { contentUri } from './pilot-api';
+import { MotionIn } from './NativeMotion';
 
 export type Icon = React.ComponentProps<typeof Ionicons>['name'];
 type Destination = { label: string; path: string; icon: Icon };
@@ -52,7 +53,7 @@ function IconButton({ label, icon, colors, onPress }: { label: string; icon: Ico
 }
 
 function Avatar({ avatar, name, colors, size }: { avatar?: string | null; name?: string; colors: PilotColors; size: number }) {
-  const uri = imageUri(avatar);
+  const uri = contentUri(avatar);
   const [failedUri, setFailedUri] = useState<string>();
   return <View style={{ width: size, height: size, borderRadius: size * .37, backgroundColor: colors.border,
     alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
@@ -61,9 +62,9 @@ function Avatar({ avatar, name, colors, size }: { avatar?: string | null; name?:
   </View>;
 }
 
-export function NooklieTopBar({ colors, avatar, name, navigate, openMenu, back, unread }: {
+export function NooklieTopBar({ colors, avatar, name, navigate, openMenu, back, unread, openAccount }: {
   colors: PilotColors & { onAccent: string }; avatar?: string | null; name?: string; navigate: (path: string) => void;
-  openMenu: () => void; back?: () => void; unread: number;
+  openMenu: () => void; openAccount: () => void; back?: () => void; unread: number;
 }) {
   const badge = unread > 9 ? '9+' : String(unread);
   return <View style={[styles.topBar, { backgroundColor: colors.bg, borderColor: colors.border }]}>
@@ -82,12 +83,40 @@ export function NooklieTopBar({ colors, avatar, name, navigate, openMenu, back, 
           <Text allowFontScaling={false} style={{color:colors.onAccent,fontSize:10,fontWeight:'800'}}>{badge}</Text>
         </View>}
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Meu perfil" onPress={() => navigate('/perfil')}
+      <Pressable accessibilityRole="button" accessibilityLabel="Abrir menu do perfil" onPress={openAccount}
         style={({ pressed }) => [styles.iconButton, { opacity: pressed ? .65 : 1 }]}>
         <Avatar avatar={avatar} name={name} size={34} colors={colors} />
       </Pressable>
     </View>
   </View>;
+}
+
+const accountLinks: Destination[] = [
+  { label:'Meu perfil', path:'/perfil', icon:'person-outline' },
+  { label:'Minhas histórias', path:'/minhas-historias', icon:'book-outline' },
+  { label:'Configurações', path:'/configuracoes', icon:'settings-outline' },
+  { label:'Fandoms favoritos', path:'/preferencias', icon:'heart-outline' },
+];
+
+export function NooklieAccountMenu({open,close,colors,navigate,username,logout}:{
+  open:boolean;close:()=>void;colors:PilotColors;navigate:(path:string)=>void;username?:string;logout:()=>void;
+}) {
+  if(!open) return null;
+  return <Modal transparent onRequestClose={close}>
+    <SafeAreaView style={StyleSheet.absoluteFill} edges={['top','right']}>
+      <Pressable accessibilityLabel="Fechar menu do perfil" onPress={close} style={[StyleSheet.absoluteFill,{backgroundColor:'#0005'}]}/>
+      <MotionIn y={-14} style={{marginTop:54,marginRight:12,alignSelf:'flex-end',width:240,padding:8,borderRadius:20,borderWidth:1,
+        borderColor:colors.border,backgroundColor:colors.surface,elevation:10}}>
+        {!!username && <Text style={{color:colors.accent,fontWeight:'800',padding:12}}>@{username}</Text>}
+        {accountLinks.map(link=><Pressable key={link.path} accessibilityRole="button" style={styles.row} onPress={()=>{close();navigate(link.path);}}>
+          <Ionicons name={link.icon} size={18} color={colors.accent}/><Text style={{color:colors.fg}}>{link.label}</Text>
+        </Pressable>)}
+        <Pressable accessibilityRole="button" style={styles.row} onPress={()=>{close();logout();}}>
+          <Ionicons name="log-out-outline" size={18} color={colors.accent}/><Text style={{color:colors.accent}}>Sair da conta</Text>
+        </Pressable>
+      </MotionIn>
+    </SafeAreaView>
+  </Modal>;
 }
 
 export function NooklieDock({ active, colors, navigate }: { active: string; colors: PilotColors; navigate: (path: string) => void }) {
@@ -145,9 +174,11 @@ export function NooklieDrawer({ open, close, navigate, name, username, avatar, a
     </Pressable>;
   }
 
-  return <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+  if (!open) return null;
+  return <Modal visible transparent onRequestClose={close}>
     <View style={styles.scrim}>
-      <SafeAreaView style={[styles.drawer, { backgroundColor: colors.bg, borderColor: colors.border }]} edges={['top', 'bottom', 'left']}>
+      <MotionIn x={-240} y={0} style={styles.drawer}>
+      <SafeAreaView style={{flex:1,backgroundColor:colors.bg,borderColor:colors.border,borderRightWidth:1}} edges={['top', 'bottom', 'left']}>
         <View style={styles.drawerHeader} {...swipe.panHandlers}>
           <Text accessibilityRole="header" style={{ color: colors.fg, fontSize: 23, fontWeight: '800' }}>Menu</Text>
           <IconButton label="Fechar menu" icon="close" colors={colors} onPress={close} />
@@ -197,6 +228,7 @@ export function NooklieDrawer({ open, close, navigate, name, username, avatar, a
           </>}
         </ScrollView>
       </SafeAreaView>
+      </MotionIn>
       <Pressable accessibilityRole="button" accessibilityLabel="Fechar menu" onPress={close} style={{ flex: 1 }} />
     </View>
   </Modal>;

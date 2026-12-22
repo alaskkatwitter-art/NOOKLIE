@@ -1,9 +1,10 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useRef, useState } from 'react';
-import { BackHandler, FlatList, Image, Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
+import { BackHandler, FlatList, Image, Pressable, RefreshControl, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { NativeReader, type Chapter, type PilotColors } from './NativeReader';
 import { contentUri, loadPilot, PilotError, queryPath, send } from './pilot-api';
 import { NativeReport } from './NativeSafety';
-import type { Colors, Navigate } from './NativeUI';
+import { Tabs, type Colors, type Navigate } from './NativeUI';
 
 type Author = { username?: string; display_name?: string };
 type LibraryBook = {
@@ -26,15 +27,32 @@ function Action({ label, colors, onPress }: { label: string; colors: PilotColors
   </Pressable>;
 }
 
-export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, initialChapter, navigate }: {
+export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, initialChapter, navigate, account }: {
   colors: Colors;
   navigate: Navigate;
+  account?: string;
   initialStory?: string;
   initialChapter?: string;
   onExit: (message: string) => void;
   onBack: () => void;
   queue: React.RefObject<Promise<void>>;
 }) {
+  const [layout,setLayout]=useState('Grade');
+  const {width}=useWindowDimensions();
+  const cols=width>=660 ? 5 : 3;
+  const choices=['Grade','Estante','Lombadas'];
+  useEffect(()=>{
+    if (!account) return;
+    let active=true;
+    void AsyncStorage.getItem('nooklie:library-view:'+account).then(value=>{
+      if(active && (value==='Grade' || value==='Estante' || value==='Lombadas')) setLayout(value);
+    }).catch(()=>{});
+    return ()=>{active=false;};
+  },[account]);
+  function changeLayout(value:string) {
+    setLayout(value);
+    if(account) void AsyncStorage.setItem('nooklie:library-view:'+account,value).catch(()=>{});
+  }
   const [items, setItems] = useState<LibraryBook[]>([]);
   const [query, setQuery] = useState('');
   const [book, setBook] = useState<LibraryBook | null>(()=>initialStory ? {story_id:initialStory,title:'História'} : null);
@@ -168,26 +186,45 @@ export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, ini
       <TextInput accessibilityLabel="Buscar na biblioteca" placeholder="Buscar na biblioteca" placeholderTextColor={colors.muted}
         value={query} onChangeText={setQuery} style={{ margin: 16, marginBottom: 2, padding: 12, borderRadius: 12,
           borderWidth: 1, borderColor: colors.border, color: colors.fg }} />
-      <FlatList data={visible} keyExtractor={item => item.story_id} contentContainerStyle={{ padding: 16, gap: 10 }}
+      <View style={{paddingHorizontal:16,paddingTop:12}}><Tabs colors={colors} items={choices} value={layout} change={changeLayout}/></View>
+      <FlatList key={layout+cols} data={visible} numColumns={layout==='Lombadas' ? cols+2 : cols}
+        keyExtractor={item => item.story_id} style={{flex:1}}
+        contentContainerStyle={{padding:16,gap:12}}
+        columnWrapperStyle={{gap:8,borderBottomWidth:layout==='Grade' ? 0 : 7,borderColor:colors.border,paddingBottom:layout==='Grade' ? 0 : 5,alignItems:'flex-end'}}
         keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={busy} onRefresh={retry}
-          tintColor={colors.accent} colors={[colors.accent]} />}
-        ListHeaderComponent={error ? <><Text accessibilityLiveRegion="polite" style={{ color: colors.error }}>{error}</Text>
-          <Action label="Tentar novamente" colors={colors} onPress={retry} /></> : null}
-        ListEmptyComponent={!busy && !error ? <Text style={{ color: colors.muted }}>{term ? 'Nenhuma obra encontrada.' : 'Sua biblioteca está vazia.'}</Text> : null}
-        renderItem={({ item }) => {
-          const uri = contentUri(item.cover_url);
-          return <Pressable accessibilityRole="button" onPress={() => { setAcknowledged(false); setBook(item); }}
-            style={{ flexDirection: 'row', alignItems: 'center', padding: 12, gap: 13, borderRadius: 12, backgroundColor: colors.surface }}>
-            {uri ? <Image source={{ uri }} style={{ width: 50, height: 70, borderRadius: 7 }} /> :
-              <View style={{ width: 50, height: 70, borderRadius: 7, backgroundColor: colors.border }} />}
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={{ color: colors.fg, fontSize: 17, fontWeight: '700' }}>{item.title}</Text>
-              {!!authorName(item.author) && <Text style={{ color: colors.muted }}>{authorName(item.author)}</Text>}
-              {item.reading_completed ? <Text style={{ color: colors.accent }}>Leitura concluída</Text> :
-                item.chapter_id && <Text style={{ color: colors.accent }}>{Math.round(item.progress_percent ?? 0)}% do capítulo atual</Text>}
-            </View>
+          tintColor={colors.accent} colors={[colors.accent]}/>}
+        ListHeaderComponent={error ? <><Text accessibilityLiveRegion="polite" style={{color:colors.error}}>{error}</Text>
+          <Action label="Tentar novamente" colors={colors} onPress={retry}/></> : null}
+        ListEmptyComponent={!busy && !error ? <Text style={{color:colors.muted}}>{term ? 'Nenhuma obra encontrada.' : 'Sua biblioteca está vazia.'}</Text> : null}
+        renderItem={({item,index})=>{
+          const uri=contentUri(item.cover_url);
+          const spine=layout==='Lombadas';
+          const shelf=layout==='Estante';
+          const count=spine ? cols+2 : cols;
+          const tileWidth=(width-32-8*(count-1))/count;
+          const progress=item.reading_completed ? 'Concluída' : item.chapter_id ? Math.round(item.progress_percent ?? 0)+'% do capítulo' : '';
+          return <Pressable accessibilityRole="button" accessibilityLabel={[item.title,authorName(item.author),progress].filter(Boolean).join(', ')}
+            onPress={()=>{setAcknowledged(false);setBook(item);}}
+            style={{width:tileWidth,minHeight:44,gap:5,borderRadius:spine ? 5 : 12,overflow:'hidden',
+              backgroundColor:spine ? index%2 ? colors.border : colors.surface : shelf ? 'transparent' : colors.surface}}>
+            {spine ? <View style={{height:Math.min(220,tileWidth*3.5)+(index%3)*7,justifyContent:'center',alignItems:'center',
+              borderLeftWidth:4,borderColor:colors.accent}}>
+              <Text numberOfLines={1} style={{color:colors.fg,fontWeight:'800',width:Math.min(190,tileWidth*3),textAlign:'center',
+                transform:[{rotate:'-90deg'}]}}>{item.title}</Text>
+            </View> : <>
+              {uri ? <Image source={{uri}} resizeMode={shelf ? 'contain' : 'cover'}
+                style={{width:'100%',height:tileWidth*1.4,borderRadius:shelf ? 4 : 10,backgroundColor:colors.surface}}/> :
+                <View style={{height:tileWidth*1.4,justifyContent:'center',padding:8,backgroundColor:colors.border}}>
+                  <Text numberOfLines={4} style={{color:colors.fg,fontWeight:'700',textAlign:'center'}}>{item.title}</Text>
+                </View>}
+              <View style={{paddingHorizontal:5,paddingBottom:6,gap:2}}>
+                <Text numberOfLines={2} style={{color:colors.fg,fontWeight:'800'}}>{item.title}</Text>
+                {!shelf && !!authorName(item.author) && <Text numberOfLines={1} style={{color:colors.muted,fontSize:12}}>{authorName(item.author)}</Text>}
+                {!!progress && <Text numberOfLines={1} style={{color:colors.accent,fontSize:11}}>{progress}</Text>}
+              </View>
+            </>}
           </Pressable>;
-        }} />
+        }}/>
     </>}
   </View>;
 }
