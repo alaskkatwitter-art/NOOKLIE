@@ -1457,6 +1457,15 @@ test('D1 application review requires a private agreement before activating a rol
     const draft = await edit({ action: 'create', appointmentId: application });
     assert.equal(draft.status,201,await draft.clone().text());
     const { id } = await draft.json();
+    const workPath = '/api/team/work?area=jornal-nooklie';
+    const feed = await work.GET(f.request(workPath));
+    assert.match(feed.headers.get('cache-control'), /no-store/);
+    assert.equal((await feed.json()).items[0].id,id);
+    const detail = await work.GET(f.request(workPath+'&item='+id));
+    assert.equal((await detail.json()).canEditDraft,true);
+    f.setToken(null);
+    assert.equal((await work.GET(f.request(workPath+'&item='+id))).status,403);
+    f.setToken(ownerToken);
     assert.deepEqual(await (await edit({ action: 'create', appointmentId: application })).json(),{ id });
     assert.equal((await edit({ action: 'submit', id, revision: 1 })).status,200);
     assert.equal((await edit({ action: 'approve', id, revision: 2 })).status,200);
@@ -1779,6 +1788,10 @@ test('D1 admin access and post detail respect session and account permissions', 
     assert.equal((await (await admin.GET()).json()).allowed, false);
     f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES (?)').run(f.user);
     assert.deepEqual(await (await admin.GET()).json(), { allowed: true, moderation_allowed: true, workspace_allowed: true, plans_pilot_allowed: false });
+    const nativeAccess = await (await admin.GET(f.request('/api/admin/access?native=1'))).json();
+    assert.equal(nativeAccess.moderation_reports,true);
+    assert.equal(nativeAccess.moderation_manage,true);
+    assert.equal(nativeAccess.users_manage,true);
     const post = await detail.GET(request);
     assert.equal(post.status, 200);
     assert.equal((await post.json()).post.author.id, f.profile);
@@ -2803,6 +2816,51 @@ test('D1 writing clubs require membership, support pins, and filter the normal f
   } finally { f.sqlite.close(); }
 });
 
+test('D1 club directory preserves private memberships and only owners can change covers', async () => {
+  const f = fixture();
+  try {
+    const peer = addMigrationPeer(f);
+    const route = f.load(root + '/app/api/writing-clubs/route.ts');
+    const covers = f.load(root + '/app/api/writing-clubs/[id]/cover/route.ts');
+    const send = payload => route.POST(f.request('/api/writing-clubs','POST',payload));
+    const browse = async () => (await (await route.GET(f.request('/api/writing-clubs?browse=1'))).json()).clubs;
+    const club = async data => (await (await send({action:'create',...data})).json()).club.id;
+    const privateId = await club({name:'Clube privado'});
+    const publicId = await club({name:'Leitura em grupo',description:'Leituras do mês',discoverable:true});
+    const coverArgs = {params:Promise.resolve({id:publicId})};
+    const png = Buffer.from('89504e470d0a1a0a00000000','hex');
+    const upload = () => {
+      const form = new FormData();
+      form.set('cover',new File([png],'cover.png',{type:'image/png'}));
+      return covers.PUT(new Request('https://preview.invalid/api/writing-clubs/'+publicId+'/cover',{method:'PUT',headers:{origin:'https://preview.invalid'},body:form}),coverArgs);
+    };
+    assert.equal((await upload()).status,200);
+    f.setToken(peer.hash);
+    const directory = await browse();
+    assert.equal(directory.length,1);
+    const get = suffix => route.GET(f.request('/api/writing-clubs'+suffix));
+    assert.equal((await get('?id='+privateId)).status,404);
+    assert.equal((await (await get('?id='+publicId)).json()).club.name,'Leitura em grupo');
+    assert.deepEqual((await (await get('?browse=1&scope=mine')).json()).clubs,[]);
+    assert.equal((await (await get('?browse=1&scope=discover')).json()).clubs[0].id,publicId);
+    assert.equal(directory[0].status,'available');
+    assert.equal(directory[0].description,'Leituras do mês');
+    assert.ok(directory[0].cover_url.includes(publicId));
+    assert.equal((await upload()).status,403);
+    assert.equal((await send({action:'join',club:privateId})).status,409);
+    assert.equal((await send({action:'join',club:publicId})).status,200);
+    assert.equal((await send({action:'pin',club:publicId,pinned:true})).status,200);
+    const cover = await covers.GET(f.request(directory[0].cover_url),coverArgs);
+    assert.equal(cover.status,200);
+    assert.deepEqual(Buffer.from(await cover.arrayBuffer()),png);
+    assert.equal((await browse())[0].pinned,1);
+    assert.equal((await (await get('?browse=1&scope=mine')).json()).clubs[0].id,publicId);
+    assert.deepEqual((await (await get('?browse=1&scope=discover')).json()).clubs,[]);
+    f.setToken(null);
+    assert.equal((await covers.GET(f.request(directory[0].cover_url),coverArgs)).status,404);
+  } finally { f.sqlite.close(); }
+});
+
 test('D1 direct writing challenges are private, monthly, and require recipient acceptance', async () => {
   const f = fixture();
   try {
@@ -2933,6 +2991,12 @@ test('NookDocs enforces private documents, collaboration, comment access, and re
     });
     assert.equal((await upload(png,'https://foreign.invalid')).status,403);
     assert.equal((await upload(Buffer.from('<svg>invalid</svg>'))).status,415);
+    const form = new FormData();
+    form.append('image',new File([png],'native-image.png',{type:'image/png'}));
+    const nativeUpload = await images.POST(new Request('https://preview.invalid'+imageRoot,{
+      method:'POST',headers:{origin:'https://preview.invalid'},body:form,
+    }),{params:Promise.resolve({documentId:document.id})});
+    assert.equal(nativeUpload.status,201);
     const uploaded = await upload();
     assert.equal(uploaded.status,201);
     const { url } = await uploaded.json();
@@ -3584,9 +3648,27 @@ test('D1 feed counts visible simple nookladas and quotes independently', async (
       const {posts:[row]}=await readD1Feed(f.db,f.hash,false,'',null,1,undefined,post);
       return [row.reposts_count,row.quotes_count,row.viewer_reposted];
     };
+    const { d1PublicProfile } = f.load(root+'/lib/database/d1-public-profile.ts');
+    const profilePost = async hash => (await d1PublicProfile(f.db,hash,'http_reader')).posts[0];
+    f.sqlite.prepare('INSERT INTO nook_post_reactions(id,post_id,user_id,emoji) VALUES(?,?,?,?)')
+      .run('profile-heart',post,peer.profile,'❤️');
+    f.sqlite.prepare('INSERT INTO nook_saved_posts(id,user_id,post_id) VALUES(?,?,?)').run('profile-save',peer.profile,post);
+    const own = await profilePost(f.hash);
+    assert.deepEqual(own.reaction_counts,{'❤️':1});
+    assert.equal(own.saved,false);
+    assert.deepEqual(own.user_reactions,[]);
+    const viewer = await profilePost(peer.hash);
+    assert.deepEqual(viewer.user_reactions,['❤️']);
+    assert.equal(viewer.saved,true);
+    assert.equal(viewer.viewer_reposted,true);
+    assert.deepEqual([own.reposts_count,own.quotes_count],[1,1]);
     assert.deepEqual(await counts(),[1,1,false]);
     f.sqlite.prepare('UPDATE profiles SET reposts_private=1 WHERE id=?').run(peer.profile);
     assert.deepEqual(await counts(),[0,0,false]);
+    const privateCounts = await profilePost(f.hash);
+    assert.deepEqual([privateCounts.reposts_count,privateCounts.quotes_count],[0,0]);
+    const ownPrivateCounts = await profilePost(peer.hash);
+    assert.deepEqual([ownPrivateCounts.reposts_count,ownPrivateCounts.quotes_count],[1,1]);
     f.sqlite.prepare('UPDATE profiles SET reposts_private=0 WHERE id=?').run(peer.profile);
     f.sqlite.prepare('DELETE FROM nook_reposts WHERE id=?').run(simple);
     assert.deepEqual(await counts(),[0,1,false]);
