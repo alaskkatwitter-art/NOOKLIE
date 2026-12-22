@@ -1,16 +1,23 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useRef, useState } from 'react';
-import { BackHandler, FlatList, Image, Pressable, RefreshControl, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Alert, BackHandler, FlatList, Image, Pressable, RefreshControl, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { NativeReader, type Chapter, type PilotColors } from './NativeReader';
 import { contentUri, loadPilot, PilotError, queryPath, send } from './pilot-api';
 import { NativeReport } from './NativeSafety';
-import { Tabs, type Colors, type Navigate } from './NativeUI';
+import { Glyph, RailTabs, type Colors, type Navigate } from './NativeUI';
 
 type Author = { username?: string; display_name?: string };
 type LibraryBook = {
   story_id: string; title: string; cover_url?: string; author?: Author;
   chapter_id?: string; progress_percent?: number; reading_completed?: boolean;
+  reading_status?:ReadingStatus|null; has_favorite_chapter?:boolean;
 };
+const readingStatuses = {unread:'Quero ler',reading:'Lendo',completed:'Já li'} as const;
+type ReadingStatus = keyof typeof readingStatuses;
+function readingStatus(item:LibraryBook):ReadingStatus {
+  return item.reading_status ?? (item.reading_completed ? 'completed' : item.chapter_id ? 'reading' : 'unread');
+}
 type Story = {
   id: string; title: string; description?: string; author?: Author;
   rating?: string; content_warnings?: string; has_content_warnings?: boolean;
@@ -55,6 +62,27 @@ export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, ini
   }
   const [items, setItems] = useState<LibraryBook[]>([]);
   const [query, setQuery] = useState('');
+  const [searching,setSearching] = useState(false);
+  const [manage,setManage] = useState(false);
+  const [filter,setFilter] = useState('Todas');
+  const mutation = useRef(false);
+  const [savingId,setSavingId] = useState<string>();
+
+  async function changeBook(item:LibraryBook,status?:ReadingStatus) {
+    if(mutation.current) return;
+    mutation.current=true;setSavingId(item.story_id);
+    try {
+      if(status) {
+        await send('/api/library',{story_id:item.story_id,reading_status:status},'PATCH');
+        setItems(old=>old.map(row=>row.story_id===item.story_id ? {...row,reading_status:status} : row));
+      } else {
+        await send('/api/library',{story_id:item.story_id},'DELETE');
+        setItems(old=>old.filter(row=>row.story_id!==item.story_id));
+      }
+    } catch(failure) {
+      Alert.alert('Não foi possível atualizar a biblioteca',failure instanceof Error ? failure.message : 'Tente novamente.');
+    } finally {mutation.current=false;setSavingId(undefined);}
+  }
   const [book, setBook] = useState<LibraryBook | null>(()=>initialStory ? {story_id:initialStory,title:'História'} : null);
   const [detail, setDetail] = useState<StoryScreen | null>(null);
   const [chapter, setChapter] = useState<Chapter | null>(null);
@@ -129,7 +157,7 @@ export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, ini
     return () => listener.remove();
   }, [book, chapter, initialStory, onBack]);
 
-  const heading = book ? detail?.story.title ?? book.title : 'Biblioteca';
+  const heading = book ? detail?.story.title ?? book.title : 'Histórias salvas';
   const previous = chapter && detail?.chapters[detail.chapters.findIndex(item => item.id === chapter.id) - 1];
   const next = chapter && detail?.chapters[detail.chapters.findIndex(item => item.id === chapter.id) + 1];
   const retry = () => setRevision(value => value + 1);
@@ -137,12 +165,22 @@ export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, ini
   const warn = !!(detail?.story.content_warnings || detail?.story.has_content_warnings || /18/.test(detail?.story.rating ?? ''));
   const canRead = !warn || acknowledged;
   const term = query.trim().toLocaleLowerCase();
-  const visible = items.filter(item => `${item.title} ${authorName(item.author) ?? ''}`.toLocaleLowerCase().includes(term));
+  const visible = items.filter(item=>{
+    if (!`${item.title} ${authorName(item.author) ?? ''}`.toLocaleLowerCase().includes(term)) return false;
+    if (filter==='Favoritas') return item.has_favorite_chapter;
+    return filter==='Todas' || readingStatuses[readingStatus(item)]===filter;
+  });
 
   return <View style={{ flex: 1 }}>
-    <View style={{ paddingHorizontal: 18, paddingVertical: 10, borderBottomWidth: 1, borderColor: colors.border }}>
+    <View style={{paddingHorizontal:16,paddingVertical:book ? 10 : 7,borderBottomWidth:book ? 1 : 0,borderColor:colors.border,
+      flexDirection:book ? 'column' : 'row',alignItems:book ? 'stretch' : 'center',gap:7}}>
       {book && <Action colors={colors} label={chapter ? '‹ Sumário' : '‹ Biblioteca'} onPress={back} />}
-      <Text accessibilityRole="header" numberOfLines={2} style={{ color: colors.fg, fontWeight: '800', fontSize: chapter ? 17 : 23 }}>{heading}</Text>
+      <Text accessibilityRole="header" numberOfLines={2} style={{ color: colors.fg, fontWeight: '800', fontSize: chapter ? 17 : 23,flex:1 }}>{heading}</Text>
+      {!book && <>
+        <Glyph colors={colors} label={searching ? 'Fechar busca' : 'Buscar na biblioteca'} icon={searching ? 'close' : 'search-outline'}
+          onPress={()=>{if(searching)setQuery('');setSearching(!searching);}}/>
+        <Action colors={colors} label={manage ? 'Concluir' : 'Editar'} onPress={()=>setManage(!manage)}/>
+      </>}
     </View>
     {chapter && book ? <>
       <NativeReader key={chapter.id} chapter={chapter} storyId={book.story_id} colors={colors} onExit={onExit} queue={queue} />
@@ -183,10 +221,18 @@ export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, ini
         style={{ borderRadius: 12, padding: 14, backgroundColor: colors.surface }}>
         <Text style={{ color: colors.fg, fontWeight: '600' }}>{item.title}</Text>
       </Pressable>} /> : <>
-      <TextInput accessibilityLabel="Buscar na biblioteca" placeholder="Buscar na biblioteca" placeholderTextColor={colors.muted}
-        value={query} onChangeText={setQuery} style={{ margin: 16, marginBottom: 2, padding: 12, borderRadius: 12,
-          borderWidth: 1, borderColor: colors.border, color: colors.fg }} />
-      <View style={{paddingHorizontal:16,paddingTop:12}}><Tabs colors={colors} items={choices} value={layout} change={changeLayout}/></View>
+      {searching && <TextInput accessibilityLabel="Buscar na biblioteca" placeholder="Buscar na biblioteca" placeholderTextColor={colors.muted}
+        autoFocus value={query} onChangeText={setQuery} style={{marginHorizontal:16,marginBottom:6,padding:12,borderRadius:10,
+          borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,color:colors.fg}}/>}
+      <RailTabs colors={colors} items={choices} value={layout} change={changeLayout}/>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{flexGrow:0}} contentContainerStyle={{gap:7,paddingHorizontal:16,paddingVertical:10}}>
+        {['Todas',...Object.values(readingStatuses),'Favoritas'].map(label=><Pressable key={label} accessibilityRole="button"
+          accessibilityState={{selected:filter===label}} onPress={()=>setFilter(label)}
+          style={{minHeight:42,paddingHorizontal:13,justifyContent:'center',borderRadius:13,
+            backgroundColor:filter===label ? colors.accent : colors.surface}}>
+          <Text style={{color:filter===label ? colors.onAccent : colors.muted,fontSize:13,fontWeight:'700'}}>{label}</Text>
+        </Pressable>)}
+      </ScrollView>
       <FlatList key={layout+cols} data={visible} numColumns={layout==='Lombadas' ? cols+2 : cols}
         keyExtractor={item => item.story_id} style={{flex:1}}
         contentContainerStyle={{padding:16,gap:12}}
@@ -202,28 +248,46 @@ export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, ini
           const shelf=layout==='Estante';
           const count=spine ? cols+2 : cols;
           const tileWidth=(width-32-8*(count-1))/count;
-          const progress=item.reading_completed ? 'Concluída' : item.chapter_id ? Math.round(item.progress_percent ?? 0)+'% do capítulo' : '';
-          return <Pressable accessibilityRole="button" accessibilityLabel={[item.title,authorName(item.author),progress].filter(Boolean).join(', ')}
-            onPress={()=>{setAcknowledged(false);setBook(item);}}
-            style={{width:tileWidth,minHeight:44,gap:5,borderRadius:spine ? 5 : 12,overflow:'hidden',
-              backgroundColor:spine ? index%2 ? colors.border : colors.surface : shelf ? 'transparent' : colors.surface}}>
+          const status=readingStatus(item);
+          const percent=Math.min(100,Math.max(0,Math.round(item.progress_percent || 0)));
+          const progress=readingStatuses[status]+(status==='reading' && percent ? ' · '+percent+'%' : '');
+          const removed=()=>Alert.alert('Remover da biblioteca?',item.title,[
+            {text:'Cancelar',style:'cancel'},
+            {text:'Remover',style:'destructive',onPress:()=>void changeBook(item)},
+          ]);
+          const editStatus=()=>Alert.alert('Status de leitura',item.title,
+            Object.entries(readingStatuses).map(([key,text])=>({text,onPress:()=>void changeBook(item,key as ReadingStatus)})),{cancelable:true});
+          return <View style={{width:tileWidth,gap:5,alignSelf:'stretch'}}>
+            <Pressable accessibilityRole="button" accessibilityLabel={[item.title,authorName(item.author),progress].filter(Boolean).join(', ')}
+              onPress={()=>{setAcknowledged(false);setBook(item);}}
+              style={{minHeight:44,gap:5,borderRadius:spine ? 5 : 9,overflow:'hidden',
+                backgroundColor:spine ? index%2 ? colors.border : colors.surface : 'transparent'}}>
             {spine ? <View style={{height:Math.min(220,tileWidth*3.5)+(index%3)*7,justifyContent:'center',alignItems:'center',
               borderLeftWidth:4,borderColor:colors.accent}}>
               <Text numberOfLines={1} style={{color:colors.fg,fontWeight:'800',width:Math.min(190,tileWidth*3),textAlign:'center',
                 transform:[{rotate:'-90deg'}]}}>{item.title}</Text>
             </View> : <>
               {uri ? <Image source={{uri}} resizeMode={shelf ? 'contain' : 'cover'}
-                style={{width:'100%',height:tileWidth*1.4,borderRadius:shelf ? 4 : 10,backgroundColor:colors.surface}}/> :
+                style={{width:'100%',height:tileWidth*1.48,borderRadius:shelf ? 4 : 8,backgroundColor:colors.surface}}/> :
                 <View style={{height:tileWidth*1.4,justifyContent:'center',padding:8,backgroundColor:colors.border}}>
                   <Text numberOfLines={4} style={{color:colors.fg,fontWeight:'700',textAlign:'center'}}>{item.title}</Text>
                 </View>}
-              <View style={{paddingHorizontal:5,paddingBottom:6,gap:2}}>
-                <Text numberOfLines={2} style={{color:colors.fg,fontWeight:'800'}}>{item.title}</Text>
-                {!shelf && !!authorName(item.author) && <Text numberOfLines={1} style={{color:colors.muted,fontSize:12}}>{authorName(item.author)}</Text>}
-                {!!progress && <Text numberOfLines={1} style={{color:colors.accent,fontSize:11}}>{progress}</Text>}
-              </View>
+              <Text numberOfLines={1} style={{color:colors.fg,fontWeight:'800',fontSize:13}}>{item.title}</Text>
             </>}
-          </Pressable>;
+            </Pressable>
+            {(manage || !spine) && <Pressable accessibilityRole="button" accessibilityLabel={manage ? 'Remover '+item.title : 'Mudar status de '+item.title}
+              disabled={Boolean(savingId)} onPress={manage ? removed : editStatus}
+              style={{minHeight:44,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:3,
+                paddingHorizontal:4,borderWidth:1,borderColor:colors.border,borderRadius:9}}>
+              <Text numberOfLines={1} style={{color:manage ? colors.error : status==='reading' ? colors.accent : colors.muted,
+                fontSize:11,fontWeight:'700',flexShrink:1}}>{savingId===item.story_id ? 'Salvando…' : manage ? 'Remover' : progress}</Text>
+              {!manage && <Ionicons name="chevron-down" size={10} color={colors.muted}/>}
+            </Pressable>}
+            {!spine && !manage && status==='reading' && percent>0 && <View accessibilityRole="progressbar"
+              accessibilityValue={{min:0,max:100,now:percent}} style={{height:3,backgroundColor:colors.border,borderRadius:3,overflow:'hidden'}}>
+              <View style={{width:`${percent}%`,height:3,backgroundColor:colors.accent}}/>
+            </View>}
+          </View>;
         }}/>
     </>}
   </View>;

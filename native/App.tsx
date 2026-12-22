@@ -274,7 +274,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   else if (section==='historia' && id && third==='novo-capitulo') screen = <NativeChapterEditor key={current} story={id} colors={colors} navigate={navigate}/>;
   else if (section==='capitulo' && id && query('historia')) screen = <NativeChapterEditor key={current} story={query('historia')!}
     id={id==='novo' ? undefined : id} colors={colors} navigate={navigate}/>;
-  else if (section==='perfil' && profileName) screen = <NativeProfile key={current} openImage={setImage} startEditing={query('editar')==='1'} colors={colors} navigate={navigate} self={session.user} username={profileName}/>;
+  else if (section==='perfil' && profileName) screen = <NativeProfile key={current} back={()=>{if(!goBack()) navigate('/feed');}} openImage={setImage} startEditing={query('editar')==='1'} colors={colors} navigate={navigate} self={session.user} username={profileName}/>;
   else if (activePath==='/configuracoes') screen = <NativeSettings colors={colors} theme={theme} change={changeTheme} navigate={navigate}/>;
   else if (activePath==='/configuracoes/conteudo') screen = <NativeContentSettings colors={colors}/>;
   else if (activePath==='/configuracoes/palavras-silenciadas') screen = <NativeMutedWords colors={colors} words={mutedWords} save={saveMutedWords}/>;
@@ -299,7 +299,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   return (
     <SafeAreaView style={{flex:1,backgroundColor:colors.bg}} {...(!thread && !drawer && !accountMenu ? openDrawer.panHandlers : {})}>
       <StatusBar barStyle={colors.dark ? 'light-content' : 'dark-content'} />
-      {!thread && <NooklieTopBar colors={colors} avatar={session.user.avatar_url} name={name} navigate={navigate} unread={unread}
+      {!thread && section!=='perfil' && <NooklieTopBar colors={colors} avatar={session.user.avatar_url} name={name} navigate={navigate} unread={unread}
         openMenu={()=>setDrawer(true)} openAccount={()=>setAccountMenu(true)} back={needsBack ? goBack : undefined}/>}
       {!!logoutError && <View style={{padding:16,gap:8}}>
         <Text accessibilityLiveRegion="polite" style={{color:colors.error}}>{logoutError}</Text>

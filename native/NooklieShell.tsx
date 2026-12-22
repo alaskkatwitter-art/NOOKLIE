@@ -47,7 +47,7 @@ function isCurrent(path: string, destination: string) {
 
 function IconButton({ label, icon, colors, onPress }: { label: string; icon: Icon; colors: PilotColors; onPress: () => void }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
-    style={({ pressed }) => [styles.iconButton, { backgroundColor: pressed ? colors.border : colors.surface }]}>
+    style={({ pressed }) => [styles.iconButton, { backgroundColor: pressed ? colors.surface : 'transparent' }]}>
     <Ionicons name={icon} color={colors.fg} size={22} />
   </Pressable>;
 }
@@ -73,7 +73,7 @@ export function NooklieTopBar({ colors, avatar, name, navigate, openMenu, back, 
     </View>
     <Pressable accessibilityRole="button" accessibilityLabel="Nooklie, abrir feed" onPress={() => navigate('/feed')}
       style={({ pressed }) => [styles.brand, { opacity: pressed ? .65 : 1 }]}>
-      <Ionicons name="cloud" size={34} color={colors.accent} />
+      <Ionicons name="cloud" size={27} color={colors.accent} />
     </Pressable>
     <View style={[styles.topActions, { justifyContent: 'flex-end' }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={unread ? 'Notificações, ' + badge + ' não lidas' : 'Notificações'}
@@ -126,7 +126,7 @@ export function NooklieDock({ active, colors, navigate }: { active: string; colo
         || (section.path === '/escrever' && ['/criar','/minhas-historias','/editar-historia','/capitulo'].some(path=>isCurrent(active,path)));
       return <Pressable key={section.path} accessibilityRole="tab" accessibilityLabel={section.label}
         accessibilityState={{ selected }} onPress={() => navigate(section.path)}
-        style={({ pressed }) => [styles.dockItem, { backgroundColor: selected || pressed ? colors.surface : 'transparent' }]}>
+        style={({ pressed }) => [styles.dockItem, { backgroundColor: selected ? colors.accent+'14' : pressed ? colors.surface : 'transparent' }]}>
         <Ionicons name={selected ? section.filled : section.icon} color={selected ? colors.accent : colors.muted} size={23} />
         <Text numberOfLines={1} maxFontSizeMultiplier={1.2}
           style={{ color:selected ? colors.accent : colors.muted,fontWeight:selected ? '800' : '600',fontSize:10 }}>{section.label}</Text>
@@ -180,7 +180,10 @@ export function NooklieDrawer({ open, close, navigate, name, username, avatar, a
       <MotionIn x={-240} y={0} style={styles.drawer}>
       <SafeAreaView style={{flex:1,backgroundColor:colors.bg,borderColor:colors.border,borderRightWidth:1}} edges={['top', 'bottom', 'left']}>
         <View style={styles.drawerHeader} {...swipe.panHandlers}>
-          <Text accessibilityRole="header" style={{ color: colors.fg, fontSize: 23, fontWeight: '800' }}>Menu</Text>
+          <View style={{flexDirection:'row',alignItems:'center',gap:9}}>
+            <Ionicons name="cloud" size={24} color={colors.accent}/>
+            <Text accessibilityRole="header" style={{color:colors.fg,fontSize:21,fontWeight:'800'}}>Menu</Text>
+          </View>
           <IconButton label="Fechar menu" icon="close" colors={colors} onPress={close} />
         </View>
         <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.drawerContent}>
@@ -241,18 +244,18 @@ const styles = StyleSheet.create({
   iconButton: { alignItems: 'center', justifyContent: 'center', width: 44, height: 44, borderRadius: 14 },
   brand: { width: 48, height: 44, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 1, right: 0, borderWidth: 1.5, borderRadius: 12, minWidth: 19, minHeight: 18, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center' },
-  dock: { flexDirection: 'row', paddingHorizontal: 10, paddingVertical: 4, gap: 4, borderTopWidth: StyleSheet.hairlineWidth },
-  dockItem: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: 12 },
+  dock: { flexDirection: 'row', paddingHorizontal: 12, paddingVertical: 3, gap: 4, borderTopWidth: StyleSheet.hairlineWidth },
+  dockItem: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 10 },
   scrim: { flex: 1, flexDirection: 'row', backgroundColor: '#0008' },
-  drawer: { width: '87%', maxWidth: 385, height: '100%', borderRightWidth: 1, elevation: 8 },
+  drawer: { width: '82%', maxWidth: 352, height: '100%', borderRightWidth: 1, elevation: 8 },
   drawerHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 },
   drawerContent: { paddingHorizontal: 14, paddingBottom: 22, gap: 11 },
-  account: { flexDirection: 'row', alignItems: 'center', gap: 11, padding: 11, borderRadius: 18, borderWidth: 1 },
+  account: { flexDirection: 'row', alignItems: 'center', gap: 11, padding: 11, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
   search: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingLeft: 12, gap: 9, borderRadius: 16, borderWidth: 1 },
   searchInput: { flex: 1, minHeight: 44, paddingRight: 8, fontSize: 14 },
   shortcuts: { flexDirection: 'row', gap: 6 },
   shortcut: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 14, borderWidth: 1 },
-  group: { borderWidth: 1, borderRadius: 18, overflow: 'hidden', padding: 5 },
+  group: { borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, overflow: 'hidden', paddingVertical: 4 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 47, gap: 9, paddingHorizontal: 9, borderRadius: 13 },
   menuGlyph: { width: 31, height: 31, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 });

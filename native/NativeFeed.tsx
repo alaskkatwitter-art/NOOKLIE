@@ -1,16 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, FlatList, Image, Modal, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { Alert, FlatList, Image, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
-import { type Account, type Colors, type Navigate, Action, Avatar, Field, Glyph, Label, NativeVideo, Page, Status, Tabs, attach, dateOf, localUrl, messageOf, nameOf, styles, useResource } from './NativeUI';
+import { type Account, type Colors, type Navigate, Action, Avatar, Field, Glyph, Label, NativeVideo, Page, Status, RailTabs, attach, dateOf, localUrl, messageOf, nameOf, styles, useResource } from './NativeUI';
 import { api, contentUri, queryPath, send } from './pilot-api';
 import type { PostImage } from './PostImageViewer';
 import { NativeReport } from './NativeSafety';
 import { normalizeMutedText } from './NativeAccount';
 
 export type Post = {
-  id:string; body?:string; image_url?:string; story_id?:string; news_slug?:string; author?:Account;
+  id:string; pinned?:boolean; body?:string; image_url?:string; story_id?:string; news_slug?:string; author?:Account;
   media?:{id:string;media_url:string;media_type:string}[]; created_at:string; reaction_counts?:Record<string,number>;
   user_reactions?:string[]; comments_count?:number; reposts_count?:number; quotes_count?:number; viewer_reposted?:boolean; saved?:boolean;
   repost?:{ id:string; author:Account }; quote?:{ id:string; body?:string; author?:Account };
@@ -46,71 +46,127 @@ export function PostCard({ post, colors, navigate, openImage, changed, quote }: 
   const openPost = () => navigate(queryPath('/feed',{post:post.id}));
   const reposts = post.reposts_count ?? 0;
   const quotes = post.quotes_count ?? 0;
-  return <View style={[styles.card,{backgroundColor:colors.surface,borderColor:colors.border}]}>
-    {post.repost && <Label colors={colors} muted>{nameOf(post.repost.author)} republicou</Label>}
-    <Pressable disabled={!profile} onPress={()=>navigate('/perfil/'+encodeURIComponent(profile!))} style={styles.row}>
-      <Avatar person={post.author} colors={colors}/>
-      <View style={{flex:1}}>
-        <Text numberOfLines={1} style={{color:colors.fg,fontWeight:'800',fontSize:15}}>{nameOf(post.author)}</Text>
-        {!!profile && <Text style={{color:colors.muted}}>@{profile}</Text>}
+  const author = post.author;
+  const share = () => { void Share.share({message:localUrl(queryPath('/feed',{post:post.id}))}).catch(()=>{}); };
+  const liked = post.user_reactions?.includes(heart);
+  function openAuthor() { if(profile) navigate('/perfil/'+encodeURIComponent(profile)); }
+  function nooklar() {
+    Alert.alert('Nooklar', `${reposts} sem comentário · ${quotes} com comentário`, [
+      {text:'Cancelar',style:'cancel'},
+      {text:post.viewer_reposted ? 'Desfazer nooklada' : 'Sem comentário',
+        onPress:()=>void mutate('/api/nook-posts/reposts',post.viewer_reposted ? 'DELETE' : 'POST')},
+      {text:'Com comentário',onPress:()=>quote ? quote(post) : setQuoting(true)},
+    ]);
+  }
+  function options() {
+    Alert.alert('Opções da publicação', undefined, [
+      {text:'Cancelar',style:'cancel'},
+      {text:'Compartilhar',onPress:share},
+      {text:'Denunciar',onPress:()=>setReport(true)},
+    ]);
+  }
+
+  return <View style={[feedStyles.post,{borderColor:colors.border}]}>
+    {post.pinned && <View style={[styles.row,{paddingLeft:48}]}>
+      <Ionicons name="pin-outline" size={14} color={colors.accent}/>
+      <Text style={{color:colors.muted,fontSize:12,fontWeight:'700'}}>Fixado</Text>
+    </View>}
+    {post.repost && <View style={[styles.row,{paddingLeft:48}]}>
+      <Ionicons name="repeat-outline" size={15} color={colors.accent}/>
+      <Text style={{color:colors.muted,fontSize:12,fontWeight:'700'}}>{nameOf(post.repost.author)} nooklou</Text>
+    </View>}
+    <View style={feedStyles.postLayout}>
+      <Pressable accessibilityRole="button" accessibilityLabel={'Perfil de '+nameOf(author)} disabled={!profile} onPress={openAuthor}>
+        <Avatar person={author} colors={colors} size={38}/>
+      </Pressable>
+      <View style={feedStyles.postContent}>
+        <View style={feedStyles.byline}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Abrir publicação" onPress={openPost}
+            disabled={Boolean(quote)} style={{flex:1,minWidth:0,gap:3}}>
+            <View style={{flexDirection:'row',alignItems:'center',gap:5}}>
+              <Text numberOfLines={1} style={{color:colors.fg,fontWeight:'800',fontSize:15,flexShrink:1}}>{nameOf(author)}</Text>
+              {(author?.verified || author?.is_official) && <Ionicons name="checkmark-circle" size={15} color={colors.accent} accessibilityLabel="Verificado"/>}
+              <Text style={{color:colors.muted,fontSize:11,marginLeft:'auto'}}>{dateOf(post.created_at)}</Text>
+            </View>
+            {!!profile && <Text numberOfLines={1} style={{color:colors.muted,fontSize:12}}>@{profile}</Text>}
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Opções da publicação" onPress={options} style={feedStyles.more}>
+            <Ionicons name="ellipsis-horizontal" size={19} color={colors.muted}/>
+          </Pressable>
+        </View>
+        {!!post.body && <Pressable accessibilityRole={quote ? undefined : 'button'} accessibilityHint={quote ? undefined : 'Abre a publicação e suas respostas'}
+          disabled={Boolean(quote)} onPress={openPost}>
+          <Text selectable={Boolean(quote)} style={{color:colors.fg,fontSize:15,lineHeight:22}}>{post.body}</Text>
+        </Pressable>}
+        {!!pictures.length && <View style={feedStyles.mediaGrid}>
+          {pictures.map((item,index)=>{
+            const multiple=pictures.length>1;
+            if (item.media_type==='video') return <View key={item.id} style={[feedStyles.media,{width:'100%',borderColor:colors.border}]}>
+              <NativeVideo source={localUrl('/api/nook-posts/video/'+encodeURIComponent(item.id))}/>
+            </View>;
+            const uri=contentUri(item.media_url);
+            return uri ? <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={'Abrir imagem '+(index+1)}
+              onPress={()=>openImage({url:uri,id:post.id,number:index+1,photos})}
+              style={[feedStyles.media,{width:multiple ? '49%' : '100%',aspectRatio:multiple ? 1.05 : 1.45,
+                borderColor:colors.border,backgroundColor:colors.surface}]}>
+              <Image source={{uri}} style={{width:'100%',height:'100%'}} resizeMode="cover"/>
+            </Pressable> : null;
+          })}
+        </View>}
+        {post.quote && <Pressable accessibilityRole="button" accessibilityLabel="Abrir publicação citada"
+          onPress={()=>navigate(queryPath('/feed',{post:post.quote!.id}))}
+          style={[feedStyles.citation,{backgroundColor:colors.surface,borderColor:colors.border,borderLeftColor:colors.accent}]}>
+          <View style={styles.row}>
+            <Avatar colors={colors} person={post.quote.author} size={23}/>
+            <Text numberOfLines={1} style={{color:colors.fg,fontWeight:'800',flex:1}}>{nameOf(post.quote.author)}</Text>
+            <Ionicons name="arrow-up-outline" size={15} color={colors.accent}/>
+          </View>
+          {!!post.quote.body && <Text numberOfLines={3} style={{color:colors.muted,fontSize:14,lineHeight:20}}>{post.quote.body}</Text>}
+        </Pressable>}
+        {!!post.story_id && <Action label="Ler história" icon="book-outline" colors={colors} onPress={()=>navigate('/historia/'+post.story_id)}/>}
+        {!!post.news_slug && <Action label="Ler matéria" icon="newspaper-outline" colors={colors} onPress={()=>navigate('/noticias/'+post.news_slug)}/>}
+        <View style={feedStyles.actions}>
+          <PostControl colors={colors} label="Comentários" icon="chatbubble-outline" count={post.comments_count} onPress={openPost}/>
+          <PostControl colors={colors} label={`Nooklar · ${reposts} sem comentário e ${quotes} com comentário`}
+            icon="repeat-outline" count={reposts+quotes} active={post.viewer_reposted} disabled={busy} onPress={nooklar}/>
+          <PostControl colors={colors} label={liked ? 'Descurtir' : 'Curtir'} icon={liked ? 'cloud' : 'cloud-outline'}
+            count={post.reaction_counts?.[heart]} active={liked} disabled={busy} onPress={()=>void mutate('/api/nook-posts/reactions')}/>
+          <PostControl colors={colors} label={post.saved ? 'Remover dos salvos' : 'Salvar'} icon={post.saved ? 'bookmark' : 'bookmark-outline'}
+            active={post.saved} disabled={busy} onPress={()=>void mutate('/api/nook-posts/save')}/>
+        </View>
+        {!!error && <Status colors={colors} error={error}/>}
       </View>
-      <Text style={{color:colors.muted,fontSize:11}}>{dateOf(post.created_at)}</Text>
-      {!quote && <Glyph colors={colors} label="Abrir publicação" icon="arrow-forward" onPress={openPost}/>}
-    </Pressable>
-     {!!post.body && (quote
-      ? <Text selectable style={{color:colors.fg,fontSize:16,lineHeight:24}}>{post.body}</Text>
-      : <Pressable accessibilityRole="button" accessibilityHint="Abre a publicação e suas respostas" onPress={openPost}>
-          <Text style={{color:colors.fg,fontSize:16,lineHeight:24}}>{post.body}</Text>
-        </Pressable>)}
-    {post.quote && <Pressable onPress={()=>navigate(queryPath('/feed',{post:post.quote!.id}))} style={[styles.card,{borderColor:colors.border}]}>
-      <Label colors={colors} muted>{nameOf(post.quote.author)}</Label>
-      {!!post.quote.body && <Text numberOfLines={3} style={{color:colors.fg}}>{post.quote.body}</Text>}
-    </Pressable>}
-    {pictures.map((item,index)=>{
-      if (item.media_type==='video') return <NativeVideo key={item.id} source={localUrl('/api/nook-posts/video/'+encodeURIComponent(item.id))}/>;
-      const uri = contentUri(item.media_url);
-      return uri ? <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={'Abrir imagem '+(index+1)} onPress={()=>openImage({url:uri,id:post.id,number:index+1,photos})}>
-        <Image source={{uri}} style={{width:'100%',height:210,borderRadius:12,backgroundColor:colors.bg}} resizeMode="cover"/>
-      </Pressable> : null;
-    })}
-    {!!post.story_id && <Action label="Ler história" icon="book-outline" colors={colors} onPress={()=>navigate('/historia/'+post.story_id)}/>}
-    {!!post.news_slug && <Action label="Ler matéria" icon="newspaper-outline" colors={colors} onPress={()=>navigate('/noticias/'+post.news_slug)}/>}
-    <View style={[styles.row,{justifyContent:'space-between',gap:0}]}>
-      <View style={[styles.row,{gap:0}]}>
-        <Glyph colors={colors} label="Comentários" icon="chatbubble-outline" onPress={()=>navigate(queryPath('/feed',{post:post.id}))}/>
-        {!!post.comments_count && <Text style={{color:colors.muted,fontSize:12}}>{post.comments_count}</Text>}
-      </View>
-      <View style={[styles.row,{gap:0}]}>
-        <Glyph colors={colors} label={`Nooklar · ${reposts} sem comentário e ${quotes} com comentário`}
-          icon="repeat-outline" selected={post.viewer_reposted} disabled={busy} onPress={()=>Alert.alert('Nooklar',
-            `${reposts} sem comentário · ${quotes} com comentário`,[
-              {text:'Cancelar',style:'cancel'},
-              {text:post.viewer_reposted ? 'Desfazer nooklada' : 'Sem comentário',
-                onPress:()=>void mutate('/api/nook-posts/reposts',post.viewer_reposted ? 'DELETE' : 'POST')},
-              {text:'Com comentário',onPress:()=>quote ? quote(post) : setQuoting(true)},
-            ])}/>
-        {reposts+quotes>0 && <Text style={{color:colors.muted,fontSize:12}}>{reposts+quotes}</Text>}
-      </View>
-      <View style={[styles.row,{gap:0}]}>
-        <Glyph colors={colors} label="Curtir" icon={post.user_reactions?.includes(heart) ? 'cloud' : 'cloud-outline'}
-          selected={post.user_reactions?.includes(heart)} disabled={busy} onPress={()=>void mutate('/api/nook-posts/reactions')}/>
-        {!!post.reaction_counts?.[heart] && <Text style={{color:colors.muted,fontSize:12}}>{post.reaction_counts[heart]}</Text>}
-      </View>
-      <Glyph colors={colors} label="Salvar" icon={post.saved ? 'bookmark' : 'bookmark-outline'} selected={post.saved} disabled={busy} onPress={()=>void mutate('/api/nook-posts/save')}/>
-      <Glyph colors={colors} label="Compartilhar" icon="share-social-outline" onPress={()=>void Share.share({message:localUrl(queryPath('/feed',{post:post.id}))})}/>
-    </View>
-    {quote && reposts+quotes>0 && <Label colors={colors} muted>
-      {reposts} sem comentário · {quotes} com comentário
-    </Label>}
-    <View style={styles.wrap}>
-      {quote && <Action colors={colors} label="Citar" onPress={()=>quote(post)}/>}
-      <Action colors={colors} label="Denunciar publicação" icon="flag-outline" onPress={()=>setReport(true)}/>
     </View>
     {quoting && <Compose colors={colors} mode="quote" target={post} close={()=>setQuoting(false)} saved={changed}/>}
     {report && <NativeReport colors={colors} type="post" id={post.id} close={()=>setReport(false)}/>}
-    {!!error && <Status colors={colors} error={error}/>}
   </View>;
 }
+
+function PostControl({colors,label,icon,count,active,disabled,onPress}:{
+  colors:Colors;label:string;icon:React.ComponentProps<typeof Ionicons>['name'];count?:number;active?:boolean;disabled?:boolean;onPress:()=>void;
+}) {
+  const tint=active ? colors.accent : colors.muted;
+  return <Pressable accessibilityRole="button" accessibilityLabel={count && !label.includes(' · ') ? `${label}, ${count}` : label}
+    accessibilityState={{selected:active,disabled}} disabled={disabled} onPress={onPress}
+    style={({pressed})=>[feedStyles.control,{opacity:disabled ? .55 : pressed ? .7 : 1}]}>
+    <Ionicons name={icon} color={tint} size={18}/>
+    {!!count && <Text numberOfLines={1} style={{color:tint,fontSize:11,flexShrink:1}}>{compactCount.format(count)}</Text>}
+  </Pressable>;
+}
+
+const compactCount=new Intl.NumberFormat('pt-BR',{notation:'compact',maximumFractionDigits:1});
+const feedStyles=StyleSheet.create({
+  post:{paddingHorizontal:14,paddingTop:12,paddingBottom:3,gap:6,borderBottomWidth:StyleSheet.hairlineWidth},
+  postLayout:{flexDirection:'row',alignItems:'flex-start',gap:10},
+  postContent:{flex:1,minWidth:0,gap:7},
+  byline:{flexDirection:'row',alignItems:'flex-start',gap:4},
+  more:{width:44,minHeight:44,marginTop:-5,marginRight:-7,alignItems:'center',justifyContent:'center'},
+  citation:{borderWidth:StyleSheet.hairlineWidth,borderLeftWidth:3,borderRadius:10,padding:10,gap:7},
+  mediaGrid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',gap:4},
+  media:{borderWidth:StyleSheet.hairlineWidth,borderRadius:12,overflow:'hidden'},
+  actions:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
+  control:{minWidth:44,minHeight:44,flexShrink:1,flexDirection:'row',alignItems:'center',gap:4},
+});
 
 function Compose({ colors, mode, target, close, saved }: {colors:Colors;mode:Mode;target?:Post;close:()=>void;saved:()=>void}) {
   const [body,setBody] = useState('');
@@ -227,6 +283,7 @@ export function NativeFeed({ colors, navigate, account, club, search, following,
 }) {
   const [tab,setTab] = useState(following ? 'Seguindo' : 'Feed');
   const [query,setQuery] = useState('');
+  const [showSearch,setShowSearch] = useState(Boolean(search));
   const [older,setOlder] = useState<Post[]>([]);
   const [cursor,setCursor] = useState<string>();
   const [paging,setPaging] = useState(false);
@@ -278,25 +335,29 @@ export function NativeFeed({ colors, navigate, account, club, search, following,
   const selectMode = (value:Mode)=>{setPlus(false);setMode(value);};
   return <View style={{flex:1,backgroundColor:colors.bg}}>
     <FlatList data={filtered} keyExtractor={item=>item.repost?.id || item.id} refreshing={feed.busy && !!feed.value} onRefresh={refresh}
-      keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:14,gap:10,paddingBottom:84}}
-      ListHeaderComponent={<View style={{gap:10,marginBottom:3}}>
-        <Label colors={colors} title>{club ? pins.value?.clubs.find(item=>item.id===club)?.name || 'Feed do clube' : 'Feed'}</Label>
-        <Field colors={colors} placeholder="Buscar no feed" accessibilityLabel="Buscar nas publicações carregadas" autoFocus={search}
-          value={query} onChangeText={setQuery} returnKeyType="search"/>
-        {!club && <>
-          <View style={styles.row}>
-            <Action colors={colors} label="Calendário" icon="calendar-outline" style={{flex:1}} onPress={()=>navigate('/calendario')}/>
-            <Action colors={colors} label="NookView" icon="sparkles-outline" style={{flex:1}} onPress={()=>navigate('/nookview')}/>
+      keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:86}}
+      ListHeaderComponent={<View>
+        <View style={[styles.row,{justifyContent:'space-between',paddingHorizontal:14}]}>
+          <Text style={{color:colors.fg,fontSize:21,fontWeight:'800'}}>{club ? pins.value?.clubs.find(item=>item.id===club)?.name || 'Feed do clube' : 'Feed'}</Text>
+          <View style={[styles.row,{gap:1}]}>
+            <Glyph colors={colors} label={showSearch ? 'Fechar busca' : 'Buscar no feed'} icon={showSearch ? 'close' : 'search-outline'}
+              onPress={()=>{if(showSearch) setQuery('');setShowSearch(!showSearch);}}/>
+            {!club && <Glyph colors={colors} label="Calendário" icon="calendar-outline" onPress={()=>navigate('/calendario')}/>}
+            {!club && <Glyph colors={colors} label="NookView" icon="star-outline" onPress={()=>navigate('/nookview')}/>}
           </View>
-          {!!users.length && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:12,paddingVertical:5}}>
-            {users.map(item=><Pressable key={item.id} onPress={()=>setSelected(item)} accessibilityRole="button" accessibilityLabel={'Story de '+nameOf(item.user)}
-              style={{alignItems:'center',width:70,gap:4}}>
-              <View style={{borderWidth:2,borderColor:colors.accent,padding:2,borderRadius:32}}><Avatar colors={colors} person={item.user} size={48}/></View>
-              <Text numberOfLines={1} style={{color:colors.muted,maxWidth:'100%',fontSize:11}}>{nameOf(item.user)}</Text>
-            </Pressable>)}
-          </ScrollView>}
-        </>}
-        <Tabs colors={colors} items={['Feed','Seguindo','Clubes']} value={club ? 'Clubes' : tab} change={choose}/>
+        </View>
+        {showSearch && <View style={{paddingHorizontal:14,paddingBottom:6}}><Field colors={colors} placeholder="Buscar nas publicações carregadas"
+          accessibilityLabel="Buscar nas publicações carregadas" autoFocus value={query} onChangeText={setQuery} returnKeyType="search"/></View>}
+        <RailTabs colors={colors} items={['Feed','Seguindo','Clubes']} value={club ? 'Clubes' : tab} change={choose}/>
+        {!club && !!users.length && <ScrollView horizontal showsHorizontalScrollIndicator={false}
+          style={{flexGrow:0,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:colors.border}}
+          contentContainerStyle={{gap:10,paddingVertical:9,paddingHorizontal:14}}>
+          {users.map(item=><Pressable key={item.id} onPress={()=>setSelected(item)} accessibilityRole="button" accessibilityLabel={'Story de '+nameOf(item.user)}
+            style={{alignItems:'center',width:54,gap:3}}>
+            <View style={{borderWidth:1,borderColor:colors.accent,padding:2,borderRadius:25}}><Avatar colors={colors} person={item.user} size={36}/></View>
+            <Text numberOfLines={1} style={{color:colors.muted,maxWidth:'100%',fontSize:10}}>{nameOf(item.user)}</Text>
+          </Pressable>)}
+        </ScrollView>}
         {!!pins.value?.clubs.length && <ScrollView horizontal contentContainerStyle={{gap:8}} showsHorizontalScrollIndicator={false}>
           {pins.value.clubs.map(item=><Action key={item.id} colors={colors} label={item.name} icon="pin-outline" primary={club===item.id}
             onPress={()=>navigate(queryPath('/feed',{clube:item.id}))}/>)}
@@ -314,7 +375,7 @@ export function NativeFeed({ colors, navigate, account, club, search, following,
         <Action colors={colors} label="Publicar story" icon="camera-outline" onPress={()=>selectMode('story')}/>
       </View>}
       <Pressable accessibilityRole="button" accessibilityLabel="Criar conteúdo" accessibilityState={{expanded:plus}} onPress={()=>setPlus(value=>!value)}
-        style={[styles.fab,{backgroundColor:colors.accent}]}>
+        style={[styles.fab,{backgroundColor:colors.accent,borderRadius:20}]}>
         <Ionicons name={plus ? 'close' : 'add'} size={29} color={colors.onAccent}/>
       </Pressable>
     </>}

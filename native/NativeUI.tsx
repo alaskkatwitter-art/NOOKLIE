@@ -133,3 +133,20 @@ export const styles = StyleSheet.create({
   input:{minHeight:46,borderWidth:1,borderRadius:13,paddingHorizontal:12,paddingVertical:9,fontSize:15},
   fab:{position:'absolute',bottom:16,right:16,width:56,height:56,borderRadius:28,alignItems:'center',justifyContent:'center',elevation:8},
 });
+
+export function RailTabs({ colors, items, value, change }: {
+  colors:Colors; items:readonly string[]; value:string; change:(value:string)=>void;
+}) {
+  return <ScrollView horizontal showsHorizontalScrollIndicator={false}
+    style={{flexGrow:0,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:colors.border}}
+    contentContainerStyle={{paddingHorizontal:14,gap:6,alignItems:'center'}}>
+    {items.map(item=>{
+      const active=item===value;
+      return <Pressable key={item} accessibilityRole="tab" accessibilityState={{selected:active}} onPress={()=>change(item)}
+        style={{minHeight:48,paddingHorizontal:13,justifyContent:'center',alignItems:'center',gap:4,paddingTop:5}}>
+        <Text style={{color:active ? colors.accent : colors.muted,fontSize:14,fontWeight:active ? '800' : '600'}}>{item}</Text>
+        <View style={{width:active ? 16 : 0,height:3,borderRadius:3,backgroundColor:colors.accent}}/>
+      </Pressable>;
+    })}
+  </ScrollView>;
+}
