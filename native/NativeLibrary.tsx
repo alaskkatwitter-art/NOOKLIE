@@ -140,6 +140,7 @@ export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, ini
         {detail && <>
           {!!authorName(detail.story.author) && <Text style={{ color: colors.muted }}>{authorName(detail.story.author)}</Text>}
           {!!detail.story.description && <Text style={{ color: colors.fg, lineHeight: 23 }}>{detail.story.description}</Text>}
+          <Action colors={colors} label="Registrar leitura no NookView" onPress={()=>navigate(queryPath('/nookview/editar',{historia:detail.story.id}))}/>
           <Action colors={colors} label="Adicionar a uma lista" onPress={()=>navigate(queryPath('/listas-de-leitura',{story:detail.story.id}))}/>
           <Action colors={colors} label="Denunciar história" onPress={()=>setReport(true)}/>
           {report && <NativeReport colors={colors} type="story" id={detail.story.id} close={()=>setReport(false)}/>}

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, AppState, Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { parseDocument } from 'htmlparser2';
+import { definitionAttribute } from './chapter-glossary';
 import { imageUri, loadPilot, PilotError } from './pilot-api';
 
 export type PilotColors = { fg: string; bg: string; muted: string; accent: string; border: string; surface: string; error: string };
@@ -11,12 +12,23 @@ type ChildNode = ReturnType<typeof parseDocument>['children'][number];
 const containers = new Set(['div', 'ul', 'ol', 'blockquote']);
 const blockTags = new Set(['p', 'li', 'hr', 'h1', 'h2', 'h3', 'h4']);
 
+function inlineText(nodes: ChildNode[]): string {
+  return nodes.map(node => node.type === 'text' ? node.data : node.type === 'tag' ? inlineText(node.children) : '').join('');
+}
+
 function inline(nodes: ChildNode[]): React.ReactNode[] {
   return nodes.map((node, index) => {
     if (node.type === 'text') return node.data.replace(/\s+/g, ' ');
     if (node.type !== 'tag') return null;
     if (node.name === 'br') return '\n';
     if (node.name === 'img') return null;
+    const definition = node.name === 'mark' ? node.attribs[definitionAttribute] : undefined;
+    if (definition) {
+      const title = inlineText(node.children).trim();
+      return <Text key={index} accessibilityRole="button" accessibilityHint="Mostra o significado"
+        style={{ backgroundColor: '#ffe5a2', color: '#392500', textDecorationLine: 'underline' }}
+        onPress={() => Alert.alert(title, definition)}>{inline(node.children)}</Text>;
+    }
     return <Text key={index} style={{
       fontWeight: ['b', 'strong'].includes(node.name) ? 'bold' : undefined,
       fontStyle: ['em', 'i'].includes(node.name) ? 'italic' : undefined,

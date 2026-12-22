@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Alert, Switch, Text, View } from 'react-native';
 import { parseDocument } from 'htmlparser2';
 import { type Colors, type Navigate, Action, Field, Label, Page, Status, Tabs, messageOf, styles, useResource } from './NativeUI';
 import { queryPath, send } from './pilot-api';
 
-type Review = {id:string;story_id:string;title:string;display_name?:string;username:string;body:string;stars?:number;spoiler:boolean;liked:boolean;likes:number;own:boolean;is_public:boolean};
+type Review = {id:string;story_id:string;title:string;display_name?:string;username:string;body:string;stars?:number;
+  spoiler:boolean;liked:boolean;likes:number;own:boolean;is_public:boolean;favorite?:boolean;reading_status?:string;read_on?:string};
+const readingStates = {want:'Quero ler',reading:'Lendo',read:'Já li',paused:'Em pausa',dropped:'Abandonei'} as const;
 const scopes = {'Comunidade':'all','Seguindo':'following','Meu diário':'mine','Favoritas':'favorites'} as const;
 
-export function NativeReviews({colors,navigate}:{colors:Colors;navigate:Navigate}) {
-  const [tab,setTab]=useState<keyof typeof scopes>('Comunidade');
+export function NativeReviews({colors,navigate,diary}:{colors:Colors;navigate:Navigate;diary?:boolean}) {
+  const [tab,setTab]=useState<keyof typeof scopes>(diary ? 'Meu diário' : 'Comunidade');
   const [page,setPage]=useState(0);
   const [reveal,setReveal]=useState<string>();
   const [error,setError]=useState('');
@@ -30,12 +32,60 @@ export function NativeReviews({colors,navigate}:{colors:Colors;navigate:Navigate
       {item.body && ((item.spoiler && reveal!==item.id) ? <Action colors={colors} label="Mostrar texto com spoilers" onPress={()=>setReveal(item.id)}/> :
         <Label colors={colors}>{item.body}</Label>)}
       <View style={styles.wrap}><Action colors={colors} label="Ver história" icon="book-outline" onPress={()=>navigate('/historia/'+item.story_id)}/>
+        {item.own && <Action colors={colors} label="Editar registro" icon="create-outline" onPress={()=>navigate(queryPath('/nookview/editar',{historia:item.story_id}))}/>}
         {!!item.is_public && <Action colors={colors} label={String(item.likes)} icon={item.liked ? 'heart' : 'heart-outline'} disabled={busy} onPress={()=>void like(item)}/>}</View>
     </View>)}
     {result.value && (page>0 || result.value.hasMore) && <View style={styles.row}>
       <Action colors={colors} label="Anterior" disabled={page===0} onPress={()=>setPage(value=>value-1)}/>
       <Action colors={colors} label="Próxima" disabled={!result.value?.hasMore} onPress={()=>setPage(value=>value+1)}/>
     </View>}
+  </Page>;
+}
+
+export function NativeReviewEditor({colors,navigate,story}:{colors:Colors;navigate:Navigate;story:string}) {
+  const result=useResource<{entries:Review[]}>(queryPath('/api/nookview',{scope:'mine',story}));
+  if (!result.value) return <Page colors={colors}><Status colors={colors} busy={result.busy} error={result.error}
+    retry={()=>void result.refresh()}/></Page>;
+  return <ReviewForm colors={colors} navigate={navigate} story={story} entry={result.value.entries[0]}/>;
+}
+
+function ReviewForm({colors,navigate,story,entry}:{colors:Colors;navigate:Navigate;story:string;entry?:Review}) {
+  const [body,setBody]=useState(entry?.body || '');
+  const [status,setStatus]=useState(entry?.reading_status || 'read');
+  const [stars,setStars]=useState(entry?.stars==null ? '' : String(entry.stars).replace('.',','));
+  const [options,setOptions]=useState({favorite:Boolean(entry?.favorite),spoiler:Boolean(entry?.spoiler),public:Boolean(entry?.is_public)});
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const note=stars.trim() ? Number(stars.replace(',','.')) : null;
+  const valid=note===null || (note>=.5 && note<=5 && Number.isInteger(note*2));
+
+  async function update(remove=false) {
+    if (busy || (!valid && !remove)) return;
+    setBusy(true);setError('');
+    try {
+      if (remove) await send('/api/nookview',{id:entry?.id},'DELETE');
+      else await send('/api/nookview',{story,body,stars:note,status,readOn:entry?.read_on,...options});
+      navigate(queryPath('/nookview',{diario:'1'}));
+    } catch (failure) {setError(messageOf(failure));}
+    finally {setBusy(false);}
+  }
+
+  return <Page colors={colors}>
+    <Label colors={colors} title>{entry ? 'Editar registro de leitura' : 'Registrar leitura'}</Label>
+    <View style={styles.wrap}>{Object.entries(readingStates).map(([id,label])=><Action key={id} colors={colors}
+      label={label} primary={id===status} disabled={busy} onPress={()=>setStatus(id)}/>)}</View>
+    <Field colors={colors} accessibilityLabel="Nota de 0,5 a 5" placeholder="Nota de 0,5 a 5 (opcional)" keyboardType="decimal-pad" maxLength={3} value={stars} onChangeText={setStars} editable={!busy}/>
+    {!valid && <Label colors={colors} muted>Escolha uma nota de 0,5 a 5, em intervalos de meio ponto.</Label>}
+    <Field colors={colors} accessibilityLabel="Sua resenha" placeholder="Sua resenha (opcional)" multiline maxLength={8000} value={body} onChangeText={setBody} editable={!busy}/>
+    {([['favorite','Favorita'],['spoiler','Contém spoilers'],['public','Publicar na comunidade']] as const).map(([key,label])=><View key={key} style={styles.row}>
+      <View style={{flex:1}}><Label colors={colors}>{label}</Label></View>
+      <Switch accessibilityLabel={label} value={options[key]} disabled={busy} onValueChange={value=>setOptions(current=>({...current,[key]:value}))}/>
+    </View>)}
+    <Status colors={colors} error={error} busy={busy}/>
+    <Action colors={colors} label="Salvar no NookView" primary disabled={busy || !valid} onPress={()=>void update()}/>
+    {entry && <Action colors={colors} label="Excluir registro" disabled={busy} onPress={()=>Alert.alert('Excluir este registro?',undefined,[
+      {text:'Cancelar',style:'cancel'}, {text:'Excluir',style:'destructive',onPress:()=>void update(true)},
+    ])}/>}
   </Page>;
 }
 

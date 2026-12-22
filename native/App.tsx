@@ -14,7 +14,7 @@ import { NativeFeed, NativePost } from './NativeFeed';
 import { NativeConversation, NativeInbox, NativeNewChat, NativeNotices } from './NativeChat';
 import { NativeCalendar, NativeExplore, NativeFandoms, NativeProfile } from './NativeDiscovery';
 import { NativeChapterEditor, NativeCreateStory, NativeDocs, NativeDocument, NativeManageStory, NativeMyStories } from './NativeWritingFlow';
-import { NativeHelp, NativeNews, NativeReadingLists, NativeReviews, NativeSavedReplies } from './NativeExtras';
+import { NativeHelp, NativeNews, NativeReadingLists, NativeReviewEditor, NativeReviews, NativeSavedReplies } from './NativeExtras';
 import { Action, Label, Page, useResource } from './NativeUI';
 import { nativePalette } from './native-themes';
 import { NativeContentSettings, NativeDeleteAccount, NativeMutedWords, NativeRegistration, NativeSettings } from './NativeAccount';
@@ -254,7 +254,8 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   else if (activePath==='/calendario' || section==='eventos') screen = <NativeCalendar colors={colors}/>;
   else if (activePath==='/fandoms') screen = <NativeFandoms colors={colors} navigate={navigate}/>;
   else if (section==='noticias') screen = <NativeNews key={current} colors={colors} navigate={navigate} id={id==='materia' ? third : id}/>;
-  else if (activePath==='/nookview') screen = <NativeReviews colors={colors} navigate={navigate}/>;
+  else if (activePath==='/nookview') screen = <NativeReviews key={current} colors={colors} navigate={navigate} diary={query('diario')==='1'}/>;
+  else if (activePath==='/nookview/editar' && query('historia')) screen = <NativeReviewEditor key={current} colors={colors} navigate={navigate} story={query('historia')!}/>;
   else if (section==='nookdocs') screen = id ? <NativeDocument key={id} colors={colors} id={id}/> : <NativeDocs colors={colors} navigate={navigate}/>;
   else if (section==='listas-de-leitura' || activePath==='/ler-depois') screen = <NativeReadingLists key={current} colors={colors} navigate={navigate} id={id} story={query('story')}/>;
   else if (activePath==='/respostas-salvas') screen = <NativeSavedReplies colors={colors} navigate={navigate}/>;

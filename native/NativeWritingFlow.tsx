@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { type Colors, type Navigate, Action, Field, Label, Page, Status, Tabs, attach, dateOf, messageOf, styles, useResource } from './NativeUI';
 import { type Book, Cover } from './NativeDiscovery';
 import { queryPath, send } from './pilot-api';
+import { definitionLimit, escapeHtml, markChapterTerm } from './chapter-glossary';
 
 type Chapter = {id:string;title:string;body?:string;published?:boolean;scheduled_for?:string;author_notes?:string};
 const ratings = ['Livre','10','12','14','16','18'];
@@ -134,21 +135,29 @@ export function NativeManageStory({id,colors,navigate}:{id:string;colors:Colors;
 }
 
 function toHtml(value:string) {
-  return value.split(/\n{2,}/).map(paragraph=>'<p>'+paragraph.replace(/&/g,'&amp;').replace(/</g,'&lt;')
-    .replace(/>/g,'&gt;').replace(/\n/g,'<br>')+'</p>').join('');
+  return value.split(/\n{2,}/).map(paragraph=>'<p>'+escapeHtml(paragraph).replace(/\n/g,'<br>')+'</p>').join('');
 }
 
 function ChapterEditor({id,story,initial,colors,navigate}: {id?:string;story:string;initial?:Chapter;colors:Colors;navigate:Navigate}) {
   const [title,setTitle]=useState(initial?.title || '');
   const [body,setBody]=useState(initial?.body || '');
   const [notes,setNotes]=useState(initial?.author_notes || '');
+  const [term,setTerm]=useState('');
+  const [meaning,setMeaning]=useState('');
+  const [definitions,setDefinitions]=useState<{term:string;meaning:string}[]>([]);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   async function save(status?:string) {
     if (busy || !title.trim() || !body.trim()) return;
     setBusy(true);setError('');
     try {
-      const payload={title:title.trim(),body:initial ? body : toHtml(body),author_notes:notes};
+      let html=initial ? body : toHtml(body);
+      for (const definition of definitions) {
+        const marked=markChapterTerm(html,definition.term,definition.meaning);
+        if (!marked) throw new Error('Confira o termo grifado “'+definition.term+'”. Ele precisa aparecer no capítulo.');
+        html=marked;
+      }
+      const payload={title:title.trim(),body:html,author_notes:notes};
       if (id) {
         const form=new FormData();
         Object.entries(payload).forEach(([key,value])=>form.append(key,value));
@@ -165,6 +174,21 @@ function ChapterEditor({id,story,initial,colors,navigate}: {id?:string;story:str
     <Field colors={colors} placeholder="Título do capítulo" value={title} onChangeText={setTitle} maxLength={150} editable={!busy}/>
     <Label colors={colors}>{initial ? 'Conteúdo e formatação do capítulo' : 'Capítulo'}</Label>
     <Field colors={colors} multiline placeholder="Escreva seu capítulo" value={body} onChangeText={setBody} style={{minHeight:240}} editable={!busy}/>
+    <Label colors={colors}>Grifos com significado</Label>
+    <Label colors={colors} muted>O grifo aparece na primeira ocorrência do termo que ainda não tem marcação.</Label>
+    <Field colors={colors} accessibilityLabel="Termo a grifar" placeholder="Palavra ou expressão do capítulo"
+      value={term} onChangeText={setTerm} maxLength={100} editable={!busy}/>
+    <Field colors={colors} accessibilityLabel="Significado do termo" placeholder="O que o termo significa?"
+      value={meaning} onChangeText={setMeaning} maxLength={definitionLimit} multiline editable={!busy}/>
+    <Action colors={colors} label="Adicionar grifo" disabled={busy || !term.trim() || !meaning.trim()} onPress={()=>{
+      setDefinitions(current=>[...current,{term:term.trim(),meaning:meaning.trim()}]);
+      setTerm('');setMeaning('');setError('');
+    }}/>
+    {definitions.map((item,index)=><View key={index} style={[styles.card,{borderColor:colors.border}]}>
+      <Label colors={colors}>{item.term}</Label>
+      <Label colors={colors} muted>{item.meaning}</Label>
+      <Action colors={colors} label="Remover grifo" disabled={busy} onPress={()=>setDefinitions(current=>current.filter((_,i)=>i!==index))}/>
+    </View>)}
     <Label colors={colors}>Notas do autor</Label>
     <Field colors={colors} multiline value={notes} onChangeText={setNotes} maxLength={5000} editable={!busy}/>
     <Status colors={colors} error={error}/>

@@ -44,8 +44,36 @@ jobs:
       - run: npm run typecheck
       - run: npx expo prebuild --platform android --clean --no-install
       - run: node scripts/prepare-play-android.cjs
-      - name: Install Android SDK components
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006"
+      - name: Select a complete Android NDK 27 installation
+        shell: bash
+        run: |
+          set -euo pipefail
+          required=27.1.12297006
+          is_complete() {
+            test -f "$1/source.properties" && test -x "$1/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++"
+          }
+          selected=
+          if is_complete "$ANDROID_HOME/ndk/$required"; then
+            selected="$required"
+          else
+            for candidate in "$ANDROID_HOME"/ndk/27.*; do
+              if is_complete "$candidate"; then selected="${candidate##*/}"; fi
+            done
+          fi
+          if [ -z "$selected" ]; then
+            for attempt in 1 2 3; do
+              rm -rf "$ANDROID_HOME/ndk/$required"
+              if sdkmanager "ndk;$required" && is_complete "$ANDROID_HOME/ndk/$required"; then
+                selected="$required"
+                break
+              fi
+              test "$attempt" -lt 3
+              sleep 10
+            done
+          fi
+          [[ "$selected" =~ ^27\.[0-9]+\.[0-9]+$ ]]
+          echo "Using Android NDK $selected"
+          sed -i "/^apply plugin: \"expo-root-project\"/i ext.ndkVersion = '$selected'" android/build.gradle
       - name: Build unsigned Android App Bundle
         run: ./gradlew bundleRelease --no-daemon --stacktrace
         working-directory: native/android
