@@ -1457,6 +1457,15 @@ test('D1 application review requires a private agreement before activating a rol
     const draft = await edit({ action: 'create', appointmentId: application });
     assert.equal(draft.status,201,await draft.clone().text());
     const { id } = await draft.json();
+    const workPath = '/api/team/work?area=jornal-nooklie';
+    const feed = await work.GET(f.request(workPath));
+    assert.match(feed.headers.get('cache-control'), /no-store/);
+    assert.equal((await feed.json()).items[0].id,id);
+    const detail = await work.GET(f.request(workPath+'&item='+id));
+    assert.equal((await detail.json()).canEditDraft,true);
+    f.setToken(null);
+    assert.equal((await work.GET(f.request(workPath+'&item='+id))).status,403);
+    f.setToken(ownerToken);
     assert.deepEqual(await (await edit({ action: 'create', appointmentId: application })).json(),{ id });
     assert.equal((await edit({ action: 'submit', id, revision: 1 })).status,200);
     assert.equal((await edit({ action: 'approve', id, revision: 2 })).status,200);
@@ -1779,6 +1788,10 @@ test('D1 admin access and post detail respect session and account permissions', 
     assert.equal((await (await admin.GET()).json()).allowed, false);
     f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES (?)').run(f.user);
     assert.deepEqual(await (await admin.GET()).json(), { allowed: true, moderation_allowed: true, workspace_allowed: true, plans_pilot_allowed: false });
+    const nativeAccess = await (await admin.GET(f.request('/api/admin/access?native=1'))).json();
+    assert.equal(nativeAccess.moderation_reports,true);
+    assert.equal(nativeAccess.moderation_manage,true);
+    assert.equal(nativeAccess.users_manage,true);
     const post = await detail.GET(request);
     assert.equal(post.status, 200);
     assert.equal((await post.json()).post.author.id, f.profile);
@@ -2933,6 +2946,12 @@ test('NookDocs enforces private documents, collaboration, comment access, and re
     });
     assert.equal((await upload(png,'https://foreign.invalid')).status,403);
     assert.equal((await upload(Buffer.from('<svg>invalid</svg>'))).status,415);
+    const form = new FormData();
+    form.append('image',new File([png],'native-image.png',{type:'image/png'}));
+    const nativeUpload = await images.POST(new Request('https://preview.invalid'+imageRoot,{
+      method:'POST',headers:{origin:'https://preview.invalid'},body:form,
+    }),{params:Promise.resolve({documentId:document.id})});
+    assert.equal(nativeUpload.status,201);
     const uploaded = await upload();
     assert.equal(uploaded.status,201);
     const { url } = await uploaded.json();
@@ -3584,9 +3603,27 @@ test('D1 feed counts visible simple nookladas and quotes independently', async (
       const {posts:[row]}=await readD1Feed(f.db,f.hash,false,'',null,1,undefined,post);
       return [row.reposts_count,row.quotes_count,row.viewer_reposted];
     };
+    const { d1PublicProfile } = f.load(root+'/lib/database/d1-public-profile.ts');
+    const profilePost = async hash => (await d1PublicProfile(f.db,hash,'http_reader')).posts[0];
+    f.sqlite.prepare('INSERT INTO nook_post_reactions(id,post_id,user_id,emoji) VALUES(?,?,?,?)')
+      .run('profile-heart',post,peer.profile,'❤️');
+    f.sqlite.prepare('INSERT INTO nook_saved_posts(id,user_id,post_id) VALUES(?,?,?)').run('profile-save',peer.profile,post);
+    const own = await profilePost(f.hash);
+    assert.deepEqual(own.reaction_counts,{'❤️':1});
+    assert.equal(own.saved,false);
+    assert.deepEqual(own.user_reactions,[]);
+    const viewer = await profilePost(peer.hash);
+    assert.deepEqual(viewer.user_reactions,['❤️']);
+    assert.equal(viewer.saved,true);
+    assert.equal(viewer.viewer_reposted,true);
+    assert.deepEqual([own.reposts_count,own.quotes_count],[1,1]);
     assert.deepEqual(await counts(),[1,1,false]);
     f.sqlite.prepare('UPDATE profiles SET reposts_private=1 WHERE id=?').run(peer.profile);
     assert.deepEqual(await counts(),[0,0,false]);
+    const privateCounts = await profilePost(f.hash);
+    assert.deepEqual([privateCounts.reposts_count,privateCounts.quotes_count],[0,0]);
+    const ownPrivateCounts = await profilePost(peer.hash);
+    assert.deepEqual([ownPrivateCounts.reposts_count,ownPrivateCounts.quotes_count],[1,1]);
     f.sqlite.prepare('UPDATE profiles SET reposts_private=0 WHERE id=?').run(peer.profile);
     f.sqlite.prepare('DELETE FROM nook_reposts WHERE id=?').run(simple);
     assert.deepEqual(await counts(),[0,1,false]);

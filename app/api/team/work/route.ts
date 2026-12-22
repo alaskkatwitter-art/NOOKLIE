@@ -1,10 +1,45 @@
 import { NextResponse } from 'next/server';
 import { privateHeaders, sameOrigin, uuid } from '@/lib/chat/server';
 import { isWorkspaceOwner } from '@/lib/database/d1-team-access';
-import { journalSlug, readWork, teamWorkspace, workPermissions, type WorkStatus } from '@/lib/database/d1-team-work';
+import { journalSlug, listWork, readWork, teamWorkspace, workPageSize, workPermissions, workStatuses, type WorkStatus } from '@/lib/database/d1-team-work';
 
 function reply(data: object, status = 200) {
   return NextResponse.json(data, { status, headers: privateHeaders });
+}
+
+export async function GET(request: Request) {
+  try {
+    const workspace = await teamWorkspace();
+    if (!workspace) return reply({ error: 'Acesso restrito à equipe.' }, 403);
+    const { db, staff, departments } = workspace;
+    const params = new URL(request.url).searchParams;
+    const area = params.get('area');
+    if (!area) return reply({ departments });
+
+    const department = departments.find(entry => entry.slug === area);
+    if (!department || area === 'moderacao') return reply({ error: 'Área indisponível.' }, 403);
+    const id = params.get('item');
+    const page = Number(params.get('page') ?? '1');
+    if ((id && !uuid.test(id)) || !Number.isSafeInteger(page) || page < 1 || page > 100000) {
+      return reply({ error: 'Consulta inválida.' }, 400);
+    }
+    const status = workStatuses.find(value => value === params.get('status')) ?? null;
+    const [rows, item, permissions] = await Promise.all([
+      id ? null : listWork(db, department.id, page, status, params.get('mine') === '1' ? staff.userId : null),
+      id ? readWork(db, department.id, id) : null,
+      workPermissions(db, staff.sessionTokenHash, department),
+    ]);
+    if (id && !item) return reply({ error: 'Item indisponível.' }, 404);
+    if (rows && !rows.success) throw Error('Unable to load team work');
+    const canEditDraft = item?.status === 'draft' && (staff.isPlatformAdmin || item.author_id === staff.userId);
+    return reply({
+      departments, department, item, permissions, canEditDraft,
+      items: rows?.results.slice(0, workPageSize) ?? [],
+      hasMore: (rows?.results.length ?? 0) > workPageSize,
+    });
+  } catch {
+    return reply({ error: 'Não foi possível carregar a Central da Equipe.' }, 503);
+  }
 }
 
 export async function POST(request: Request) {
