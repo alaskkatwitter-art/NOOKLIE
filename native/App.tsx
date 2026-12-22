@@ -89,9 +89,15 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   const [noticeRevision,setNoticeRevision] = useState(0);
   const [accountMenu,setAccountMenu] = useState(false);
   const openDrawer = useRef(PanResponder.create({
-    onMoveShouldSetPanResponderCapture: (event, gesture) =>
-      gesture.x0>=14 && gesture.x0<=46 && gesture.dx>19 && gesture.dx>Math.abs(gesture.dy)*1.65,
-    onPanResponderRelease: (_,gesture)=>{if(gesture.dx>55) setDrawer(true);},
+    onMoveShouldSetPanResponderCapture: (_, gesture) => {
+      // PanResponder sets x0 only after the view becomes responder.
+      const startX = gesture.moveX - gesture.dx;
+      return gesture.numberActiveTouches===1 && startX>=14 && startX<=46 &&
+        gesture.dx>18 && gesture.dx>Math.abs(gesture.dy)*1.65;
+    },
+    onPanResponderRelease: (_, gesture) => {
+      if (gesture.dx>32 && gesture.dx>Math.abs(gesture.dy)*1.3) setDrawer(true);
+    },
   })).current;
   const [image,setImage] = useState<PostImage | null>(null);
   const readingSaves = useRef(Promise.resolve());
