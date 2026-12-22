@@ -14,7 +14,7 @@ type FeedRow = {
   id: string; user_id: string; body: string; image_url: string | null; story_id: string | null;
   news_slug: string | null; design_credit: string | null; pinned: number; created_at: string; updated_at: string;
   author_json: string; media_json: string; reactions_json: string; selected_json: string;
-  repost_json: string | null; quote_json: string | null; quote_post_id: string | null; comments_count: number; saved: number;
+  repost_json: string | null; quote_json: string | null; quote_post_id: string | null; comments_count: number; reposts_count: number; quotes_count: number; viewer_reposted: number; saved: number;
   nookread_json: string | null;
   event_time: number; event_key: string; has_revisions: number; staff_observed: number;
 };
@@ -91,6 +91,12 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
     ), page AS (
       SELECT * FROM recent_posts UNION ALL SELECT * FROM recent_reposts
       ORDER BY event_time DESC, event_key DESC LIMIT ?5
+    ), quote_counts AS (
+      SELECT q.quote_post_id AS post_id,count(*) AS total
+      FROM nook_posts q JOIN authors qa ON qa.id=q.user_id CROSS JOIN viewer v
+      WHERE q.quote_post_id IN (SELECT post_id FROM page)
+        AND q.moderation_hidden_at IS NULL AND (qa.reposts_private=0 OR qa.id=v.profile_id)
+      GROUP BY q.quote_post_id
     )
     SELECT p.id,p.user_id,p.body,p.image_url,p.story_id,p.news_slug,p.design_credit,p.pinned,p.created_at,p.updated_at,
       CASE WHEN p.nookread_id IS NOT NULL THEN (
@@ -119,9 +125,14 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
        FROM (SELECT emoji,count(*) AS n FROM nook_post_reactions WHERE post_id = p.id GROUP BY emoji)) AS reactions_json,
       (SELECT json_group_array(emoji) FROM nook_post_reactions WHERE post_id = p.id AND user_id = v.profile_id) AS selected_json,
       (SELECT count(*) FROM nook_comments WHERE post_id = p.id) AS comments_count,
+      (SELECT count(*) FROM nook_reposts share JOIN authors sharing ON sharing.id=share.user_id
+        WHERE share.post_id=p.id AND share.comment IS NULL AND (sharing.reposts_private=0 OR sharing.id=v.profile_id)) AS reposts_count,
+      coalesce(quote_totals.total,0) AS quotes_count,
+      EXISTS(SELECT 1 FROM nook_reposts WHERE post_id=p.id AND user_id=v.profile_id AND comment IS NULL) AS viewer_reposted,
       EXISTS(SELECT 1 FROM nook_saved_posts WHERE post_id = p.id AND user_id = v.profile_id) AS saved
     FROM page t JOIN nook_posts p ON p.id = t.post_id
     JOIN d1_profiles_with_badges a ON a.id = p.user_id
+    LEFT JOIN quote_counts quote_totals ON quote_totals.post_id=p.id
     LEFT JOIN nook_reposts r ON r.id = t.repost_id
     LEFT JOIN d1_profiles_with_badges reposter ON reposter.id = r.user_id
     CROSS JOIN viewer v
@@ -136,7 +147,7 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
   return {
     posts: page.map(({ author_json, media_json, reactions_json, selected_json, repost_json, quote_json, quote_post_id,
       event_time, event_key, pinned, saved, staff_observed, nookread_json, ...post }) => ({
-      ...post, pinned: Boolean(pinned), saved: Boolean(saved), author: JSON.parse(author_json),
+      ...post, pinned: Boolean(pinned), saved: Boolean(saved), viewer_reposted:Boolean(viewer_reposted), author: JSON.parse(author_json),
       media: JSON.parse(media_json), reaction_counts: JSON.parse(reactions_json), user_reactions: JSON.parse(selected_json),
       ...(quote_post_id ? { quote: quote_json ? quotedPostExcerpt(JSON.parse(quote_json)) : null } : {}),
       ...(repost_json ? { repost: JSON.parse(repost_json) } : {}),

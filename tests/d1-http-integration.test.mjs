@@ -3568,3 +3568,29 @@ test('NookCare validates direct public writes and releases retained attachments 
     f.sqlite.close();
   }
 });
+
+test('D1 feed counts visible simple nookladas and quotes independently', async () => {
+  const f=fixture();
+  try {
+    const peer=addMigrationPeer(f);
+    const post='11000000-0000-4000-8000-000000000071';
+    const quote='11000000-0000-4000-8000-000000000072';
+    const simple='11000000-0000-4000-8000-000000000073';
+    f.sqlite.prepare("INSERT INTO nook_posts(id,user_id,body) VALUES(?,?,'Post')").run(post,f.profile);
+    f.sqlite.prepare("INSERT INTO nook_posts(id,user_id,body,quote_post_id) VALUES(?,?,'Quote',?)").run(quote,peer.profile,post);
+    f.sqlite.prepare('INSERT INTO nook_reposts(id,user_id,post_id) VALUES(?,?,?)').run(simple,peer.profile,post);
+    const {readD1Feed}=f.load(root+'/lib/database/d1-feed-read.ts');
+    const counts=async()=>{
+      const {posts:[row]}=await readD1Feed(f.db,f.hash,false,'',null,1,undefined,post);
+      return [row.reposts_count,row.quotes_count,row.viewer_reposted];
+    };
+    assert.deepEqual(await counts(),[1,1,false]);
+    f.sqlite.prepare('UPDATE profiles SET reposts_private=1 WHERE id=?').run(peer.profile);
+    assert.deepEqual(await counts(),[0,0,false]);
+    f.sqlite.prepare('UPDATE profiles SET reposts_private=0 WHERE id=?').run(peer.profile);
+    f.sqlite.prepare('DELETE FROM nook_reposts WHERE id=?').run(simple);
+    assert.deepEqual(await counts(),[0,1,false]);
+    f.sqlite.prepare('INSERT INTO nook_reposts(id,user_id,post_id) VALUES(?,?,?)').run(simple,f.profile,post);
+    assert.deepEqual(await counts(),[1,1,true]);
+  } finally { f.sqlite.close(); }
+});

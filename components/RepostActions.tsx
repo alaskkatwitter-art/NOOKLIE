@@ -5,7 +5,7 @@ import { useId, useRef, useState } from "react";
 import { Repeat2, X } from "lucide-react";
 import { lazy, Suspense } from 'react';
 const NookPostComposer = lazy(() => import('./NookPostComposer'));
-export default function RepostActions({ postId }: { postId: string }) {
+export default function RepostActions({ postId, reposts = 0, quotes = 0 }: { postId: string; reposts?: number; quotes?: number }) {
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [nookled, setNookled] = useState<boolean | null>(null);
@@ -64,6 +64,7 @@ export default function RepostActions({ postId }: { postId: string }) {
       setAnimate(true);
       dialog.current?.close();
       window.dispatchEvent(new Event('nooklie:simple-reposts-changed'));
+      window.dispatchEvent(new Event('nooklie:reposts-changed'));
     } catch (failure) {
       setError((failure as Error).message);
     } finally {
@@ -75,13 +76,14 @@ export default function RepostActions({ postId }: { postId: string }) {
     <>
       <button
         type="button"
-        aria-label="Nooklar"
+        aria-label={`Nooklar · ${reposts} sem comentário e ${quotes} com comentário`}
         data-action-pop={animate || undefined}
         onAnimationEnd={() => setAnimate(false)}
         onClick={() => void open()}
         className="flex min-h-11 min-w-14 items-center justify-center rounded-xl px-2 text-[var(--ui-muted)] hover:bg-white/5"
       >
         <Repeat2 size={21} aria-hidden="true" />
+        {reposts+quotes>0 && <span className="ml-1 text-xs">{reposts+quotes}</span>}
       </button>
       <dialog
         ref={dialog}
@@ -105,6 +107,7 @@ export default function RepostActions({ postId }: { postId: string }) {
           </p>
         )}
           <div className="mt-4 grid gap-2">
+            <p className="text-sm text-[var(--ui-muted)]">{reposts} sem comentário · {quotes} com comentário</p>
             <button type="button" className="nook-primary" disabled={busy || nookled === null} onClick={() => void toggleSimpleRepost()}>
               {nookled ? 'Desfazer RT simples' : 'Nooklar sem comentário'}
             </button>
