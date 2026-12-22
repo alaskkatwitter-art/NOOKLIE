@@ -163,7 +163,7 @@ export function NativeReader({ chapter, storyId, colors, onExit, queue }: {
         if (active) setReady(true);
       } catch (failure) {
         if (!active) return;
-        if (failure instanceof PilotError && [401, 403].includes(failure.status)) exit.current(failure.message);
+        if (failure instanceof PilotError && failure.status===401) exit.current(failure.message);
         else setError(failure instanceof Error ? failure.message : 'Não foi possível abrir o capítulo.');
       }
     }

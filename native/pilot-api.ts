@@ -36,18 +36,17 @@ export async function pilotRequest(path: string, options: RequestOptions = {}) {
   }
 }
 
-type Resource = 'profile' | 'feed' | 'library' | 'story' | 'chapter' | 'progress';
+type Resource = 'profile' | 'library' | 'story' | 'chapter' | 'progress';
 
 export async function loadPilot(resource: Resource, query: Record<string, string> = {}, options?: RequestOptions) {
-  const params = Object.entries({ resource, ...query })
-    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join('&');
-  const endpoints: Partial<Record<Resource,string>> = {
+  const endpoints: Record<Resource,string> = {
+    profile:'/api/auth/me',
     library:'/api/library',
     story:'/api/stories/'+encodeURIComponent(query.id ?? ''),
     chapter:'/api/chapters/'+encodeURIComponent(query.id ?? ''),
     progress:queryPath('/api/reading-progress',query),
   };
-  const path = endpoints[resource] ?? `/api/native/pilot?${params}`;
+  const path = endpoints[resource];
   const response = await pilotRequest(path, options).catch((failure: unknown) => {
     if (resource !== 'profile' || !(failure instanceof PilotConnectionError)) throw failure;
     return pilotRequest(path, options);
@@ -56,11 +55,10 @@ export async function loadPilot(resource: Resource, query: Record<string, string
 
   const messages: Partial<Record<number, string>> = {
     401: 'Sua sessão expirou. Entre novamente.',
-    403: 'Esta conta não tem acesso ao piloto.',
-    404: resource === 'profile' || resource === 'feed'
-      ? 'O servidor do piloto ainda não está disponível.' : 'Este conteúdo está indisponível.',
+    403: 'Esta conta não tem acesso ao Nooklie.',
+    404: 'Este conteúdo está indisponível.',
   };
-  throw new PilotError(messages[response.status] ?? 'Não foi possível carregar o piloto. Tente novamente.', response.status);
+  throw new PilotError(messages[response.status] ?? 'Não foi possível carregar o Nooklie. Tente novamente.', response.status);
 }
 
 export function imageUri(value?: string | null) {

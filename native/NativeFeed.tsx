@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Image, Modal, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -6,6 +6,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { type Account, type Colors, type Navigate, Action, Avatar, Field, Glyph, Label, NativeVideo, Page, Status, Tabs, attach, dateOf, localUrl, messageOf, nameOf, styles, useResource } from './NativeUI';
 import { api, contentUri, queryPath, send } from './pilot-api';
 import type { PostImage } from './PostImageViewer';
+import { NativeReport } from './NativeSafety';
+import { normalizeMutedText } from './NativeAccount';
 
 type Post = {
   id:string; body?:string; image_url?:string; story_id?:string; news_slug?:string; author?:Account;
@@ -26,6 +28,7 @@ export function PostCard({ post, colors, navigate, openImage, changed, quote }: 
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
   const locked = useRef(false);
+  const [report,setReport] = useState(false);
   async function mutate(path:string) {
     if (locked.current) return;
     locked.current=true;setBusy(true);setError('');
@@ -73,7 +76,11 @@ export function PostCard({ post, colors, navigate, openImage, changed, quote }: 
       <Glyph colors={colors} label="Salvar" icon={post.saved ? 'bookmark' : 'bookmark-outline'} selected={post.saved} disabled={busy} onPress={()=>void mutate('/api/nook-posts/save')}/>
       <Glyph colors={colors} label="Compartilhar" icon="share-social-outline" onPress={()=>void Share.share({message:localUrl(queryPath('/feed',{post:post.id}))})}/>
     </View>
-    {quote && <Action colors={colors} label="Citar" onPress={()=>quote(post)}/>}
+    <View style={styles.wrap}>
+      {quote && <Action colors={colors} label="Citar" onPress={()=>quote(post)}/>}
+      <Action colors={colors} label="Denunciar publicação" icon="flag-outline" onPress={()=>setReport(true)}/>
+    </View>
+    {report && <NativeReport colors={colors} type="post" id={post.id} close={()=>setReport(false)}/>}
     {!!error && <Status colors={colors} error={error}/>}
   </View>;
 }
@@ -188,8 +195,8 @@ function StoryPopup({ item, colors, close, current, update }: {
   </SafeAreaView></Modal>;
 }
 
-export function NativeFeed({ colors, navigate, account, club, search, following, openImage }: {
-  colors:Colors;navigate:Navigate;account:Account;club?:string;search?:boolean;following?:boolean;openImage:(image:PostImage)=>void;
+export function NativeFeed({ colors, navigate, account, club, search, following, openImage, mutedWords }: {
+  colors:Colors;navigate:Navigate;account:Account;mutedWords:string[];club?:string;search?:boolean;following?:boolean;openImage:(image:PostImage)=>void;
 }) {
   const [tab,setTab] = useState(following ? 'Seguindo' : 'Feed');
   const [query,setQuery] = useState('');
@@ -211,7 +218,17 @@ export function NativeFeed({ colors, navigate, account, club, search, following,
   const next = cursor ?? feed.value?.next_cursor;
   const posts = [...new Map([...(feed.value?.posts ?? []),...older].map(item=>[(item.repost?.id || item.id),item])).values()];
   const term = query.trim().toLocaleLowerCase('pt-BR');
-  const filtered = term ? posts.filter(post=>[post.body,post.author?.display_name,post.author?.username].some(value=>value?.toLocaleLowerCase('pt-BR').includes(term))) : posts;
+  const mutedPatterns = useMemo(() => mutedWords.flatMap(word => {
+    const plain = normalizeMutedText(word);
+    if (!plain) return [];
+    const escaped = plain.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp('(?:^|[^\\p{L}\\p{N}_])' + escaped + '(?:$|[^\\p{L}\\p{N}_])', 'u');
+  }), [mutedWords]);
+  const filtered = posts.filter(post => {
+    if (mutedPatterns.length && [post.body, post.quote?.body].some(text => text &&
+      mutedPatterns.some(pattern => pattern.test(normalizeMutedText(text))))) return false;
+    return !term || [post.body,post.author?.display_name,post.author?.username].some(value=>value?.toLocaleLowerCase('pt-BR').includes(term));
+  });
 
   function refresh() {
     setOlder([]);setCursor(undefined);setPagingError('');

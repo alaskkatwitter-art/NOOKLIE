@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
-import { FlatList, Image, Pressable, ScrollView, Text, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Alert, FlatList, Image, Pressable, ScrollView, Text, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Account, Colors, Navigate, Action, Avatar, Field, Glyph, Label, Page, Status, dateOf, messageOf, nameOf, styles, useResource } from './NativeUI';
+import { Account, Colors, Navigate, Action, Avatar, Field, Glyph, Label, Page, Status, attach, dateOf, messageOf, nameOf, styles, useResource } from './NativeUI';
 import { contentUri, queryPath, send } from './pilot-api';
-import { themes } from './native-themes';
+import { NativeReport } from './NativeSafety';
 
 export type Book = { id:string;title:string;description?:string;cover_url?:string;cover_orientation?:string;rating?:string;genre?:string;author?:Account;is_saved?:boolean };
-type Explore = { stories:Book[];users?:Account[];has_more:boolean };
+type Explore = { stories:Book[];users?:Account[];has_more?:boolean;tag?:{name:string} };
 type Person = Account & { id:string; bio?:string; cover_url?:string; pronouns?:string; mood?:string; is_self?:boolean; is_private?:boolean };
 
 export function Cover({ book, colors, height = 150 }: {book:Book;colors:Colors;height?:number}) {
@@ -17,14 +18,14 @@ export function Cover({ book, colors, height = 150 }: {book:Book;colors:Colors;h
     </View>;
 }
 
-export function NativeExplore({ colors, navigate, fandom }: {colors:Colors;navigate:Navigate;fandom?:string}) {
+export function NativeExplore({ colors, navigate, fandom, tag }: {colors:Colors;navigate:Navigate;fandom?:string;tag?:string}) {
   const [input,setInput] = useState('');
   const [term,setTerm] = useState('');
   const [page,setPage] = useState(1);
   const [index,setIndex] = useState(0);
-  const result=useResource<Explore>(queryPath('/api/explore',{q:term,fandom,page:String(page)}));
+  const result=useResource<Explore>(tag ? '/api/tags/'+encodeURIComponent(tag) : queryPath('/api/explore',{q:term,fandom,page:String(page)}));
   const books=result.value?.stories ?? [];
-  const featured = !term && !fandom && page===1 ? books.slice(0,7) : [];
+  const featured = !term && !fandom && !tag && page===1 ? books.slice(0,7) : [];
   const active = featured[index % Math.max(1,featured.length)];
   const link = (book:Book)=>navigate('/historia/'+book.id);
   function search() {setTerm(input.trim());setPage(1);setIndex(0);}
@@ -37,10 +38,10 @@ export function NativeExplore({ colors, navigate, fandom }: {colors:Colors;navig
         <Action colors={colors} label="Jornal Nooklie" icon="newspaper-outline" onPress={()=>navigate('/noticias')}/>
       </View>
       <View style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
-        <Label colors={colors} title>{fandom || 'Encontre sua próxima história'}</Label>
-        <View style={styles.row}><Field colors={colors} placeholder="Histórias ou autores" accessibilityLabel="Buscar histórias ou autores"
+        <Label colors={colors} title>{fandom || result.value?.tag?.name || tag || 'Encontre sua próxima história'}</Label>
+        {!tag && <View style={styles.row}><Field colors={colors} placeholder="Histórias ou autores" accessibilityLabel="Buscar histórias ou autores"
           value={input} onChangeText={setInput} onSubmitEditing={search} returnKeyType="search" maxLength={120} style={{flex:1}}/>
-          <Glyph colors={colors} label="Buscar" icon="search" onPress={search}/></View>
+          <Glyph colors={colors} label="Buscar" icon="search" onPress={search}/></View>}
       </View>
       {!!term && !!result.value?.users?.length && <>
         <Label colors={colors}>Pessoas</Label>
@@ -91,6 +92,20 @@ export function NativeProfile({ colors, navigate, username, self }: {colors:Colo
   const [error,setError]=useState('');
   const own=Boolean(page.value?.is_self || username===self.username);
   const cover=contentUri(user?.cover_url);
+  const controls=useResource<{blocked:boolean;muted:boolean}>(user?.id && !own ? queryPath('/api/profile/control',{target:user.id}) : null);
+  const follow=useResource<{is_following:boolean;requested:boolean;followers_count:number;following_count:number}>(user?.id ? queryPath('/api/follows',{user_id:user.id}) : null);
+  const [report,setReport]=useState(false);
+  const [editing,setEditing]=useState(false);
+
+  async function updateProfile(task: () => Promise<unknown>) {
+    if (working) return;
+    setWorking(true);setError('');
+    try {
+      await task();
+      await Promise.all([page.refresh(true),controls.refresh(true),follow.refresh(true)]);
+    } catch (failure) {setError(messageOf(failure));}
+    finally {setWorking(false);}
+  }
   async function chat() {
     if (!user?.id || working) return;
     setWorking(true);setError('');
@@ -98,6 +113,10 @@ export function NativeProfile({ colors, navigate, username, self }: {colors:Colo
     catch(failure){setError(messageOf(failure));}
     finally {setWorking(false);}
   }
+  if (editing && own && user) return <EditProfile colors={colors} person={user} close={()=>{
+    setEditing(false);
+    void page.refresh();
+  }}/>;
   return <Page colors={colors}>
     <Status colors={colors} busy={page.busy} error={page.error || error} retry={()=>void page.refresh()}/>
     {user && <>
@@ -110,9 +129,33 @@ export function NativeProfile({ colors, navigate, username, self }: {colors:Colo
       {!!user.mood && <Label colors={colors}>{user.mood}</Label>}
       {!!user.bio && <Label colors={colors}>{user.bio}</Label>}
       <View style={styles.wrap}>
-        {own ? <Action colors={colors} label="Configurações" icon="settings-outline" onPress={()=>navigate('/configuracoes')}/> :
-          <Action colors={colors} label="Conversar" icon="chatbubble-outline" disabled={working} onPress={()=>void chat()}/>}
+        {own ? <>
+          <Action colors={colors} label="Editar perfil" icon="create-outline" onPress={()=>setEditing(true)}/>
+          <Action colors={colors} label="Configurações" icon="settings-outline" onPress={()=>navigate('/configuracoes')}/>
+        </> : <>
+          {controls.value?.blocked===false && <Action colors={colors} label="Conversar" icon="chatbubble-outline" disabled={working} onPress={()=>void chat()}/>}
+          {follow.value && controls.value?.blocked===false && <Action colors={colors}
+            label={follow.value.is_following ? 'Deixar de seguir' : follow.value.requested ? 'Cancelar solicitação' : 'Seguir'}
+            disabled={working} onPress={()=>void updateProfile(()=>send('/api/follows',{following_id:user.id},
+              follow.value?.is_following || follow.value?.requested ? 'DELETE' : 'POST'))}/>}
+          {controls.value && <Action colors={colors} label={controls.value.muted ? 'Reativar perfil' : 'Silenciar perfil'} disabled={working}
+            onPress={()=>void updateProfile(()=>send('/api/profile/control',{target:user.id,action:controls.value?.muted ? 'unmute' : 'mute'}))}/>}
+          {controls.value && <Action colors={colors} label={controls.value.blocked ? 'Desbloquear' : 'Bloquear'} disabled={working}
+            onPress={()=>{
+              if (controls.value?.blocked) {
+                void updateProfile(()=>send('/api/profile/control',{target:user.id,action:'unblock'}));
+                return;
+              }
+              Alert.alert('Bloquear este perfil?', 'O perfil deixará de interagir com você.', [
+                {text:'Cancelar',style:'cancel'},
+                {text:'Bloquear',style:'destructive',onPress:()=>void updateProfile(()=>send('/api/profile/control',{target:user.id,action:'block'}))},
+              ]);
+            }}/>}
+          <Action colors={colors} label="Denunciar perfil" icon="flag-outline" onPress={()=>setReport(true)}/>
+        </>}
       </View>
+      {report && <NativeReport colors={colors} type="profile" id={user.id} close={()=>setReport(false)}/>}
+      <Status colors={colors} error={controls.error || follow.error} retry={()=>{void controls.refresh();void follow.refresh();}}/>
       {page.value?.restricted ? <Label colors={colors} muted>Este perfil tem acesso restrito.</Label> : <>
         <Text style={{color:colors.fg,fontSize:20,fontWeight:'800'}}>Histórias</Text>
         {page.value?.stories?.map(item=><Action key={item.id} colors={colors} label={item.title} icon="book-outline" onPress={()=>navigate('/historia/'+item.id)}/>)}
@@ -121,11 +164,63 @@ export function NativeProfile({ colors, navigate, username, self }: {colors:Colo
   </Page>;
 }
 
-export function NativeSettings({ colors, theme, change }: {colors:Colors;theme:string;change:(theme:string)=>void}) {
+function EditProfile({colors,person,close}:{colors:Colors;person:Person;close:()=>void}) {
+  const [name,setName]=useState(person.display_name || '');
+  const [bio,setBio]=useState(person.bio || '');
+  const [pronouns,setPronouns]=useState(person.pronouns || '');
+  const [avatar,setAvatar]=useState(person.avatar_url);
+  const [cover,setCover]=useState(person.cover_url);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const [notice,setNotice]=useState('');
+  const lock=useRef(false);
+  async function run(task:()=>Promise<void>) {
+    if (lock.current) return;
+    lock.current=true;setBusy(true);setError('');setNotice('');
+    try { await task(); }
+    catch (failure) { setError(messageOf(failure)); }
+    finally { lock.current=false;setBusy(false); }
+  }
+  async function upload(kind:'avatar'|'cover') {
+    await run(async ()=>{
+      const result=await ImagePicker.launchImageLibraryAsync({
+        mediaTypes:['images'],allowsEditing:true,aspect:kind==='avatar' ? [1,1] : [3,1],quality:.85,
+      });
+      if (result.canceled) return;
+      const payload=new FormData();
+      attach(payload,'file',result.assets[0]);
+      if (kind==='avatar') {
+        const response=await send<{avatar_url:string}>('/api/profile/avatar',payload);
+        setAvatar(response.avatar_url);
+      } else {
+        const response=await send<{cover_url:string}>('/api/profile/cover',payload);
+        setCover(response.cover_url);
+      }
+      setNotice('Imagem atualizada.');
+    });
+  }
+  const coverUri=contentUri(cover);
   return <Page colors={colors}>
-    <Label colors={colors} title>Configurações</Label>
-    <Text accessibilityRole="header" style={{color:colors.fg,fontWeight:'800',fontSize:19}}>Tema do aplicativo</Text>
-    <View style={styles.wrap}>{themes.map(item=><Action key={item.id} colors={colors} label={item.label} primary={theme===item.id} onPress={()=>change(item.id)}/>)}</View>
+    <Label colors={colors} title>Editar perfil</Label>
+    {!!coverUri && <Image source={{uri:coverUri}} style={{width:'100%',height:120,borderRadius:15}} resizeMode="cover"/>}
+    <Avatar person={{...person,avatar_url:avatar}} colors={colors} size={70}/>
+    <View style={styles.wrap}>
+      <Action colors={colors} label="Trocar foto" icon="image-outline" disabled={busy} onPress={()=>void upload('avatar')}/>
+      <Action colors={colors} label="Trocar capa" icon="image-outline" disabled={busy} onPress={()=>void upload('cover')}/>
+    </View>
+    <Label colors={colors}>Nome de exibição</Label>
+    <Field colors={colors} accessibilityLabel="Nome de exibição" value={name} onChangeText={setName} maxLength={50} editable={!busy}/>
+    <Label colors={colors}>Biografia</Label>
+    <Field colors={colors} accessibilityLabel="Biografia" value={bio} onChangeText={setBio} maxLength={500} multiline editable={!busy}/>
+    <Label colors={colors}>Pronomes</Label>
+    <Field colors={colors} accessibilityLabel="Pronomes" value={pronouns} onChangeText={setPronouns} maxLength={40} editable={!busy}/>
+    <Status colors={colors} busy={busy} error={error}/>
+    {!!notice && <Text accessibilityLiveRegion="polite" style={{color:colors.accent}}>{notice}</Text>}
+    <Action colors={colors} label="Salvar perfil" primary disabled={busy} onPress={()=>void run(async ()=>{
+      await send('/api/profile/update',{display_name:name.trim(),bio:bio.trim(),pronouns:pronouns.trim() || null},'PATCH');
+      close();
+    })}/>
+    <Action colors={colors} label="Voltar ao perfil" disabled={busy} onPress={close}/>
   </Page>;
 }
 

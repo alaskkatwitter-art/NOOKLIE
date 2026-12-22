@@ -52,19 +52,59 @@ export function NativeSavedReplies({colors,navigate}:{colors:Colors;navigate:Nav
   </Page>;
 }
 
-type ReadingList = {id:string;title?:string;name?:string;description?:string;stories?:{id?:string;story_id?:string;title?:string}[]};
-export function NativeReadingLists({colors,navigate,id}:{colors:Colors;navigate:Navigate;id?:string}) {
-  const result=useResource<{lists?:ReadingList[];list?:ReadingList;stories?:ReadingList['stories']}>(queryPath('/api/reading-lists',{id}));
-  const rows = id ? result.value?.list ? [result.value.list] : [] : result.value?.lists ?? [];
+type ListStory = {id:string;title:string};
+type ReadingList = {id:string;name:string;description?:string;containsStory?:boolean};
+export function NativeReadingLists({colors,navigate,id,story}:{colors:Colors;navigate:Navigate;id?:string;story?:string}) {
+  const result=useResource<{lists?:ReadingList[];list?:ReadingList;stories?:ListStory[]}>(queryPath('/api/reading-lists',{id,story}));
+  const [name,setName]=useState('');
+  const [description,setDescription]=useState('');
+  const [editing,setEditing]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const [notice,setNotice]=useState('');
+  async function update(payload:object, method:'POST'|'PATCH'|'DELETE', message:string) {
+    if (busy) return;
+    setBusy(true);setError('');setNotice('');
+    try {
+      await send('/api/reading-lists',payload,method);
+      setEditing(false);setName('');setDescription('');setNotice(message);
+      await result.refresh(true);
+    } catch (failure) {setError(messageOf(failure));}
+    finally {setBusy(false);}
+  }
+  const list=result.value?.list;
+  const rows=result.value?.lists ?? [];
   return <Page colors={colors}>
-    <Label colors={colors} title>Listas de leitura</Label>
-    <Status colors={colors} busy={result.busy} error={result.error} retry={()=>void result.refresh()} empty={!rows.length ? 'Nenhuma lista disponível.' : undefined}/>
-    {rows.map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
-      <Label colors={colors}>{item.title || item.name || 'Lista'}</Label>
-      {!!item.description && <Label colors={colors} muted>{item.description}</Label>}
-      {id ? result.value?.stories?.map(story=><Action key={story.id ?? story.story_id} colors={colors} label={story.title || 'Ler história'} onPress={()=>navigate('/historia/'+(story.story_id || story.id))}/>) :
-        <Action colors={colors} label="Ver lista" onPress={()=>navigate('/listas-de-leitura/'+item.id)}/>}
-    </View>)}
+    <Label colors={colors} title>{list?.name || (story ? 'Adicionar a uma lista' : 'Listas de leitura')}</Label>
+    <Status colors={colors} busy={result.busy} error={result.error} retry={()=>void result.refresh()}/>
+    <Status colors={colors} error={error}/>
+    {!!notice && <Text accessibilityLiveRegion="polite" style={{color:colors.accent}}>{notice}</Text>}
+    {!!result.value && <>
+      {list?.description && <Label colors={colors} muted>{list.description}</Label>}
+      {editing ? <View style={[styles.card,{borderColor:colors.border}]}>
+        <Field colors={colors} accessibilityLabel="Nome da lista" placeholder="Nome da lista" value={name} onChangeText={setName} maxLength={80} editable={!busy}/>
+        {!list && <Field colors={colors} accessibilityLabel="Descrição da lista" placeholder="Descrição (opcional)" value={description} onChangeText={setDescription} maxLength={240} editable={!busy}/>}
+        <Action colors={colors} label="Salvar lista" primary disabled={busy || !name.trim()} onPress={()=>void (list
+          ? update({listId:list.id,name,action:'rename'},'PATCH','Nome atualizado.')
+          : update({name,description,storyId:story},'POST',story ? 'Lista criada com a história.' : 'Lista criada.'))}/>
+        <Action colors={colors} label="Cancelar" disabled={busy} onPress={()=>setEditing(false)}/>
+      </View> : <Action colors={colors} label={list ? 'Renomear lista' : 'Criar lista'} icon={list ? 'create-outline' : 'add'}
+        disabled={busy} onPress={()=>{setName(list?.name || '');setDescription('');setEditing(true);}}/>}
+      {!list && !rows.length && <Label colors={colors} muted>Nenhuma lista criada.</Label>}
+      {rows.map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+        <Label colors={colors}>{item.name}</Label>
+        {!!item.description && <Label colors={colors} muted>{item.description}</Label>}
+        {story ? <Action colors={colors} label={item.containsStory ? 'Remover da lista' : 'Adicionar à lista'} disabled={busy}
+          onPress={()=>void update({listId:item.id,storyId:story},item.containsStory ? 'DELETE' : 'POST',
+            item.containsStory ? 'História removida da lista.' : 'História adicionada à lista.')}/> :
+          <Action colors={colors} label="Ver lista" onPress={()=>navigate('/listas-de-leitura/'+item.id)}/>}
+      </View>)}
+      {list && !result.value.stories?.length && <Label colors={colors} muted>Esta lista está vazia.</Label>}
+      {list && result.value.stories?.map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+        <Action colors={colors} label={item.title} onPress={()=>navigate('/historia/'+item.id)}/>
+        <Action colors={colors} label="Remover da lista" disabled={busy} onPress={()=>void update({listId:list.id,storyId:item.id},'DELETE','História removida da lista.')}/>
+      </View>)}
+    </>}
   </Page>;
 }
 

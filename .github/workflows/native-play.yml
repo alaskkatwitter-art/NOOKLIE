@@ -1,0 +1,93 @@
+name: Nooklie Android Play bundle
+
+on:
+  push:
+    branches: [feature/nooklie-native]
+    paths: ['native/**', '.github/workflows/native-play.yml']
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: Código maior que o último enviado à Play Store
+        required: true
+        type: string
+      sign:
+        description: Assinar com a chave de upload já cadastrada no Google Play
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: native
+    env:
+      NOOKLIE_ANDROID_VARIANT: play
+      NOOKLIE_PLAY_VERSION_CODE: ${{ inputs.version_code || '20' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npx expo prebuild --platform android --clean --no-install
+      - run: node scripts/prepare-play-android.cjs
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006"
+      - name: Build unsigned Android App Bundle
+        run: ./gradlew bundleRelease --no-daemon --stacktrace
+        working-directory: native/android
+      - name: Validate bundle contents
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          bundle = Path('android/app/build/outputs/bundle/release/app-release.aab')
+          with ZipFile(bundle) as archive:
+              assert archive.testzip() is None, 'Invalid Android App Bundle'
+              names = archive.namelist()
+              assert 'base/assets/index.android.bundle' in names, 'Missing React Native bundle'
+              assert any(name.startswith('base/lib/arm64-v8a/') for name in names), 'Missing arm64 libraries'
+              assert not any(name.startswith('META-INF/') and name.endswith(('.RSA', '.DSA', '.EC')) for name in names), 'Unexpected signature'
+              dex = [name for name in names if name.startswith('base/dex/') and name.endswith('.dex')]
+              markers = (b'com/reactnativecommunity/webview', b'expo/modules/domwebview')
+              assert dex and not any(marker in archive.read(name) for name in dex for marker in markers), 'Embedded WebView found'
+          PY
+      - name: Apply Play upload signature
+        if: inputs.sign
+        env:
+          NOOKLIE_PLAY_KEYSTORE_BASE64: ${{ secrets.NOOKLIE_PLAY_KEYSTORE_BASE64 }}
+          NOOKLIE_PLAY_STORE_PASSWORD: ${{ secrets.NOOKLIE_PLAY_STORE_PASSWORD }}
+          NOOKLIE_PLAY_KEY_PASSWORD: ${{ secrets.NOOKLIE_PLAY_KEY_PASSWORD }}
+          NOOKLIE_PLAY_KEY_ALIAS: ${{ secrets.NOOKLIE_PLAY_KEY_ALIAS }}
+        run: |
+          : "${NOOKLIE_PLAY_KEYSTORE_BASE64:?Missing Play upload keystore}"
+          : "${NOOKLIE_PLAY_STORE_PASSWORD:?Missing Play upload keystore password}"
+          : "${NOOKLIE_PLAY_KEY_PASSWORD:?Missing Play upload key password}"
+          : "${NOOKLIE_PLAY_KEY_ALIAS:?Missing upload key alias}"
+          umask 077
+          keystore=$(mktemp)
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$NOOKLIE_PLAY_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          bundle=android/app/build/outputs/bundle/release/app-release.aab
+          jarsigner -keystore "$keystore" -storepass:env NOOKLIE_PLAY_STORE_PASSWORD \
+            -keypass:env NOOKLIE_PLAY_KEY_PASSWORD "$bundle" "$NOOKLIE_PLAY_KEY_ALIAS"
+          jarsigner -verify "$bundle"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nooklie-android-${{ env.NOOKLIE_PLAY_VERSION_CODE }}-${{ inputs.sign && 'signed' || 'unsigned' }}
+          path: native/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error

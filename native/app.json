@@ -2,11 +2,18 @@
   "expo": {
     "name": "Nooklie Native",
     "slug": "nooklie-native-preview",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "orientation": "default",
     "android": {
       "package": "app.nooklie.nativepreview",
-      "versionCode": 9
+      "versionCode": 10,
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_EXTERNAL_STORAGE"
+      ]
     },
     "ios": {
       "bundleIdentifier": "app.nooklie.nativepreview"
@@ -18,7 +25,7 @@
         {
           "cameraPermission": false,
           "microphonePermission": false,
-          "photosPermission": "Permita escolher uma imagem para a capa do clube."
+          "photosPermission": "Selecione imagens para suas histórias e publicações no Nooklie."
         }
       ],
       "expo-video"

@@ -16,7 +16,7 @@ function AccessButton({ label, onPress, disabled = false, busy = false }: {
   </Pressable>;
 }
 
-export function WelcomeScreen({ onContinue, colors }: { onContinue: () => void; colors: PilotColors }) {
+export function WelcomeScreen({ onContinue, onRegister, colors }: { onContinue: () => void; onRegister: () => void; colors: PilotColors }) {
   const { width, height } = useWindowDimensions();
   const compact = width < 360 || height < 680;
 
@@ -41,16 +41,19 @@ export function WelcomeScreen({ onContinue, colors }: { onContinue: () => void; 
         <Text style={[styles.body, { color: colors.muted }]}>Encontre sua próxima leitura e escreva no seu ritmo.</Text>
       </View>
       <AccessButton label="Entrar na minha conta" onPress={onContinue} />
+      <Pressable accessibilityRole="button" onPress={onRegister} style={styles.switchAccount}>
+        <Text style={{ color: colors.accent, fontWeight: '700' }}>Criar conta</Text>
+      </Pressable>
     </View>
   </ScrollView>;
 }
 
 export function SignInScreen({ colors, username, password, busy, checkingProfile, pendingProfile, canLogin, error,
-  authenticatorRequired, authenticatorCode, onAuthenticatorCode, onUsername, onPassword, onBack, onSubmit, onSwitchAccount }: {
+  authenticatorRequired, authenticatorCode, onAuthenticatorCode, onUsername, onPassword, onBack, onSubmit, onSwitchAccount, onRecover }: {
   colors: PilotColors; username: string; password: string; busy: boolean; checkingProfile: boolean;
   pendingProfile: boolean; canLogin: boolean; error: string;
   authenticatorRequired: boolean; authenticatorCode: string; onAuthenticatorCode: (value: string) => void; onUsername: (value: string) => void;
-  onPassword: (value: string) => void; onBack: () => void; onSubmit: () => void; onSwitchAccount: () => void;
+  onPassword: (value: string) => void; onBack: () => void; onSubmit: () => void; onSwitchAccount: () => void; onRecover: () => void;
 }) {
   const [showPassword, setShowPassword] = useState(false);
   const [focused, setFocused] = useState<'username' | 'password' | null>(null);
@@ -112,6 +115,9 @@ export function SignInScreen({ colors, username, password, busy, checkingProfile
       </View>}
       <AccessButton label={checkingProfile ? 'Confirmando seu perfil…' : busy ? 'Entrando…' : pendingProfile ? 'Tentar novamente' : 'Entrar'}
         busy={busy} disabled={!canLogin} onPress={onSubmit} />
+      {!pendingProfile && <Pressable accessibilityRole="button" disabled={busy} onPress={onRecover} style={styles.switchAccount}>
+        <Text style={{ color: colors.accent, fontWeight: '700' }}>Esqueci minha senha</Text>
+      </Pressable>}
       {pendingProfile && <Pressable accessibilityRole="button" disabled={busy} onPress={onSwitchAccount} style={styles.switchAccount}>
         <Text style={{ color: colors.accent, fontWeight: '700' }}>Usar outra conta</Text>
       </Pressable>}

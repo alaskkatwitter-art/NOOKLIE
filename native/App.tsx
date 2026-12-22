@@ -12,11 +12,12 @@ import { enableDeviceNotices, nooklieDevice } from './nooklie-device';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeFeed, NativePost } from './NativeFeed';
 import { NativeConversation, NativeInbox, NativeNewChat, NativeNotices } from './NativeChat';
-import { NativeCalendar, NativeExplore, NativeFandoms, NativeProfile, NativeSettings } from './NativeDiscovery';
+import { NativeCalendar, NativeExplore, NativeFandoms, NativeProfile } from './NativeDiscovery';
 import { NativeChapterEditor, NativeCreateStory, NativeDocs, NativeDocument, NativeManageStory, NativeMyStories } from './NativeWritingFlow';
 import { NativeHelp, NativeNews, NativeReadingLists, NativeReviews, NativeSavedReplies } from './NativeExtras';
 import { Action, Label, Page, useResource } from './NativeUI';
 import { nativePalette } from './native-themes';
+import { NativeContentSettings, NativeDeleteAccount, NativeMutedWords, NativeRegistration, NativeSettings } from './NativeAccount';
 
 type Profile = {
   id?: string;
@@ -35,7 +36,7 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'Ocorreu um erro. Tente novamente.';
 }
 
-function usePilotColors() {
+function usePilotColors(): ReturnType<typeof nativePalette> {
   const dark = useColorScheme() === 'dark';
   return {
     dark,
@@ -62,12 +63,12 @@ function route(value: string) {
   } catch { return null; }
 }
 
-function ChapterRoute({ id, colors, back, onExit, queue }: {
-  id:string;colors:ReturnType<typeof nativePalette>;back:()=>void;onExit:(message:string)=>void;queue:React.RefObject<Promise<void>>;
+function ChapterRoute({ id, colors, back, onExit, queue, navigate }: {
+  id:string;colors:ReturnType<typeof nativePalette>;navigate:(path:string)=>void;back:()=>void;onExit:(message:string)=>void;queue:React.RefObject<Promise<void>>;
 }) {
   const result=useResource<{chapter:{story_id:string}}>(id ? '/api/chapters/'+encodeURIComponent(id) : null);
   if (result.value?.chapter?.story_id) return <NativeLibrary key={id} colors={colors} onBack={back} onExit={onExit}
-    initialStory={result.value.chapter.story_id} initialChapter={id} queue={queue}/>;
+    navigate={navigate} initialStory={result.value.chapter.story_id} initialChapter={id} queue={queue}/>;
   return <Page colors={colors}><Label colors={colors}>{result.error || 'Abrindo capítulo…'}</Label></Page>;
 }
 
@@ -77,6 +78,8 @@ function decodePart(value:string) {
 
 function PilotHome({ session, onExit }: { session: PilotSession; onExit: (message: string) => void }) {
   const [theme,setTheme] = useState('dark');
+  const [mutedWords,setMutedWords] = useState<string[]>([]);
+  const mutedKey = 'nooklie:muted-feed:' + (session.user.id || session.user.username || '');
   const colors = nativePalette(theme);
   const [logoutError,setLogoutError] = useState('');
   const [stack,setStack] = useState(['/feed']);
@@ -121,13 +124,28 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
     return ()=>{active=false;};
   },[]);
 
+  useEffect(() => {
+    let active = true;
+    void AsyncStorage.getItem(mutedKey).then(value => {
+      const words: unknown = value && JSON.parse(value);
+      if (active && Array.isArray(words)) setMutedWords(words.filter((item): item is string =>
+        typeof item === 'string' && item.trim().length > 0 && item.length <= 80).slice(0, 100));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [mutedKey]);
+
+  async function saveMutedWords(words: string[]) {
+    await AsyncStorage.setItem(mutedKey, JSON.stringify(words));
+    setMutedWords(words);
+  }
+
   function changeTheme(value:string) {
     setTheme(value);
     void AsyncStorage.setItem(themeKey,value).catch(()=>{});
   }
 
   useEffect(()=>{
-    if (activePath==='/biblioteca' || section==='historia' || section==='ler') return;
+    if (activePath==='/biblioteca' || ['historia','ler','capitulo-publicado'].includes(section)) return;
     const listener=BackHandler.addEventListener('hardwareBackPress',goBack);
     return ()=>listener.remove();
   },[stack.length,activePath,section]);
@@ -201,17 +219,17 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   const thread = activePath==='/chat' && query('thread');
   const needsBack = !rootPaths.has(activePath);
   const profileName = id ?? session.user.username ?? '';
-  const bookId = section==='historia' ? id : undefined;
+  const bookId = section==='historia' && !third ? id : undefined;
   const post = query('post');
   let screen: React.ReactNode;
   if (activePath==='/feed') screen = post
     ? <NativePost key={current} id={post} colors={colors} navigate={navigate} openImage={setImage}/>
-    : <NativeFeed key={current} colors={colors} navigate={navigate} account={session.user} club={query('clube')}
+    : <NativeFeed key={current} colors={colors} navigate={navigate} account={session.user} mutedWords={mutedWords} club={query('clube')}
         search={query('buscar')==='1'} following={query('scope')==='following'} openImage={setImage}/>;
-  else if (activePath==='/explorar') screen = <NativeExplore key={current} colors={colors} navigate={navigate} fandom={query('fandom')}/>;
+  else if (activePath==='/explorar' || (section==='tag' && id)) screen = <NativeExplore key={current} colors={colors} navigate={navigate} fandom={query('fandom')} tag={section==='tag' ? id : undefined}/>;
   else if (activePath==='/biblioteca' || bookId) screen = <NativeLibrary key={current} colors={colors} onExit={onExit}
-    onBack={goBack} queue={readingSaves} initialStory={bookId}/>;
-  else if (section==='ler' && id) screen = <ChapterRoute key={current} id={id} colors={colors} back={goBack} onExit={onExit} queue={readingSaves}/>;
+    onBack={goBack} navigate={navigate} queue={readingSaves} initialStory={bookId}/>;
+  else if ((section==='ler' || section==='capitulo-publicado') && id) screen = <ChapterRoute key={current} id={id} colors={colors} navigate={navigate} back={goBack} onExit={onExit} queue={readingSaves}/>;
   else if (activePath==='/clubes') screen = <NativeClubs colors={colors} navigate={navigate}/>;
   else if (activePath==='/chat') screen = thread
     ? <NativeConversation key={thread} colors={colors} id={thread} back={()=>navigate('/chat')}/>
@@ -222,16 +240,23 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   else if (activePath==='/criar') screen = <NativeCreateStory colors={colors} navigate={navigate}/>;
   else if (activePath==='/minhas-historias') screen = <NativeMyStories colors={colors} navigate={navigate}/>;
   else if (section==='editar-historia' && id) screen = <NativeManageStory key={current} id={id} colors={colors} navigate={navigate}/>;
+  else if (section==='historia' && id && third==='novo-capitulo') screen = <NativeChapterEditor key={current} story={id} colors={colors} navigate={navigate}/>;
   else if (section==='capitulo' && id && query('historia')) screen = <NativeChapterEditor key={current} story={query('historia')!}
     id={id==='novo' ? undefined : id} colors={colors} navigate={navigate}/>;
   else if (section==='perfil' && profileName) screen = <NativeProfile key={current} colors={colors} navigate={navigate} self={session.user} username={profileName}/>;
-  else if (activePath==='/configuracoes' || activePath==='/preferencias') screen = <NativeSettings colors={colors} theme={theme} change={changeTheme}/>;
+  else if (activePath==='/configuracoes' || activePath==='/preferencias') screen = <NativeSettings colors={colors} theme={theme} change={changeTheme} navigate={navigate}/>;
+  else if (activePath==='/configuracoes/conteudo') screen = <NativeContentSettings colors={colors}/>;
+  else if (activePath==='/configuracoes/palavras-silenciadas') screen = <NativeMutedWords colors={colors} words={mutedWords} save={saveMutedWords}/>;
+  else if (activePath==='/configuracoes/excluir-conta') screen = <NativeDeleteAccount colors={colors} onDeleted={()=>{
+    void nooklieDevice?.clearNotices().catch(()=>{});
+    onExit('Sua conta foi excluída.');
+  }}/>;
   else if (activePath==='/calendario' || section==='eventos') screen = <NativeCalendar colors={colors}/>;
   else if (activePath==='/fandoms') screen = <NativeFandoms colors={colors} navigate={navigate}/>;
   else if (section==='noticias') screen = <NativeNews key={current} colors={colors} navigate={navigate} id={id==='materia' ? third : id}/>;
   else if (activePath==='/nookview') screen = <NativeReviews colors={colors} navigate={navigate}/>;
   else if (section==='nookdocs') screen = id ? <NativeDocument key={id} colors={colors} id={id}/> : <NativeDocs colors={colors} navigate={navigate}/>;
-  else if (section==='listas-de-leitura' || activePath==='/ler-depois') screen = <NativeReadingLists key={current} colors={colors} navigate={navigate} id={id}/>;
+  else if (section==='listas-de-leitura' || activePath==='/ler-depois') screen = <NativeReadingLists key={current} colors={colors} navigate={navigate} id={id} story={query('story')}/>;
   else if (activePath==='/respostas-salvas') screen = <NativeSavedReplies colors={colors} navigate={navigate}/>;
   else if (activePath==='/ajuda') screen = <NativeHelp colors={colors}/>;
   else screen = <Page colors={colors}><Label colors={colors} title>Área indisponível</Label>
@@ -264,6 +289,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
 export default function App() {
   const colors = usePilotColors();
   const [showLogin, setShowLogin] = useState(false);
+  const [accountFlow, setAccountFlow] = useState<'signup' | 'recover'>();
   const [restoring, setRestoring] = useState(Boolean(nooklieDevice));
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -304,13 +330,13 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (!showLogin || session) return;
+    if (!showLogin || session || accountFlow) return;
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
       if (!busy) goBackToWelcome();
       return true;
     });
     return () => back.remove();
-  }, [showLogin, busy, session]);
+  }, [showLogin, busy, session, accountFlow]);
 
   async function login() {
     if (!canLogin || loggingIn.current) return;
@@ -370,7 +396,13 @@ export default function App() {
       }} /> : (
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
           <StatusBar barStyle={colors.dark ? 'light-content' : 'dark-content'} />
-          {restoring ? <ActivityIndicator accessibilityLabel="Carregando o Nooklie" color={colors.accent} style={{flex:1}} /> : showLogin ? (
+          {restoring ? <ActivityIndicator accessibilityLabel="Carregando o Nooklie" color={colors.accent} style={{flex:1}} /> : accountFlow ? (
+            <NativeRegistration key={accountFlow} colors={colors} recover={accountFlow==='recover'}
+              back={()=>setAccountFlow(undefined)} done={name=>{
+                setUsername(name);setPassword('');setError('');setAuthenticatorCode('');
+                setAuthenticatorRequired(false);setAccountFlow(undefined);setShowLogin(true);
+              }}/>
+          ) : showLogin ? (
             <SignInScreen colors={colors} username={username} password={password} busy={busy} checkingProfile={checkingProfile}
               pendingProfile={pendingProfile} canLogin={canLogin} error={error}
               authenticatorRequired={authenticatorRequired} authenticatorCode={authenticatorCode}
@@ -379,11 +411,11 @@ export default function App() {
                 setAuthenticatorCode('');
                 setAuthenticatorRequired(false);
               }} onPassword={setPassword}
-              onSubmit={login} onBack={goBackToWelcome} onSwitchAccount={() => {
+              onSubmit={login} onBack={goBackToWelcome} onRecover={()=>setAccountFlow('recover')} onSwitchAccount={() => {
                 setPendingProfile(false);
                 setError('');
               }} />
-          ) : <WelcomeScreen colors={colors} onContinue={() => setShowLogin(true)} />}
+          ) : <WelcomeScreen colors={colors} onContinue={() => setShowLogin(true)} onRegister={()=>setAccountFlow('signup')}/>}
         </SafeAreaView>
       )}
     </SafeAreaProvider>

@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BackHandler, FlatList, Image, Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
 import { NativeReader, type Chapter, type PilotColors } from './NativeReader';
-import { contentUri, loadPilot, PilotError, send } from './pilot-api';
+import { contentUri, loadPilot, PilotError, queryPath, send } from './pilot-api';
+import { NativeReport } from './NativeSafety';
+import type { Colors, Navigate } from './NativeUI';
 
 type Author = { username?: string; display_name?: string };
 type LibraryBook = {
@@ -24,8 +26,9 @@ function Action({ label, colors, onPress }: { label: string; colors: PilotColors
   </Pressable>;
 }
 
-export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, initialChapter }: {
-  colors: PilotColors;
+export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, initialChapter, navigate }: {
+  colors: Colors;
+  navigate: Navigate;
   initialStory?: string;
   initialChapter?: string;
   onExit: (message: string) => void;
@@ -43,6 +46,7 @@ export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, ini
   const [revision, setRevision] = useState(0);
   const [savingBook,setSavingBook] = useState(false);
   const [bookFeedback,setBookFeedback] = useState('');
+  const [report,setReport] = useState(false);
 
   const exit = useRef(onExit);
   exit.current = onExit;
@@ -66,7 +70,7 @@ export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, ini
         }
       } catch (failure) {
         if (!active) return;
-        if (failure instanceof PilotError && [401, 403].includes(failure.status)) exit.current(failure.message);
+        if (failure instanceof PilotError && failure.status===401) exit.current(failure.message);
         else setError(failure instanceof Error ? failure.message : 'Tente novamente.');
       } finally {
         if (active) setBusy(false);
@@ -136,6 +140,9 @@ export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, ini
         {detail && <>
           {!!authorName(detail.story.author) && <Text style={{ color: colors.muted }}>{authorName(detail.story.author)}</Text>}
           {!!detail.story.description && <Text style={{ color: colors.fg, lineHeight: 23 }}>{detail.story.description}</Text>}
+          <Action colors={colors} label="Adicionar a uma lista" onPress={()=>navigate(queryPath('/listas-de-leitura',{story:detail.story.id}))}/>
+          <Action colors={colors} label="Denunciar história" onPress={()=>setReport(true)}/>
+          {report && <NativeReport colors={colors} type="story" id={detail.story.id} close={()=>setReport(false)}/>}
           {!!detail.story.rating && <Text style={{ color: colors.muted }}>Classificação {detail.story.rating}</Text>}
           {initialStory && !savingBook && !bookFeedback && <Action colors={colors} label="Salvar na Biblioteca" onPress={()=>void saveBook()}/>}
           {!!bookFeedback && <Text accessibilityLiveRegion="polite" style={{color:colors.muted}}>{bookFeedback}</Text>}
