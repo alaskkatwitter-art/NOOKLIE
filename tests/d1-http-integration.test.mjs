@@ -3676,3 +3676,38 @@ test('D1 feed counts visible simple nookladas and quotes independently', async (
     assert.deepEqual(await counts(),[1,1,true]);
   } finally { f.sqlite.close(); }
 });
+
+test('Amigo Oculto badge follows the published event entry on covers and profiles', async () => {
+  const f = fixture();
+  try {
+    const { christmasEventId, secretSantaEventId } = f.load(root+'/lib/discovery/christmas-badge.ts');
+    const event = f.sqlite.prepare("INSERT INTO story_events(id,title,description,starts_at,ends_at,created_by,revision) VALUES(?,?,'Evento','2026-01-01','2099-01-01',?,'initial')");
+    event.run(christmasEventId,'Natal',f.user);
+    event.run(secretSantaEventId,'Amigo Oculto',f.user);
+    const ids = Array.from({length:4}, () => crypto.randomUUID());
+    const [gift, christmas, both, scheduled] = ids;
+    for (const id of ids) {
+      f.sqlite.prepare("INSERT INTO stories(id,author_id,title,release_at) VALUES(?,?,'Amigo Oculto',?)").run(id,f.profile,id === scheduled ? '2099-01-01' : null);
+      f.sqlite.prepare("INSERT INTO chapters(id,story_id,chapter_number,title,body,published,publication_status) VALUES(?,?,1,'Um','Texto',1,'published')").run(crypto.randomUUID(),id);
+    }
+    const enter = f.sqlite.prepare('INSERT INTO story_event_entries(event_id,story_id) VALUES(?,?)');
+    for (const id of [gift,both,scheduled]) enter.run(secretSantaEventId,id);
+    for (const id of [christmas,both]) enter.run(christmasEventId,id);
+    const route = f.load(root+'/app/api/events/christmas-participants/route.ts');
+    const list = async () => (await route.GET(f.request('/api/events/christmas-participants?badges=all'))).json();
+    const profile = f.load(root+'/lib/database/d1-public-profile.ts');
+    const cards = async () => (await profile.d1PublicProfile(f.db,null,'http_reader')).stories;
+    const details = f.load(root+'/lib/database/d1-story-details.ts');
+    const detail = async id => (await details.d1StoryDetails(f.db,f.hash,id,false)).story.badges;
+    assert.deepEqual((await list()).secretSantaIds.sort(),[gift,both].sort());
+    assert.deepEqual((await cards()).filter(s=>s.badges.secretSanta).map(s=>s.id).sort(),[gift,both].sort());
+    assert.deepEqual(await detail(both),{christmas:'default',secretSanta:true});
+    assert.deepEqual(await detail(christmas),{christmas:'default',secretSanta:false});
+    assert.equal((await detail(scheduled)).secretSanta,false);
+    f.sqlite.prepare('DELETE FROM story_event_entries WHERE event_id=? AND story_id=?').run(secretSantaEventId,gift);
+    assert.equal((await detail(gift)).secretSanta,false);
+    f.sqlite.prepare('UPDATE profiles SET is_private=1 WHERE id=?').run(f.profile);
+    assert.deepEqual((await list()).secretSantaIds,[]);
+    assert.deepEqual(await cards(),[]);
+  } finally { f.sqlite.close(); }
+});

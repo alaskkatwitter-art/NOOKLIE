@@ -2202,3 +2202,8 @@ body:has(.nookdocs-writing) {
 }
 .chat-page .chat-reactions button[aria-pressed="true"] { border-color: var(--ui-accent); color: var(--ui-accent); }
 .chat-page .chat-reaction-picker { padding: .3rem; border: 1px solid var(--ui-border); border-radius: 1rem; background: var(--ui-surface); }
+
+.christmas-story-badge.secret-santa-story-badge {
+  background-image: url('/selo-amigo-oculto.svg');
+  filter: none;
+}

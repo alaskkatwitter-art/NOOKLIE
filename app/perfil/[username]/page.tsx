@@ -72,6 +72,7 @@ type User = {
 };
 
 type Story = {
+  badges?: import('@/lib/discovery/christmas-badge').StoryBadges;
   cover_orientation?: string;
   story_kind?: 'original' | 'fanfic' | '';
   id: string;
@@ -271,7 +272,7 @@ function StoryCard({
               Livro
             </div>
           )}
-          {story.cover_url && <ChristmasStoryBadge storyId={story.id} />}
+          <ChristmasStoryBadge storyId={story.id} badges={story.badges} />
         </div>
 
         <div className="min-w-0 flex-1">
@@ -279,6 +280,10 @@ function StoryCard({
             {story.title}
           </h3>
 
+          {(story.badges?.christmas || story.badges?.secretSanta) && <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
+            {story.badges.christmas && <span className="inline-flex items-center gap-1"><img src="/selo-natal-participante.svg" alt="" width="24" height="24" />Natal entre Histórias</span>}
+            {story.badges.secretSanta && <span className="inline-flex items-center gap-1"><img src="/selo-amigo-oculto-sem-sombra.svg" alt="" width="24" height="21" />Amigo Oculto</span>}
+          </div>}
           {story.description && (
             <p className="profile-themed-text mt-2 line-clamp-3 text-sm leading-6 text-white/45">
               {
@@ -394,7 +399,7 @@ export default function PublicProfilePage() {
   const coverColors = useCoverPalette(user?.cover_url);
   const [theme, setTheme] = useState<ProfileTheme | null>(null);
 
-  const [storyFilter, setStoryFilter] = useState<'' | 'original' | 'fanfic'>('');
+  const [storyFilter, setStoryFilter] = useState<'' | 'original' | 'fanfic' | 'badges'>('');
   const [pinBusy, setPinBusy] = useState(false);
   const [pinError, setPinError] = useState('');
   const [stories, setStories] =
@@ -802,6 +807,10 @@ export default function PublicProfilePage() {
     if (next) switchTab(next);
   }
 
+  const filteredStories = stories.filter(story => storyFilter === 'badges'
+    ? story.badges?.christmas || story.badges?.secretSanta
+    : !storyFilter || story.story_kind === storyFilter);
+
   if (loading) {
     return (
       <main data-social-page="profile" data-scroll-pending className="min-h-screen bg-[#0d0a0d] text-white">
@@ -1059,20 +1068,20 @@ export default function PublicProfilePage() {
 
             {activeTab === 'stories' && (<section className="profile-tab-panel w-full shrink-0 px-0.5">
               <div className="mx-auto mb-5 flex w-full max-w-2xl flex-wrap gap-2" role="group" aria-label="Filtrar obras no perfil">
-                {([['', 'Todas'], ['original', 'Originais'], ['fanfic', 'Fanfics']] as const).map(([kind, label]) => (
+                {([['', 'Todas'], ['original', 'Originais'], ['fanfic', 'Fanfics'], ['badges', 'Histórias com selos']] as const).map(([kind, label]) => (
                   <button type="button" key={kind} aria-pressed={storyFilter === kind} onClick={() => setStoryFilter(kind)} className="min-h-11 rounded-full border border-ui-accent/20 px-4 text-sm font-semibold text-ui-accent aria-pressed:bg-ui-action aria-pressed:text-ui-on-action">{label}</button>
                 ))}
               </div>
               {pinError && <p role="alert" className="mx-auto mb-4 max-w-2xl text-sm text-rose-200">{pinError}</p>}
-              {!stories.some(story => !storyFilter || story.story_kind === storyFilter) ? (
+              {!filteredStories.length ? (
                 <EmptyState
                   icon={<BookOpen size={28}/>}
-                  title="Nenhuma história ainda"
-                  description={storyFilter ? "Nenhuma obra desse tipo foi encontrada neste perfil." : `${getDisplayName(user)} ainda não publicou nenhuma história.`}
+                  title={storyFilter === 'badges' ? "Nenhuma história com selo ainda" : "Nenhuma história ainda"}
+                  description={storyFilter === 'badges' ? "As obras deste perfil que receberem selos aparecerão aqui." : storyFilter ? "Nenhuma obra desse tipo foi encontrada neste perfil." : `${getDisplayName(user)} ainda não publicou nenhuma história.`}
                 />
               ) : (
                 <div className="mx-auto w-full max-w-2xl space-y-4">
-                  {stories.filter(story => !storyFilter || story.story_kind === storyFilter).sort(
+                  {filteredStories.sort(
                     (a, b) => Number(b.id === user.pinned_story_id) - Number(a.id === user.pinned_story_id)
                   ).map(story => (
                     <div key={story.id}>
