@@ -137,8 +137,9 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
     LEFT JOIN d1_profiles_with_badges reposter ON reposter.id = r.user_id
     CROSS JOIN viewer v
     LEFT JOIN nook_posts q ON q.id = p.quote_post_id AND q.moderation_hidden_at IS NULL
-    LEFT JOIN authors qa ON qa.id = q.user_id AND (q.quote_post_id IS NULL OR qa.reposts_private = 0 OR qa.id = v.profile_id)
-    LEFT JOIN d1_profiles_with_badges quoted_author ON quoted_author.id = qa.id
+    LEFT JOIN d1_profiles_with_badges quoted_author ON quoted_author.id = q.user_id
+      AND EXISTS (SELECT 1 FROM authors qa WHERE qa.id = q.user_id
+        AND (q.quote_post_id IS NULL OR qa.reposts_private = 0 OR qa.id = v.profile_id))
     ORDER BY t.event_time DESC,t.event_key DESC`)
     .bind(...bindings).all<FeedRow>();
   if (!result.success) throw Error('Unable to load feed');
