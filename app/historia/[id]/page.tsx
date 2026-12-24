@@ -49,6 +49,7 @@ type Chapter = {
 };
 
 type Story = {
+  badges?: import('@/lib/discovery/christmas-badge').StoryBadges;
   spotify_link?: SpotifyLink | null;
   series_name?: string;
   series_books?: SeriesBook[];
@@ -282,7 +283,7 @@ export default function HistoriaPage() {
                   <span>Sem capa</span>
                 </div>
               )}
-              {story.cover_url && <ChristmasStoryBadge storyId={story.id} />}
+              <ChristmasStoryBadge storyId={story.id} badges={story.badges} />
             </div>
 
             {story.author && (

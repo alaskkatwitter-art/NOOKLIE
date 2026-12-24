@@ -1,3 +1,4 @@
+import { storyBadgesSql } from '../discovery/christmas-badge';
 import { storyStatsColumns, type StoryStats } from './d1-story-stats';
 import type { D1Value, NooklieD1 } from './d1';
 import { d1Books } from './d1-books';
@@ -32,7 +33,7 @@ export async function d1StoryDetails(db:NooklieD1, hash:string|null, id:string, 
       JOIN tags t ON t.id=st.tag_id LEFT JOIN tag_categories tc ON tc.id=t.category_id WHERE st.story_id=?
       ORDER BY t.name,t.id`).bind(id).all<{name:string;category_slug:string|null}>(),
     db.prepare(`SELECT count(*) AS likes,coalesce(max(user_id=(SELECT profile_id FROM d1_social_actors WHERE token_hash=?1)),0)
-      AS liked FROM story_likes WHERE story_id=?2`).bind(hash,id).first<{likes:number;liked:number}>(),
+      AS liked, ${storyBadgesSql('?2')} AS badges FROM story_likes WHERE story_id=?2`).bind(hash,id).first<{likes:number;liked:number;badges:string}>(),
     row.series_volume ? db.prepare(`SELECT id,title,series_volume FROM released_stories
       WHERE author_id=?1 AND lower(series_name)=lower(?2) AND series_volume IS NOT NULL
       ORDER BY series_volume,id`).bind(String(row.author_id),String(row.series_name)).all() : null,
@@ -69,6 +70,7 @@ export async function d1StoryDetails(db:NooklieD1, hash:string|null, id:string, 
     published:c.published===null ? null : Boolean(c.published),is_scheduled:Boolean(c.scheduled_for && !c.published),
   }));
   return {story:{...decodeD1Story(row),
+    badges:likes && storyPublication(row.release_at as string|null,chapters.some(c=>c.published)) === 'published' ? JSON.parse(likes.badges) : {christmas:null,secretSanta:false},
     genre:row.primary_genre ?? tags.results.find(t=>t.category_slug==='genre')?.name ?? '',
     fandom:row.fandom || tags.results.filter(t=>t.category_slug==='fandom').map(t=>t.name).join(', '),
     publication:storyPublication(row.release_at as string|null,chapters.some(c=>c.published)),

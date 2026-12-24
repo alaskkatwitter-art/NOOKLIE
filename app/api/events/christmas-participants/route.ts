@@ -2,33 +2,37 @@ import { getD1PreviewDatabase } from '@/lib/database/preview';
 import { getSessionTokenHash } from '@/lib/auth/session';
 import { sameOrigin, privateHeaders } from '@/lib/chat/server';
 import { uuid } from '@/lib/discovery/server';
-import { christmasEventId } from '@/lib/discovery/christmas-badge';
+import { christmasEventId, secretSantaEventId } from '@/lib/discovery/christmas-badge';
 
 export async function GET(request: Request) {
   const db = getD1PreviewDatabase('auth');
   if (!db) return Response.json({ storyIds: [], positions: {} });
 
   try {
-    const own = new URL(request.url).searchParams.get('own') === '1';
+    const params = new URL(request.url).searchParams;
+    const own = params.get('own') === '1';
+    const allBadges = !own && params.get('badges') === 'all';
     const hash = own ? await getSessionTokenHash() : null;
     const entries = await db.prepare(`
-      SELECT entries.story_id, badge.position
+      SELECT entries.story_id, entries.event_id, badge.position
       FROM story_event_entries entries
-      JOIN story_events event ON event.id = entries.event_id AND event.active = 1
+      JOIN story_events event ON event.id = entries.event_id AND (event.active = 1 OR ?4=1)
       JOIN released_stories story ON story.id = entries.story_id
       JOIN profiles author ON author.id = story.author_id AND author.moderation_hidden_at IS NULL
       JOIN auth_accounts account ON account.id=author.user_id AND account.account_status='active'
       LEFT JOIN christmas_badge_positions badge ON badge.story_id=story.id
-      WHERE entries.event_id = ?1 AND (
+      WHERE (entries.event_id = ?1 OR (?4=1 AND entries.event_id=?5)) AND (
         (?2=0 AND author.is_private=0) OR
         (?2=1 AND EXISTS(SELECT 1 FROM d1_social_actors a WHERE a.profile_id=author.id AND a.token_hash=?3))
       )
-    `).bind(christmasEventId, Number(own), hash).all<{ story_id: string; position: 'top' | 'bottom' | null }>();
+    `).bind(christmasEventId, Number(own), hash, Number(allBadges), secretSantaEventId).all<{ story_id: string; event_id: string; position: 'top' | 'bottom' | null }>();
     if (!entries.success) throw new Error('Unable to look up Christmas participation');
 
+    const christmas = entries.results.filter(entry => entry.event_id === christmasEventId);
     return Response.json({
-      storyIds: entries.results.map(entry => entry.story_id),
-      positions: Object.fromEntries(entries.results.map(entry => [entry.story_id, entry.position])),
+      ...(allBadges && {secretSantaIds: entries.results.filter(entry => entry.event_id === secretSantaEventId).map(entry => entry.story_id)}),
+      storyIds: christmas.map(entry => entry.story_id),
+      positions: Object.fromEntries(christmas.map(entry => [entry.story_id, entry.position])),
     }, { headers: own ? privateHeaders : { 'Cache-Control': 'public, max-age=30, s-maxage=30' } });
   } catch {
     return Response.json({ storyIds: [], positions: {} }, { status: 503, headers: privateHeaders });

@@ -1,3 +1,4 @@
+import { storyBadgesSql } from '../discovery/christmas-badge';
 import { staffGroupSql } from '../team/roles';
 import type { NooklieD1 } from './d1';
 import { readWallMessages } from './d1-wall-messages';
@@ -42,7 +43,7 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
       SELECT id FROM stories WHERE author_id=?1
       UNION SELECT story_id FROM story_coauthors WHERE profile_id=?1 AND accepted=1
     )
-    SELECT s.* FROM profile_stories ps CROSS JOIN released_stories s ON s.id=ps.id
+    SELECT s.*, ${storyBadgesSql('s.id')} AS badges FROM profile_stories ps CROSS JOIN released_stories s ON s.id=ps.id
       JOIN profiles p ON p.id=s.author_id JOIN auth_accounts a ON a.id=p.user_id
       WHERE (s.author_id=?1 OR NOT EXISTS(SELECT 1 FROM chat_blocks b WHERE
         (b.blocker_id=s.author_id AND b.blocked_id=?1) OR (b.blocker_id=?1 AND b.blocked_id=s.author_id)))
@@ -111,7 +112,7 @@ export async function d1PublicProfile(db:NooklieD1,hash:string|null,username:str
       moderation_hidden_at, pinned_story_id:stories.results.some(s=>s.id===pinned_story_id) ? pinned_story_id : null,
       staff_badges:badges.results, winter_profile: profileWinterEnabled(row.id, appearanceTheme.winter, winterProfileSeasonOpen()), collection_frame:Boolean(appearance?.frame), collection_background:Boolean(appearance?.background)},
     theme: appearanceTheme.theme,
-    stories:stories.results.map(story=>({...story,
+    stories:stories.results.map(story=>({...story,badges:JSON.parse(String(story.badges)),
       work_has_ai:Boolean(story.work_has_ai),cover_has_ai:Boolean(story.cover_has_ai),
       has_content_warnings:Boolean(story.has_content_warnings),accepts_translation:Boolean(story.accepts_translation),
       allows_download:Boolean(story.allows_download),spotify_link:story.spotify_link ? JSON.parse(story.spotify_link) : null,
