@@ -33,11 +33,78 @@ const adminAreas = {
 type AdminArea = keyof typeof adminAreas;
 type AdminRow = {id?:string;user_id?:string;name?:string;title?:string;username?:string;display_name?:string;
   description?:string;status?:string;account_status?:string;action?:string;created_at?:string;
-  applicant?:{username:string;display_name?:string};opportunity?:{id:string;title:string;questions?:{id:string;prompt:string}[]};
+  applicant?:{username:string;display_name?:string};department_id?:string; badge_title?:string; badge_description?:string; permission_codes?:string[];
+  interview?:{phase:number;title:string;prompt:string;response?:string;due_at:string};
+  opportunity?:{id:string;department_id?:string;title:string;questions?:{id:string;prompt:string}[]};
   answers?:Record<string,string>;internal_notes?:string;
   department?:{name?:string};role?:{name?:string};profile?:{username?:string;display_name?:string}};
 type AdminData = {stats?:Record<string,number|null>} & Partial<Record<typeof adminAreas[AdminArea],AdminRow[]>>;
 const adminStats:Record<string,string>={users:'Contas',departments:'Departamentos',roles:'Cargos',members:'Integrantes'};
+
+function RoleEditor({colors, row, refresh}:{colors:Colors; row:AdminRow; refresh:()=>Promise<unknown>}) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [badge, setBadge] = useState('');
+  const [badgeDescription, setBadgeDescription] = useState('');
+  const action = useStaffAction();
+  if (!row.id || !row.status || !Array.isArray(row.permission_codes)) return null;
+  if (!editing) return <Action colors={colors} label="Editar cargo" onPress={()=>{
+    setName(row.name ?? ''); setDescription(row.description ?? '');
+    setBadge(row.badge_title ?? ''); setBadgeDescription(row.badge_description ?? ''); setEditing(true);
+  }}/>;
+  return <>
+    <Field colors={colors} accessibilityLabel="Nome do cargo" placeholder="Nome do cargo" value={name} onChangeText={setName} maxLength={80}/>
+    <Field colors={colors} accessibilityLabel="Descrição do cargo" placeholder="Descrição do cargo" value={description} onChangeText={setDescription} maxLength={1000} multiline/>
+    <Field colors={colors} accessibilityLabel="Título do selo" placeholder="Título do selo" value={badge} onChangeText={setBadge} maxLength={80}/>
+    <Field colors={colors} accessibilityLabel="Descrição do selo" placeholder="Descrição do selo" value={badgeDescription} onChangeText={setBadgeDescription} maxLength={120}/>
+    <Action colors={colors} label="Salvar cargo" disabled={!name.trim() || action.busy} onPress={()=>void action.run(async()=>{
+      await send('/api/admin/manage',{resource:'role',id:row.id,name,description,badge_title:badge,badge_description:badgeDescription,status:row.status,permission_codes:row.permission_codes},'PATCH');
+      await refresh(); setEditing(false);
+    })}/>
+    <Action colors={colors} label="Cancelar" disabled={action.busy} onPress={()=>setEditing(false)}/>
+    <Status colors={colors} busy={action.busy} error={action.error}/>
+  </>;
+}
+
+function ApplicationReview({colors,row,refresh}:{colors:Colors;row:AdminRow;refresh:()=>Promise<unknown>}) {
+  const [notes,setNotes] = useState(row.internal_notes ?? '');
+  const [decision,setDecision] = useState('');
+  const [role,setRole] = useState('');
+  const [prompt,setPrompt] = useState('');
+  const [days,setDays] = useState('7');
+  const action = useStaffAction();
+  const roles = useResource<AdminData>(decision==='approved' ? '/api/admin/manage?resource=roles' : null);
+  const choices = (roles.value?.roles ?? []).filter(item=>item.department_id===row.opportunity?.department_id && item.status==='active');
+  const phase = (row.interview?.phase ?? 1) + 1;
+  const pending = !!row.interview && !row.interview.response;
+  const titles:Record<string,string> = {in_review:'Salvar análise',interview:'Enviar atividade',approved:'Aprovar candidatura',rejected:'Recusar candidatura'};
+  const save = ()=>void action.run(async()=>{
+    await send('/api/admin/applications',{id:row.id,status:decision,internal_notes:notes,confirm:true,
+      ...(decision==='approved' && {role_id:role}),
+      ...(decision==='interview' && {phase,title:'Atividade da fase '+phase,prompt,due_at:new Date(Date.now()+Number(days)*86400000).toISOString()})},'PATCH');
+    setDecision(''); await refresh();
+  });
+  return <>
+    {row.interview && <View><Label colors={colors}>{row.interview.title}</Label><Label colors={colors}>{row.interview.prompt}</Label>
+      <Label colors={colors} muted>{row.interview.response || 'Aguardando entrega até '+dateOf(row.interview.due_at)}</Label></View>}
+    {(row.status==='submitted' || row.status==='in_review') && <>
+      <Field colors={colors} accessibilityLabel="Observações internas" placeholder="Observações internas" value={notes} onChangeText={setNotes} multiline maxLength={8000}/>
+      {Object.entries(titles).map(([value,label])=><Action key={value} colors={colors} label={label} disabled={action.busy || (pending && (value==='approved'||value==='interview'))} onPress={()=>setDecision(value)}/>)}
+      {decision==='approved' && <>
+        <Label colors={colors}>Escolha o cargo da vaga</Label>
+        <Status colors={colors} busy={roles.busy} error={roles.error} retry={()=>void roles.refresh()} empty={roles.value && !choices.length ? 'Nenhum cargo ativo neste departamento.' : undefined}/>
+        {choices.map(item=><Action key={item.id} colors={colors} label={(role===item.id?'Selecionado · ':'')+(item.name ?? 'Cargo')} onPress={()=>setRole(item.id ?? '')}/>)}
+      </>}
+      {decision==='interview' && <>
+        <Field colors={colors} accessibilityLabel="Enunciado da atividade" placeholder="Enunciado da atividade (mínimo de 20 caracteres)" value={prompt} onChangeText={setPrompt} maxLength={4000} multiline/>
+        <Label colors={colors}>Prazo em dias</Label><Field colors={colors} accessibilityLabel="Prazo em dias" value={days} onChangeText={setDays} keyboardType="number-pad" maxLength={3}/>
+      </>}
+      {!!decision && <Action colors={colors} label={'Confirmar · '+titles[decision]} disabled={action.busy || (decision==='approved' && !choices.some(item=>item.id===role)) || (decision==='interview' && (prompt.trim().length<20 || !/^[1-9]\d{0,2}$/.test(days)))} onPress={save}/>}
+      <Status colors={colors} busy={action.busy} error={action.error}/>
+    </>}
+  </>;
+}
 
 function AccountStatus({colors,row,refresh}:{colors:Colors;row:AdminRow;refresh:()=>Promise<unknown>}) {
   const [editing,setEditing]=useState(false);
@@ -93,6 +160,7 @@ export function NativeAdmin({colors,navigate,access}:{colors:Colors;navigate:Nav
         <Label colors={colors} muted>{[row.department?.name,row.role?.name,row.opportunity?.title,row.status || row.account_status,dateOf(row.created_at)].filter(Boolean).join(' · ')}</Label>
         {!!row.description && <Label colors={colors}>{row.description}</Label>}
         {!!username && <Action colors={colors} label={'Ver @'+username} onPress={()=>navigate('/perfil/'+encodeURIComponent(username))}/>}
+        {key==='roles' && <RoleEditor colors={colors} row={row} refresh={()=>data.refresh(true)}/>}
         {key==='users' && access.users_manage && row.user_id && row.account_status && <AccountStatus colors={colors} row={row} refresh={()=>data.refresh(true)}/>}
         {key==='applications' && row.id && <>
           <Action colors={colors} label={application===row.id ? 'Fechar candidatura' : 'Ver candidatura'}
@@ -101,6 +169,7 @@ export function NativeAdmin({colors,navigate,access}:{colors:Colors;navigate:Nav
             <Label colors={colors} muted>{row.opportunity?.questions?.find(question=>question.id===id)?.prompt ?? 'Resposta'}</Label>
             <Label colors={colors}>{answer}</Label>
           </View>)}
+          {application===row.id && <ApplicationReview colors={colors} row={row} refresh={()=>data.refresh(true)}/>}
           {application===row.id && !!row.internal_notes && <Label colors={colors} muted>{row.internal_notes}</Label>}
         </>}
 
