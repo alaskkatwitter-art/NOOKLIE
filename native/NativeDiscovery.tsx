@@ -1,3 +1,4 @@
+import {Backdrop} from './NativeBusiness'
 import React, { useRef, useState } from 'react';
 import { Alert, FlatList, Image, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -190,6 +191,7 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
   }}/>;
   return <ScrollView style={{flex:1,backgroundColor:colors.bg}} keyboardShouldPersistTaps="handled"
     contentContainerStyle={{paddingBottom:26}}>
+    <Backdrop username={username}/>
     <View style={{height:user?.header_layout==='immersive' ? 245 : 175,backgroundColor:validTheme ? theme.gradient : colors.surface,overflow:'hidden'}}>
        {validTheme && <LinearGradient colors={[theme.gradient,theme.background]} style={StyleSheet.absoluteFill}/>}
       {!!cover && <ProfileMedia uri={cover} framing={user?.cover_animation}/>}

@@ -140,6 +140,7 @@ export function NativeRegistration({ colors, recover, back, done }: {
 export function NativeSettings({ colors, theme, change, navigate }: {
   colors: Colors; theme: string; change: (theme: string) => void; navigate: Navigate;
 }) {
+  const access=useResource<{id:string}>('/nookbusiness/access');
   const [expanded,setExpanded]=useState(false);
   function row(label:string,icon:Icon,press:()=>void,detail?:string,isExpanded?:boolean) {
     return <Pressable accessibilityRole="button" accessibilityState={isExpanded===undefined ? undefined : {expanded:isExpanded}}
@@ -157,6 +158,8 @@ export function NativeSettings({ colors, theme, change, navigate }: {
     <Label colors={colors} title>Configurações</Label>
     <Label colors={colors}>Sua conta</Label>
     <View style={group}>
+      {!!access.value?.id && row('NookBusiness','sparkles-outline',()=>navigate('/nookbusiness'))}
+      {row('Conexões e convites','people-outline',()=>navigate('/conexoes'))}
       {row('Personalizar perfil','person-outline',()=>navigate('/configuracoes/perfil'),'Fotos, temas, cabeçalho e música')}
       {row('Fandoms favoritos','heart-outline',()=>navigate('/preferencias'),'Preferências de leitura')}
     </View>

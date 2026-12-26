@@ -1,3 +1,10 @@
+import {Requests,Invites,Video,Join,Support,Jobs,Challenges,Characters,Services,Beta,Entre} from './NativeCommunity'
+import {Editorial,Connections} from './NativeEditorial'
+import {Business} from './NativeBusiness'
+import {Labs,Room} from './NativeLabs'
+import {Care} from './NativeCare'
+import {isNewsArticle} from '../lib/news/articles'
+import type {Props} from './CommunityUI'
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, BackHandler, Keyboard, PanResponder, Pressable, StatusBar, Text, View, useColorScheme } from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
@@ -54,6 +61,7 @@ function usePilotColors(): ReturnType<typeof nativePalette> {
   };
 }
 
+const communityScreens: Record<string,React.ComponentType<Props>> = {'leitura-beta':Beta,'desafios':Challenges,'designers-e-servicos':Services,'conexoes':Connections,'entre-nooks':Entre,'personagens':Characters,'nookroom':Room,'labs':Labs,'oportunidades':Jobs,'ouvidoria':Support,'medidas-de-imagens':Editorial,'sobre':Editorial,'politicas':Editorial,'termos':Editorial,'privacidade':Editorial,'solicitacoes':Requests,'convites':Invites,'video':Video,'nookbusiness':Business};
 const rootPaths = new Set(['/feed','/explorar','/biblioteca','/chat','/escrever']);
 const themeKey = 'nooklie:android-theme';
 
@@ -129,7 +137,11 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   }
 
   function navigate(destination: string) {
-    const path = route(destination);
+    let path = route(destination);
+    if(path==='/excluir-conta') path='/configuracoes/excluir-conta';
+    if(path==='/chat/auditoria') path='/moderacao';
+    if(path==='/designers-e-servicos?tab=beta') path='/leitura-beta';
+    if(path?.startsWith('/convite/')) path='/perfil/'+path.split('/')[2];
     if (!path) return;
     const target = path==='/' || path==='/inicio' ? '/feed' : path;
     if (target===current) {setDrawer(false);return;}
@@ -257,8 +269,13 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   const profileName = (section==='perfil' ? id : undefined) ?? session.user.username ?? '';
   const bookId = section==='historia' && !third ? id : undefined;
   const post = query('post');
+  const Extra=Object.hasOwn(communityScreens,section)?communityScreens[section]:undefined;
+  const props={colors,navigate,id,query};
   let screen: React.ReactNode;
-  if (activePath==='/feed') screen = post
+  if(Extra) screen=<Extra key={current} {...props} id={Extra===Editorial?section:id}/>;
+  else if(section==='chat' && id==='convite' && third) screen=<Join key={current} {...props} id={decodePart(third)}/>;
+  else if(section==='noticias' && id && (id==='arquivo'||isNewsArticle(id))) screen=<Editorial key={current} {...props}/>;
+  else if (activePath==='/feed') screen = post
     ? <NativePost key={current} id={post} colors={colors} navigate={navigate} openImage={setImage}/>
     : <NativeFeed key={current} colors={colors} navigate={navigate} account={session.user} mutedWords={mutedWords} club={query('clube')}
         search={query('buscar')==='1'} following={query('scope')==='following'} openImage={setImage}/>;
@@ -269,7 +286,8 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   else if (staffScreen && (staffAccess.busy || staffAccess.error)) screen = <Page colors={colors}>
     <Status colors={colors} busy={staffAccess.busy} error={staffAccess.error} retry={()=>void staffAccess.refresh()}/></Page>;
   else if (section==='admin' && staff.allowed) screen = <NativeAdmin colors={colors} navigate={navigate} access={staff}/>;
-  else if (section==='moderacao' && staff.moderation_allowed) screen = <NativeModeration colors={colors} navigate={navigate} access={staff}/>;
+  else if(activePath==='/moderacao/nookcare' && staff.moderation_allowed) screen=<Care {...props}/>;
+  else if (section==='moderacao' && staff.moderation_allowed) screen = <NativeModeration key={current} reprimands={id==='repreensoes'} colors={colors} navigate={navigate} access={staff}/>;
   else if (activePath==='/equipe/central' && staff.workspace_allowed) screen = <NativeTeamWork key={current} colors={colors} navigate={navigate}
     area={query('area')} item={query('item')}/>;
   else if (staffScreen) screen = <Page colors={colors}><Label colors={colors} title>Acesso restrito à equipe</Label></Page>;

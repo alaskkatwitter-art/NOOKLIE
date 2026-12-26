@@ -1,3 +1,4 @@
+import {ThemePicker} from './NativeBusiness'
 import React, { useRef, useState } from 'react';
 import { Alert, Text, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -169,6 +170,7 @@ export function NativeProfileEditor({colors,person,close,navigate}:{colors:Color
       })}/>
     </>}
     {tab==='Temas' && <>
+      <ThemePicker colors={colors}/>
       <Action colors={colors} label="Tema do aplicativo" icon="color-palette-outline" onPress={()=>navigate('/configuracoes')}/>
       <Label colors={colors}>Cabeçalho</Label>
       <RailTabs colors={colors} items={['Clássico','Imersivo']} value={layout==='classic' ? 'Clássico' : 'Imersivo'}

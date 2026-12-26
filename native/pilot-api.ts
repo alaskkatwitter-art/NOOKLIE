@@ -12,10 +12,10 @@ export class PilotConnectionError extends Error {
   }
 }
 
-type RequestOptions = { method?: 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: string | FormData; account?: string; timeoutMs?: number };
+type RequestOptions = { business?:string; method?: 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: string | FormData; account?: string; timeoutMs?: number };
 
 export async function pilotRequest(path: string, options: RequestOptions = {}) {
-  const { account, timeoutMs = 20000, ...request } = options;
+  const { business, account, timeoutMs = 20000, ...request } = options;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -25,6 +25,8 @@ export async function pilotRequest(path: string, options: RequestOptions = {}) {
       signal: controller.signal,
       headers: {
         Accept: 'application/json',
+        ...(business && path==='/nookbusiness/settings' ? {'X-Business':business} : {}),
+        ...(request.method ? { Origin: apiOrigin } : {}),
         ...(typeof request.body === 'string' ? { 'Content-Type': 'application/json' } : {}),
         ...(account ? { 'X-Discovery-Account': account } : {}),
       },

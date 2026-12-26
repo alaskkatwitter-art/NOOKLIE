@@ -405,12 +405,12 @@ function TriagePanel({data,colors,navigate,refresh}:{data:ModerationData;colors:
   </>;
 }
 
-export function NativeModeration({colors,navigate,access}:{colors:Colors;navigate:Navigate;access:StaffAccess}) {
+export function NativeModeration({colors,navigate,access,reprimands}:{reprimands?:boolean;colors:Colors;navigate:Navigate;access:StaffAccess}) {
   const tabs:ModerationArea[]=[];
   if (access.moderation_reports ?? access.moderation_allowed) tabs.push('Denúncias','Ouvidoria','Chat');
   if (access.reprimand_level) tabs.push('Repreensões');
   if (access.triage_allowed) tabs.push('Observação');
-  const [selected,setSelected]=useState<ModerationArea>();
+  const [selected,setSelected]=useState<ModerationArea|undefined>(reprimands && access.reprimand_level?'Repreensões':undefined);
   const [page,setPage]=useState(1);
   const [username,setUsername]=useState('');
   const [term,setTerm]=useState('');
@@ -424,6 +424,7 @@ export function NativeModeration({colors,navigate,access}:{colors:Colors;navigat
   const rows=data.value?.reports ?? data.value?.tickets ?? data.value?.cases ?? data.value?.items ?? [];
   return <Page colors={colors}>
     <Label colors={colors} title>Central de Moderação</Label>
+    <Action colors={colors} label="NookCare" onPress={()=>navigate('/moderacao/nookcare')}/>
     <RailTabs colors={colors} items={tabs} value={tab || ''} change={value=>{setPage(1);setSelected(value as ModerationArea);}}/>
     <Status colors={colors} busy={data.busy} error={data.error} retry={()=>void data.refresh()}
       empty={!tab ? 'Área reservada à equipe de moderação.' : data.value && tab!=='Observação' && !rows.length ? 'Nenhuma ocorrência nesta área.' : undefined}/>

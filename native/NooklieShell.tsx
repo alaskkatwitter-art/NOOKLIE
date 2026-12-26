@@ -30,16 +30,35 @@ const groups: { label?: string; links: Destination[] }[] = [
     { label:'Listas de leitura',path:'/listas-de-leitura',icon:'list-outline' },
   ] },
   { label:'Escrita', links:[
+    {label:'Leitura beta',path:'/leitura-beta',icon:'reader-outline'},
+    {label:'Desafios de escrita',path:'/desafios',icon:'trophy-outline'},
+    {label:'Designers e serviços',path:'/designers-e-servicos',icon:'brush-outline'},
+
     { label:'Minhas histórias',path:'/minhas-historias',icon:'library-outline' },
     { label:'NookDocs',path:'/nookdocs',icon:'document-text-outline' },
   ] },
   { label:'Comunidade', links:[
+    {label:'Conexões e convites',path:'/conexoes',icon:'people-outline'},
+    {label:'Entre Nooks',path:'/entre-nooks',icon:'chatbubbles-outline'},
+    {label:'Personagens favoritos',path:'/personagens',icon:'heart-outline'},
+    {label:'NookRoom',path:'/nookroom',icon:'home-outline'},
+    {label:'Nooklie Labs',path:'/labs',icon:'flask-outline'},
+    {label:'Oportunidades',path:'/oportunidades',icon:'briefcase-outline'},
+
     { label:'Calendário e eventos',path:'/calendario',icon:'calendar-outline' },
     { label:'Jornal Nooklie',path:'/noticias',icon:'newspaper-outline' },
     { label:'Clubes de leitura',path:'/clubes',icon:'bookmarks-outline' },
     { label:'Fandoms',path:'/fandoms',icon:'planet-outline' },
     { label:'NookView',path:'/nookview',icon:'star-outline' },
   ] },
+  {label:'Informações',links:[
+    {label:'Ouvidoria',path:'/ouvidoria',icon:'mail-outline'},
+    {label:'Medidas de imagens',path:'/medidas-de-imagens',icon:'resize-outline'},
+    {label:'Sobre o Nooklie',path:'/sobre',icon:'information-circle-outline'},
+    {label:'Políticas',path:'/politicas',icon:'shield-outline'},
+    {label:'Termos de Uso',path:'/termos',icon:'document-outline'},
+    {label:'Privacidade',path:'/privacidade',icon:'lock-closed-outline'},
+  ]},
   { links:[{label:'Ajuda',path:'/ajuda',icon:'help-buoy-outline'}] },
 ];
 

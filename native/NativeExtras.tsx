@@ -213,7 +213,7 @@ export function NativeReadingLists({colors,navigate,id,story}:{colors:Colors;nav
 
 type Article = {id:string; title:string; published_at?:string; summary?:string; description?:string; body?:string; body_html?:string; content?:string};
 type News = {articles:Article[]};
-function plainText(value:string) {
+export function plainText(value:string) {
   const doc=parseDocument(value);
   type Child=typeof doc.children[number];
   function extract(nodes:Child[]): string {
@@ -227,6 +227,7 @@ export function NativeNews({colors,navigate,id,workspace}:{colors:Colors;navigat
   const result=useResource<News>('/api/news/article?'+(id ? 'id='+encodeURIComponent(id) : 'list=1'));
   return <Page colors={colors}>
     <Label colors={colors} title>{id ? result.value?.articles[0]?.title || 'Matéria' : 'Jornal Nooklie'}</Label>
+    {!id && <Action colors={colors} label="Arquivo do Jornal" onPress={()=>navigate('/noticias/arquivo')}/>}
     {!id && workspace && <Action colors={colors} label="Central da Equipe" icon="create-outline" onPress={()=>navigate('/equipe/central')}/>}
     <Status colors={colors} busy={result.busy} error={result.error} retry={()=>void result.refresh()}
       empty={!result.value?.articles.length ? 'Nenhuma matéria disponível.' : undefined}/>
@@ -249,7 +250,7 @@ export function NativeNews({colors,navigate,id,workspace}:{colors:Colors;navigat
 
 type NewsComment = {id:string;body?:string;parent_id?:string;created_at:string;author?:Account;deleted?:boolean;can_delete?:boolean};
 type NewsDiscussion = {comments:NewsComment[];viewer_id?:string;can_moderate?:boolean;next_cursor?:{created_at:string;id:string}|null};
-function NewsComments({colors,article}:{colors:Colors;article:string}) {
+export function NewsComments({colors,article}:{colors:Colors;article:string}) {
   const endpoint='/api/news/comments';
   const discussion=useResource<NewsDiscussion>(queryPath(endpoint,{article}));
   const [draft,setDraft]=useState('');
