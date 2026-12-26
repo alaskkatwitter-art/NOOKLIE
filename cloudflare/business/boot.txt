@@ -1,0 +1,119 @@
+(()=>{
+ if(window.__nbSite)return
+ window.__nbSite=true
+ const q=s=>document.querySelector(s),base='/nookbusiness/',themes={primavera:'Jardim em Flor',inverno:'Silêncio de Neve',chuva:'Chuva na Janela','rosa-perola':'Rosa Pérola','lua-e-cosmos':'Órbita de Prata'}
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ const image=id=>base+'temas/'+id+(reduced.matches?'?movimento=0':'')
+ let me,route='',publicName='',generation=0,loading,active=false
+ const style=document.createElement('style')
+ const profileStyle=document.createElement('style')
+ document.head.append(style,profileStyle)
+ function apply(){
+  const id=me?.app_theme
+  style.textContent=themes[id]?`
+  :root{--theme-pattern:url("${image(id)}")!important;--theme-pattern-size:cover!important}
+  body:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;background:var(--theme-pattern) center/cover;opacity:.065}
+  :is(.workspace-hero,.editorial-feed-header,.drawer-cover,.ui-theme-control,.editorial-reader-panel,.nookdocs-bar){background-image:linear-gradient(95deg,var(--ui-surface),color-mix(in srgb,var(--ui-surface) 56%,transparent)),var(--theme-pattern)!important;background-size:cover!important;background-position:center!important}
+  `:''
+ }
+ async function profile(){
+  const name=q('.profile-reference .profile-username')?.textContent.trim().match(/^@([a-z0-9_]+)/i)?.[1]||''
+  if(name===publicName)return
+  publicName=name;profileStyle.textContent=''
+  if(!name)return
+  const data=await fetch(base+'profile?name='+encodeURIComponent(name)).then(r=>r.json()).catch(()=>null)
+  const id=data?.profile_theme
+  if(publicName!==name||!themes[id])return
+  profileStyle.textContent=`
+  main.profile-reference{background-image:linear-gradient(#110d19a8,#110d19db),url("${image(id)}")!important;background-size:cover!important;background-position:center!important;background-attachment:fixed!important}
+  .profile-reference .profile-banner{background:url("${image(id)}") center/cover!important}
+  .profile-reference .profile-banner .profile-banner-image{opacity:.52}
+  .profile-reference .profile-header-details{color:white;background:linear-gradient(transparent,#110d1982)}
+  .profile-reference .profile-identity :is(h1,p){color:white!important}
+  .profile-reference .profile-identity h1:after{content:"NookBusiness";display:inline-block;margin-left:.6rem;color:#ffe1a6;background:#322533;border:1px solid #d2ad69;border-radius:20px;padding:4px 9px;font:600 11px system-ui;vertical-align:middle}`
+ }
+ async function save(key,value){
+  const result=await fetch(base+'settings',{method:'POST',headers:{'X-Business':me.id,'Content-Type':'application/json'},body:JSON.stringify({key,value})})
+  if(!result.ok)throw Error('Não foi possível salvar. Entre novamente e tente outra vez.')
+  me[key]=value;apply()
+ }
+ function gallery(el,key){
+  if(!el||el.querySelector('[data-nb-gallery]'))return
+  const pub=key==='profile_theme',host=document.createElement('div')
+  host.dataset.nbGallery=key
+  const root=host.attachShadow({mode:'open'})
+  if(pub)el.querySelector('summary').after(host)
+  else el.querySelector('.ui-theme-gallery-grid').before(host)
+  root.innerHTML=`<style>:host{display:block;margin:16px 0;font:14px/1.5 system-ui;color:inherit}b{font-size:16px}p{margin:6px 0 12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:9px}button{font:inherit;cursor:pointer;padding:0 0 8px;border:1px solid #95859777;border-radius:13px;background:#231928;color:#fff;overflow:hidden}button[aria-pressed=true]{outline:2px solid #e9be70}img{width:100%;height:80px;object-fit:cover}span{display:block;color:#ffcbe1;font-weight:bold}a{color:inherit}button:disabled{opacity:.7}</style><b>Temas animados · NookBusiness</b><p>${pub?'O tema vai aparecer no seu perfil público, junto à capa e ao selo NookBusiness.':'A escolha vale para a sua conta. Seu perfil público continua com o tema dele.'}</p><div class="grid"></div><p role="status"></p>${pub?'<a href="/perfil">Ver meu perfil</a>':''}`
+  const msg=root.querySelector('p[role]'),grid=root.querySelector('.grid')
+  function draw(){
+   grid.replaceChildren()
+   for(const [id,label] of Object.entries(themes)){
+    const button=document.createElement('button'),on=me[key]===id
+    button.type='button';button.setAttribute('aria-pressed',String(on))
+    button.innerHTML=`<img loading="lazy" src="${image(id)}" alt="">${label}<span>${on?'Aplicado · Remover':'Aplicar'}</span>`
+    button.onclick=async()=>{
+     grid.querySelectorAll('button').forEach(b=>b.disabled=true);msg.textContent='Salvando…'
+     try{await save(key,on?'':id);msg.textContent=on?'Tema removido.':label+' aplicado.'}
+     catch(e){msg.textContent=e.message}
+     draw()
+    }
+    grid.append(button)
+   }
+  }
+  draw()
+  if(!pub)el.closest('.ui-theme-control')?.addEventListener('click',e=>{
+   if(e.target.closest('button')&&me?.app_theme)save(key,'').then(draw).catch(e=>msg.textContent=e.message)
+  })
+  if(location.hash===(pub?'#meus-temas':'#temas-decorativos')){el.open=true;host.scrollIntoView({block:'center'})}
+ }
+ const pages={
+ '/minhas-historias':['main header','report'], '/explorar':['.explore-hero','radar'],
+ '/biblioteca':['.library-workspace-header','library'], '/notificacoes':['.notification-workspace-header','alerts'],
+ '/ouvidoria':['main h1','support'], '/nookdocs':['.nookdocs-shelf-heading','docs'],
+ '/designers-e-servicos':['main.community-page nav.cv-tabs','beta']
+ }
+ function panel(el,kind){
+  if(!el||el.parentElement?.querySelector(':scope > [data-nb='+kind+']'))return
+  const host=document.createElement('div');host.dataset.nb=kind;el.after(host)
+  const root=host.attachShadow({mode:'open'})
+  const css=document.createElement('link');css.rel='stylesheet';css.href=base+'app.css';root.append(css)
+  const slot=document.createElement('div');root.append(slot)
+  loading??=import('/nookbusiness/app.js')
+  loading.then(m=>{if(host.isConnected&&me)m.mount(slot,kind,me.id)}).catch(()=>{slot.textContent='Recarregue para abrir o NookBusiness.'})
+ }
+ function scan(){
+  active=false
+  const path=location.pathname.replace(/\/$/,'')
+  profile()
+  if(route!==path){
+   route=path
+   if(path==='/login'){me=null;apply()}
+   if(me===undefined||path.startsWith('/configuracoes')||pages[path]||path==='/feed')refresh()
+  }
+  if(!me)return
+  const tabs=q('.profile-editor-tabs')
+  if(tabs&&location.hash==='#meus-temas'&&!tabs.dataset.nbOpened){
+   tabs.dataset.nbOpened='yes'
+   Array.from(tabs.querySelectorAll('button')).find(b=>b.textContent.trim()==='Temas')?.click()
+  }
+  gallery(q('.profile-theme-editor'),'profile_theme')
+  gallery(q('.ui-theme-gallery'),'app_theme')
+  const page=pages[path]
+  if(page&&(page[1]!=='beta'||q('nav.cv-tabs button:last-child')?.getAttribute('aria-pressed')==='true'))panel(q(page[0]),page[1])
+  else document.querySelector('[data-nb="beta"]')?.remove()
+  if(path==='/nookdocs')panel(q('.nookdocs-writing header'),'snapshot')
+ }
+ async function refresh(){
+  const n=++generation
+  const user=await fetch(base+'access',{cache:'no-store'}).then(r=>r.json()).catch(()=>null)
+  if(n!==generation)return
+  if(me?.id!==user?.id)document.querySelectorAll('[data-nb],[data-nb-gallery]').forEach(el=>el.remove())
+  me=user;apply();scan()
+ }
+ function schedule(){if(!active){active=true;requestAnimationFrame(scan)}}
+ new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['aria-pressed']})
+ addEventListener('pageshow',e=>{if(e.persisted)refresh()})
+ reduced.addEventListener('change',()=>{publicName='';apply();schedule()})
+ scan()
+})()

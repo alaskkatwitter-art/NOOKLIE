@@ -1,72 +1,112 @@
 import {render} from 'preact'
-import {useState,useEffect,useRef} from 'preact/hooks'
-import CloudTools from '../../app/planos/reading-tools'
-import SkyTools from '../../app/planos/writing-tools'
-import CosmoTools from '../../app/planos/editorial-tools'
-import AnimatedThemes from '../../app/planos/animated-themes'
-import {plans,workspaces,sampleChapters} from '../../app/planos/plan-data'
-const root=document.getElementById('root')
-async function api(path,data){
- const r=await fetch('/nookbusiness/'+path,data?{method:'POST',headers:{'X-Business':root.dataset.owner,'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
- if(!r.ok)throw Error(r.status===409?'Arquivo cheio. Remova uma cópia para salvar outra.':'Não foi possível concluir. Confira a sessão e o tamanho do arquivo.')
+import {useState,useEffect} from 'preact/hooks'
+import Sky from '../../app/planos/writing-tools'
+import Cosmo from '../../app/planos/editorial-tools'
+import {workspaces} from '../../app/planos/plan-data'
+const labels={report:'Relatório das minhas obras',docs:'Arquivo de versões e edição',beta:'Rodadas e aprovações',support:'Suporte técnico da equipe',library:'Estantes, grifos e notas',radar:'Buscas salvas',alerts:'Avisos por obra'}
+async function get(path){
+ const r=await fetch(path,{cache:'no-store'})
+ if(!r.ok)throw Error('Não foi possível carregar os dados.')
  return r.json()
 }
-function Business(){
- const [chapters,setChapters]=useState(sampleChapters),[tool,setTool]=useState('import'),panel=useRef(null)
- const [files,list]=useState([]),[msg,status]=useState(''),[report,show]=useState(null),[revision,reset]=useState(0)
- const activeWorkspace=workspaces.find(g=>g.tools.some(([id])=>id===tool)).tier
- const visibleWorkspaces=workspaces
- async function refresh(){list(await api('files'))}
- useEffect(()=>{refresh().catch(e=>status(e.message));api('report').then(show).catch(()=>show(false))},[])
- async function change(op,id){
-  try{
-   if(op==='open'){
-    if(!confirm('Substituir os capítulos desta aba pela cópia salva?'))return
-    setChapters(await api('files/'+id));reset(i=>i+1);setTool('review');status('Cópia aberta em Revisão em lote.');return
-   }
-   if(id&&!confirm('Excluir esta cópia permanentemente?'))return
-   await api('files',id?{remove:id}:{chapters});status(id?'Cópia removida.':'Cópia salva.');await refresh()
-  }catch(e){status(e.message)}
- }
- return <main className="plans-page">
- <a href="/">← Voltar ao Nooklie</a>
- <header className="plans-hero"><div className="plans-hero-content">
- <strong style={{color:'#f9da91'}}>EQUIPE OFICIAL · VIP</strong><h1>NookBusiness</h1>
- <p>Seu plano está ativo e é gratuito enquanto você fizer parte da equipe. Obrigada por fazer o Nooklie acontecer.</p>
- <a className="plans-button plans-button--primary" href="#studio">Abrir ferramentas</a> <a className="plans-button" href="#temas-animados">Temas animados</a></div></header>
- <section className="plans-section"><h2>Suas obras nos últimos 30 dias</h2>
- <p>Contamos cada pessoa uma vez por obra e excluímos suas próprias visitas.</p>
- {report===null?'Carregando…':report===false?'Relatório indisponível.':!report.length?'Você ainda não tem obras para acompanhar.':report.map((r,i)=><p key={i}><b>{r.title}</b><br/>{r.views} visitantes · {r.readers} leitores · {r.days} dias com leitura</p>)}</section>
- <section className="plans-section" id="studio"><h2>Arquivo privado</h2>
- <p>Guarde até 50 versões de até 500 KB cada. Importe e aplique seu texto no editor antes de salvar. A cópia guarda os capítulos, sem alterar a obra publicada.</p>
- <button className="plans-button" onClick={()=>change('save')}>Salvar cópia de “{chapters[0]?.title}”</button>
- <p role="status">{msg}</p>
- {files.map(f=><p key={f.id}>{f.title} · {f.created} UTC <button className="plans-button" onClick={()=>change('open',f.id)}>Abrir</button> <button className="plans-button" onClick={()=>change('remove',f.id)}>Excluir</button></p>)}
- <h2>Ferramentas em acesso antecipado</h2>
- <p>O laboratório começa com exemplos. Use a importação para revisar e exportar seus textos. As estantes, os alertas, o relatório de exemplo, os convites, as aprovações e a publicação são simulações. Salve os capítulos acima antes de sair.</p>
- <div key={revision}>
-          <div className="plans-studio">
-            <nav aria-label="Ferramentas disponíveis no teste" className="plans-tools">
-              {visibleWorkspaces.map(group => <div key={group.tier}>
-                <p>{plans[group.tier].name}</p>
-                {group.tools.map(([id, label]) => <button type="button" key={id} aria-pressed={tool === id} onClick={() => {
-                  setTool(id);
-                  requestAnimationFrame(() => { panel.current?.focus(); panel.current?.scrollIntoView({ block: 'nearest' }); });
-                }}>{label}</button>)}
-              </div>)}
-            </nav>
-            <section className="plans-work" aria-labelledby="tool-heading">
-              <h3 id="tool-heading" ref={panel} tabIndex={-1}>{visibleWorkspaces.flatMap(group => [...group.tools]).find(([id]) => id === tool)?.[1]}</h3>
-              {visibleWorkspaces.some(group => group.tier === 'cloud') &&
-                <div hidden={activeWorkspace !== 'cloud'}><CloudTools tool={tool} /></div>}
-              {visibleWorkspaces.some(group => group.tier === 'sky') &&
-                <div hidden={activeWorkspace !== 'sky'}><SkyTools tool={tool} chapters={chapters} setChapters={setChapters} /></div>}
-              {visibleWorkspaces.some(group => group.tier === 'cosmo') &&
-                <div hidden={activeWorkspace !== 'cosmo'}><CosmoTools tool={tool} chapters={chapters} /></div>}
-            </section>
-          </div>
- </div></section><AnimatedThemes/><section className="plans-section"><h2>Suporte NookBusiness</h2>
- <form onSubmit={async e=>{e.preventDefault();const form=e.currentTarget,data=new FormData(form);data.set('category','bug');data.set('subject','[NookBusiness] Suporte técnico');try{if(!(await fetch('/api/support',{method:'POST',body:data})).ok)throw Error();form.reset();alert('Enviado. Acompanhe na Ouvidoria.')}catch{alert('Falha ao enviar. Use a Ouvidoria.')}}}>
- <textarea name="details" required minLength={10} maxLength={4500} placeholder="Descreva o problema técnico" /><button className="plans-button">Enviar à equipe</button> <a href="/ouvidoria">Acompanhar chamados</a></form></section></main>
+async function post(path,data,id){
+ const r=await fetch('/nookbusiness/'+path,{method:'POST',headers:{'X-Business':id,'Content-Type':'application/json'},body:JSON.stringify(data)})
+ if(!r.ok)throw Error(r.status===409?'O arquivo está cheio.':'Falha ao salvar. Confira o tamanho do conteúdo e a sessão.')
 }
-render(<Business/>,root)
+function Panel({kind,id}){
+ const [msg,status]=useState(''),[data,set]=useState(null),[pref,change]=useState({}),[filter,select]=useState('reading'),[term,search]=useState(''),[tool,pick]=useState(kind==='beta'?'beta':'import'),[chapters,edit]=useState([{title:'Capítulo 1',text:'',cover:'',date:''}]),[version,reset]=useState(0),[news,update]=useState({}),[busy,wait]=useState(false)
+ const api=p=>get('/nookbusiness/'+p)
+ async function run(action){
+  if(busy)return
+  wait(true);status('')
+  try{await action()}catch(e){status(e.message)}finally{wait(false)}
+ }
+ async function save(key,value){
+  await post('settings',{key,value:JSON.stringify(value)},id)
+  change({...pref,[key]:value});status('Salvo na sua conta.')
+ }
+ async function count(key){
+  const raw=await get('/api/stories/'+encodeURIComponent(key)),story=raw.story||raw
+  return (story.chapters||[]).filter(c=>c.published).length
+ }
+ async function load(){
+  if(kind==='report')return set(await api('report'))
+  if(kind==='docs'||kind==='beta')return set(await api('files'))
+  const p=await api('prefs'),prefs={radar:JSON.parse(p.radar||'[]'),notes:JSON.parse(p.notes||'{}'),alerts:JSON.parse(p.alerts||'{}')}
+  change(prefs)
+  if(kind==='radar')return set([])
+  const {items=[]}=await get('/api/library')
+  if(kind==='library')return set({items,highlights:await api('highlights')})
+  set(items)
+  const updates={}
+  for(const row of items.filter(i=>Object.hasOwn(prefs.alerts,i.story_id)).slice(0,10)){
+   try{updates[row.story_id]=await count(row.story_id)}catch{}
+  }
+  update(updates)
+ }
+ useEffect(()=>{if(!['snapshot','support'].includes(kind))run(load)},[])
+ async function archive(list){
+  if(!list.some(c=>c.text.trim()))throw Error('Abra um texto antes de salvar.')
+  await post('files',{chapters:list},id)
+  status('Versão salva no arquivo do NookDocs.')
+  if(kind!=='snapshot')set(await api('files'))
+ }
+ if(kind==='snapshot')return <div className="snapshot"><button disabled={busy} onClick={()=>run(async()=>{
+  const area=document.querySelector('textarea[aria-label="Manuscrito"]')
+  if(!area||area.readOnly)throw Error('Abra o modo de edição.')
+  await archive([{title:document.querySelector('input[aria-label="Título do documento"]')?.value||'Documento',text:area.value,date:'',cover:''}])
+ })}>Salvar versão privada</button> <span role="status">{msg}</span></div>
+ if(kind==='support')return <button onClick={()=>{
+  const form=document.querySelector('main form')
+  if(!form)return
+  form.elements.category.value='bug'
+  if(!form.elements.subject.value.startsWith('[NookBusiness]'))form.elements.subject.value='[NookBusiness] '+form.elements.subject.value
+  form.elements.details.focus()
+ }}>Suporte NookBusiness · Preencher categoria e assunto</button>
+ function body(){
+  if(!data)return busy?'Carregando…':<button onClick={()=>run(load)}>Tentar novamente</button>
+  if(kind==='report')return <><p>Últimos 30 dias · Cada pessoa conta uma vez por obra. Suas visitas ficam de fora.</p>{!data.length?'Nenhuma obra ainda.':data.map(r=><p><b>{r.title}</b><br/>{r.views} visitantes · {r.readers} leitores · {r.days} dias com leitura</p>)}</>
+  if(kind==='radar')return <>
+    <button onClick={()=>run(async()=>{
+     const params=new URLSearchParams(location.search);params.delete('page')
+     const query=document.querySelector('.explore-hero input')?.value.trim()
+     if(query)params.set('q',query)
+     if(!params.size)throw Error('Digite uma busca ou escolha filtros.')
+     await save('radar',[...new Set(['?'+params,...pref.radar])].slice(0,30))
+    })}>Salvar busca atual</button>
+    {pref.radar.map(v=><p><a href={'/explorar'+v}>{[...new URLSearchParams(v).values()].join(' · ')}</a> <button onClick={()=>run(()=>save('radar',pref.radar.filter(x=>x!==v)))}>Excluir</button></p>)}</>
+  if(kind==='library'){
+   const rows=data.items.filter(i=>(i.reading_status||(i.reading_completed?'completed':i.chapter_id||i.progress_percent>0?'reading':'unread'))===filter)
+   return <><select aria-label="Estante automática" value={filter} onChange={e=>select(e.target.value)}><option value="reading">Retomar leitura</option><option value="unread">Ainda não comecei</option><option value="completed">Já li</option></select>
+   <div className="rows">{rows.length?rows.map(i=><p><a href={'/historia/'+i.story_id}>{i.story_title}</a></p>):'Estante vazia.'}</div>
+   <h3>Meus últimos 500 grifos</h3><input type="search" placeholder="Pesquisar grifos e notas" onInput={e=>search(e.target.value.toLowerCase())}/>
+   <div className="rows">{data.highlights.filter(h=>(h.quote+' '+(pref.notes[h.id]||'')).toLowerCase().includes(term)).map(h=><p key={h.id}><a href={'/capitulo/'+h.chapter_id}>{h.quote}</a><textarea aria-label="Nota" maxLength={1000} defaultValue={pref.notes[h.id]||''}/><button onClick={e=>{const value=e.currentTarget.previousElementSibling.value;run(()=>save('notes',{...pref.notes,[h.id]:value}))}}>Salvar nota</button></p>)}</div></>
+  }
+  if(kind==='alerts')return <><p>Acompanhe até 10 obras da biblioteca. Os capítulos novos são conferidos ao abrir este painel.</p><div className="rows">{data.map(i=>{
+   const key=i.story_id,on=Object.hasOwn(pref.alerts,key),n=news[key]-pref.alerts[key]
+   return <p><a href={'/historia/'+key}>{i.story_title}</a> {n>0&&<button onClick={()=>run(()=>save('alerts',{...pref.alerts,[key]:news[key]}))}>{n} novos · Marcar como lidos</button>} <button onClick={()=>run(async()=>{
+    const next={...pref.alerts}
+    if(on)delete next[key]
+    else{if(Object.keys(next).filter(k=>data.some(d=>d.story_id===k)).length>=10)throw Error('Desative outro aviso primeiro.');next[key]=await count(key)}
+    await save('alerts',next)
+   })}>{on?'Desativar aviso':'Ativar aviso'}</button></p>
+  })}</div></>
+  const beta=kind==='beta'
+  return <><p>{beta?'Abra uma versão salva no NookDocs. O formulário e as aprovações são um ensaio nesta aba, sem envio de convites.':'Guarde até 50 versões de 500 KB. Salvar uma cópia não altera o documento original. Para guardar o texto aberto, use “Salvar versão privada” no editor.'}</p>
+  <div className="rows">{data.map(f=><p key={f.id}>{f.title} · {f.created} UTC <button onClick={()=>run(async()=>{
+   if(chapters.some(c=>c.text)&&!confirm('Substituir o texto de trabalho pela versão salva?'))return
+   edit(await api('files/'+f.id));reset(v=>v+1);pick(beta?'beta':'review')
+  })}>Abrir</button> {!beta&&<button onClick={()=>run(async()=>{if(confirm('Excluir esta versão?')){await post('files',{remove:f.id},id);await load()}})}>Excluir</button>}</p>)}</div>
+  {!beta&&<button onClick={()=>run(()=>archive(chapters))}>Salvar cópia dos capítulos</button>}
+  <p>{workspaces.flatMap(g=>g.tools).filter(([key])=>(beta?['beta','approval']:['import','review','style','release','edition','handoff']).includes(key)).map(([key,label])=><button aria-pressed={key===tool} onClick={()=>pick(key)}>{label}</button>)}</p>
+  <section key={version} className="plans-work"><div hidden={!['import','review','style','release'].includes(tool)}><Sky tool={tool} chapters={chapters} setChapters={edit}/></div><div hidden={!['beta','approval','edition','handoff'].includes(tool)}><Cosmo tool={tool} chapters={chapters}/></div></section></>
+ }
+ return <div className="plans-page"><fieldset disabled={busy}>{body()}</fieldset><p role="status">{msg}</p></div>
+}
+export function mount(slot,kind,id){
+ if(!labels[kind])return render(<Panel kind={kind} id={id}/>,slot)
+ const box=document.createElement('details'),label=document.createElement('summary'),content=document.createElement('div')
+ label.textContent=labels[kind]+' · NookBusiness'
+ box.append(label,content);slot.append(box)
+ box.ontoggle=()=>{if(box.open&&!content.childNodes.length)render(<Panel kind={kind} id={id}/>,content)}
+}

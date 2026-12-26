@@ -4,4 +4,6 @@ Worker nooklie-business na rota https://nooklie.app/nookbusiness* com binding DB
 
 Para reproduzir o bundle, use esbuild 0.28.2 no PATH e preact 11.3.0, lucide-react 1.96.0 e fflate 0.8.4 disponíveis na resolução de módulos. Execute bash build.sh e node test.mjs nesta pasta. O módulo de saída fica em /tmp/business.mjs.
 
-O arquivo é independente do NookDocs. As simulações continuam locais. Acesso ao arquivo exige vínculo ativo. A saída da equipe preserva as cópias.
+O arquivo guarda versões do NookDocs separadamente, sem alterar documentos. A saída da equipe preserva as cópias e bloqueia o acesso. Aplicar integration.sql antes de publicar a integração nas telas.
+
+O layout carrega /nookbusiness/site.js. Enquanto o layout novo não estiver no pacote principal, manter esse script no HTMLRewriter da rota geral, inclusive ao encerrar a carta de Natal. A inicialização é idempotente. Os controles das páginas usam Shadow DOM e os componentes de edição são carregados sob demanda. Não repetir o envio de boas-vindas ao atualizar o site.
