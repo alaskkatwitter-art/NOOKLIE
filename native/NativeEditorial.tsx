@@ -6,7 +6,12 @@ import { publicTerms } from '../lib/policies/public-terms';
 import { newsArticles, isNewsArticle } from '../lib/news/articles';
 import { articles } from './editorial-content';
 import { NewsComments } from './NativeExtras';
-export function Editorial({ colors: c, navigate, id = 'sobre' }: Props) {
+export function Editorial({
+  colors: c,
+  navigate,
+  id = 'sobre',
+  standalone,
+}: Props & { standalone?: boolean }) {
   const titles: Record<string, string> = {
     sobre: 'Sobre o Nooklie',
     privacidade: 'Privacidade',
@@ -45,7 +50,7 @@ export function Editorial({ colors: c, navigate, id = 'sobre' }: Props) {
         </Text>
       ))}
       {news && <NewsComments article={id} colors={c} />}
-      {btn('Ouvidoria', () => navigate('/ouvidoria'))}
+      {!standalone && btn('Ouvidoria', () => navigate('/ouvidoria'))}
     </>,
   );
 }

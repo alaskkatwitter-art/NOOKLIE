@@ -81,6 +81,7 @@ export function queryPath(path: string, query: Record<string, string | undefined
 
 export async function api<T>(path: string, init?: RequestOptions): Promise<T> {
   const response = await pilotRequest(path, init);
+  if (response.status===204 && init?.method) return undefined as T;
   const data = await response.json().catch(() => null);
   if (!response.ok || data === null) {
     throw new PilotError(typeof data?.error === 'string' ? data.error :

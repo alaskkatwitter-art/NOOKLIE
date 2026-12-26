@@ -140,6 +140,7 @@ export function NativeAdmin({colors,navigate,access}:{colors:Colors;navigate:Nav
   const rows=key==='overview' ? [] : data.value?.[key] ?? [];
   return <Page colors={colors}>
     <Label colors={colors} title>Administração</Label>
+    {access.applications_view && <Action colors={colors} label="Exemplo do acordo de nomeação" onPress={()=>navigate("/admin/termo-de-nomeacao")}/> }
     <RailTabs colors={colors} items={Object.keys(adminAreas).filter(label=>label!=='Candidaturas' || access.applications_view)} value={tab} change={value=>setTab(value as AdminArea)}/>
     {key==='users' && <View style={styles.row}>
       <Field colors={colors} style={{flex:1}} placeholder="Buscar por @usuário" accessibilityLabel="Buscar contas"
@@ -518,6 +519,7 @@ export function NativeTeamWork({colors,navigate,area,item}:{colors:Colors;naviga
       value={data.value.departments.find(entry=>entry.slug===area)?.name ?? ''}
       change={value=>navigate(route({area:data.value?.departments.find(entry=>entry.name===value)?.slug}))}/>}
     {area==='moderacao' && <Action colors={colors} label="Abrir Central de Moderação" onPress={()=>navigate('/moderacao')}/>}
+    {!area && data.value?.departments.some(entry=>["suporte","comunidade","equipe-editorial"].includes(entry.slug)) && <Action colors={colors} label="Novo guia de ajuda" onPress={()=>navigate("/equipe/documentos")}/> }
     {!area && data.value?.departments.map(entry=><Action key={entry.id} colors={colors} label={entry.name} onPress={()=>navigate(route({area:entry.slug}))}/>)}
     {data.value?.department && (item ? <WorkEditor key={data.value.item?.revision ?? 'new'} data={data.value} colors={colors}
       done={id=>{if(id===item) void data.refresh();else navigate(route({area,item:id}));}}/> : <>

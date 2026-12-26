@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, StyleSheet, Text, Alert } from 'react-native';
+import { Animated, Easing, useWindowDimensions, View, StyleSheet, Alert } from 'react-native';
+import { useReducedMotion } from './NativeMotion';
 import { Image } from 'expo-image';
 import { Action, Colors, Label, messageOf, useResource } from './NativeUI';
 import { Props, usePage } from './CommunityUI';
@@ -17,6 +18,29 @@ export function Backdrop({ username }: { username: string }) {
     '/nookbusiness/profile?name=' + encodeURIComponent(username.replace(/^@/, '')),
   );
   const slug = value?.profile_theme;
+  const { height,width } = useWindowDimensions();
+  const reduced = useReducedMotion();
+  const phase = React.useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!slug || reduced) return;
+    const loop = Animated.loop(
+      Animated.timing(phase, {
+        toValue: 1,
+        duration: slug === 'chuva' ? 2300 : 13600,
+        easing: Easing.linear,
+        useNativeDriver: true,
+        isInteraction: false,
+      }),
+    );
+    loop.start();
+    return () => {
+      loop.stop();
+      phase.setValue(0);
+    };
+  }, [slug, reduced, phase]);
+  const rain = slug === 'chuva';
+  const stars = slug === 'lua-e-cosmos';
+  const petals = slug === 'primavera' || slug === 'rosa-perola';
   return slug && Object.hasOwn(themes, slug) ? (
     <View pointerEvents="none" accessible={false} style={[StyleSheet.absoluteFill, { opacity: 0.23 }]}>
       <Image
@@ -24,6 +48,49 @@ export function Backdrop({ username }: { username: string }) {
         source={'https://nooklie.app/nookbusiness/temas/' + slug + '?movimento=0'}
         contentFit="cover"
       />
+      {!reduced &&
+        Array.from({ length: 14 }, (_, i) => {
+          const size = rain ? 2 : petals ? 8 : 3 + (i % 3);
+          const offset = (((i * 37) % 14)+0.5) / 14;
+          const start = offset * (height + 60) - 30;
+          const y = phase.interpolate({
+            inputRange: [0, 1 - offset - 0.0001, 1 - offset, 1],
+            outputRange: [start, height + 30, -30, start],
+          });
+          return (
+            <Animated.View
+              key={i}
+              style={{
+                position: 'absolute',
+                left: width*((i * 47 + 3) % 100)/100,
+                top: stars ? height*((i * 17 + 3) % 100)/100 : 0,
+                width: size,
+                height: rain ? 18 : size,
+                borderRadius: size,
+                borderTopLeftRadius: petals ? 0 : size,
+                backgroundColor: petals ? '#ff90b7' : rain ? '#94d9ff' : '#fff',
+                opacity: stars
+                  ? phase.interpolate({
+                      inputRange: [0, 0.25, 0.5, 0.75, 1],
+                      outputRange: i % 2 ? [1, 0.2, 1, 0.2, 1] : [0.2, 1, 0.2, 1, 0.2],
+                    })
+                  : 1,
+                transform: stars
+                  ? []
+                  : [
+                      { translateY: y },
+                      {
+                        translateX: phase.interpolate({
+                          inputRange: [0, 0.5, 1],
+                          outputRange: [0, rain ? -12 : 22, 0],
+                        }),
+                      },
+                      { rotate: rain ? '12deg' : '42deg' },
+                    ],
+              }}
+            />
+          );
+        })}
     </View>
   ) : null;
 }

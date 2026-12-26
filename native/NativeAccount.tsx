@@ -1,7 +1,8 @@
+import {Editorial} from './NativeEditorial'
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, BackHandler, Linking, Pressable, Switch, Text, View } from 'react-native';
+import { Alert, BackHandler, Modal, Pressable, Switch, Text, View } from 'react-native';
 import { Action, Field, Label, Page, Status, messageOf, styles, useResource, type Colors, type Navigate } from './NativeUI';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { send } from './pilot-api';
@@ -15,10 +16,15 @@ const policies = [
 ];
 
 function PolicyLinks({ colors }: { colors: Colors }) {
-  return <View style={styles.wrap}>{policies.map(([label, path]) =>
-    <Action key={path} colors={colors} label={label} onPress={() => {
-      void Linking.openURL('https://nooklie.app' + path).catch(() => Alert.alert('Não foi possível abrir a página.'));
-    }}/>)}</View>;
+  const [doc,open]=useState<string>();
+  return <View style={styles.wrap}>{policies.map(([label,path])=>
+    <Action key={path} colors={colors} label={label} onPress={()=>open(path.slice(1))}/>)}
+    <Modal visible={!!doc} onRequestClose={()=>open(undefined)} animationType="slide">
+      <SafeAreaView style={{flex:1,backgroundColor:colors.bg}}>
+        <Action colors={colors} label="Fechar" onPress={()=>open(undefined)}/>
+        {doc && <Editorial colors={colors} id={doc} query={()=>undefined} navigate={()=>open(undefined)} standalone/>}
+      </SafeAreaView>
+    </Modal></View>;
 }
 
 export function NativePolicyGate({ account, colors, children, onExit }: React.PropsWithChildren<{
@@ -159,6 +165,7 @@ export function NativeSettings({ colors, theme, change, navigate }: {
     <Label colors={colors}>Sua conta</Label>
     <View style={group}>
       {!!access.value?.id && row('NookBusiness','sparkles-outline',()=>navigate('/nookbusiness'))}
+      {row('Minhas repreensões','shield-outline',()=>navigate('/minhas-repreensoes'))}
       {row('Conexões e convites','people-outline',()=>navigate('/conexoes'))}
       {row('Personalizar perfil','person-outline',()=>navigate('/configuracoes/perfil'),'Fotos, temas, cabeçalho e música')}
       {row('Fandoms favoritos','heart-outline',()=>navigate('/preferencias'),'Preferências de leitura')}

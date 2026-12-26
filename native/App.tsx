@@ -1,3 +1,4 @@
+import {Home,History,Team,Agreement,Donations,Guides} from './NativeHome'
 import {Requests,Invites,Video,Join,Support,Jobs,Challenges,Characters,Services,Beta,Entre} from './NativeCommunity'
 import {Editorial,Connections} from './NativeEditorial'
 import {Business} from './NativeBusiness'
@@ -61,7 +62,7 @@ function usePilotColors(): ReturnType<typeof nativePalette> {
   };
 }
 
-const communityScreens: Record<string,React.ComponentType<Props>> = {'leitura-beta':Beta,'desafios':Challenges,'designers-e-servicos':Services,'conexoes':Connections,'entre-nooks':Entre,'personagens':Characters,'nookroom':Room,'labs':Labs,'oportunidades':Jobs,'ouvidoria':Support,'medidas-de-imagens':Editorial,'sobre':Editorial,'politicas':Editorial,'termos':Editorial,'privacidade':Editorial,'solicitacoes':Requests,'convites':Invites,'video':Video,'nookbusiness':Business};
+const communityScreens: Record<string,React.ComponentType<Props>> = {inicio:Home,'minhas-repreensoes':History,doacoes:Donations,'leitura-beta':Beta,'desafios':Challenges,'designers-e-servicos':Services,'conexoes':Connections,'entre-nooks':Entre,'personagens':Characters,'nookroom':Room,'labs':Labs,'oportunidades':Jobs,'ouvidoria':Support,'medidas-de-imagens':Editorial,'sobre':Editorial,'politicas':Editorial,'termos':Editorial,'privacidade':Editorial,'solicitacoes':Requests,'convites':Invites,'video':Video,'nookbusiness':Business};
 const rootPaths = new Set(['/feed','/explorar','/biblioteca','/chat','/escrever']);
 const themeKey = 'nooklie:android-theme';
 
@@ -143,7 +144,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
     if(path==='/designers-e-servicos?tab=beta') path='/leitura-beta';
     if(path?.startsWith('/convite/')) path='/perfil/'+path.split('/')[2];
     if (!path) return;
-    const target = path==='/' || path==='/inicio' ? '/feed' : path;
+    const target = path==='/' ? '/feed' : path;
     if (target===current) {setDrawer(false);return;}
     leaveDraft(()=>{
       setDrawer(false);setLogoutError('');
@@ -190,7 +191,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   }
 
   useEffect(()=>{
-    if (activePath==='/biblioteca' || ['historia','ler','capitulo-publicado'].includes(section)) return;
+    if (activePath==='/biblioteca' || ['historia','ler','capitulo-publicado'].includes(section) || (section==='capitulo' && !query('historia'))) return;
     const listener=BackHandler.addEventListener('hardwareBackPress',goBack);
     return ()=>listener.remove();
   },[stack.length,activePath,section]);
@@ -263,7 +264,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
 
   const staffAccess = useResource<StaffAccess>('/api/admin/access?native=1');
   const staff = staffAccess.value ?? {};
-  const staffScreen = section==='admin' || section==='moderacao' || activePath==='/equipe/central';
+  const staffScreen = section==='admin' || section==='moderacao' || activePath==='/equipe/central' || activePath==='/equipe/documentos';
   const thread = activePath==='/chat' && query('thread');
   const needsBack = !rootPaths.has(activePath) || (activePath==='/feed' && Boolean(query('post')));
   const profileName = (section==='perfil' ? id : undefined) ?? session.user.username ?? '';
@@ -272,22 +273,25 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   const Extra=Object.hasOwn(communityScreens,section)?communityScreens[section]:undefined;
   const props={colors,navigate,id,query};
   let screen: React.ReactNode;
-  if(Extra) screen=<Extra key={current} {...props} id={Extra===Editorial?section:id}/>;
+  if(activePath==='/equipe'||activePath==='/oportunidades/cargos') screen=<Team {...props}/>;
+  else if(activePath==='/admin/termo-de-nomeacao' && staff.allowed && staff.applications_view) screen=<Agreement {...props}/>;
+  else if(Extra) screen=<Extra key={current} {...props} id={Extra===Editorial?section:id}/>;
   else if(section==='chat' && id==='convite' && third) screen=<Join key={current} {...props} id={decodePart(third)}/>;
   else if(section==='noticias' && id && (id==='arquivo'||isNewsArticle(id))) screen=<Editorial key={current} {...props}/>;
   else if (activePath==='/feed') screen = post
     ? <NativePost key={current} id={post} colors={colors} navigate={navigate} openImage={setImage}/>
     : <NativeFeed key={current} colors={colors} navigate={navigate} account={session.user} mutedWords={mutedWords} club={query('clube')}
         search={query('buscar')==='1'} following={query('scope')==='following'} openImage={setImage}/>;
-  else if (activePath==='/explorar' || (section==='tag' && id)) screen = <NativeExplore key={current} colors={colors} navigate={navigate} fandom={query('fandom')} tag={section==='tag' ? id : undefined}/>;
+  else if (activePath==='/explorar' || (section==='tag' && id)) screen = <NativeExplore key={current} colors={colors} navigate={navigate} initialSearch={query('q')} fandom={query('fandom')} tag={section==='tag' ? id : undefined}/>;
   else if (activePath==='/biblioteca' || bookId) screen = <NativeLibrary key={current} colors={colors} account={session.user.id || session.user.username} onExit={onExit}
     onBack={goBack} navigate={navigate} queue={readingSaves} initialStory={bookId}/>;
-  else if ((section==='ler' || section==='capitulo-publicado') && id) screen = <ChapterRoute key={current} id={id} colors={colors} navigate={navigate} back={goBack} onExit={onExit} queue={readingSaves}/>;
+  else if ((section==='ler' || section==='capitulo-publicado' || section==='capitulo' && !query('historia')) && id) screen = <ChapterRoute key={current} id={id} colors={colors} navigate={navigate} back={goBack} onExit={onExit} queue={readingSaves}/>;
   else if (staffScreen && (staffAccess.busy || staffAccess.error)) screen = <Page colors={colors}>
     <Status colors={colors} busy={staffAccess.busy} error={staffAccess.error} retry={()=>void staffAccess.refresh()}/></Page>;
   else if (section==='admin' && staff.allowed) screen = <NativeAdmin colors={colors} navigate={navigate} access={staff}/>;
   else if(activePath==='/moderacao/nookcare' && staff.moderation_allowed) screen=<Care {...props}/>;
   else if (section==='moderacao' && staff.moderation_allowed) screen = <NativeModeration key={current} reprimands={id==='repreensoes'} colors={colors} navigate={navigate} access={staff}/>;
+  else if(activePath==='/equipe/documentos' && staff.workspace_allowed) screen=<Guides {...props}/>;
   else if (activePath==='/equipe/central' && staff.workspace_allowed) screen = <NativeTeamWork key={current} colors={colors} navigate={navigate}
     area={query('area')} item={query('item')}/>;
   else if (staffScreen) screen = <Page colors={colors}><Label colors={colors} title>Acesso restrito à equipe</Label></Page>;

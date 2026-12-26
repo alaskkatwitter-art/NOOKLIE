@@ -18,7 +18,8 @@ const dock: (Destination & { filled: Icon })[] = [
 ];
 
 const shortcuts: Destination[] = [
-  { label: 'Feed', path: '/feed', icon: 'home-outline' },
+  {label:'Início',path:'/inicio',icon:'home-outline'},
+  { label: 'Feed', path: '/feed', icon: 'chatbubble-outline' },
   { label: 'NookDocs', path: '/nookdocs', icon: 'document-text-outline' },
   { label: 'Configurações', path: '/configuracoes', icon: 'settings-outline' },
 ];
@@ -43,6 +44,7 @@ const groups: { label?: string; links: Destination[] }[] = [
     {label:'Personagens favoritos',path:'/personagens',icon:'heart-outline'},
     {label:'NookRoom',path:'/nookroom',icon:'home-outline'},
     {label:'Nooklie Labs',path:'/labs',icon:'flask-outline'},
+    {label:'Guia de cargos',path:'/oportunidades/cargos',icon:'people-outline'},
     {label:'Oportunidades',path:'/oportunidades',icon:'briefcase-outline'},
 
     { label:'Calendário e eventos',path:'/calendario',icon:'calendar-outline' },
@@ -52,6 +54,7 @@ const groups: { label?: string; links: Destination[] }[] = [
     { label:'NookView',path:'/nookview',icon:'star-outline' },
   ] },
   {label:'Informações',links:[
+    {label:'Comprovante de doação',path:'/doacoes',icon:'heart-outline'},
     {label:'Ouvidoria',path:'/ouvidoria',icon:'mail-outline'},
     {label:'Medidas de imagens',path:'/medidas-de-imagens',icon:'resize-outline'},
     {label:'Sobre o Nooklie',path:'/sobre',icon:'information-circle-outline'},
@@ -279,8 +282,8 @@ const styles = StyleSheet.create({
   account: { flexDirection: 'row', alignItems: 'center', gap: 11, padding: 11, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
   search: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingLeft: 12, gap: 9, borderRadius: 16, borderWidth: 1 },
   searchInput: { flex: 1, minHeight: 44, paddingRight: 8, fontSize: 14 },
-  shortcuts: { flexDirection: 'row', gap: 6 },
-  shortcut: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 14, borderWidth: 1 },
+  shortcuts: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  shortcut: { flexBasis: '46%',flexGrow:1, minHeight: 58, alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 14, borderWidth: 1 },
   group: { borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, overflow: 'hidden', paddingVertical: 4 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 47, gap: 9, paddingHorizontal: 9, borderRadius: 13 },
   menuGlyph: { width: 31, height: 31, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },

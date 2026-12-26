@@ -24,9 +24,9 @@ export function Cover({ book, colors, height = 150 }: {book:Book;colors:Colors;h
     </View>;
 }
 
-export function NativeExplore({ colors, navigate, fandom, tag }: {colors:Colors;navigate:Navigate;fandom?:string;tag?:string}) {
-  const [input,setInput] = useState('');
-  const [term,setTerm] = useState('');
+export function NativeExplore({ colors, navigate, fandom, tag, initialSearch='' }: {initialSearch?:string;colors:Colors;navigate:Navigate;fandom?:string;tag?:string}) {
+  const [input,setInput] = useState(initialSearch);
+  const [term,setTerm] = useState(initialSearch);
   const [page,setPage] = useState(1);
   const [index,setIndex] = useState(0);
   const result=useResource<Explore>(tag ? '/api/tags/'+encodeURIComponent(tag) : queryPath('/api/explore',{q:term,fandom,page:String(page)}));
@@ -189,9 +189,10 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
     setEditing(false);
     void page.refresh();
   }}/>;
-  return <ScrollView style={{flex:1,backgroundColor:colors.bg}} keyboardShouldPersistTaps="handled"
-    contentContainerStyle={{paddingBottom:26}}>
+  return <View style={{flex:1,backgroundColor:colors.bg}}>
     <Backdrop username={username}/>
+    <ScrollView style={{flex:1}} keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{paddingBottom:26}}>
     <View style={{height:user?.header_layout==='immersive' ? 245 : 175,backgroundColor:validTheme ? theme.gradient : colors.surface,overflow:'hidden'}}>
        {validTheme && <LinearGradient colors={[theme.gradient,theme.background]} style={StyleSheet.absoluteFill}/>}
       {!!cover && <ProfileMedia uri={cover} framing={user?.cover_animation}/>}
@@ -315,7 +316,7 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
         </View>
       </>}
     </>}
-  </ScrollView>;
+  </ScrollView></View>;
 }
 
 const profileStyles=StyleSheet.create({
