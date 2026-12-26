@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Image, Switch, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Alert, Image, Pressable, Modal, ScrollView, useWindowDimensions, Switch, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 import { cacheDirectory, readAsStringAsync, writeAsStringAsync } from 'expo-file-system/legacy';
 import { nookdocsImage, writingFonts, type WritingFont } from '../lib/nookdocs-format';
-import { Action, Field, Label, Page, RailTabs, Status, attach, dateOf, messageOf, styles, useResource, type Colors, type Navigate } from './NativeUI';
+import { Action, Glyph, Field, Label, Page, RailTabs, Status, attach, dateOf, messageOf, styles, useResource, type Colors, type Navigate } from './NativeUI';
 import { api, contentUri, queryPath, send } from './pilot-api';
 
 type Card = {id:string;title:string;access:'owner'|'read'|'edit';archived:number;updated_at:string;preview?:string};
@@ -17,10 +18,10 @@ type SharedMember = {username:string;permission:'read'|'edit'};
 type Comment = {id:string;excerpt:string;body:string;username:string;created_at:string};
 type Detail = {document:Document;versions:Version[];members:SharedMember[]};
 type LocalDoc = Pick<Document,'id'|'title'|'body'|'updated_at'>;
-type Preferences = {font:WritingFont;autosave:boolean;sort:'Recentes'|'Título';grid:boolean};
+type Preferences = {font:WritingFont;autosave:boolean;sort:'Recentes'|'Título';grid:boolean;reverse?:boolean};
 const endpoint='/api/nookdocs';
-const defaults:Preferences={font:'Padrão',autosave:true,sort:'Recentes',grid:false};
-const fonts:Record<WritingFont,string|undefined>={'Padrão':undefined,'DM Sans':'sans-serif',Georgia:'serif',Arial:'sans-serif','Times New Roman':'serif','Courier New':'monospace'};
+const defaults:Preferences={font:'Padrão',autosave:true,sort:'Recentes',grid:true};
+const fonts:Record<WritingFont,string|undefined>={'Padrão':'nkdmsans','DM Sans':'nkdmsans',Georgia:'serif',Arial:'sans-serif','Times New Roman':'serif','Courier New':'monospace'};
 const localPrefix=(account:string)=>'nooklie:nookdocs:offline:'+encodeURIComponent(account)+':';
 const docRoute=(id:string,offline=false)=>queryPath('/nookdocs/'+id,{offline:offline ? '1' : undefined});
 function pickDraft(value:Draft):Draft {
@@ -45,7 +46,7 @@ function useDocPreferences(account:string) {
   return {value,save};
 }
 
-export function NativeDocs({colors,navigate,account}:{colors:Colors;navigate:Navigate;account:string}) {
+export function NativeDocs({colors,navigate,account,name}:{name:string;colors:Colors;navigate:Navigate;account:string}) {
   const result=useResource<{documents:Card[]}>(endpoint);
   const [tab,setTab]=useState('Documentos');
   const [search,setSearch]=useState('');
@@ -66,15 +67,40 @@ export function NativeDocs({colors,navigate,account}:{colors:Colors;navigate:Nav
     catch(failure){setError(messageOf(failure));}
     finally{setBusy(false);}
   }
-  const options=['Documentos','Compartilhados','Arquivo','Offline','Configurações'];
+  const options=['Documentos','Offline','Compartilhados','Arquivo','Configurações'];
+  const titles=['Todos os documentos','Documentos offline','Compartilhados comigo','Arquivados','Configurações']
+  const icons=['document-text-outline','cloud-download-outline','people-outline','archive-outline','settings-outline'] as const
+  const [menu,setMenu]=useState(false)
+  const {width}=useWindowDimensions()
+  const cols=width>=1000?4:width>=720?3:2
+
   const documents=(result.value?.documents ?? []).filter(item=>tab==='Compartilhados' ? item.access!=='owner' :
     item.access==='owner' && Boolean(item.archived)===(tab==='Arquivo'));
   const term=search.trim().toLocaleLowerCase('pt-BR');
   const cards=documents.filter(item=>item.title.toLocaleLowerCase('pt-BR').includes(term))
     .sort((a,b)=>prefs.value.sort==='Título' ? a.title.localeCompare(b.title,'pt-BR') : b.updated_at.localeCompare(a.updated_at));
-  return <Page colors={colors}>
-    <Label colors={colors} title>NookDocs</Label>
-    <RailTabs colors={colors} items={options} value={tab} change={value=>{setError('');setSearch('');setTab(value);}}/>
+  if(prefs.value.reverse)cards.reverse()
+  const choose=(v:string)=>{setError('');setSearch('');setTab(v);setMenu(false)}
+  return <View style={{flex:1,backgroundColor:colors.bg}}>
+    <View style={{flexDirection:'row',alignItems:'center',backgroundColor:colors.surface,paddingHorizontal:8,gap:6,minHeight:68,borderBottomWidth:1,borderColor:colors.border}}>
+      <Glyph colors={colors} label="Abrir menu do NookDocs" icon="menu-outline" onPress={()=>setMenu(true)}/>
+      <Pressable accessibilityLabel="NookDocs" onPress={()=>choose('Documentos')} style={{backgroundColor:colors.accent,padding:8,borderRadius:12}}><Ionicons name="document-text" color={colors.onAccent} size={24}/></Pressable>
+      {width>480&&<Text style={{color:colors.fg,fontSize:19,fontWeight:'800'}}>NookDocs</Text>}
+      <Field colors={colors} style={{flex:1,minWidth:0,height:44,borderRadius:23,paddingVertical:6,backgroundColor:colors.bg}} accessibilityLabel="Pesquisar documentos" placeholder="Pesquisar documentos" value={search} onChangeText={v=>{if(tab==='Configurações')setTab('Documentos');setSearch(v)}}/>
+      <Pressable accessibilityLabel="Meu perfil" onPress={()=>navigate('/perfil')} style={{width:40,height:40,alignItems:'center',justifyContent:'center',borderRadius:22,backgroundColor:colors.accent}}><Text style={{color:colors.onAccent,fontWeight:'800'}}>{name.slice(0,1).toUpperCase()}</Text></Pressable>
+    </View>
+    <Modal transparent visible={menu} animationType="fade" onRequestClose={()=>setMenu(false)}>
+      <View style={{flex:1,backgroundColor:'#100a14a0'}}>
+        <Pressable accessibilityLabel="Fechar menu" onPress={()=>setMenu(false)} style={{position:'absolute',width:'100%',height:'100%'}}/>
+        <ScrollView style={{backgroundColor:colors.surface,width:'86%',maxWidth:352,borderTopRightRadius:22,borderBottomRightRadius:22}} contentContainerStyle={{padding:18,gap:10}}>
+          <View style={[styles.row,{justifyContent:'space-between'}]}><Label colors={colors} title>NookDocs</Label><Glyph colors={colors} label="Fechar" icon="close" onPress={()=>setMenu(false)}/></View>
+          {options.map((v,i)=><Action key={v} colors={colors} icon={icons[i]} label={titles[i]} primary={v===tab} onPress={()=>choose(v)}/>)}
+          <Action colors={colors} label="Voltar para Escrever" icon="arrow-back" onPress={()=>{setMenu(false);navigate('/escrever')}}/>
+        </ScrollView>
+      </View>
+    </Modal>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:14,gap:15,paddingBottom:110}}>
+    <Text accessibilityRole="header" style={{color:colors.fg,fontFamily:'nkoutfit',fontSize:23,letterSpacing:-.65}}>{titles[options.indexOf(tab)]}</Text>
     {tab==='Configurações' ? <>
       <View style={styles.row}><Label colors={colors}>Salvamento automático</Label>
         <Switch accessibilityLabel="Salvamento automático" value={prefs.value.autosave} onValueChange={autosave=>prefs.save({autosave})}/></View>
@@ -86,26 +112,53 @@ export function NativeDocs({colors,navigate,account}:{colors:Colors;navigate:Nav
         <Switch accessibilityLabel="Exibir em grade" value={prefs.value.grid} onValueChange={grid=>prefs.save({grid})}/></View>
     </> : tab==='Offline' ? <>
       {!offline.length && <Label colors={colors} muted>Nenhum documento salvo neste aparelho.</Label>}
-      {offline.map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+      {offline.filter(x=>x.title.toLocaleLowerCase("pt-BR").includes(term)).map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
         <Action colors={colors} label={item.title} icon="document-text-outline" onPress={()=>navigate(docRoute(item.id,true))}/>
         <Action colors={colors} label="Remover cópia offline" onPress={()=>void AsyncStorage.removeItem(localPrefix(account)+item.id)
           .then(loadOffline).catch(failure=>setError(messageOf(failure)))}/>
       </View>)}
     </> : <>
-      {tab==='Documentos' && <Action colors={colors} label="Novo documento" icon="add" primary disabled={busy} onPress={()=>void create()}/>}
-      <Field colors={colors} accessibilityLabel="Buscar documentos" placeholder="Buscar documentos" value={search} onChangeText={setSearch}/>
+      <View style={{flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderColor:colors.border,paddingBottom:10}}>
+        <Pressable accessibilityRole="button" onPress={()=>prefs.save({sort:prefs.value.sort==='Título'?'Recentes':'Título'})} style={{flex:1}}><Text style={{fontWeight:'600',color:colors.fg}}>{prefs.value.sort}  ▾</Text></Pressable>
+        <Glyph colors={colors} label="Inverter ordem" icon={prefs.value.reverse?'arrow-up':'arrow-down'} onPress={()=>prefs.save({reverse:!prefs.value.reverse})}/>
+        <View style={{flexDirection:'row',borderRadius:12,borderWidth:1,borderColor:colors.border}}>
+          <Glyph colors={colors} label="Grade" icon="grid-outline" selected={prefs.value.grid} onPress={()=>prefs.save({grid:true})}/>
+          <Glyph colors={colors} label="Lista" icon="list-outline" selected={!prefs.value.grid} onPress={()=>prefs.save({grid:false})}/>
+        </View>
+      </View>
       <Status colors={colors} busy={result.busy} error={result.error} retry={()=>void result.refresh()}
         empty={result.value && !cards.length ? 'Nenhum documento nesta área.' : undefined}/>
-      <View style={prefs.value.grid ? styles.wrap : {gap:8}}>
-        {cards.map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface,width:prefs.value.grid ? '48%' : '100%'}]}>
-          <Action colors={colors} label={item.title} icon="document-text-outline" onPress={()=>navigate(docRoute(item.id))}/>
-          <Label colors={colors} muted>{dateOf(item.updated_at)}{item.access==='read' ? ' · Leitura' : item.access==='edit' ? ' · Edição compartilhada' : ''}</Label>
-          {!!item.preview && <Text numberOfLines={2} style={{color:colors.muted}}>{item.preview}</Text>}
-        </View>)}
+      <View style={{flexDirection:'row',flexWrap:'wrap',gap:10}}>
+        {cards.map(item=><Pressable key={item.id} accessibilityRole="button" onPress={()=>navigate(docRoute(item.id))}
+          style={{width:prefs.value.grid?(width-30-(cols-1)*10)/cols:'100%',padding:12,borderWidth:1,borderRadius:16,borderColor:colors.border,backgroundColor:colors.surface,gap:10}}>
+          <View style={{flexDirection:'row',alignItems:'center',minHeight:44,gap:7}}>
+            <Ionicons name="document-text" color={colors.accent} size={25}/>
+            <Text numberOfLines={2} style={{flex:1,color:colors.fg,fontWeight:'700'}}>{item.title}</Text>
+            <Pressable accessibilityLabel={'Opções de '+item.title} hitSlop={8} onPress={()=>Alert.alert(item.title,'',[
+              {text:'Abrir',onPress:()=>navigate(docRoute(item.id))},
+              ...(item.access==='owner'?[{text:item.archived?'Desarquivar':'Arquivar',onPress:()=>void archive(item)}]:[]),
+              {text:'Cancelar',style:'cancel'}])}><Ionicons name="ellipsis-vertical" size={17} color={colors.muted}/></Pressable>
+          </View>
+          {!!item.preview&&prefs.value.grid&&<Text numberOfLines={3} style={{color:colors.muted,fontSize:13,lineHeight:19}}>{item.preview}</Text>}
+          <Text style={{color:colors.muted,fontSize:12}}>{dateOf(item.updated_at)}{item.access==='read'?' · Leitura':item.access==='edit'?' · Edição compartilhada':''}</Text>
+        </Pressable>)}
       </View>
     </>}
     <Status colors={colors} error={error}/>
-  </Page>;
+    </ScrollView>
+    {tab==='Documentos'&&<Pressable accessibilityLabel="Novo documento" accessibilityRole="button" disabled={busy} onPress={()=>void create()} style={{position:'absolute',bottom:20,right:16,width:60,height:60,borderRadius:16,backgroundColor:colors.accent,alignItems:'center',justifyContent:'center',elevation:5}}>
+      <Ionicons name="add" size={32} color={colors.onAccent}/>
+    </Pressable>}
+  </View>
+  async function archive(item:Card){
+    if(busy)return
+    setBusy(true)
+    try{
+      const {document}=await api<Detail>(queryPath(endpoint,{id:item.id}))
+      await send(endpoint,{id:item.id,revision:document.revision,archived:!item.archived},'PATCH')
+      await result.refresh()
+    }catch(e){setError(messageOf(e))}finally{setBusy(false)}
+  }
 }
 
 function Manuscript({body,colors,font,alignment}:{body:string;colors:Colors;font:WritingFont;alignment?:'left'|'justify'}) {
@@ -119,7 +172,7 @@ function Manuscript({body,colors,font,alignment}:{body:string;colors:Colors;font
   </View>;
 }
 
-function Editor({initial,colors,writing,account,reload}:{initial:Detail;colors:Colors;writing:React.RefObject<boolean>;account:string;reload:()=>Promise<Detail|undefined>}) {
+function Editor({initial,colors,writing,account,reload,back}:{back:()=>void;initial:Detail;colors:Colors;writing:React.RefObject<boolean>;account:string;reload:()=>Promise<Detail|undefined>}) {
   const [doc,setDoc]=useState(initial.document);
   const [draft,setDraft]=useState(()=>pickDraft(initial.document));
   const [goal,setGoal]=useState(String(initial.document.word_goal));
@@ -225,23 +278,43 @@ function Editor({initial,colors,writing,account,reload}:{initial:Detail;colors:C
   const [versions,setVersions]=useState(initial.versions);
   const tabs=['Texto','Prévia','Notas','Comentários',...(doc.access==='owner' ? ['Compartilhar'] : []),
     ...(doc.access==='read' ? [] : ['Versões']),'Arquivo'];
-  return <Page colors={colors}>
-    <Field colors={colors} accessibilityLabel="Título" value={draft.title} onChangeText={title=>change({title})} editable={editable} maxLength={160}/>
-    <RailTabs colors={colors} items={tabs} value={tab} change={value=>{
-      setTab(value);setError('');setNotice('');
-      if(value==='Versões') void reload().then(next=>{if(next) setVersions(next.versions);});
-    }}/>
-    <Label colors={colors} muted>{wordCount} {wordCount===1 ? 'palavra' : 'palavras'}{draft.word_goal ? ' de '+draft.word_goal : ''}</Label>
+  const [options,setOptions]=useState(false)
+  const [focus,setFocus]=useState(false)
+  const [showFonts,setShowFonts]=useState(false)
+  const {height}=useWindowDimensions()
+  function switchTab(value:string){
+    setTab(value);setOptions(false);setFocus(false)
+    if(value==='Versões') void api<Detail>(queryPath(endpoint,{id:doc.id})).then(next=>setVersions(next.versions)).catch(e=>setError(messageOf(e)))
+  }
+  return <View style={{flex:1,backgroundColor:colors.bg}}>
+    {!focus&&<View style={{flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderColor:colors.border,backgroundColor:colors.surface,paddingVertical:6}}>
+      <Glyph colors={colors} label="Voltar aos documentos" icon="arrow-back" onPress={back}/>
+      <Field colors={colors} style={{flex:1,minWidth:0,borderWidth:0,fontSize:17,fontWeight:'700',paddingHorizontal:2}} accessibilityLabel="Título" value={draft.title} onChangeText={title=>change({title})} editable={editable} maxLength={160}/>
+      <Glyph colors={colors} label="Comentários por trecho" icon="chatbox-outline" selected={tab==='Comentários'} onPress={()=>switchTab(tab==='Comentários'?'Texto':'Comentários')}/>
+      {doc.access==='owner'&&<Glyph colors={colors} label="Compartilhar" icon="people-outline" selected={tab==='Compartilhar'} onPress={()=>switchTab(tab==='Compartilhar'?'Texto':'Compartilhar')}/>}
+      <Glyph colors={colors} label="Opções do documento" icon="ellipsis-vertical" onPress={()=>setOptions(!options)}/>
+    </View>}
+    {options&&<RailTabs colors={colors} items={tabs} value={tab} change={switchTab}/>}
+    <View style={{flexDirection:'row',alignItems:'center',paddingHorizontal:10,borderBottomWidth:1,borderColor:colors.border}}>
+      {tab!=='Texto'?<Action colors={colors} label="Texto" icon="arrow-back" onPress={()=>switchTab('Texto')}/>:<>
+        {!focus&&<><Pressable accessibilityLabel="Fonte" style={{flex:1}} onPress={()=>setShowFonts(!showFonts)}><Text numberOfLines={1} style={{color:colors.fg,fontWeight:'600'}}>{prefs.value.font} ▾</Text></Pressable>
+        {editable&&<><Glyph colors={colors} label="Justificar texto" selected={draft.alignment==='justify'} icon="reorder-four-outline" onPress={()=>change({alignment:draft.alignment==='justify'?'left':'justify'})}/>
+        <Glyph colors={colors} label="Inserir imagem" icon="image-outline" disabled={busy} onPress={()=>void addImage()}/></>}
+        <Glyph colors={colors} label="Prévia" icon="eye-outline" onPress={()=>switchTab('Prévia')}/></>}
+        <Glyph colors={colors} label={focus?'Sair do foco':'Modo foco'} icon={focus?'contract':'expand'} onPress={()=>{setFocus(!focus);setOptions(false)}}/>
+      </>}
+      {editable&&<Glyph colors={colors} label="Salvar documento" icon="save-outline" disabled={busy||!dirty||!draft.title.trim()} onPress={()=>void save()}/>}
+    </View>
+    {!focus&&showFonts&&tab==='Texto'&&<RailTabs colors={colors} items={Object.keys(writingFonts)} value={prefs.value.font} change={font=>{prefs.save({font:font as WritingFont});setShowFonts(false)}}/>}
+    <View style={{flexDirection:'row',paddingHorizontal:15,paddingVertical:7,justifyContent:'space-between'}}>
+      <Text style={{color:colors.muted,fontSize:12}}>{wordCount} palavras{draft.word_goal?' de '+draft.word_goal:''}</Text>
+      <Text accessibilityLiveRegion="polite" style={{color:error?colors.error:colors.muted,fontSize:12}}>{busy?'Aguarde…':error?'Erro':!editable?'Leitura':dirty?'Não salvo':'Salvo'}</Text>
+    </View>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:14,gap:12}}>
     {tab==='Texto' && <>
       <Field colors={colors} accessibilityLabel="Manuscrito" value={draft.body} onChangeText={body=>change({body})} editable={editable}
         onSelectionChange={event=>setSelection(event.nativeEvent.selection)} multiline maxLength={50000}
-        style={{minHeight:310,fontFamily:fonts[prefs.value.font],textAlign:draft.alignment}}/>
-      {editable && <View style={styles.wrap}>
-        <Action colors={colors} label="Inserir imagem" icon="image-outline" disabled={busy} onPress={()=>void addImage()}/>
-        {!!excerpt.trim() && <Action colors={colors} label="Comentar trecho" disabled={dirty || busy || excerpt.length>500} onPress={()=>setTab('Comentários')}/>}
-      </View>}
-      {editable && <RailTabs colors={colors} items={['À esquerda','Justificado']} value={draft.alignment==='justify' ? 'Justificado' : 'À esquerda'}
-        change={value=>change({alignment:value==='Justificado' ? 'justify' : 'left'})}/>}
+        style={{minHeight:Math.max(320,height-(focus?140:220)),fontSize:18,lineHeight:29,padding:18,borderWidth:0,fontFamily:fonts[prefs.value.font],textAlign:draft.alignment}}/>
     </>}
     {tab==='Prévia' && <Manuscript body={draft.body} colors={colors} font={prefs.value.font} alignment={draft.alignment}/>}
     {tab==='Notas' && <>
@@ -311,7 +384,7 @@ function Editor({initial,colors,writing,account,reload}:{initial:Detail;colors:C
         setDoc(result.document);setDraft(pickDraft(result.document));setGoal(String(result.document.word_goal));setMembers(result.members);setVersions(result.versions);
       })}])}/>}
     {!!notice && <Text accessibilityLiveRegion="polite" style={{color:colors.accent}}>{notice}</Text>}
-  </Page>;
+  </ScrollView></View>;
 }
 
 function OfflineDocument({id,colors,account}:{id:string;colors:Colors;account:string}) {
@@ -333,9 +406,9 @@ function OfflineDocument({id,colors,account}:{id:string;colors:Colors;account:st
   </Page>;
 }
 
-export function NativeDocument({id,colors,writing,account,offline}:{id:string;colors:Colors;writing:React.RefObject<boolean>;account:string;offline?:boolean}) {
+export function NativeDocument({id,colors,writing,account,offline,back}:{back:()=>void;id:string;colors:Colors;writing:React.RefObject<boolean>;account:string;offline?:boolean}) {
   const result=useResource<Detail>(offline ? null : queryPath(endpoint,{id}));
-  if(offline) return <OfflineDocument id={id} colors={colors} account={account}/>;
-  return result.value?.document ? <Editor initial={result.value} colors={colors} writing={writing} account={account} reload={()=>result.refresh()}/> :
-    <Page colors={colors}><Status colors={colors} busy={result.busy} error={result.error} retry={()=>void result.refresh()}/></Page>;
+  if(offline) return <><Action colors={colors} label="Voltar" onPress={back}/><OfflineDocument id={id} colors={colors} account={account}/></>;
+  return result.value?.document ? <Editor back={back} initial={result.value} colors={colors} writing={writing} account={account} reload={()=>result.refresh()}/> :
+    <Page colors={colors}><Action colors={colors} label="Voltar" onPress={back}/><Status colors={colors} busy={result.busy} error={result.error} retry={()=>void result.refresh()}/></Page>;
 }

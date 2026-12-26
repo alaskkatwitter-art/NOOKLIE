@@ -7,7 +7,7 @@ import { Action, Field, Label, Page, Status, messageOf, styles, useResource, typ
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { send } from './pilot-api';
 import type { Icon } from './NooklieShell';
-import { themes } from './native-themes';
+import { themes,nativePalette } from './native-themes';
 
 const policies = [
   ['Termos de uso', '/termos'],
@@ -143,7 +143,7 @@ export function NativeRegistration({ colors, recover, back, done }: {
   </Page>;
 }
 
-export function NativeSettings({ colors, theme, change, navigate }: {
+export function NativeSettings({ colors, theme, change, navigate, moodFirst,expired }: { moodFirst?:boolean; expired:()=>void;
   colors: Colors; theme: string; change: (theme: string) => void; navigate: Navigate;
 }) {
   const access=useResource<{id:string}>('/nookbusiness/access');
@@ -159,40 +159,97 @@ export function NativeSettings({ colors, theme, change, navigate }: {
       <Ionicons name={isExpanded===undefined ? 'chevron-forward' : isExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.muted}/>
     </Pressable>;
   }
-  const group=[styles.card,{borderColor:colors.border,backgroundColor:colors.surface,padding:4,gap:0}];
+  const prefs=useResource<Privacy>('/api/profile/privacy')
+  const bio=useResource<{age:number|null;mood:string}>('/api/auth/account/preferences')
+  const [age,A]=useState<string>(),[mood,M]=useState<string>(),[password,P]=useState(false)
+  const [current,C]=useState(''),[next,N]=useState(''),[confirm,F]=useState('')
+  const [busy,B]=useState(false),[notice,S]=useState('')
+  async function run(fn:()=>Promise<void>){
+    if(busy)return
+    B(true);S('')
+    try{await fn()}catch(e){Alert.alert('Configurações',messageOf(e))}finally{B(false)}
+  }
+  function toggle(key:keyof Privacy){
+    const value=!!prefs.value?.[key]
+    return <View key={key} style={{flexDirection:'row',alignItems:'center',gap:12,padding:16}}>
+      <Text style={{flex:1,color:colors.fg,fontWeight:'600'}}>{privacyLabels[key]}</Text>
+      <Switch accessibilityLabel={privacyLabels[key]} trackColor={{true:colors.accent,false:colors.border}} disabled={busy||!prefs.value} value={value}
+        onValueChange={v=>void run(async()=>{await send('/api/profile/privacy',{[key]:v},'PUT');prefs.setValue(old=>old&&{...old,[key]:v})})}/>
+    </View>
+  }
+  function section(title:string,icon:Icon,children:React.ReactNode,danger=false){
+    const ink=danger?'#db515d':colors.accent
+    return <View style={{borderRadius:30,borderWidth:1,borderColor:danger?ink+'55':colors.border,backgroundColor:colors.surface,overflow:'hidden',marginBottom:6}}>
+      <View style={{flexDirection:'row',alignItems:'center',gap:12,padding:19,borderBottomWidth:1,borderColor:colors.border}}>
+        <View style={{padding:10,borderRadius:12,backgroundColor:ink+'1a'}}><Ionicons name={icon} size={20} color={ink}/></View>
+        <Text style={{flex:1,fontWeight:'800',fontSize:17,color:danger?ink:colors.fg}}>{title}</Text>
+      </View>
+      <View style={{padding:5}}>{children}</View>
+    </View>
+  }
+  const ageValue=age??String(bio.value?.age??'')
+  const moodValue=mood??bio.value?.mood??''
+  const moodPanel=section('Idade e mood','happy-outline',<View style={{padding:14,gap:10}}>
+    <Status colors={colors} busy={bio.busy} error={bio.error} retry={()=>void bio.refresh()}/>
+    <Label colors={colors}>Idade (opcional, só você vê)</Label>
+    <Field colors={colors} accessibilityLabel="Idade" keyboardType="number-pad" value={ageValue} editable={!!bio.value&&!busy} onChangeText={v=>A(v.replace(/[^0-9]/g,''))} maxLength={3}/>
+    <Label colors={colors}>Meu mood (visível no seu perfil)</Label>
+    <Field colors={colors} accessibilityLabel="Meu mood" value={moodValue} editable={!!bio.value&&!busy} onChangeText={M} maxLength={80}/>
+    <Action colors={colors} primary label="Salvar idade e mood" disabled={!bio.value||busy} onPress={()=>void run(async()=>{
+      if(ageValue&&(Number(ageValue)<1||Number(ageValue)>120))throw Error('Digite uma idade entre 1 e 120.')
+      const result=await send<{mood:string}>('/api/auth/account/preferences',{age:ageValue?Number(ageValue):null,mood:moodValue},'PATCH')
+      M(result.mood||'');S('Idade e mood salvos.')
+    })}/>
+    {!!notice&&<Label colors={colors}>{notice}</Label>}
+  </View>)
   return <Page colors={colors}>
-    <Label colors={colors} title>Configurações</Label>
-    <Label colors={colors}>Sua conta</Label>
-    <View style={group}>
-      {!!access.value?.id && row('NookBusiness','sparkles-outline',()=>navigate('/nookbusiness'))}
-      {row('Minhas repreensões','shield-outline',()=>navigate('/minhas-repreensoes'))}
+    <Text accessibilityRole="header" style={{fontFamily:'nkoutfit',color:colors.fg,fontSize:30,letterSpacing:-.75}}>Configurações</Text>
+    <Label colors={colors} muted>Gerencie sua conta e personalize sua experiência no Nooklie.</Label>
+    {moodFirst&&moodPanel}
+    {section('Minha conta','person-outline',<>
+      {row('Personalizar perfil','create-outline',()=>navigate('/configuracoes/perfil'),'Fotos, temas, cabeçalho e música')}
+      {!!access.value?.id&&row('NookBusiness','sparkles-outline',()=>navigate('/nookbusiness'))}
+      {row('Alterar senha','key-outline',()=>{P(!password);C('');N('');F('')},undefined,password)}
+      {password&&<View style={{padding:14,gap:10}}>
+        <Field colors={colors} secureTextEntry autoCapitalize="none" placeholder="Senha atual" value={current} onChangeText={C} maxLength={1024}/>
+        <Field colors={colors} secureTextEntry autoCapitalize="none" placeholder="Nova senha" value={next} onChangeText={N} maxLength={72}/>
+        <Field colors={colors} secureTextEntry autoCapitalize="none" placeholder="Confirme a nova senha" value={confirm} onChangeText={F} maxLength={72}/>
+        <Action colors={colors} label="Salvar nova senha" disabled={busy||!current||!next||!confirm} onPress={()=>void run(async()=>{
+          if(next.length<8||next!==confirm)throw Error('Confira a confirmação e use ao menos 8 caracteres.')
+          const r=await send<{changed:boolean}>('/api/auth/account/password',{currentPassword:current,newPassword:next},'PATCH')
+          if(!r.changed)throw Error('Não foi possível alterar a senha.')
+          expired()
+        })}/>
+      </View>}
       {row('Conexões e convites','people-outline',()=>navigate('/conexoes'))}
-      {row('Personalizar perfil','person-outline',()=>navigate('/configuracoes/perfil'),'Fotos, temas, cabeçalho e música')}
-      {row('Fandoms favoritos','heart-outline',()=>navigate('/preferencias'),'Preferências de leitura')}
-    </View>
-    <Label colors={colors}>Privacidade e conteúdo</Label>
-    <View style={group}>
-      {row('Privacidade e notificações','shield-outline',()=>navigate('/configuracoes/conteudo'),'Visibilidade do perfil, notificações e filtro de IA')}
-      {row('Palavras silenciadas','volume-mute-outline',()=>navigate('/configuracoes/palavras-silenciadas'),'Filtrar publicações neste aparelho')}
-    </View>
-    <Label colors={colors}>Aparência</Label>
-    <View style={group}>
-      {row('Tema do aplicativo','color-palette-outline',()=>setExpanded(value=>!value),themes.find(item=>item.id===theme)?.label,expanded)}
-      {expanded && <View style={[styles.wrap,{padding:10}]}>{themes.map(item=><Action key={item.id} colors={colors}
-        label={item.label} primary={theme===item.id} onPress={()=>change(item.id)}/>)}</View>}
-    </View>
-    <Label colors={colors}>Ajuda e termos</Label>
-    <View style={group}>
-      {row('Central de ajuda','help-circle-outline',()=>navigate('/ajuda'))}
-      <View style={{padding:10}}><PolicyLinks colors={colors}/></View>
-    </View>
-    <View style={group}>{row('Excluir conta','trash-outline',()=>navigate('/configuracoes/excluir-conta'))}</View>
-  </Page>;
+    </>)}
+    <Status colors={colors} busy={prefs.busy} error={prefs.error} retry={()=>void prefs.refresh()}/>
+    {section('Notificações','notifications-outline',<>{toggle('chapter_notifications')}{toggle('social_notifications')}</>)}
+    {section('Aparência','color-palette-outline',<>
+      {row('Tema do aplicativo','contrast-outline',()=>setExpanded(!expanded),themes.find(item=>item.id===theme)?.label,expanded)}
+      {expanded&&<View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',padding:10,gap:10}}>{themes.map(t=>{
+        const palette=nativePalette(t.id)
+        return <Pressable key={t.id} accessibilityRole="button" accessibilityState={{selected:theme===t.id}} onPress={()=>change(t.id)} style={{width:'48%',borderRadius:16,borderWidth:2,borderColor:theme===t.id?colors.accent:colors.border,backgroundColor:palette.bg,padding:12,gap:8}}>
+          <View style={{flexDirection:'row',gap:4}}>{[palette.accent,palette.surface,palette.fg].map((v,i)=><View key={i} style={{backgroundColor:v,width:20,height:20,borderRadius:10}}/>)}</View>
+          <Text style={{color:palette.fg,fontWeight:'700'}}>{t.label}</Text>
+        </Pressable>})}</View>}
+    </>)}
+    {section('Feed','newspaper-outline',<>
+      {row('Palavras silenciadas','volume-mute-outline',()=>navigate('/configuracoes/palavras-silenciadas'))}
+      {row('Fandoms favoritos','heart-outline',()=>navigate('/preferencias'))}
+      {row('Preferências de conteúdo','options-outline',()=>navigate('/configuracoes/conteudo'),'Filtro de fanfics com IA')}
+    </>)}
+    {section('Privacidade','lock-closed-outline',<>{toggle('is_private')}{toggle('reposts_private')}{row('Minhas repreensões','shield-outline',()=>navigate('/minhas-repreensoes'))}</>)}
+    {section('Vídeos','play-circle-outline',toggle('video_autoplay'))}
+    {!moodFirst&&moodPanel}
+    {section('Ajuda e termos','help-circle-outline',<>{row('Central de ajuda','help-buoy-outline',()=>navigate('/ajuda'))}<View style={{padding:10}}><PolicyLinks colors={colors}/></View></>)}
+    {section('Zona de perigo','warning-outline',row('Excluir conta','trash-outline',()=>navigate('/configuracoes/excluir-conta')),true)}
+  </Page>
 }
 
-type Privacy = { is_private: boolean; social_notifications: boolean; chapter_notifications: boolean; reposts_private: boolean };
+type Privacy = { video_autoplay:boolean; is_private: boolean; social_notifications: boolean; chapter_notifications: boolean; reposts_private: boolean };
 const privacyLabels: Record<keyof Privacy, string> = {
-  is_private: 'Perfil privado',
+  video_autoplay:"Reprodução automática de vídeos",is_private: 'Perfil privado',
   social_notifications: 'Notificações de interações',
   chapter_notifications: 'Notificações de capítulos',
   reposts_private: 'Republicações privadas',

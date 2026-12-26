@@ -1,11 +1,16 @@
+import {ReaderControls,paper,family,Engagement} from './ReaderControls'
+import type {Colors} from './NativeUI'
+import {LinearGradient} from 'expo-linear-gradient'
+import {DEFAULT_READER_PREFERENCES,isReaderPreferences,ReaderPreferences} from '../lib/reader/preferences'
+import {readingLabels,countChapterWords} from './reading-labels'
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { parseDocument } from 'htmlparser2';
 import { definitionAttribute } from './chapter-glossary';
-import { imageUri, loadPilot, PilotError } from './pilot-api';
+import { contentUri,api,imageUri, loadPilot, PilotError } from './pilot-api';
 
 export type PilotColors = { fg: string; bg: string; muted: string; accent: string; border: string; surface: string; error: string };
-export type Chapter = { id: string; title: string; chapter_number: number; entry_kind?: string };
+export type Chapter = { published?:boolean|number;body?:string; id: string; title: string; chapter_number: number; entry_kind?: string };
 type ChapterContent = { title: string; body: string; author_notes?: string; banner_url?: string };
 type ChildNode = ReturnType<typeof parseDocument>['children'][number];
 
@@ -37,13 +42,13 @@ function inline(nodes: ChildNode[]): React.ReactNode[] {
   });
 }
 
-function blocks(nodes: ChildNode[], colors: PilotColors, prefix = ''): React.ReactNode[] {
+function blocks(nodes: ChildNode[], colors: PilotColors,prefs:ReaderPreferences, prefix = ''): React.ReactNode[] {
   const result: React.ReactNode[] = [];
   let pending: ChildNode[] = [];
   function flush() {
     if (pending.some(node => node.type !== 'text' || node.data.trim())) {
       result.push(<Text key={`${prefix}t${result.length}`} selectable={false}
-        style={{ color: colors.fg, fontFamily: 'serif', fontSize: 19, lineHeight: 31 }}>{inline(pending)}</Text>);
+        style={{ color: colors.fg, fontFamily:family(prefs),fontSize:prefs.fontSize,lineHeight:prefs.fontSize*prefs.lineHeight }}>{inline(pending)}</Text>);
     }
     pending = [];
   }
@@ -52,14 +57,14 @@ function blocks(nodes: ChildNode[], colors: PilotColors, prefix = ''): React.Rea
     const key = `${prefix}b${index}`;
     if (node.name === 'img') {
       flush();
-      const uri = imageUri(node.attribs.src);
+      const uri = contentUri(node.attribs.src);
       if (uri) result.push(<Image key={key} source={{ uri }} resizeMode="contain"
         accessibilityLabel={node.attribs.alt || 'Imagem do capítulo'} style={{ width: '100%', height: 245 }} />);
     } else if (containers.has(node.name)) {
       flush();
       result.push(<View key={key} style={node.name === 'blockquote' ? {
         borderLeftWidth: 2, borderColor: colors.border, paddingLeft: 14, gap: 10,
-      } : { gap: 10 }}>{blocks(node.children, colors, key)}</View>);
+      } : { gap: 10 }}>{blocks(node.children, colors,prefs, key)}</View>);
     } else if (node.name === 'hr') {
       flush();
       result.push(<View key={key} style={{ height: 1, backgroundColor: colors.border, marginVertical: 10 }} />);
@@ -73,10 +78,10 @@ function blocks(nodes: ChildNode[], colors: PilotColors, prefix = ''): React.Rea
         ? `${nodes.slice(0, index).filter(item => item.type === 'tag' && item.name === 'li').length + 1}. ` : '• ' : '';
       const hasBlock = node.children.some(child => child.type === 'tag' &&
         (child.name === 'img' || containers.has(child.name) || blockTags.has(child.name)));
-      result.push(hasBlock ? <View key={key} style={{ gap: 10 }}>{blocks(node.children, colors, key)}</View> :
+      result.push(hasBlock ? <View key={key} style={{ gap: 10 }}>{blocks(node.children, colors,prefs, key)}</View> :
         <Text key={key} selectable={false} accessibilityRole={heading ? 'header' : undefined}
-          style={{ color: colors.fg, fontFamily: 'serif', fontSize: heading ? 23 : 19,
-            fontWeight: heading ? '700' : '400', lineHeight: 31, textAlign }}>{listPrefix}{inline(node.children)}</Text>);
+          style={{ color: colors.fg, fontFamily:family(prefs),fontSize:prefs.fontSize+(heading?4:0),
+            fontWeight: heading ? '700' : '400', lineHeight:(prefs.fontSize+(heading?4:0))*prefs.lineHeight, textAlign }}>{listPrefix}{inline(node.children)}</Text>);
     } else {
       pending.push(node);
     }
@@ -85,10 +90,11 @@ function blocks(nodes: ChildNode[], colors: PilotColors, prefix = ''): React.Rea
   return result;
 }
 
-export function NativeReader({ chapter, storyId, colors, onExit, queue }: {
+export function NativeReader({ chapter, storyId, colors:base, onExit, queue, title,back,chapters,go,previous,next }: {
   chapter: Chapter;
   storyId: string;
-  colors: PilotColors;
+  colors: Colors;
+  title:string;back:()=>void;chapters:Chapter[];go:(x:Chapter)=>void;previous?:Chapter;next?:Chapter;
   onExit: (message: string) => void;
   queue: React.RefObject<Promise<void>>;
 }) {
@@ -105,13 +111,26 @@ export function NativeReader({ chapter, storyId, colors, onExit, queue }: {
   const exit = useRef(onExit);
   exit.current = onExit;
   const body = useMemo(() => content ? parseDocument(content.body).children : [], [content]);
-  const paragraphs = useMemo(() => blocks(body, colors), [body, colors.fg, colors.border]);
+  const [prefs,setPrefs]=useState(DEFAULT_READER_PREFERENCES)
+  const [wide,W]=useState(false)
+  const [percent,show]=useState(0)
+  const user=useRef('')
+  const colors=useMemo(()=>paper(base,prefs.theme),[base,prefs.theme])
+  const paragraphs=useMemo(()=>blocks(body,colors,prefs),[body,colors.fg,colors.border,prefs])
+  const label=useMemo(()=>readingLabels(chapters).get(chapter.id)?.label,[chapters,chapter.id])
+  const words=useMemo(()=>countChapterWords(content?.body||''),[content])
+  async function apply(value:ReaderPreferences){
+    if(!user.current)throw Error('Reabra o capítulo com conexão para sincronizar suas preferências.')
+    await api('/api/reader/preferences',{method:'PUT',reader:user.current,body:JSON.stringify(value)})
+    progress.current.restored=false;setPrefs(value)
+  }
+  useEffect(()=>{const timer=setTimeout(restorePosition,120);return ()=>clearTimeout(timer)},[prefs,wide])
 
   function restorePosition() {
     const current = progress.current;
     const { content: height, viewport } = sizes.current;
     if (!ready || !height || !viewport || current.restored) return;
-    current.restored = true;
+    current.restored = true;show(Math.round(current.position/100));
     if (current.position > 0) scroll.current?.scrollTo({ y: Math.max(0, height - viewport) * current.position / 10000, animated: false });
   }
 
@@ -153,7 +172,9 @@ export function NativeReader({ chapter, storyId, colors, onExit, queue }: {
 
     async function open() {
       try {
-        const data = await loadPilot('chapter', { id: chapter.id });
+        const [data,options]=await Promise.all([loadPilot('chapter',{id:chapter.id}),api<{user_id:string;preferences:unknown}>('/api/reader/preferences',{timeoutMs:4500}).catch(()=>null)])
+        if(!active)return
+        if(options?.user_id){user.current=options.user_id;if(isReaderPreferences(options.preferences))setPrefs(options.preferences)}
         if (data?.chapter?.id !== chapter.id || data.chapter.story_id !== storyId || typeof data.chapter.body !== 'string') {
           throw new Error('Capítulo indisponível.');
         }
@@ -197,6 +218,7 @@ export function NativeReader({ chapter, storyId, colors, onExit, queue }: {
   }, [attempt, chapter.id, queue, storyId]);
 
   if (error) return <View style={{ padding: 20, gap: 14 }}>
+    <Pressable accessibilityRole="button" onPress={back}><Text style={{color:colors.accent}}>Voltar à obra</Text></Pressable>
     <Text accessibilityLiveRegion="polite" style={{ color: colors.error }}>{error}</Text>
     <Pressable accessibilityRole="button" onPress={() => setAttempt(value => value + 1)}>
       <Text style={{ color: colors.accent }}>Tentar novamente</Text>
@@ -204,9 +226,10 @@ export function NativeReader({ chapter, storyId, colors, onExit, queue }: {
   </View>;
   if (!content || !ready) return <Text accessibilityLiveRegion="polite" style={{ padding: 20, color: colors.muted }}>Abrindo capítulo…</Text>;
 
-  const banner = imageUri(content.banner_url);
-  return <View style={{ flex: 1 }}>
-    <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 22, paddingVertical: 18, gap: 14 }}
+  const banner = contentUri(content.banner_url);
+  return <View style={{flex:1,backgroundColor:colors.bg}}>
+    <View style={{height:3,backgroundColor:colors.border}}><View style={{backgroundColor:colors.accent,height:3,width:(percent+'%') as `${number}%`}}/></View>
+    <ScrollView ref={scroll} contentContainerStyle={{paddingHorizontal:(wide?8:18)+prefs.margin,paddingVertical:20,gap:15,width:'100%',maxWidth:wide?1100:740,alignSelf:'center'}}
       onLayout={event => { sizes.current.viewport = event.nativeEvent.layout.height; restorePosition(); }}
       onContentSizeChange={(_, height) => { sizes.current.content = height; restorePosition(); }}
       scrollEventThrottle={100} onScroll={event => {
@@ -215,17 +238,35 @@ export function NativeReader({ chapter, storyId, colors, onExit, queue }: {
         const distance = contentSize.height - layoutMeasurement.height;
         if (distance <= 0) return;
         progress.current.position = Math.round(Math.max(0, Math.min(1, contentOffset.y / distance)) * 10000);
-        clearTimeout(debounce.current);
+        show(Math.round(progress.current.position/100));clearTimeout(debounce.current);
         debounce.current = setTimeout(() => saveProgress.current(), 2500);
       }}>
-      {banner && <Image source={{ uri: banner }} style={{ width: '100%', height: 155, borderRadius: 12 }} />}
-      <Text accessibilityRole="header" style={{ color: colors.fg, fontFamily: 'serif', fontSize: 27, fontWeight: '700' }}>{content.title}</Text>
+      <LinearGradient pointerEvents="none" colors={[colors.accent+'18','transparent']} style={{position:'absolute',height:310,left:0,right:0,top:0}}/>
+      <Pressable onPress={back} accessibilityRole="button" style={{minHeight:40,justifyContent:'center'}}><Text numberOfLines={2} style={{fontFamily:'nkdmsans',fontSize:15,color:colors.accent}}>‹  {title}</Text></Pressable>
+      <View style={{gap:7,marginBottom:6}}>
+        <Text style={{fontSize:14,fontWeight:'700',letterSpacing:1,color:colors.accent}}>{label} · {words.toLocaleString('pt-BR')} palavras</Text>
+        <Text accessibilityRole="header" style={{color:colors.fg,fontFamily:'nknewsreader',fontSize:36,lineHeight:42,letterSpacing:-1}}>{content.title}</Text>
+      </View>
+      <ReaderControls colors={colors} chapters={chapters} id={chapter.id} go={go} prefs={prefs} save={apply} wide={wide} toggle={()=>{progress.current.restored=false;W(!wide)}}/>
+      {banner&&<Image source={{uri:banner}} resizeMode="contain" style={{width:'100%',height:188,borderRadius:12}}/>}
       {paragraphs}
       {!!content.author_notes?.trim() && <View style={{ padding: 14, gap: 8, backgroundColor: colors.surface }}>
         <Text accessibilityRole="header" style={{ color: colors.accent, fontWeight: '700' }}>Notas do autor</Text>
         <Text style={{ color: colors.fg, lineHeight: 23 }}>{content.author_notes}</Text>
       </View>}
+      <View style={{flexDirection:'row',gap:10}}>
+        {[previous,next].map((x,i)=>x?<Pressable accessibilityRole="button" key={x.id} onPress={()=>go(x)} style={{flex:1,borderWidth:1,borderRadius:16,borderColor:colors.border,padding:12,gap:7}}>
+          <Text style={{color:colors.accent,fontSize:12}}>{i?'Próximo capítulo ›':'‹ Capítulo anterior'}</Text>
+          <Text style={{color:colors.fg,fontWeight:'700'}}>{x.title}</Text>
+        </Pressable>:null)}
+      </View>
+      <Engagement colors={colors} id={chapter.id}/>
     </ScrollView>
+    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:15,paddingVertical:10,borderTopWidth:1,borderColor:colors.border}}>
+      <Pressable hitSlop={8} onPress={back}><Text style={{color:colors.accent}}>‹ Obra</Text></Pressable>
+      <Text style={{color:colors.muted}}>{percent}%</Text>
+      <Pressable hitSlop={8} onPress={()=>scroll.current?.scrollTo({y:0})}><Text style={{color:colors.accent}}>Topo ↑</Text></Pressable>
+    </View>
     {!!status && <Text accessibilityLiveRegion="polite" style={{ color: colors.muted, paddingHorizontal: 18, paddingVertical: 5 }}>{status}</Text>}
   </View>;
 }

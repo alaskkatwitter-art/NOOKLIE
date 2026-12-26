@@ -1,13 +1,16 @@
+import {LinearGradient} from 'expo-linear-gradient'
+import {readingLabels,chapterPlainText,countChapterWords} from './reading-labels'
+import {storyKinds} from '../lib/stories/metadata'
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Alert, BackHandler, FlatList, Image, Pressable, RefreshControl, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Share, Alert, BackHandler, FlatList, Image, Pressable, RefreshControl, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { NativeReader, type Chapter, type PilotColors } from './NativeReader';
 import { contentUri, loadPilot, PilotError, queryPath, send } from './pilot-api';
 import { NativeReport } from './NativeSafety';
-import { Glyph, RailTabs, type Colors, type Navigate } from './NativeUI';
+import { Avatar, Action as Button, Glyph, RailTabs, type Colors, type Navigate } from './NativeUI';
 
-type Author = { username?: string; display_name?: string };
+type Author = { avatar_url?:string; username?: string; display_name?: string };
 type LibraryBook = {
   story_id: string; title: string; cover_url?: string; author?: Author;
   chapter_id?: string; progress_percent?: number; reading_completed?: boolean;
@@ -19,6 +22,9 @@ function readingStatus(item:LibraryBook):ReadingStatus {
   return item.reading_status ?? (item.reading_completed ? 'completed' : item.chapter_id ? 'reading' : 'unread');
 }
 type Story = {
+  status?:string; cover_url?:string; cover_orientation?:string; fandom?:string; genre?:string;story_kind?:keyof typeof storyKinds
+  views_count?:number;readers_count?:number;liked?:boolean;likes?:number;coauthors?:Author[];tags?:{name:string;id:string}[]
+
   id: string; title: string; description?: string; author?: Author;
   rating?: string; content_warnings?: string; has_content_warnings?: boolean;
 };
@@ -34,8 +40,8 @@ function Action({ label, colors, onPress }: { label: string; colors: PilotColors
   </Pressable>;
 }
 
-export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, initialChapter, navigate, account }: {
-  colors: Colors;
+export function NativeLibrary({ reading, colors, onExit, onBack, queue, initialStory, initialChapter, navigate, account }: {
+  reading:(v:boolean)=>void;colors: Colors;
   navigate: Navigate;
   account?: string;
   initialStory?: string;
@@ -94,6 +100,13 @@ export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, ini
   const [bookFeedback,setBookFeedback] = useState('');
   const [report,setReport] = useState(false);
 
+  const [saved,setSaved]=useState<string>()
+  const [preview,setPreview]=useState(false)
+  const [liking,setLiking]=useState(false)
+  const [reverse,setReverse]=useState(false)
+  const direct=useRef(initialChapter)
+  const inChapter=!!chapter
+  useEffect(()=>{reading(inChapter);return ()=>reading(false)},[inChapter,reading])
   const exit = useRef(onExit);
   exit.current = onExit;
 
@@ -106,7 +119,12 @@ export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, ini
         if (book) {
           const data = await loadPilot('story', { id: book.story_id });
           if (data?.story?.id !== book.story_id || !Array.isArray(data.chapters)) throw new Error('Obra indisponível.');
-          if (active) setDetail(data);
+          if(!active)return
+          const chapters:Chapter[]=data.chapters.filter((x:Chapter)=>x.published===undefined||!!x.published)
+          setDetail({...data,chapters})
+          setPreview(false);setReverse(false);setSaved(undefined);setBookFeedback('');setReport(false)
+          if(chapters.length)void queue.current.then(()=>loadPilot('progress',{chapter:chapters[0].id,resume:'1'})).then(p=>{if(active)setSaved(p?.chapter_id)}).catch(()=>{})
+
         } else {
           await queue.current;
           if (!active) return;
@@ -140,7 +158,7 @@ export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, ini
 
   function back() {
     if (chapter) {
-      setChapter(null);
+      setSaved(chapter.id);setChapter(null);
     } else if (book && initialStory) {
       onBack();
     } else if (book) {
@@ -161,7 +179,22 @@ export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, ini
   const previous = chapter && detail?.chapters[detail.chapters.findIndex(item => item.id === chapter.id) - 1];
   const next = chapter && detail?.chapters[detail.chapters.findIndex(item => item.id === chapter.id) + 1];
   const retry = () => setRevision(value => value + 1);
-  const resume = detail?.chapters.find(item => item.id === initialChapter || item.id === book?.chapter_id);
+  const resume = detail?.chapters.find(item=>item.id===(direct.current||saved||book?.chapter_id))
+  const labels=React.useMemo(()=>readingLabels(detail?.chapters||[]),[detail])
+  const words=React.useMemo(()=>detail?.chapters.every(x=>typeof x.body==='string')?detail.chapters.reduce((n,x)=>n+countChapterWords(x.body||''),0):null,[detail])
+  const sample=React.useMemo(()=>chapterPlainText(detail?.chapters[0]?.body||'').trim().slice(0,850),[detail])
+  const story=detail?.story
+  const landscape=story?.cover_orientation==='landscape'
+  const cover=contentUri(story?.cover_url||book?.cover_url)
+  const first=resume||detail?.chapters[0]
+  async function like(){
+    if(liking||!story)return
+    setLiking(true)
+    try{
+      const value=await send<{likes:number;liked:boolean}>('/api/stories/'+encodeURIComponent(story.id)+'/like',{})
+      setDetail(old=>old?.story.id===story.id?{...old,story:{...old.story,likes:value.likes,liked:value.liked}}:old)
+    }catch{Alert.alert('Não foi possível atualizar a curtida.')}finally{setLiking(false)}
+  }
   const warn = !!(detail?.story.content_warnings || detail?.story.has_content_warnings || /18/.test(detail?.story.rating ?? ''));
   const canRead = !warn || acknowledged;
   const term = query.trim().toLocaleLowerCase();
@@ -171,56 +204,80 @@ export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, ini
     return filter==='Todas' || readingStatuses[readingStatus(item)]===filter;
   });
 
-  return <View style={{ flex: 1 }}>
-    <View style={{paddingHorizontal:16,paddingVertical:book ? 10 : 7,borderBottomWidth:book ? 1 : 0,borderColor:colors.border,
-      flexDirection:book ? 'column' : 'row',alignItems:book ? 'stretch' : 'center',gap:7}}>
-      {book && <Action colors={colors} label={chapter ? '‹ Sumário' : '‹ Biblioteca'} onPress={back} />}
-      <Text accessibilityRole="header" numberOfLines={2} style={{ color: colors.fg, fontWeight: '800', fontSize: chapter ? 17 : 23,flex:1 }}>{heading}</Text>
-      {!book && <>
-        <Glyph colors={colors} label={searching ? 'Fechar busca' : 'Buscar na biblioteca'} icon={searching ? 'close' : 'search-outline'}
-          onPress={()=>{if(searching)setQuery('');setSearching(!searching);}}/>
-        <Action colors={colors} label={manage ? 'Concluir' : 'Editar'} onPress={()=>setManage(!manage)}/>
-      </>}
-    </View>
-    {chapter && book ? <>
-      <NativeReader key={chapter.id} chapter={chapter} storyId={book.story_id} colors={colors} onExit={onExit} queue={queue} />
-      <View style={{ paddingHorizontal: 20, flexDirection: 'row', justifyContent: 'space-between', minHeight: 36 }}>
-        {previous ? <Action label="‹ Anterior" colors={colors} onPress={() => setChapter(previous)} /> : <View />}
-        {next && <Action label="Próximo ›" colors={colors} onPress={() => setChapter(next)} />}
-      </View>
-    </> : book ? <FlatList data={canRead ? detail?.chapters ?? [] : []} keyExtractor={item => item.id}
-      contentContainerStyle={{ padding: 18, gap: 9 }}
-      ListHeaderComponent={<View style={{ gap: 10, marginBottom: 10 }}>
-        {busy && <Text accessibilityLiveRegion="polite" style={{ color: colors.muted }}>Carregando obra…</Text>}
-        {!!error && <><Text accessibilityLiveRegion="polite" style={{ color: colors.error }}>{error}</Text><Action label="Tentar novamente" colors={colors} onPress={retry} /></>}
-        {detail && <>
-          {!!authorName(detail.story.author) && <Text style={{ color: colors.muted }}>{authorName(detail.story.author)}</Text>}
-          {!!detail.story.description && <Text style={{ color: colors.fg, lineHeight: 23 }}>{detail.story.description}</Text>}
-          <Action colors={colors} label="Registrar leitura no NookView" onPress={()=>navigate(queryPath('/nookview/editar',{historia:detail.story.id}))}/>
-          <Action colors={colors} label="Adicionar a uma lista" onPress={()=>navigate(queryPath('/listas-de-leitura',{story:detail.story.id}))}/>
-          <Action colors={colors} label="Denunciar história" onPress={()=>setReport(true)}/>
-          {report && <NativeReport colors={colors} type="story" id={detail.story.id} close={()=>setReport(false)}/>}
-          {!!detail.story.rating && <Text style={{ color: colors.muted }}>Classificação {detail.story.rating}</Text>}
-          {initialStory && !savingBook && !bookFeedback && <Action colors={colors} label="Salvar na Biblioteca" onPress={()=>void saveBook()}/>}
-          {!!bookFeedback && <Text accessibilityLiveRegion="polite" style={{color:colors.muted}}>{bookFeedback}</Text>}
-          {initialStory && !!bookFeedback && bookFeedback!=='História salva na Biblioteca.' &&
-            <Action colors={colors} label="Tentar salvar novamente" onPress={()=>void saveBook()}/>}
-
-          {warn && <View style={{ padding: 14, gap: 8, backgroundColor: colors.surface, borderRadius: 12 }}>
-            <Text style={{ color: colors.accent, fontWeight: '700' }}>Aviso de conteúdo</Text>
-            <Text style={{ color: colors.fg }}>{detail.story.content_warnings || (detail.story.has_content_warnings
-              ? 'A obra contém temas sensíveis.' : 'A obra é indicada para maiores de 18 anos.')}</Text>
-            {!canRead && <Action colors={colors} label="Continuar para o sumário" onPress={() => setAcknowledged(true)} />}
+  useEffect(()=>{
+    if(canRead&&direct.current&&resume?.id===direct.current){direct.current=undefined;setChapter(resume)}
+  },[canRead,resume])
+  if(chapter&&book&&detail)return <NativeReader key={chapter.id} chapter={chapter} storyId={book.story_id} colors={colors} onExit={onExit} queue={queue}
+    title={heading} back={back} chapters={detail.chapters} go={setChapter} previous={previous||undefined} next={next||undefined}/>
+  if(book)return <FlatList data={canRead?(reverse?[...(detail?.chapters||[])].reverse():detail?.chapters||[]):[]} keyExtractor={item=>item.id}
+    contentContainerStyle={{paddingHorizontal:16,paddingTop:14,paddingBottom:30,gap:8,maxWidth:900,width:'100%',alignSelf:'center'}}
+    ListHeaderComponent={<View style={{gap:16}}>
+      {!initialStory&&<Action colors={colors} label="‹ Biblioteca" onPress={back}/>}
+      {busy&&<Text style={{color:colors.muted}}>Carregando obra…</Text>}
+      {!!error&&<><Text style={{color:colors.error}}>{error}</Text><Action colors={colors} label="Tentar novamente" onPress={retry}/></>}
+      {story&&detail&&<>
+        <LinearGradient colors={[colors.accent+'18',colors.surface,colors.bg]} style={{borderRadius:24,borderWidth:1,borderColor:colors.border,padding:16,gap:18}}>
+          <View style={{flexDirection:landscape?'column':'row',gap:16,alignItems:landscape?'stretch':'flex-start'}}>
+            <View style={{width:landscape?'100%':width>=650?158:80,aspectRatio:landscape?1.5:2/3,borderRadius:12,overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:colors.surface}}>
+              {cover?<Image source={{uri:cover}} style={{width:'100%',height:'100%'}} accessibilityLabel={'Capa de '+story.title}/>:<Ionicons name="book-outline" color={colors.accent} size={32}/>}
+            </View>
+            <View style={{flex:landscape?undefined:1,gap:10}}>
+              <Text style={{color:colors.accent,fontSize:12,fontWeight:'700'}}>{[story.story_kind&&storyKinds[story.story_kind],story.fandom||story.genre].filter(Boolean).join(' · ')}</Text>
+              <Text accessibilityRole="header" style={{color:colors.fg,fontFamily:'nkoutfit',fontSize:25,lineHeight:30,letterSpacing:-.6}}>{story.title}</Text>
+              {story.coauthors?.map(a=><Text key={a.username} style={{color:colors.accent}} onPress={()=>navigate('/perfil/'+encodeURIComponent(a.username||''))}>Com @{a.username}</Text>)}
+              <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,alignItems:'center'}}>
+                {!!story.status&&<Text style={{color:colors.dark?'#a7f3d0':'#126542',backgroundColor:'#34d39922',padding:6,borderRadius:15,fontSize:12}}>{story.status}</Text>}
+                {!!story.rating&&<Text style={{color:colors.fg,fontSize:12,padding:6,backgroundColor:colors.border,borderRadius:15}}>{story.rating}{/^\d+$/.test(story.rating)?'+':''}</Text>}
+                <Text style={{color:colors.muted,fontSize:12}}>{detail.chapters.length} {detail.chapters.length===1?'capítulo':'capítulos'}</Text>
+              </View>
+              {!!story.author?.username&&<Pressable accessibilityRole="button" style={{flexDirection:'row',gap:8,alignItems:'center'}} onPress={()=>navigate('/perfil/'+encodeURIComponent(story.author!.username!))}>
+                <Avatar person={story.author} colors={colors} size={32}/><Text style={{color:colors.accent,fontWeight:'700',flex:1}}>{authorName(story.author)}</Text>
+              </Pressable>}
+            </View>
+          </View>
+          <View style={{flexDirection:'row',flexWrap:'wrap',gap:16}}>
+            {Object.entries({'Visitas registradas':story.views_count,'Leitores únicos':story.readers_count,'Palavras publicadas':words}).map(([k,v])=>v!=null&&<View key={k}><Text style={{color:colors.accent,fontSize:12}}>{k}</Text><Text style={{color:colors.fg,fontWeight:'700'}}>{v.toLocaleString('pt-BR')}</Text></View>)}
+          </View>
+          <View style={{borderTopWidth:1,borderColor:colors.border,gap:9,paddingTop:15}}>
+            <Text style={{fontFamily:'nkoutfit',fontSize:19,color:colors.fg}}>Sinopse</Text>
+            <Text style={{color:colors.fg,lineHeight:24,fontFamily:'nkdmsans',fontSize:15}}>{story.description||'Sem sinopse.'}</Text>
+            <View style={{flexDirection:'row',gap:6,flexWrap:'wrap'}}>{story.tags?.map(t=><Text key={t.id||t.name} style={{color:colors.accent,backgroundColor:colors.accent+'13',paddingHorizontal:10,paddingVertical:5,borderRadius:14,fontSize:12}}>#{t.name}</Text>)}</View>
+          </View>
+          {warn&&<View style={{padding:14,gap:8,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:14}}>
+            <Text style={{color:colors.accent,fontWeight:'700'}}>Aviso de conteúdo</Text>
+            <Text style={{color:colors.fg}}>{story.content_warnings||(story.has_content_warnings?'A obra contém temas sensíveis.':'A obra é indicada para maiores de 18 anos.')}</Text>
+            {!canRead&&<Button colors={colors} label="Continuar para o sumário" onPress={()=>setAcknowledged(true)}/>}
           </View>}
-          {canRead && resume && <Action colors={colors} label={`Continuar leitura · ${resume.title}`} onPress={() => setChapter(resume)} />}
-          {canRead && <Text accessibilityRole="header" style={{ color: colors.fg, fontWeight: '800', fontSize: 19 }}>Sumário</Text>}
-        </>}
-      </View>}
-      ListEmptyComponent={detail && canRead && !detail.chapters.length ? <Text style={{ color: colors.muted }}>Nenhum capítulo publicado.</Text> : null}
-      renderItem={({ item }) => <Pressable accessibilityRole="button" onPress={() => setChapter(item)}
-        style={{ borderRadius: 12, padding: 14, backgroundColor: colors.surface }}>
-        <Text style={{ color: colors.fg, fontWeight: '600' }}>{item.title}</Text>
-      </Pressable>} /> : <>
+          {canRead&&first&&<Button colors={colors} label={resume?'Continuar leitura':'Começar a ler'} icon="book-outline" primary style={{borderRadius:28}} onPress={()=>setChapter(first)}/>}
+          {canRead&&preview&&<Text style={{fontFamily:'nklora',color:colors.fg,lineHeight:25}}>{sample}</Text>}
+          <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>
+            <Button colors={colors} icon={story.liked?'heart':'heart-outline'} label={(story.liked?'Curtida':'Curtir história')+' · '+(story.likes||0)} disabled={liking} onPress={()=>void like()}/>
+            {canRead&&!!sample&&<Button colors={colors} label={preview?'Fechar prévia':'Ler prévia'} onPress={()=>setPreview(!preview)}/>}
+            {initialStory&&bookFeedback!=='História salva na Biblioteca.'&&<Button colors={colors} icon="bookmark-outline" label="Salvar na Biblioteca" disabled={savingBook} onPress={()=>void saveBook()}/>}
+            <Button colors={colors} icon="list-outline" label="Adicionar a uma lista" onPress={()=>navigate(queryPath('/listas-de-leitura',{story:story.id}))}/>
+            <Button colors={colors} icon="star-outline" label="NookView" onPress={()=>navigate(queryPath('/nookview/editar',{historia:story.id}))}/>
+            <Glyph colors={colors} icon="share-social-outline" label="Compartilhar obra" onPress={()=>void Share.share({message:'https://nooklie.app/historia/'+encodeURIComponent(story.id)}).catch(()=>{})}/>
+            <Glyph colors={colors} icon="flag-outline" label="Denunciar história" onPress={()=>setReport(true)}/>
+          </View>
+          {!!bookFeedback&&<Text style={{color:colors.muted}}>{bookFeedback}</Text>}
+          {report&&<NativeReport colors={colors} type="story" id={story.id} close={()=>setReport(false)}/>}
+        </LinearGradient>
+        {canRead&&<View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text accessibilityRole="header" style={{fontFamily:'nkoutfit',color:colors.fg,fontSize:24}}>Capítulos</Text><Glyph colors={colors} label="Inverter ordem" icon="swap-vertical" onPress={()=>setReverse(!reverse)}/></View>}
+      </>}
+    </View>}
+    ListEmptyComponent={detail&&canRead&&!detail.chapters.length?<Text style={{color:colors.muted}}>Nenhum capítulo publicado.</Text>:null}
+    renderItem={({item})=><Pressable accessibilityRole="button" onPress={()=>setChapter(item)} style={{flexDirection:'row',gap:12,padding:15,alignItems:'center',borderRadius:16,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface}}>
+      <Text style={{color:colors.accent,fontWeight:'800'}}>{labels.get(item.id)?.badge}</Text>
+      <Text style={{flex:1,color:colors.fg,fontWeight:'600'}}>{item.title||labels.get(item.id)?.label}</Text>
+      <Ionicons name={resume?.id===item.id?'bookmark':'chevron-forward'} size={19} color={colors.accent}/>
+    </Pressable>}/>
+  return <View style={{flex:1}}>
+    <View style={{paddingHorizontal:16,paddingVertical:7,flexDirection:'row',alignItems:'center',gap:7}}>
+      <Text accessibilityRole="header" style={{color:colors.fg,fontWeight:'800',fontSize:23,flex:1}}>{heading}</Text>
+      <Glyph colors={colors} label={searching?'Fechar busca':'Buscar na biblioteca'} icon={searching?'close':'search-outline'} onPress={()=>{if(searching)setQuery('');setSearching(!searching)}}/>
+      <Action colors={colors} label={manage?'Concluir':'Editar'} onPress={()=>setManage(!manage)}/>
+    </View>
+    <>
       {searching && <TextInput accessibilityLabel="Buscar na biblioteca" placeholder="Buscar na biblioteca" placeholderTextColor={colors.muted}
         autoFocus value={query} onChangeText={setQuery} style={{marginHorizontal:16,marginBottom:6,padding:12,borderRadius:10,
           borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,color:colors.fg}}/>}
@@ -289,6 +346,6 @@ export function NativeLibrary({ colors, onExit, onBack, queue, initialStory, ini
             </View>}
           </View>;
         }}/>
-    </>}
+    </>
   </View>;
 }

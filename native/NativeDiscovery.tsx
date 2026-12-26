@@ -1,6 +1,6 @@
 import {Backdrop} from './NativeBusiness'
 import React, { useRef, useState } from 'react';
-import { Alert, FlatList, Image, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, useWindowDimensions, PanResponder, Image, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Account, Colors, Navigate, Action, Avatar, Field, Glyph, Label, Page, RailTabs, Status, dateOf, messageOf, nameOf, styles, useResource } from './NativeUI';
 import { api, contentUri, queryPath, send } from './pilot-api';
@@ -14,7 +14,7 @@ import type { PostImage } from './PostImageViewer';
 
 export type Book = { id:string;title:string;description?:string;cover_url?:string;cover_orientation?:string;rating?:string;genre?:string;author?:Account;is_saved?:boolean };
 type Explore = { stories:Book[];users?:Account[];has_more?:boolean;tag?:{name:string} };
-type Person = EditableProfile & { id:string; mood?:string; is_self?:boolean; is_private?:boolean; pinned_story_id?:string; official_team_profile?:boolean };
+type Person = EditableProfile & { id:string; mood?:string; is_self?:boolean; is_private?:boolean; pinned_story_id?:string; staff_badges?:{title:string;description:string}[]; official_team_profile?:boolean };
 
 export function Cover({ book, colors, height = 150 }: {book:Book;colors:Colors;height?:number}) {
   const uri=contentUri(book.cover_url);
@@ -127,7 +127,17 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
     accent:theme.accent,muted:theme.text+'CC',onAccent:profileThemeVariables(theme)['--profile-theme-accent-text']} : baseColors;
   const [working,setWorking]=useState(false);
   const [error,setError]=useState('');
-  const [tab,setTab]=useState('Publicações');
+  const [tab,setTab]=useState('Mural');
+  const [wallTab,setWallTab]=useState('Publicações')
+  const {width}=useWindowDimensions()
+  const avatarSize=width>=720?116:88
+  const profileTabs=['Obras','Mural','Listas','Republicados','Sobre']
+  const icons=['book-outline','document-text-outline','layers-outline','repeat-outline','information-circle-outline'] as const
+  const swipe=React.useMemo(()=>PanResponder.create({
+    onMoveShouldSetPanResponder:(_,g)=>g.x0>32&&Math.abs(g.dx)>22&&Math.abs(g.dx)>2*Math.abs(g.dy),
+    onPanResponderRelease:(_,g)=>{if(Math.abs(g.dx)>50){setTab(old=>profileTabs[profileTabs.indexOf(old)+(g.dx<0?1:-1)]||old);setLimit(12)}}
+  }),[])
+
   const [limit,setLimit]=useState(12);
   const [wall,setWall]=useState('');
   const [listId,setListId]=useState<string>();
@@ -137,7 +147,7 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
   const music=user?.spotify_link;
   const controls=useResource<{blocked:boolean;muted:boolean}>(user?.id && !own ? queryPath('/api/profile/control',{target:user.id}) : null);
   const follow=useResource<{is_following:boolean;requested:boolean;followers_count:number;following_count:number}>(user?.id ? queryPath('/api/follows',{user_id:user.id}) : null);
-  const reposts=useResource<{posts:Post[]}>(tab==='Nookladas' && user?.id && !page.value?.restricted
+  const reposts=useResource<{posts:Post[]}>(tab==='Republicados' && user?.id && !page.value?.restricted
     ? queryPath('/api/nook-posts/reposts',{profile_id:user.id}) : null);
   const shareProfile=()=>{void Share.share({message:'https://nooklie.app/perfil/'+encodeURIComponent(username)}).catch(()=>{});};
   function profileOptions() {
@@ -193,9 +203,10 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
     <Backdrop username={username}/>
     <ScrollView style={{flex:1}} keyboardShouldPersistTaps="handled"
       contentContainerStyle={{paddingBottom:26}}>
-    <View style={{height:user?.header_layout==='immersive' ? 245 : 175,backgroundColor:validTheme ? theme.gradient : colors.surface,overflow:'hidden'}}>
+    <View style={{height:user?.header_layout==='immersive' ? 270 : Math.min(368,Math.max(200,width*.38)),backgroundColor:validTheme ? theme.gradient : colors.surface,overflow:'hidden'}}>
        {validTheme && <LinearGradient colors={[theme.gradient,theme.background]} style={StyleSheet.absoluteFill}/>}
       {!!cover && <ProfileMedia uri={cover} framing={user?.cover_animation}/>}
+      <LinearGradient pointerEvents="none" colors={['transparent',colors.accent+'24']} style={{position:'absolute',left:0,right:0,bottom:0,height:'55%'}}/>
       <View style={[styles.row,{justifyContent:'space-between',padding:12}]}>
         <Pressable accessibilityLabel="Voltar" accessibilityRole="button" onPress={back} style={profileStyles.coverButton}>
           <Ionicons name="arrow-back" size={21} color="#fff"/>
@@ -209,46 +220,45 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
     <Status colors={colors} busy={page.busy && !user} error={page.error || error} retry={()=>void page.refresh()}/>
     {user && <>
       <View style={{paddingHorizontal:16,gap:11}}>
-        <View style={{flexDirection:right ? 'row-reverse' : 'row',justifyContent:'space-between',alignItems:'flex-end',gap:8}}>
-          <View style={{marginTop:-28,borderRadius:48,borderWidth:4,borderColor:colors.bg,backgroundColor:colors.bg}}>
-            {animation ? <View style={{width:78,height:78,borderRadius:39,overflow:'hidden'}}><ProfileMedia uri={animation} framing={user.avatar_animation}/></View> : <Avatar person={user} colors={colors} size={78}/>}
+        <View style={{flexDirection:right?'row-reverse':'row',alignItems:'flex-start',gap:16}}>
+          <View style={{width:'33%',maxWidth:144,minWidth:88,alignItems:'center',gap:8,marginTop:-20}}>
+            <View style={{width:avatarSize,height:avatarSize,overflow:'hidden',borderWidth:2,borderRadius:avatarSize/2,borderColor:colors.accent,backgroundColor:colors.bg}}>
+              {animation?<ProfileMedia uri={animation} framing={user.avatar_animation}/>:<Avatar person={user} colors={colors} size={avatarSize-4}/>}
+            </View>
+            {own?<Pressable accessibilityRole="button" disabled={!page.value?.user} onPress={()=>setEditing(true)} style={{borderRadius:24,borderWidth:1,borderColor:colors.accent+'88',padding:9}}>
+              <Text style={{fontSize:11,color:colors.fg,fontWeight:'700',textAlign:'center'}}>Editar perfil</Text></Pressable>:
+              follow.value&&controls.value?.blocked===false&&<Action colors={colors} style={{paddingHorizontal:8,borderRadius:24}} label={follow.value.is_following?'Seguindo':follow.value.requested?'Solicitado':'Seguir'} primary={!follow.value.is_following&&!follow.value.requested} disabled={working} onPress={()=>void updateProfile(()=>send('/api/follows',{following_id:user.id},follow.value?.is_following||follow.value?.requested?'DELETE':'POST'))}/>}
+            <View style={{flexDirection:'row'}}>
+              {!own&&controls.value?.blocked===false&&<Glyph colors={colors} label="Conversar" icon="chatbubble-outline" disabled={working} onPress={()=>void chat()}/>}
+              <Glyph colors={colors} label="Compartilhar perfil" icon="share-social-outline" onPress={shareProfile}/>
+            </View>
           </View>
-          <View style={[styles.wrap,{flex:1,justifyContent:right ? 'flex-start' : 'flex-end'}]}>
-            {own ? <Action colors={colors} label="Personalizar perfil" icon="create-outline" disabled={!page.value?.user} onPress={()=>setEditing(true)}/> :
-              <>{follow.value && controls.value?.blocked===false && <Action colors={colors}
-                label={follow.value.is_following ? 'Seguindo' : follow.value.requested ? 'Solicitado' : 'Seguir'}
-                primary={!follow.value.is_following && !follow.value.requested} disabled={working}
-                onPress={()=>void updateProfile(()=>send('/api/follows',{following_id:user.id},
-                  follow.value?.is_following || follow.value?.requested ? 'DELETE' : 'POST'))}/>}
-              {controls.value?.blocked===false && <Glyph colors={colors} label="Conversar" icon="chatbubble-outline" disabled={working}
-                onPress={()=>void chat()}/>}</>}
-            <Glyph colors={colors} label="Compartilhar perfil" icon="share-social-outline" onPress={shareProfile}/>
+          <View style={{flex:1,paddingTop:10,gap:7}}>
+            <Text accessibilityRole="header" style={{color:colors.fg,fontSize:width>=720?32:24,letterSpacing:-.7,fontFamily:validTheme&&theme.font==='georgia'?'serif':'nkoutfit'}}>
+              {nameOf(user)} {(user.verified||user.is_official)&&<Ionicons name="checkmark-circle" size={19} color={colors.accent} accessibilityLabel="Verificado"/>}{!!user.is_private&&<Ionicons name="lock-closed-outline" size={16} color={colors.muted}/>}
+            </Text>
+            <Text style={{color:colors.muted,fontWeight:'600',marginTop:6}}>@{user.username}{user.pronouns?'  '+user.pronouns:''}</Text>
+            {!!user.official_team_profile&&<Text style={{color:colors.accent,fontSize:12,fontWeight:'700'}}>Equipe oficial do Nooklie</Text>}
+            {!page.value?.restricted&&!!user.bio&&<Text style={{color:colors.fg,fontSize:14,lineHeight:23}}>{user.bio}</Text>}
+            {user.staff_badges?.map((x,i)=><Text key={i} style={{color:colors.accent,fontSize:12}}>{x.title} · {x.description}</Text>)}
           </View>
         </View>
-        <View style={{gap:4}}>
-          <View style={[styles.row,{flexWrap:'wrap'}]}>
-            <Text accessibilityRole="header" style={{color:colors.fg,fontSize:28,fontWeight:'900',fontFamily:validTheme && theme.font==='georgia' ? 'serif' : undefined}}>{nameOf(user)}</Text>
-            {(user.verified || user.is_official) && <Ionicons name="checkmark-circle" size={21} color={colors.accent} accessibilityLabel="Verificado"/>}
-            {!!user.is_private && <Ionicons name="lock-closed-outline" size={17} color={colors.muted} accessibilityLabel="Perfil privado"/>}
-          </View>
-          <Text style={{color:colors.muted,fontSize:14}}>@{user.username}{user.pronouns ? ' · '+user.pronouns : ''}</Text>
-          {!!user.official_team_profile && <Text style={{color:colors.accent,fontSize:13,fontWeight:'700'}}>Equipe oficial do Nooklie</Text>}
-        </View>
-        {!!music?.url && /^https:\/\/(?:open\.spotify\.com|(?:www\.)?youtube\.com|youtu\.be)\//i.test(music.url) &&
+        {!page.value?.restricted && !!music?.url && /^https:\/\/(?:open\.spotify\.com|(?:www\.)?youtube\.com|youtu\.be)\//i.test(music.url) &&
           <Action colors={colors} label={[music.title || 'Música do perfil',music.artists].filter(Boolean).join(' · ')} icon="musical-notes-outline"
             onPress={()=>void Linking.openURL(music.url).catch(()=>setError('Não foi possível abrir a música.'))}/>}
-        {!!user.bio && <Text style={{color:colors.fg,fontSize:15,lineHeight:22}}>{user.bio}</Text>}
-        {!!user.mood && <View style={[styles.row,{alignSelf:'flex-start',backgroundColor:colors.surface,borderRadius:10,paddingHorizontal:10,paddingVertical:7}]}>
+
+        {!page.value?.restricted && !!user.mood && <View style={[styles.row,{alignSelf:'flex-start',backgroundColor:colors.surface,borderRadius:10,paddingHorizontal:10,paddingVertical:7}]}>
           <Ionicons name="sparkles-outline" size={15} color={colors.accent}/>
-          <Text style={{color:colors.fg,fontSize:13,flexShrink:1}}>{user.mood}</Text>
+          <Text style={{color:colors.fg,fontSize:13,flexShrink:1}}>Mood · {user.mood}</Text>
         </View>}
+        {own&&<Pressable onPress={()=>navigate('/configuracoes?area=mood')} accessibilityRole="button"><Text style={{fontSize:12,paddingVertical:8,color:colors.accent,fontWeight:'700'}}>{user.mood?'Editar mood':'Adicionar mood'}</Text></Pressable>}
         {!page.value?.restricted && page.value && <View style={[profileStyles.stats,{borderColor:colors.border}]}>
           {[
             [page.value.stories?.length ?? 0,'Obras'],
             [follow.value?.followers_count,'Seguidores'],
             [follow.value?.following_count,'Seguindo'],
             [page.value.posts?.length ?? 0,'Posts'],
-          ].map(([value,label])=><View key={label} style={{gap:3,flex:1,alignItems:'center'}}>
+          ].map(([value,label],i)=><View key={label} style={{borderLeftWidth:i?1:0,borderColor:colors.border,minHeight:56,justifyContent:"center",gap:3,flex:1,alignItems:'center'}}>
             <Text style={{color:colors.fg,fontWeight:'800',fontSize:18}}>{value ?? '—'}</Text>
             <Text numberOfLines={1} style={{color:colors.muted,fontSize:11}}>{label}</Text>
           </View>)}
@@ -257,16 +267,22 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
       {report && <NativeReport colors={colors} type="profile" id={user.id} close={()=>setReport(false)}/>}
       <Status colors={colors} error={controls.error || follow.error} retry={()=>{void controls.refresh();void follow.refresh();}}/>
       {page.value?.restricted ? <View style={{padding:16}}><Label colors={colors} muted>Este perfil tem acesso restrito.</Label></View> : page.value && <>
-        <RailTabs colors={colors} items={['Publicações','Mural','Obras','Listas','Nookladas','Clubes']} value={tab}
-          change={label=>{setTab(label);setLimit(12);}}/>
-        <View style={tab==='Publicações' || tab==='Nookladas' ? undefined : {padding:14,gap:10}}>
-        {tab==='Publicações' && <>
+        <View {...swipe.panHandlers}>
+        <View accessibilityRole="tablist" style={{flexDirection:'row',borderColor:colors.border,borderTopWidth:1,borderBottomWidth:1,paddingTop:4,paddingHorizontal:6,gap:2}}>
+          {profileTabs.map((label,i)=><Pressable accessibilityRole="tab" accessibilityState={{selected:tab===label}} key={label} onPress={()=>{setTab(label);setLimit(12)}} style={{flex:1,alignItems:'center',justifyContent:'center',minHeight:62,gap:6,borderTopLeftRadius:12,borderTopRightRadius:12,backgroundColor:tab===label?colors.accent+'32':'transparent',borderBottomWidth:2,borderBottomColor:tab===label?colors.accent:'transparent'}}>
+            <Ionicons name={icons[i]} size={21} color={tab===label?colors.accent:colors.muted}/>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={{fontSize:12,color:tab===label?colors.accent:colors.fg,fontWeight:'700'}}>{label}</Text>
+          </Pressable>)}
+        </View>
+        {tab==='Mural'&&<RailTabs colors={colors} items={['Publicações','Recados']} value={wallTab} change={v=>{setWallTab(v);setLimit(12)}}/>}
+        <View style={tab==='Mural'&&wallTab==='Publicações'||tab==='Republicados'?undefined:{padding:14,gap:10}}>
+        {tab==='Mural'&&wallTab==='Publicações'&&<>
           {!page.value.posts?.length && <Label colors={colors} muted>Nenhuma publicação por aqui.</Label>}
           {page.value.posts?.slice(0,limit).map(post=><PostCard key={post.id} post={{...post,author:user}} colors={colors}
             navigate={navigate} openImage={openImage} changed={()=>void page.refresh(true)}/>)}
           {(page.value.posts?.length ?? 0)>limit && <Action colors={colors} label="Ver mais publicações" onPress={()=>setLimit(value=>value+12)}/>}
         </>}
-        {tab==='Nookladas' && <>
+        {tab==='Republicados' && <>
           <Status colors={colors} busy={reposts.busy} error={reposts.error} retry={()=>void reposts.refresh()}
             empty={reposts.value && !reposts.value.posts.length ? 'Nenhuma nooklada pública.' : undefined}/>
           {reposts.value?.posts.slice(0,limit).map(post=><PostCard key={post.repost?.id ?? post.id} post={post} colors={colors}
@@ -283,7 +299,7 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
                 <Label colors={colors}>{book.title}</Label>{!!book.description && <Text numberOfLines={2} style={{color:colors.muted}}>{book.description}</Text>}</View>
             </Pressable>)}
         </>}
-        {tab==='Mural' && <>
+        {tab==='Mural' && wallTab==='Recados' && <>
           {page.value.can_write_wall && <View style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
             <Field colors={colors} accessibilityLabel="Mensagem no mural" placeholder="Deixe uma mensagem" multiline maxLength={5000} value={wall} onChangeText={setWall}/>
             <Action colors={colors} label="Publicar no mural" disabled={working || !wall.trim()} onPress={()=>void updateProfile(async()=>{
@@ -308,12 +324,15 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
               label={item.story.title} onPress={()=>navigate('/historia/'+item.story!.id)}/>] : [])}
           </View>)}
         </>}
-        {tab==='Clubes' && <>
+        {tab==='Sobre' && <>
+          <Label colors={colors} title>Sobre</Label>
+          <Label colors={colors}>{user.bio||'Sem biografia.'}</Label>
+          <Label colors={colors}>Clubes de leitura</Label>
           {!page.value.fic_clubs?.length && <Label colors={colors} muted>Nenhum clube público.</Label>}
           {page.value.fic_clubs?.map(club=><Action key={club.id} colors={colors} label={club.name || club.story?.title || 'Clube de leitura'}
             onPress={()=>navigate(club.story ? '/historia/'+club.story.id : '/clubes')}/>)}
         </>}
-        </View>
+        </View></View>
       </>}
     </>}
   </ScrollView></View>;
