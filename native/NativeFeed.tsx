@@ -23,6 +23,17 @@ type Story = { id:string; user_id:string; user:Account; media_type:string; media
 type Mode = 'post' | 'story' | 'quote';
 const heart = '❤️';
 
+function Badge({account}:{account?:Account}) {
+  const flags=account as (Account & {display_verified?:boolean;is_verified?:boolean})|undefined;
+  const enabled=(value:unknown)=>value===true || value===1 || value==='1' || value==='true';
+  const official=enabled(flags?.is_official);
+  if(!official&&!enabled(flags?.display_verified??flags?.verified??flags?.is_verified))return null;
+  return <View accessible accessibilityRole="image" accessibilityLabel={official?'Conta oficial':'Conta verificada'}
+    style={{width:17,height:17,flexShrink:0,borderRadius:9,alignItems:'center',justifyContent:'center',backgroundColor:official?'#ffcb61':'#65bbff'}}>
+    <Ionicons name="checkmark" color="#071525" size={14}/>
+  </View>;
+}
+
 export function PostCard({ post, colors, navigate, openImage, changed, quote }: {
   post:Post;colors:Colors;navigate:Navigate;openImage:(image:PostImage)=>void;changed:()=>void;quote?:(post:Post)=>void;
 }) {
@@ -76,7 +87,7 @@ export function PostCard({ post, colors, navigate, openImage, changed, quote }: 
     </View>}
     {post.repost && <View style={[styles.row,{paddingLeft:48}]}>
       <Ionicons name="repeat-outline" size={15} color={colors.accent}/>
-      <Text style={{color:colors.muted,fontSize:12,fontWeight:'700'}}>{nameOf(post.repost.author)} nooklou</Text>
+      <Text style={{color:colors.muted,fontSize:12,fontWeight:'700',flexShrink:1}} numberOfLines={1}>{nameOf(post.repost.author)}</Text><Badge account={post.repost.author}/><Text style={{color:colors.muted,fontSize:12}}>nooklou</Text>
     </View>}
     <View style={feedStyles.postLayout}>
       <Pressable accessibilityRole="button" accessibilityLabel={'Perfil de '+nameOf(author)} disabled={!profile} onPress={openAuthor}>
@@ -88,8 +99,8 @@ export function PostCard({ post, colors, navigate, openImage, changed, quote }: 
             disabled={!profile} style={{flex:1,minWidth:0,gap:3}}>
             <View style={{flexDirection:'row',alignItems:'center',gap:5}}>
               <Text numberOfLines={1} style={{color:colors.fg,fontWeight:'800',fontSize:15,flexShrink:1}}>{nameOf(author)}</Text>
-              {(author?.verified || author?.is_official) && <Ionicons name="checkmark-circle" size={15} color={colors.accent} accessibilityLabel="Verificado"/>}
-              <Text style={{color:colors.muted,fontSize:11,marginLeft:'auto'}}>{dateOf(post.created_at)}</Text>
+              <Badge account={author}/>
+              <Text style={{color:colors.muted,fontSize:11,marginLeft:'auto',flexShrink:0}}>{dateOf(post.created_at)}</Text>
             </View>
             {!!profile && <Text numberOfLines={1} style={{color:colors.muted,fontSize:12}}>@{profile}</Text>}
           </Pressable>
@@ -121,7 +132,7 @@ export function PostCard({ post, colors, navigate, openImage, changed, quote }: 
           style={[feedStyles.citation,{backgroundColor:colors.surface,borderColor:colors.border,borderLeftColor:colors.accent}]}>
           <View style={styles.row}>
             <Avatar colors={colors} person={post.quote.author} size={23}/>
-            <Text numberOfLines={1} style={{color:colors.fg,fontWeight:'800',flex:1}}>{nameOf(post.quote.author)}</Text>
+            <Text numberOfLines={1} style={{color:colors.fg,fontWeight:'800',flexShrink:1}}>{nameOf(post.quote.author)}</Text><Badge account={post.quote.author}/>
             <Ionicons name="arrow-up-outline" size={15} color={colors.accent}/>
           </View>
           {!!post.quote.body && <Text numberOfLines={3} style={{color:colors.muted,fontSize:14,lineHeight:20}}>{post.quote.body}</Text>}
@@ -265,7 +276,7 @@ function StoryPopup({ item, colors, close, current, update }: {
   }
   return <Modal animationType="fade" onRequestClose={close}><SafeAreaView style={{flex:1,backgroundColor:colors.bg}}>
     <Page colors={colors}>
-      <View style={styles.row}><Glyph colors={colors} label="Fechar story" icon="close" onPress={close}/><Avatar person={item.user} colors={colors}/><Label colors={colors}>{nameOf(item.user)}</Label></View>
+      <View style={styles.row}><Glyph colors={colors} label="Fechar story" icon="close" onPress={close}/><Avatar person={item.user} colors={colors}/><Label colors={colors}>{nameOf(item.user)}</Label><Badge account={item.user}/></View>
       {uri && (item.media_type==='video' ? <NativeVideo source={uri}/> :
         <Image source={{uri}} style={{height:360,width:'100%'}} resizeMode="contain"/>)}
       {!!item.thought && <Label colors={colors}>{item.thought}</Label>}
@@ -368,7 +379,7 @@ export function NativeFeed({ colors, navigate, account, club, search, following,
           {users.map(item=><Pressable key={item.id} onPress={()=>setSelected(item)} accessibilityRole="button" accessibilityLabel={'Story de '+nameOf(item.user)}
             style={{alignItems:'center',width:54,gap:3}}>
             <View style={{borderWidth:1,borderColor:colors.accent,padding:2,borderRadius:25}}><Avatar colors={colors} person={item.user} size={36}/></View>
-            <Text numberOfLines={1} style={{color:colors.muted,maxWidth:'100%',fontSize:10}}>{nameOf(item.user)}</Text>
+            <View style={{flexDirection:"row",alignItems:"center",gap:2}}><Text numberOfLines={1} style={{flexShrink:1,color:colors.muted,maxWidth:'100%',fontSize:10}}>{nameOf(item.user)}</Text><Badge account={item.user}/></View>
           </Pressable>)}
         </ScrollView>}
         {!!pins.value?.clubs.length && <ScrollView horizontal contentContainerStyle={{gap:8}} showsHorizontalScrollIndicator={false}>
@@ -433,7 +444,7 @@ export function NativePost({ id, colors, navigate, openImage }: {id:string;color
         </Pressable>
         <View style={{flex:1,gap:4}}>
           <View style={styles.row}>
-            <Text numberOfLines={1} style={{flex:1,color:colors.fg,fontWeight:'800',fontSize:15}}>{nameOf(comment.author)}</Text>
+            <Text numberOfLines={1} style={{flexShrink:1,color:colors.fg,fontWeight:'800',fontSize:15}}>{nameOf(comment.author)}</Text><Badge account={comment.author}/>
             <Text style={{fontSize:11,color:colors.muted}}>{dateOf(comment.created_at)}</Text>
           </View>
           {!!comment.author?.username&&<Text numberOfLines={1} style={{color:colors.muted,fontSize:12}}>@{comment.author.username}</Text>}

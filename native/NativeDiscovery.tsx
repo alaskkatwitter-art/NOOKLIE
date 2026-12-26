@@ -131,7 +131,8 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
   const [tab,setTab]=useState('Mural');
   const [wallTab,setWallTab]=useState('Publicações')
   const {width}=useWindowDimensions()
-  const avatarSize=width>=720?116:88
+  const immersive=user?.header_layout==='immersive'
+  const avatarSize=width>=720?116:immersive?94:78
   const profileTabs=['Obras','Mural','Listas','Republicados','Sobre']
   const swipe=React.useMemo(()=>PanResponder.create({
     onMoveShouldSetPanResponder:(_,g)=>g.x0>32&&Math.abs(g.dx)>22&&Math.abs(g.dx)>2*Math.abs(g.dy),
@@ -195,7 +196,7 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
     catch(failure){setError(messageOf(failure));}
     finally {setWorking(false);}
   }
-  if (editing && own && page.value?.user && user) return <NativeProfileEditor colors={colors} person={user} navigate={navigate} close={()=>{
+  if (editing && own && page.value?.user && user) return <NativeProfileEditor colors={colors} person={user} navigate={navigate} onHeader={(header_layout,avatar_position)=>page.setValue(prev=>prev?.user?{...prev,user:{...prev.user,header_layout,avatar_position}}:prev)} close={()=>{
     setEditing(false);
     void page.refresh();
   }}/>;
@@ -203,10 +204,10 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
     <Backdrop username={username}/>
     <Vertical style={{flex:1}} keyboardShouldPersistTaps="handled"
       contentContainerStyle={{paddingBottom:26}}>
-    <View style={{height:user?.header_layout==='immersive' ? Math.min(300,width*.55) : Math.min(245,Math.max(125,width*.36)),backgroundColor:validTheme ? theme.gradient : colors.surface,overflow:'hidden'}}>
+    <View style={{height:immersive ? Math.min(400,Math.max(236,width*.65)) : Math.min(245,Math.max(120,width/3)),backgroundColor:validTheme ? theme.gradient : colors.surface,overflow:'hidden'}}>
        {validTheme && <LinearGradient colors={[theme.gradient,theme.background]} style={StyleSheet.absoluteFill}/>}
       {!!cover && <ProfileMedia uri={cover} framing={user?.cover_animation}/>}
-      <LinearGradient pointerEvents="none" colors={['transparent',colors.accent+'24']} style={{position:'absolute',left:0,right:0,bottom:0,height:'55%'}}/>
+      <LinearGradient pointerEvents="none" colors={immersive?['transparent',colors.bg+'80',colors.bg]:['transparent',colors.bg+'25']} style={{position:'absolute',left:0,right:0,bottom:0,height:immersive?'75%':'35%'}}/>
       <View style={[styles.row,{justifyContent:'space-between',padding:12}]}>
         <Pressable accessibilityLabel="Voltar" accessibilityRole="button" onPress={back} style={profileStyles.coverButton}>
           <Ionicons name="arrow-back" size={21} color="#fff"/>
@@ -220,38 +221,41 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
     <Status colors={colors} busy={page.busy && !user} error={page.error || error} retry={()=>void page.refresh()}/>
     {user && <>
       <View style={{paddingHorizontal:16,gap:11}}>
-        <View style={{flexDirection:right?'row-reverse':'row',alignItems:'flex-start',gap:16}}>
-          <View style={{width:avatarSize+12,alignItems:'center',gap:4,marginTop:-36}}>
-            <View style={{width:avatarSize,height:avatarSize,overflow:'hidden',borderWidth:2,borderRadius:avatarSize/2,borderColor:colors.accent,backgroundColor:colors.bg}}>
-              {animation?<ProfileMedia uri={animation} framing={user.avatar_animation}/>:<Avatar person={user} colors={colors} size={avatarSize-4}/>}
-            </View>
-            {own?<Pressable accessibilityRole="button" disabled={!page.value?.user} onPress={()=>setEditing(true)} style={{borderRadius:24,borderWidth:1,borderColor:colors.accent+'88',padding:9}}>
-              <Text style={{fontSize:11,color:colors.fg,fontWeight:'700',textAlign:'center'}}>Editar perfil</Text></Pressable>:
+        <View style={{flexDirection:right?'row-reverse':'row',alignItems:'center',gap:10,marginTop:immersive?-avatarSize-8:-26}}>
+          <View style={{width:avatarSize,height:avatarSize,overflow:'hidden',borderWidth:3,borderRadius:avatarSize/2,borderColor:colors.bg,backgroundColor:colors.bg}}>
+            {animation?<ProfileMedia uri={animation} framing={user.avatar_animation}/>:<Avatar person={user} colors={colors} size={avatarSize-6}/>}
+          </View>
+          <View style={{flex:1,gap:3,paddingTop:immersive?22:30,alignItems:right?'flex-end':'flex-start'}}>
+            <Text accessibilityRole="header" style={{textAlign:right?'right':'left',color:colors.fg,fontSize:width>=720?28:22,letterSpacing:-.7,fontFamily:validTheme&&theme.font==='georgia'?'serif':'nkoutfit'}}>
+              {nameOf(user)} {(user.verified||user.is_official)&&<Ionicons name="checkmark-circle" size={19} color={colors.accent} accessibilityLabel="Verificado"/>}{!!user.is_private&&<Ionicons name="lock-closed-outline" size={16} color={colors.muted}/>}
+            </Text>
+            <Text style={{color:colors.muted,fontWeight:'500'}}>@{user.username}{user.pronouns?'  '+user.pronouns:''}</Text>
+          </View>
+        </View>
+        <View style={{flexDirection:'row',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+            {own?<Pressable accessibilityRole="button" disabled={!page.value?.user} onPress={()=>setEditing(true)} style={{borderRadius:24,borderWidth:1,borderColor:colors.accent+'88',paddingHorizontal:18,paddingVertical:9}}>
+              <Text style={{fontSize:13,color:colors.fg,fontWeight:'700',textAlign:'center'}}>Editar perfil</Text></Pressable>:
               follow.value&&controls.value?.blocked===false&&<Action colors={colors} style={{paddingHorizontal:8,borderRadius:24}} label={follow.value.is_following?'Seguindo':follow.value.requested?'Solicitado':'Seguir'} primary={!follow.value.is_following&&!follow.value.requested} disabled={working} onPress={()=>void updateProfile(()=>send('/api/follows',{following_id:user.id},follow.value?.is_following||follow.value?.requested?'DELETE':'POST'))}/>}
             <View style={{flexDirection:'row'}}>
               {!own&&controls.value?.blocked===false&&<Glyph colors={colors} label="Conversar" icon="chatbubble-outline" disabled={working} onPress={()=>void chat()}/>}
               <Glyph colors={colors} label="Compartilhar perfil" icon="share-social-outline" onPress={shareProfile}/>
             </View>
-          </View>
-          <View style={{flex:1,paddingTop:10,gap:7}}>
-            <Text accessibilityRole="header" style={{color:colors.fg,fontSize:width>=720?28:22,letterSpacing:-.7,fontFamily:validTheme&&theme.font==='georgia'?'serif':'nkoutfit'}}>
-              {nameOf(user)} {(user.verified||user.is_official)&&<Ionicons name="checkmark-circle" size={19} color={colors.accent} accessibilityLabel="Verificado"/>}{!!user.is_private&&<Ionicons name="lock-closed-outline" size={16} color={colors.muted}/>}
-            </Text>
-            <Text style={{color:colors.muted,fontWeight:'500'}}>@{user.username}{user.pronouns?'  '+user.pronouns:''}</Text>
+        </View>
+        <View style={{gap:5}}>
             {!!user.official_team_profile&&<Text style={{color:colors.accent,fontSize:12,fontWeight:'700'}}>Equipe oficial do Nooklie</Text>}
-            {!page.value?.restricted&&!!user.bio&&<Text style={{color:colors.fg,fontSize:14,lineHeight:23}}>{user.bio}</Text>}
+            {!page.value?.restricted&&!!user.bio&&<Text style={{color:colors.fg,fontSize:14,lineHeight:21,fontFamily:theme?.font==='georgia'?'serif':theme?.font==='outfit'?'nkoutfit':'nkdmsans'}}>{user.bio}</Text>}
             {user.staff_badges?.map((x,i)=><Text key={i} style={{color:colors.accent,fontSize:12}}>{x.title} · {x.description}</Text>)}
-          </View>
         </View>
         {!page.value?.restricted && !!music?.url && /^https:\/\/(?:open\.spotify\.com|(?:www\.)?youtube\.com|youtu\.be)\//i.test(music.url) &&
           <Action colors={colors} label={[music.title || 'Música do perfil',music.artists].filter(Boolean).join(' · ')} icon="musical-notes-outline"
             onPress={()=>void Linking.openURL(music.url).catch(()=>setError('Não foi possível abrir a música.'))}/>}
 
-        {!page.value?.restricted && !!user.mood && <View style={[styles.row,{alignSelf:'flex-start',backgroundColor:colors.surface,borderRadius:10,paddingHorizontal:10,paddingVertical:7}]}>
+        {!page.value?.restricted && !!user.mood && <View style={[styles.row,{alignSelf:'flex-start',backgroundColor:colors.surface,borderRadius:10,paddingHorizontal:10,paddingVertical:own?0:7,maxWidth:'100%'}]}>
           <Ionicons name="sparkles-outline" size={15} color={colors.accent}/>
           <Text style={{color:colors.fg,fontSize:13,flexShrink:1}}>Mood · {user.mood}</Text>
+          {own&&<Glyph colors={colors} label="Editar mood" icon="pencil-outline" onPress={()=>navigate('/configuracoes?area=mood')}/>}
         </View>}
-        {own&&<Pressable onPress={()=>navigate('/configuracoes?area=mood')} accessibilityRole="button"><Text style={{fontSize:12,paddingVertical:8,color:colors.accent,fontWeight:'700'}}>{user.mood?'Editar mood':'Adicionar mood'}</Text></Pressable>}
+        {own&&!user.mood&&<Pressable onPress={()=>navigate('/configuracoes?area=mood')} accessibilityRole="button"><Text style={{fontSize:12,paddingVertical:8,color:colors.accent,fontWeight:'700'}}>Adicionar mood</Text></Pressable>}
         {!page.value?.restricted && page.value && <View style={[profileStyles.stats,{borderColor:colors.border}]}>
           {[
             [page.value.stories?.length ?? 0,'Obras'],

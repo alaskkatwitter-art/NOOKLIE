@@ -2,7 +2,7 @@ import {Choices,panel,Heading} from './NativePanels';
 import { Alert } from './NativeChrome';
 import {ThemePicker} from './NativeBusiness'
 import React, { useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
@@ -10,8 +10,8 @@ import { cacheDirectory, deleteAsync, downloadAsync } from 'expo-file-system/leg
 import { LinearGradient } from 'expo-linear-gradient';
 import { defaultImageFraming, type ImageFraming, type ProfileAnimation, type ProfileImageKind } from '../lib/profile/animation';
 import { type ProfileAvatarPosition, type ProfileHeaderLayout } from '../lib/profile/appearance';
-import { maxProfileThemes, parseProfileTheme, profileThemePresets, themeColors, themeFonts, themeNameKey, type ProfileTheme, type ProfileThemeCollection } from '../lib/profile/themes';
-import { Action, Avatar, Field, Glyph, Label, Page, RailTabs, Status, attach, messageOf, nameOf, styles, useResource, type Account, type Colors, type Navigate } from './NativeUI';
+import { profileThemeVariables, maxProfileThemes, parseProfileTheme, profileThemePresets, themeColors, themeFonts, themeNameKey, type ProfileTheme, type ProfileThemeCollection } from '../lib/profile/themes';
+import { Action, Avatar, Field, Glyph, Label, Page, Status, attach, messageOf, nameOf, styles, useResource, type Account, type Colors, type Navigate } from './NativeUI';
 import { contentUri, send } from './pilot-api';
 
 export type EditableProfile = Account & {
@@ -30,7 +30,7 @@ export function ProfileMedia({uri,framing}:{uri:string;framing?:ImageFraming|nul
     style={{position:'absolute',width:`${zoom*100}%`,height:`${zoom*100}%`,left:shift(x),top:shift(y)}}/>;
 }
 
-export function NativeProfileEditor({colors,person,close,navigate}:{colors:Colors;person:EditableProfile;close:()=>void;navigate:Navigate}) {
+export function NativeProfileEditor({colors,person,close,navigate,onHeader}:{onHeader:(layout:ProfileHeaderLayout,position:ProfileAvatarPosition)=>void;colors:Colors;person:EditableProfile;close:()=>void;navigate:Navigate}) {
   const [profile,setProfile]=useState(person);
   const [tab,setTab]=useState('Fotos e capa');
   const [name,setName]=useState(person.display_name || '');
@@ -173,102 +173,149 @@ export function NativeProfileEditor({colors,person,close,navigate}:{colors:Color
     </View>}
     {tab==='Temas' && <>
       <View style={panel(colors)}>
-      <ThemePicker colors={colors}/>
+
       <Action colors={colors} label="Tema do aplicativo" icon="color-palette-outline" onPress={()=>navigate('/configuracoes')}/>
-      <Label colors={colors}>Cabeçalho</Label>
-      <RailTabs colors={colors} items={['Clássico','Imersivo']} value={layout==='classic' ? 'Clássico' : 'Imersivo'}
+      <Heading colors={colors}>Cabeçalho</Heading>
+      <View style={{borderRadius:16,overflow:'hidden',backgroundColor:colors.bg}}>
+        <View style={{height:layout==='immersive'?166:88,overflow:'hidden',backgroundColor:colors.border}}>
+          {!!cover && <ProfileMedia uri={cover} framing={profile.cover_animation}/>}
+          {layout==='immersive'&&<LinearGradient colors={['transparent',colors.bg]} style={{position:'absolute',bottom:0,left:0,right:0,height:'85%'}}/>}
+        </View>
+        <View style={{flexDirection:position==='right'?'row-reverse':'row',alignItems:'center',gap:10,paddingHorizontal:12,paddingBottom:10,marginTop:layout==='immersive'?-64:-14}}>
+          <View style={{width:58,height:58,borderRadius:30,overflow:'hidden',borderColor:colors.bg,borderWidth:2}}>
+            {avatar?<ProfileMedia uri={avatar} framing={profile.avatar_animation}/>:<Avatar person={profile} colors={colors} size={54}/>}
+          </View>
+          <Text numberOfLines={1} style={{flexShrink:1,fontFamily:'nkoutfit',fontSize:18,color:colors.fg,paddingTop:15}}>{nameOf(profile)}</Text>
+        </View>
+      </View>
+      <Choices colors={colors} items={['Clássico','Imersivo']} value={layout==='classic' ? 'Clássico' : 'Imersivo'}
         change={value=>setLayout(value==='Clássico' ? 'classic' : 'immersive')}/>
       <Label colors={colors}>Posição do avatar</Label>
-      <RailTabs colors={colors} items={['Esquerda','Direita']} value={position==='left' ? 'Esquerda' : 'Direita'}
+      <Choices colors={colors} items={['Esquerda','Direita']} value={position==='left' ? 'Esquerda' : 'Direita'}
         change={value=>setPosition(value==='Esquerda' ? 'left' : 'right')}/>
       <Action colors={colors} primary label="Salvar cabeçalho" disabled={busy} onPress={()=>void run(async()=>{
         await send('/api/profile/update',{header_layout:layout,avatar_position:position},'PATCH');
+        onHeader(layout,position);
+        setProfile(old=>({...old,header_layout:layout,avatar_position:position}));
         setNotice('Cabeçalho atualizado.');
       })}/>
+      {!!notice&&<Label colors={colors}>{notice}</Label>}
       </View>
       <ThemeEditor colors={colors} person={profile}/>
+      <ThemePicker colors={colors}/>
     </>}
     <Status colors={colors} busy={busy} error={error}/>
-    {!!notice && <Text accessibilityLiveRegion="polite" style={{color:colors.accent}}>{notice}</Text>}
+    {tab!=='Temas' && !!notice && <Text accessibilityLiveRegion="polite" style={{color:colors.accent}}>{notice}</Text>}
   </Page>;
 }
 
 function ThemeEditor({colors,person}:{colors:Colors;person:EditableProfile}) {
+  const wide=useWindowDimensions().width>=640;
+  const [advanced,setAdvanced]=useState(false);
+  const [savedOpen,setSavedOpen]=useState(false);
+  const [picker,setPicker]=useState<keyof typeof themeColors>();
+  const cover=contentUri(person.cover_animation?.url)??contentUri(person.cover_url);
   const data=useResource<ProfileThemeCollection>('/api/profile/themes');
   const [editing,setEditing]=useState<ProfileTheme>();
-  const [original,setOriginal]=useState<string>();
+
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
   const lock=useRef(false);
   const collection=data.value;
-  const preview=parseProfileTheme(editing) ?? collection?.active;
-  function edit(theme:ProfileTheme,existing=false) {
-    setOriginal(existing ? themeNameKey(theme.name) : undefined);setEditing({...theme});setError('');setNotice('');
+
+  function edit(theme:ProfileTheme) {
+    setSavedOpen(false);setEditing({...theme});setError('');setNotice('');
   }
   async function save(drafts:ProfileTheme[],active:ProfileTheme|null,message:string) {
     if(!collection || lock.current) return;
     lock.current=true;setBusy(true);setError('');setNotice('');
     try {
       const saved=await send<ProfileThemeCollection>('/api/profile/themes',{revision:collection.revision,drafts,active},'PUT');
-      data.setValue(saved);setEditing(undefined);setNotice(message);
+      data.setValue(saved);setNotice(message);
     } catch (failure) {setError(messageOf(failure));}
     finally {lock.current=false;setBusy(false);}
   }
-  const pending=parseProfileTheme(editing);
-  function saveDraft() {
-    if(!collection || !pending) return;
-    const key=themeNameKey(pending.name);
-    if(collection.drafts.some(theme=>themeNameKey(theme.name)===key && key!==original)) {
-      setError('Já existe um tema com esse nome.');return;
-    }
-    const drafts=original ? collection.drafts.map(theme=>themeNameKey(theme.name)===original ? pending : theme)
-      : [...collection.drafts,pending];
-    void save(drafts,collection.active,'Tema salvo em seus rascunhos.');
+  if(!collection)return <Status colors={colors} busy={data.busy} error={data.error} retry={()=>void data.refresh()}/>;
+  const draft=editing??collection.active??profileThemePresets[0];
+  const pending=parseProfileTheme(draft);
+  const theme=pending??collection.active??profileThemePresets[0];
+  const fontFamily={dm:'nkdmsans',outfit:'nkoutfit',georgia:'serif'}[theme.font];
+  const key=themeNameKey(draft.name);
+  const matches=(item:ProfileTheme)=>themeNameKey(item.name)===key;
+  const exists=collection.drafts.some(matches);
+  function persist(publish:boolean) {
+    if(!collection||!pending)return;
+    const drafts=exists?collection.drafts.map(t=>matches(t)?pending:t):[...collection.drafts,pending];
+    if(drafts.length>maxProfileThemes){setError('Limite de 12 temas. Exclua um rascunho para salvar outro.');return;}
+    void save(drafts,publish?pending:collection.active,publish?'Tema publicado no seu perfil.':'Rascunho salvo.');
   }
-  return <View style={panel(colors)}>
-    <Label colors={colors} title>Temas do perfil</Label>
-    <Status colors={colors} busy={data.busy || busy} error={data.error || error} retry={()=>void data.refresh()}/>
-    {!!notice && <Label colors={colors}>{notice}</Label>}
-    {preview && <LinearGradient colors={[preview.gradient,preview.background]} style={{padding:18,borderRadius:16,gap:8,borderWidth:1,borderColor:preview.border}}>
-      <Text style={{color:preview.text,fontSize:20,fontWeight:'700',fontFamily:preview.font==='georgia' ? 'serif' : undefined}}>{nameOf(person)}</Text>
-      <Text style={{color:preview.text}}>Prévia · {preview.name}</Text>
-    </LinearGradient>}
-    {collection && (editing ? <>
-      <Field colors={colors} accessibilityLabel="Nome do tema" placeholder="Nome do tema" value={editing.name} maxLength={48}
-        onChangeText={name=>setEditing({...editing,name})}/>
-      {Object.entries(themeColors).map(([key,label])=>{
-        const field=key as keyof typeof themeColors;
-        return <View key={key} style={styles.row}>
-          <Text style={{flex:1,color:colors.fg}}>{label}</Text>
-          <Field colors={colors} accessibilityLabel={label} value={editing[field]} maxLength={7} autoCapitalize="none"
-            onChangeText={value=>setEditing({...editing,[field]:value})}/>
-        </View>;
+  const box={borderColor:colors.border,borderWidth:1,borderRadius:12,paddingHorizontal:12,minHeight:46,alignSelf:'stretch' as const};
+  return <View style={{...panel(colors),backgroundColor:colors.bg}}>
+    <Heading colors={colors}>Aparência do perfil · Meus temas</Heading>
+    <Label colors={colors} muted>{collection.active?'Tema publicado: '+collection.active.name:'Seu perfil está usando o tema padrão.'}</Label>
+    <Label colors={colors}>Galeria de temas</Label>
+    <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:9}}>
+      {profileThemePresets.map(item=>{
+        const selected=item.name===draft.name;
+        return <Pressable key={item.name} disabled={busy} accessibilityRole="button" accessibilityState={{selected}}
+          onPress={()=>edit(item)} style={{width:wide?'32%':'48.5%'}}>
+          <LinearGradient start={{x:0,y:0}} end={{x:1,y:.65}} colors={[item.background,item.gradient]}
+            style={{borderRadius:12,borderWidth:selected?2:1,borderColor:selected?item.accent:item.border,minHeight:54,padding:6,justifyContent:'center'}}>
+            <Text style={{textAlign:'center',fontWeight:'800',color:item.text,fontSize:12}}>{item.name}</Text>
+          </LinearGradient>
+        </Pressable>;
       })}
-      <RailTabs colors={colors} items={Object.values(themeFonts)} value={themeFonts[editing.font]}
-        change={font=>setEditing({...editing,font:(Object.entries(themeFonts).find(([,label])=>label===font)?.[0] ?? 'dm') as ProfileTheme['font']})}/>
-      {!pending && <Label colors={colors} muted>Confira o nome, os códigos #RRGGBB e o contraste do texto.</Label>}
-      <View style={styles.wrap}>
-        <Action colors={colors} label="Salvar tema" disabled={busy || !pending || (!original && collection.drafts.length>=maxProfileThemes)} onPress={saveDraft}/>
-        <Action colors={colors} label="Aplicar ao perfil" primary disabled={busy || !pending}
-          onPress={()=>{if(pending) void save(collection.drafts,pending,'Tema aplicado ao perfil.');}}/>
-        <Action colors={colors} label="Cancelar" disabled={busy} onPress={()=>setEditing(undefined)}/>
+    </View>
+    {!!collection.drafts.length&&<>
+      <Label colors={colors}>Temas salvos</Label>
+      <Action colors={colors} style={box} disabled={busy} icon={savedOpen?'chevron-up':'chevron-down'} label={exists?draft.name:'Escolha um tema salvo'} onPress={()=>setSavedOpen(!savedOpen)}/>
+      {savedOpen&&collection.drafts.map(item=><Pressable key={item.name} accessibilityRole="button" disabled={busy} onPress={()=>edit(item)}
+        style={{...box,backgroundColor:item.background,flexDirection:'row',alignItems:'center',gap:10}}>
+        <View style={{backgroundColor:item.accent,width:18,height:18,borderRadius:9}}/><Text style={{color:item.text,flexShrink:1}}>{item.name}</Text>
+      </Pressable>)}
+    </>}
+    <Action colors={colors} style={box} icon={advanced?'chevron-up':'chevron-down'} label="Personalizar cores e fonte" onPress={()=>setAdvanced(!advanced)}/>
+    {advanced&&<>
+      <Label colors={colors}>Nome do tema</Label>
+      <Field colors={colors} editable={!busy} accessibilityLabel="Nome do tema" maxLength={48} value={draft.name} onChangeText={name=>setEditing({...draft,name})}/>
+      <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:12}}>
+        {(Object.keys(themeColors) as (keyof typeof themeColors)[]).map(field=><Pressable key={field} accessibilityRole="button"
+          onPress={()=>setPicker(field===picker?undefined:field)} style={{width:wide?'32%':'48%',gap:5,justifyContent:'flex-end'}}>
+          <Text style={{color:colors.fg,fontSize:12}}>{themeColors[field]}</Text>
+          <View style={{height:44,borderRadius:10,borderWidth:2,borderColor:field===picker?colors.accent:colors.border,backgroundColor:/^#[0-9a-f]{6}$/i.test(draft[field])?draft[field]:colors.surface}}/>
+        </Pressable>)}
       </View>
-    </> : <>
-      <Label colors={colors}>Temas prontos</Label>
-      <View style={styles.wrap}>{profileThemePresets.map(theme=><Action colors={colors} key={theme.name} label={theme.name}
-        disabled={busy} onPress={()=>edit(theme)}/>)}</View>
-      <Action colors={colors} label="Personalizar um novo tema" disabled={busy} onPress={()=>edit({...profileThemePresets[0],name:''})}/>
-      {!!collection.active && <Action colors={colors} label="Restaurar aparência padrão" disabled={busy}
-        onPress={()=>void save(collection.drafts,null,'Aparência padrão restaurada.')}/>}
-      {!!collection.drafts.length && <Label colors={colors}>Temas salvos</Label>}
-      {collection.drafts.map(theme=><View key={theme.name} style={styles.wrap}>
-        <Action colors={colors} label={theme.name} icon="create-outline" disabled={busy} onPress={()=>edit(theme,true)}/>
-        <Glyph colors={colors} label={'Excluir tema '+theme.name} icon="trash-outline" disabled={busy} onPress={()=>Alert.alert('Excluir tema salvo?',theme.name,[
-          {text:'Cancelar',style:'cancel'},{text:'Excluir',style:'destructive',
-            onPress:()=>void save(collection.drafts.filter(item=>item.name!==theme.name),collection.active,'Rascunho removido.')},
-        ])}/>
-      </View>)}
-    </>)}
+      {picker&&<>
+        <Label colors={colors}>{themeColors[picker]}</Label>
+        <View style={styles.wrap}>{Array.from(new Set(profileThemePresets.flatMap(t=>[t[picker],t.accent,t.background,t.text]))).map(color=>
+          <Pressable key={color} disabled={busy} accessibilityRole="button" accessibilityLabel={color} onPress={()=>setEditing({...draft,[picker]:color})}
+            style={{height:34,width:34,borderRadius:17,backgroundColor:color,borderColor:colors.border,borderWidth:1}}/>)}</View>
+        <Field colors={colors} editable={!busy} accessibilityLabel={themeColors[picker]} value={draft[picker]} maxLength={7} autoCapitalize="none"
+          onChangeText={value=>setEditing({...draft,[picker]:value})}/>
+      </>}
+      <Label colors={colors}>Fonte</Label>
+      <Choices colors={colors} items={Object.values(themeFonts)} value={themeFonts[draft.font]}
+        change={font=>setEditing({...draft,font:(Object.entries(themeFonts).find(([,label])=>label===font)?.[0]??'dm') as ProfileTheme['font']})}/>
+      <Action colors={colors} style={box} label="Salvar rascunho" disabled={!pending||busy} onPress={()=>persist(false)}/>
+      {exists&&<Action colors={colors} style={box} icon="trash-outline" label="Excluir rascunho" disabled={busy} onPress={()=>Alert.alert('Excluir rascunho?',draft.name,[
+        {text:'Cancelar',style:'cancel'},{text:'Excluir',style:'destructive',onPress:()=>void save(collection.drafts.filter(t=>!matches(t)),collection.active,'Rascunho excluído.')}
+      ])}/>}
+    </>}
+    <View style={{borderWidth:1,borderRadius:16,borderColor:theme.border,overflow:'hidden'}}>
+      <LinearGradient colors={[theme.gradient,theme.background]} style={{height:96,overflow:'hidden'}}>
+        {!!cover&&<ProfileMedia uri={cover} framing={person.cover_animation}/>}
+      </LinearGradient>
+      <View style={{backgroundColor:theme.surface,padding:16,gap:9,borderTopWidth:1,borderColor:theme.border}}>
+        <Text style={{color:theme.text,fontFamily,fontSize:17}}>@{person.username}</Text>
+        <Text style={{color:theme.text,fontFamily}}>Prévia do texto e dos cartões do perfil.</Text>
+        <Text style={{alignSelf:'flex-start',paddingHorizontal:16,paddingVertical:8,borderRadius:22,backgroundColor:theme.accent,fontFamily,color:profileThemeVariables(theme)['--profile-theme-accent-text']}}>Seguir</Text>
+      </View>
+    </View>
+    {!pending&&<Label colors={colors}>Confira o nome, as cores em #RRGGBB e o contraste do texto com o fundo, os cartões e o degradê.</Label>}
+    <Status colors={colors} busy={busy} error={error} retry={()=>void data.refresh()}/>
+    {!!notice&&<Label colors={colors}>{notice}</Label>}
+    <Action colors={colors} primary label="Publicar no perfil" disabled={!pending||busy} onPress={()=>persist(true)}/>
+    {collection.active&&<Action colors={colors} style={box} label="Usar tema padrão" disabled={busy} onPress={()=>{setEditing(undefined);void save(collection.drafts,null,'Tema padrão restaurado.')}}/>}
   </View>;
 }
