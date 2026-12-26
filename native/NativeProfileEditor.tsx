@@ -1,6 +1,7 @@
+import { Alert } from './NativeChrome';
 import {ThemePicker} from './NativeBusiness'
 import React, { useRef, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
@@ -222,7 +223,7 @@ function ThemeEditor({colors,person}:{colors:Colors;person:EditableProfile}) {
       : [...collection.drafts,pending];
     void save(drafts,collection.active,'Tema salvo em seus rascunhos.');
   }
-  return <View style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+  return <View style={[styles.card,{borderColor:colors.border}]}>
     <Label colors={colors} title>Temas do perfil</Label>
     <Status colors={colors} busy={data.busy || busy} error={data.error || error} retry={()=>void data.refresh()}/>
     {!!notice && <Label colors={colors}>{notice}</Label>}

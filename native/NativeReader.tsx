@@ -1,10 +1,11 @@
+import { Alert } from './NativeChrome';
 import {ReaderControls,paper,family,Engagement} from './ReaderControls'
 import type {Colors} from './NativeUI'
 import {LinearGradient} from 'expo-linear-gradient'
 import {DEFAULT_READER_PREFERENCES,isReaderPreferences,ReaderPreferences} from '../lib/reader/preferences'
 import {readingLabels,countChapterWords} from './reading-labels'
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { AppState, Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { parseDocument } from 'htmlparser2';
 import { definitionAttribute } from './chapter-glossary';
 import { contentUri,api,imageUri, loadPilot, PilotError } from './pilot-api';
@@ -245,7 +246,7 @@ export function NativeReader({ chapter, storyId, colors:base, onExit, queue, tit
       <Pressable onPress={back} accessibilityRole="button" style={{minHeight:40,justifyContent:'center'}}><Text numberOfLines={2} style={{fontFamily:'nkdmsans',fontSize:15,color:colors.accent}}>‹  {title}</Text></Pressable>
       <View style={{gap:7,marginBottom:6}}>
         <Text style={{fontSize:14,fontWeight:'700',letterSpacing:1,color:colors.accent}}>{label} · {words.toLocaleString('pt-BR')} palavras</Text>
-        <Text accessibilityRole="header" style={{color:colors.fg,fontFamily:'nknewsreader',fontSize:36,lineHeight:42,letterSpacing:-1}}>{content.title}</Text>
+        <Text accessibilityRole="header" style={{color:colors.fg,fontFamily:'nkoutfit',fontSize:27,lineHeight:34,letterSpacing:-.5}}>{content.title}</Text>
       </View>
       <ReaderControls colors={colors} chapters={chapters} id={chapter.id} go={go} prefs={prefs} save={apply} wide={wide} toggle={()=>{progress.current.restored=false;W(!wide)}}/>
       {banner&&<Image source={{uri:banner}} resizeMode="contain" style={{width:'100%',height:188,borderRadius:12}}/>}
@@ -255,7 +256,7 @@ export function NativeReader({ chapter, storyId, colors:base, onExit, queue, tit
         <Text style={{ color: colors.fg, lineHeight: 23 }}>{content.author_notes}</Text>
       </View>}
       <View style={{flexDirection:'row',gap:10}}>
-        {[previous,next].map((x,i)=>x?<Pressable accessibilityRole="button" key={x.id} onPress={()=>go(x)} style={{flex:1,borderWidth:1,borderRadius:16,borderColor:colors.border,padding:12,gap:7}}>
+        {[previous,next].map((x,i)=>x?<Pressable accessibilityRole="button" key={x.id} onPress={()=>go(x)} style={{flex:1,borderTopWidth:0.6,borderColor:colors.border,paddingVertical:12,gap:7}}>
           <Text style={{color:colors.accent,fontSize:12}}>{i?'Próximo capítulo ›':'‹ Capítulo anterior'}</Text>
           <Text style={{color:colors.fg,fontWeight:'700'}}>{x.title}</Text>
         </Pressable>:null)}

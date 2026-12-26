@@ -1,3 +1,4 @@
+import { Vertical } from './NativeChrome';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -52,16 +53,16 @@ export function useResource<T>(endpoint: string | null, pollMs = 0) {
 
 export function Label({ colors, children, muted, title }: React.PropsWithChildren<{ colors:Colors; muted?:boolean; title?:boolean }>) {
   return <Text accessibilityRole={title ? 'header' : undefined}
-    style={{color:muted ? colors.muted : colors.fg,fontSize:title ? 28 : 14,fontWeight:title ? '800' : '400',lineHeight:title ? 35 : 21}}>{children}</Text>;
+    style={{color:muted ? colors.muted : colors.fg,fontFamily:title?'nkoutfit':'nkdmsans',fontSize:title ? 23 : 15,flexShrink:1,lineHeight:title ? 30 : 22}}>{children}</Text>;
 }
 
 export function Action({ colors, label, icon, onPress, primary, disabled, style }: {
   colors: Colors; label: string; icon?: Icon; onPress: () => void; primary?: boolean; disabled?: boolean; style?: ViewStyle;
 }) {
   return <Pressable accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={onPress}
-    style={({pressed})=>[styles.action,{borderColor:colors.border,backgroundColor:primary ? colors.accent : colors.surface,opacity:disabled ? .45 : pressed ? .7 : 1},style]}>
+    style={({pressed})=>[styles.action,{borderColor:colors.border,backgroundColor:primary ? colors.accent : pressed ? colors.surface : 'transparent',alignSelf:primary?undefined:'flex-start',paddingHorizontal:primary?18:5,opacity:disabled ? .45 : pressed ? .7 : 1},style]}>
     {icon && <Ionicons name={icon} size={18} color={primary ? colors.onAccent : colors.accent} />}
-    <Text style={{fontWeight:'700',color:primary ? colors.onAccent : colors.fg}}>{label}</Text>
+    <Text style={{flexShrink:1,fontWeight:'700',color:primary ? colors.onAccent : colors.accent}}>{label}</Text>
   </Pressable>;
 }
 
@@ -80,12 +81,7 @@ export function Field({ colors, style, ...props }: TextInputProps & { colors:Col
 }
 
 export function Tabs({ colors, items, value, change }: { colors:Colors; items:readonly string[]; value:string; change:(value:string)=>void }) {
-  return <View accessibilityRole="tablist" style={[styles.tabs,{borderColor:colors.border,backgroundColor:colors.surface}]}>
-    {items.map(item=><Pressable key={item} accessibilityRole="tab" accessibilityState={{selected:item===value}} onPress={()=>change(item)}
-      style={[styles.tab,{backgroundColor:item===value ? colors.bg : 'transparent'}]}>
-      <Text style={{color:item===value ? colors.accent : colors.muted,fontWeight:item===value ? '800' : '600',textAlign:'center'}}>{item}</Text>
-    </Pressable>)}
-  </View>;
+  return <RailTabs colors={colors} items={items} value={value} change={change}/>;
 }
 
 export function Status({ colors, busy, error, retry, empty }: {colors:Colors;busy?:boolean;error?:string;retry?:()=>void;empty?:string}) {
@@ -98,7 +94,7 @@ export function Status({ colors, busy, error, retry, empty }: {colors:Colors;bus
 }
 
 export function Page({ colors, children }: React.PropsWithChildren<{colors:Colors}>) {
-  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page} style={{flex:1,backgroundColor:colors.bg}}>{children}</ScrollView>;
+  return <Vertical keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page} style={{flex:1,backgroundColor:colors.bg}}>{children}</Vertical>;
 }
 
 export function Avatar({ person, colors, size = 42, source }: {person?:Account|null;colors:Colors;size?:number;source?:string}) {
@@ -126,10 +122,8 @@ export const styles = StyleSheet.create({
   page:{padding:16,paddingBottom:24,gap:14,flexGrow:1},
   row:{flexDirection:'row',alignItems:'center',gap:8},
   wrap:{flexDirection:'row',flexWrap:'wrap',gap:8},
-  card:{borderWidth:1,borderRadius:18,padding:14,gap:10},
-  action:{flexDirection:'row',alignItems:'center',justifyContent:'center',minHeight:44,gap:7,paddingHorizontal:12,borderWidth:1,borderRadius:12},
-  tabs:{flexDirection:'row',gap:4,borderWidth:1,borderRadius:16,padding:4},
-  tab:{flex:1,justifyContent:'center',minHeight:42,borderRadius:12,paddingHorizontal:4},
+  card:{borderBottomWidth:StyleSheet.hairlineWidth,paddingVertical:12,gap:8},
+  action:{flexDirection:'row',alignItems:'center',justifyContent:'center',minHeight:44,gap:7,borderRadius:24,maxWidth:"100%"},
   input:{minHeight:46,borderWidth:1,borderRadius:13,paddingHorizontal:12,paddingVertical:9,fontSize:15},
   fab:{position:'absolute',bottom:16,right:16,width:56,height:56,borderRadius:28,alignItems:'center',justifyContent:'center',elevation:8},
 });
@@ -137,13 +131,19 @@ export const styles = StyleSheet.create({
 export function RailTabs({ colors, items, value, change }: {
   colors:Colors; items:readonly string[]; value:string; change:(value:string)=>void;
 }) {
-  return <ScrollView horizontal showsHorizontalScrollIndicator={false}
+  const rail=useRef<ScrollView>(null);
+  const positions=useRef(new Map<string,number>());
+  const width=useRef(0);
+  const center=()=>rail.current?.scrollTo({x:Math.max(0,(positions.current.get(value)??0)-width.current/2),animated:false});
+  useEffect(center,[value]);
+  return <ScrollView ref={rail} accessibilityRole="tablist" horizontal showsHorizontalScrollIndicator={false}
+    onLayout={e=>{width.current=e.nativeEvent.layout.width;center()}}
     style={{flexGrow:0,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:colors.border}}
-    contentContainerStyle={{paddingHorizontal:14,gap:6,alignItems:'center'}}>
+    contentContainerStyle={{flexGrow:1,justifyContent:'center',paddingHorizontal:4,gap:4,alignItems:'center'}}>
     {items.map(item=>{
       const active=item===value;
-      return <Pressable key={item} accessibilityRole="tab" accessibilityState={{selected:active}} onPress={()=>change(item)}
-        style={{minHeight:48,paddingHorizontal:13,justifyContent:'center',alignItems:'center',gap:4,paddingTop:5}}>
+      return <Pressable key={item} onLayout={({nativeEvent:{layout}})=>{positions.current.set(item,layout.x+layout.width/2);if(active)center()}} accessibilityRole="tab" accessibilityState={{selected:active}} onPress={()=>change(item)}
+        style={{minHeight:46,paddingHorizontal:11,justifyContent:'center',alignItems:'center',gap:4,paddingTop:5}}>
         <Text style={{color:active ? colors.accent : colors.muted,fontSize:14,fontWeight:active ? '800' : '600'}}>{item}</Text>
         <View style={{width:active ? 16 : 0,height:3,borderRadius:3,backgroundColor:colors.accent}}/>
       </Pressable>;

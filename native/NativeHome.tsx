@@ -1,5 +1,6 @@
+import { Alert } from './NativeChrome';
 import React, { useState } from 'react';
-import { FlatList, View, Text, Pressable, Alert } from 'react-native';
+import { FlatList, View, Text, Pressable } from 'react-native';
 import { Image } from 'expo-image';
 import * as Picker from 'expo-document-picker';
 import { Props, usePage } from './CommunityUI';

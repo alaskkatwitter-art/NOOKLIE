@@ -1,5 +1,6 @@
+import { Alert } from './NativeChrome';
 import React, { useEffect, useState } from 'react';
-import { Animated, Easing, useWindowDimensions, View, StyleSheet, Alert } from 'react-native';
+import { Animated, Easing, useWindowDimensions, View, StyleSheet } from 'react-native';
 import { useReducedMotion } from './NativeMotion';
 import { Image } from 'expo-image';
 import { Action, Colors, Label, messageOf, useResource } from './NativeUI';

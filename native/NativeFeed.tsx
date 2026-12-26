@@ -1,5 +1,6 @@
+import { Alert, Timeline } from './NativeChrome';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, FlatList, Image, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
@@ -336,7 +337,7 @@ export function NativeFeed({ colors, navigate, account, club, search, following,
   const users = [...new Map((stories.value?.stories ?? []).filter(s=>!s.expires_at || new Date(s.expires_at).getTime()>Date.now()).map(s=>[s.user_id,s])).values()];
   const selectMode = (value:Mode)=>{setPlus(false);setMode(value);};
   return <View style={{flex:1,backgroundColor:colors.bg}}>
-    <FlatList data={filtered} keyExtractor={item=>item.repost?.id || item.id} refreshing={feed.busy && !!feed.value} onRefresh={refresh}
+    <Timeline data={filtered} keyExtractor={item=>item.repost?.id || item.id} refreshing={feed.busy && !!feed.value} onRefresh={refresh}
       keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:86}}
       ListHeaderComponent={<View>
         <View style={[styles.row,{justifyContent:'space-between',paddingHorizontal:14}]}>
@@ -376,7 +377,7 @@ export function NativeFeed({ colors, navigate, account, club, search, following,
       </View>}
       renderItem={({item})=><PostCard post={item} colors={colors} navigate={navigate} openImage={openImage} changed={()=>void feed.refresh(true)}/>}/>
     {!club && <>
-      {plus && <View style={[styles.card,{position:'absolute',bottom:82,right:16,backgroundColor:colors.bg,borderColor:colors.border,elevation:9}]}>
+      {plus && <View style={[styles.card,{padding:12,borderRadius:18,position:'absolute',bottom:82,right:16,backgroundColor:colors.bg,borderColor:colors.border,elevation:9}]}>
         <Action colors={colors} label="Criar post" icon="create-outline" onPress={()=>selectMode('post')}/>
         <Action colors={colors} label="Publicar story" icon="camera-outline" onPress={()=>selectMode('story')}/>
       </View>}
@@ -392,6 +393,7 @@ export function NativeFeed({ colors, navigate, account, club, search, following,
 
 export function NativePost({ id, colors, navigate, openImage }: {id:string;colors:Colors;navigate:Navigate;openImage:(photo:PostImage)=>void}) {
   const post = useResource<{post:Post}>(queryPath('/api/nook-posts/detail',{id}));
+  const input=useRef<TextInput>(null);
   const replies = useResource<{comments:Reply[]}>(queryPath('/api/nook-comments',{post_id:id}));
   const [text,setText] = useState('');
   const [replying,setReplying] = useState<Reply>();
@@ -410,22 +412,42 @@ export function NativePost({ id, colors, navigate, openImage }: {id:string;color
     } catch (error) {setError(messageOf(error));}
     finally {setBusy(false);}
   }
-  return <Page colors={colors}>
-    <Label colors={colors} title>Comentários</Label>
-    <Status colors={colors} busy={post.busy} error={post.error} retry={()=>void post.refresh()}/>
-    {post.value?.post && <>
-      <PostCard post={post.value.post} colors={colors} navigate={navigate} openImage={openImage} changed={()=>void post.refresh(true)} quote={setQuote}/>
-      {replying && <Action label={'Respondendo a '+nameOf(replying.author)+' · Cancelar'} colors={colors} onPress={()=>setReplying(undefined)}/>}
-      <View style={styles.row}><Field colors={colors} placeholder="Escrever resposta" value={text} onChangeText={setText} maxLength={5000} style={{flex:1}}/>
+  return <View style={{flex:1,backgroundColor:colors.bg}}>
+    <Timeline data={replies.value?.comments??[]} keyExtractor={item=>item.id} keyboardShouldPersistTaps="handled"
+      ListHeaderComponent={<>
+        <Status colors={colors} busy={post.busy} error={post.error} retry={()=>void post.refresh()}/>
+        {post.value?.post&&<PostCard post={post.value.post} colors={colors} navigate={navigate} openImage={openImage} changed={()=>void post.refresh(true)} quote={setQuote}/>}
+        <Text accessibilityRole="header" style={{paddingHorizontal:16,paddingVertical:12,fontFamily:'nkoutfit',fontSize:19,color:colors.fg}}>Comentários</Text>
+        <Status colors={colors} busy={replies.busy} error={replies.error} retry={()=>void replies.refresh()} empty={!replies.value?.comments.length?'Seja a primeira pessoa a responder.':undefined}/>
+      </>}
+      renderItem={({item:comment})=><View style={{flexDirection:'row',gap:10,paddingTop:12,paddingRight:16,paddingLeft:comment.parent_id?40:16,borderTopWidth:StyleSheet.hairlineWidth,borderColor:colors.border}}>
+        <Pressable disabled={!comment.author?.username} accessibilityLabel={'Perfil de '+nameOf(comment.author)}
+          onPress={()=>navigate('/perfil/'+encodeURIComponent(comment.author!.username!))}>
+          <Avatar colors={colors} person={comment.author} size={comment.parent_id?30:38}/>
+        </Pressable>
+        <View style={{flex:1,gap:4}}>
+          <View style={styles.row}>
+            <Text numberOfLines={1} style={{flex:1,color:colors.fg,fontWeight:'800',fontSize:15}}>{nameOf(comment.author)}</Text>
+            <Text style={{fontSize:11,color:colors.muted}}>{dateOf(comment.created_at)}</Text>
+          </View>
+          {!!comment.author?.username&&<Text numberOfLines={1} style={{color:colors.muted,fontSize:12}}>@{comment.author.username}</Text>}
+          {!!comment.content&&<Text selectable style={{fontSize:15,lineHeight:22,color:colors.fg}}>{comment.content}</Text>}
+          {!!contentUri(comment.image_url)&&<Image source={{uri:contentUri(comment.image_url)}} style={{width:'100%',height:150,borderRadius:12}} resizeMode="contain"/>}
+          <Pressable accessibilityRole="button" accessibilityLabel={'Responder a '+nameOf(comment.author)} style={[styles.row,{minHeight:44,alignSelf:'flex-start'}]}
+            onPress={()=>{setReplying(comment);input.current?.focus()}}>
+            <Ionicons name="chatbubble-outline" color={colors.muted} size={16}/>
+            <Text style={{color:colors.muted,fontWeight:'600',fontSize:13}}>Responder</Text>
+          </Pressable>
+        </View>
+      </View>}/>
+    {post.value?.post&&<View style={{paddingHorizontal:14,paddingVertical:8,borderTopWidth:StyleSheet.hairlineWidth,borderColor:colors.border}}>
+      {!!error&&<Text accessibilityRole="alert" style={{color:colors.error}}>{error}</Text>}
+      {replying&&<View style={styles.row}><Text numberOfLines={1} style={{flex:1,color:colors.accent}}>Respondendo a {nameOf(replying.author)}</Text>
+        <Glyph colors={colors} label="Cancelar resposta" icon="close" onPress={()=>setReplying(undefined)}/></View>}
+      <View style={styles.row}><TextInput ref={input} accessibilityLabel="Escrever resposta" placeholder="Escrever resposta" placeholderTextColor={colors.muted}
+        multiline editable={!busy} value={text} onChangeText={setText} maxLength={5000} style={{flex:1,minHeight:44,maxHeight:112,borderRadius:22,paddingHorizontal:16,backgroundColor:colors.surface,color:colors.fg,fontSize:15}}/>
         <Glyph colors={colors} label="Enviar resposta" icon="send" disabled={busy || !text.trim()} onPress={()=>void reply()}/></View>
-      <Status colors={colors} busy={replies.busy} error={error || replies.error} retry={()=>void replies.refresh()} empty={!replies.value?.comments.length ? 'Seja a primeira pessoa a responder.' : undefined}/>
-      {replies.value?.comments.map(comment=><View key={comment.id} style={[styles.card,{marginLeft:comment.parent_id ? 14 : 0,borderColor:colors.border,backgroundColor:colors.surface}]}>
-        <View style={styles.row}><Avatar colors={colors} person={comment.author} size={30}/><Label colors={colors}>{nameOf(comment.author)}</Label></View>
-        <Label colors={colors}>{comment.content}</Label>
-        {!!contentUri(comment.image_url) && <Image source={{uri:contentUri(comment.image_url)}} style={{width:'100%',height:150,borderRadius:12}} resizeMode="contain"/>}
-        <Action colors={colors} label="Responder" onPress={()=>setReplying(comment)}/>
-      </View>)}
-    </>}
+    </View>}
     {quote && <Compose mode="quote" target={quote} colors={colors} close={()=>setQuote(undefined)} saved={()=>void post.refresh(true)}/>}
-  </Page>;
+  </View>;
 }

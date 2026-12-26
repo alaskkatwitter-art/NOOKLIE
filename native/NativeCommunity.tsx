@@ -1,5 +1,6 @@
+import { Alert } from './NativeChrome';
 import React, { useState } from 'react';
-import { Alert, Share, View } from 'react-native';
+import { Share, View } from 'react-native';
 import { Account, Avatar, dateOf, nameOf, NativeVideo } from './NativeUI';
 import { Props, usePage } from './CommunityUI';
 import { plainText } from './NativeExtras';

@@ -1,5 +1,6 @@
+import { Alert } from './NativeChrome';
 import React, { useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import {
   Colors,
   Action,

@@ -1,6 +1,7 @@
+import { Alert, Timeline } from './NativeChrome';
 import { MotionIn, useReducedMotion } from './NativeMotion';
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, FlatList, Image, Pressable, Text, View } from 'react-native';
+import { FlatList, Image, Pressable, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { type Account, type Colors, type Navigate, Action, Avatar, Field, Glyph, Label, NativeAudio, Page, Status, Tabs, attach, dateOf, messageOf, nameOf, styles, useResource } from './NativeUI';
 import { api, imageUri, queryPath, send } from './pilot-api';
@@ -32,22 +33,22 @@ export function NativeInbox({ colors, navigate }: { colors:Colors; navigate:Navi
       thread.status==='accepted' || (initiated && thread.status==='pending');
   });
   return <MotionIn style={{flex:1,backgroundColor:colors.bg}} y={8}>
-    <View style={{margin:14,padding:13,gap:10,borderRadius:22,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface}}>
+    <View style={{paddingHorizontal:16,paddingTop:8,gap:4}}>
       <View style={[styles.row,{justifyContent:'space-between'}]}>
         <Label colors={colors} title>Mensagens</Label>
         <Glyph colors={colors} label="Nova conversa ou grupo" icon="add" onPress={()=>navigate('/chat/novo')}/>
       </View>
       <Tabs colors={colors} items={['Conversas','Convites','Spam']} value={tab} change={setTab}/>
     </View>
-    <FlatList data={threads} keyExtractor={item=>item.id} refreshing={inbox.busy && !!inbox.value} onRefresh={()=>void inbox.refresh()}
-      contentContainerStyle={{paddingHorizontal:14,paddingBottom:12,flexGrow:1,gap:8}}
+    <Timeline data={threads} keyExtractor={item=>item.id} refreshing={inbox.busy && !!inbox.value} onRefresh={()=>void inbox.refresh()}
+      contentContainerStyle={{paddingBottom:12,flexGrow:1}}
       ListEmptyComponent={<Status colors={colors} error={inbox.error} busy={inbox.busy} retry={()=>void inbox.refresh()}
         empty={tab==='Convites' ? 'Seus novos convites aparecem aqui.' : 'Nenhuma conversa por aqui.'}/>}
       renderItem={({item})=>{
         const fallback = device.value?.items.find(message=>message.section==='messages' && message.href===threadPath(item.id));
         const preview = item.last_message?.text ? (item.last_message.sender_id===inbox.value?.me ? 'Você: ' : '') + item.last_message.text : fallback?.body;
         return <Pressable accessibilityRole="button" onPress={()=>navigate(threadPath(item.id))} style={({pressed})=>[styles.row,{
-          minHeight:72,padding:12,borderRadius:18,borderWidth:1,borderColor:colors.border,backgroundColor:pressed ? colors.border : colors.surface,
+          minHeight:76,paddingHorizontal:16,paddingVertical:12,borderBottomWidth:0.6,borderColor:colors.border,backgroundColor:pressed ? colors.surface : colors.bg,
         }]}>
           <Avatar colors={colors} person={item.peer} source={teamPhoto(item)} size={46}/>
           <View style={{flex:1,gap:4}}>
@@ -250,7 +251,7 @@ export function NativeNotices({ colors, navigate, changed }: {colors:Colors;navi
       {entries.value?.notifications.some(item=>!item.read_at) && <Action colors={colors} label="Marcar todas como lidas" disabled={busy} onPress={()=>void all()}/>}
       <Status colors={colors} error={error}/>
     </View>
-    <FlatList data={items} keyExtractor={item=>item.id} refreshing={entries.busy && !!entries.value} onRefresh={()=>void entries.refresh()}
+    <Timeline data={items} keyExtractor={item=>item.id} refreshing={entries.busy && !!entries.value} onRefresh={()=>void entries.refresh()}
       contentContainerStyle={{paddingHorizontal:16,gap:10,paddingBottom:16}}
       ListEmptyComponent={<Status colors={colors} busy={entries.busy} error={entries.error} retry={()=>void entries.refresh()} empty="Nenhuma notificação por aqui."/>}
       renderItem={({item})=><Pressable accessibilityRole="button" style={[styles.card,{backgroundColor:colors.surface,borderColor:item.read_at ? colors.border : colors.accent}]}

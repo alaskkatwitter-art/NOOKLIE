@@ -1,8 +1,9 @@
+import { Alert, Sheets } from './NativeChrome';
 import {Editorial} from './NativeEditorial'
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, BackHandler, Modal, Pressable, Switch, Text, View } from 'react-native';
+import { BackHandler, Modal, Pressable, Switch, Text, View } from 'react-native';
 import { Action, Field, Label, Page, Status, messageOf, styles, useResource, type Colors, type Navigate } from './NativeUI';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { send } from './pilot-api';
@@ -63,7 +64,7 @@ export function NativePolicyGate({ account, colors, children, onExit }: React.Pr
   }
 
   if (accepted) return children;
-  return <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}><Page colors={colors}>
+  return <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}><Sheets colors={colors}/><Page colors={colors}>
     {accepted === undefined ? <Status colors={colors} busy/> : <>
       <Label colors={colors} title>Termos da comunidade</Label>
       <Label colors={colors}>Para participar do Nooklie, leia e aceite os termos de uso e as políticas da comunidade.</Label>
@@ -150,8 +151,8 @@ export function NativeSettings({ colors, theme, change, navigate, moodFirst,expi
   const [expanded,setExpanded]=useState(false);
   function row(label:string,icon:Icon,press:()=>void,detail?:string,isExpanded?:boolean) {
     return <Pressable accessibilityRole="button" accessibilityState={isExpanded===undefined ? undefined : {expanded:isExpanded}}
-      onPress={press} style={({pressed})=>[styles.row,{padding:14,minHeight:58,borderRadius:12,backgroundColor:pressed ? colors.bg : colors.surface}]}>
-      <View style={{width:34,height:34,borderRadius:12,alignItems:'center',justifyContent:'center',backgroundColor:colors.accent+'17'}}>
+      onPress={press} style={({pressed})=>[styles.row,{paddingVertical:10,minHeight:54,backgroundColor:pressed ? colors.surface : colors.bg}]}>
+      <View style={{width:28,alignItems:'center'}}>
         <Ionicons name={icon} size={18} color={colors.accent}/>
       </View>
       <View style={{flex:1}}><Text style={{color:colors.fg,fontWeight:'700'}}>{label}</Text>
@@ -171,7 +172,7 @@ export function NativeSettings({ colors, theme, change, navigate, moodFirst,expi
   }
   function toggle(key:keyof Privacy){
     const value=!!prefs.value?.[key]
-    return <View key={key} style={{flexDirection:'row',alignItems:'center',gap:12,padding:16}}>
+    return <View key={key} style={{flexDirection:'row',alignItems:'center',gap:12,minHeight:52,paddingVertical:6}}>
       <Text style={{flex:1,color:colors.fg,fontWeight:'600'}}>{privacyLabels[key]}</Text>
       <Switch accessibilityLabel={privacyLabels[key]} trackColor={{true:colors.accent,false:colors.border}} disabled={busy||!prefs.value} value={value}
         onValueChange={v=>void run(async()=>{await send('/api/profile/privacy',{[key]:v},'PUT');prefs.setValue(old=>old&&{...old,[key]:v})})}/>
@@ -179,12 +180,12 @@ export function NativeSettings({ colors, theme, change, navigate, moodFirst,expi
   }
   function section(title:string,icon:Icon,children:React.ReactNode,danger=false){
     const ink=danger?'#db515d':colors.accent
-    return <View style={{borderRadius:30,borderWidth:1,borderColor:danger?ink+'55':colors.border,backgroundColor:colors.surface,overflow:'hidden',marginBottom:6}}>
-      <View style={{flexDirection:'row',alignItems:'center',gap:12,padding:19,borderBottomWidth:1,borderColor:colors.border}}>
-        <View style={{padding:10,borderRadius:12,backgroundColor:ink+'1a'}}><Ionicons name={icon} size={20} color={ink}/></View>
-        <Text style={{flex:1,fontWeight:'800',fontSize:17,color:danger?ink:colors.fg}}>{title}</Text>
+    return <View style={{borderTopWidth:0.6,borderColor:colors.border,paddingTop:10}}>
+      <View style={{flexDirection:'row',alignItems:'center',gap:9,minHeight:36}}>
+        <Ionicons name={icon} size={18} color={ink}/>
+        <Text accessibilityRole="header" style={{flex:1,fontWeight:'700',fontSize:16,color:ink}}>{title}</Text>
       </View>
-      <View style={{padding:5}}>{children}</View>
+      {children}
     </View>
   }
   const ageValue=age??String(bio.value?.age??'')
@@ -203,8 +204,7 @@ export function NativeSettings({ colors, theme, change, navigate, moodFirst,expi
     {!!notice&&<Label colors={colors}>{notice}</Label>}
   </View>)
   return <Page colors={colors}>
-    <Text accessibilityRole="header" style={{fontFamily:'nkoutfit',color:colors.fg,fontSize:30,letterSpacing:-.75}}>Configurações</Text>
-    <Label colors={colors} muted>Gerencie sua conta e personalize sua experiência no Nooklie.</Label>
+    <Label colors={colors} title>Configurações</Label>
     {moodFirst&&moodPanel}
     {section('Minha conta','person-outline',<>
       {row('Personalizar perfil','create-outline',()=>navigate('/configuracoes/perfil'),'Fotos, temas, cabeçalho e música')}
@@ -229,7 +229,7 @@ export function NativeSettings({ colors, theme, change, navigate, moodFirst,expi
       {row('Tema do aplicativo','contrast-outline',()=>setExpanded(!expanded),themes.find(item=>item.id===theme)?.label,expanded)}
       {expanded&&<View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',padding:10,gap:10}}>{themes.map(t=>{
         const palette=nativePalette(t.id)
-        return <Pressable key={t.id} accessibilityRole="button" accessibilityState={{selected:theme===t.id}} onPress={()=>change(t.id)} style={{width:'48%',borderRadius:16,borderWidth:2,borderColor:theme===t.id?colors.accent:colors.border,backgroundColor:palette.bg,padding:12,gap:8}}>
+        return <Pressable key={t.id} accessibilityRole="button" accessibilityState={{selected:theme===t.id}} onPress={()=>change(t.id)} style={{width:'47%',borderRadius:12,borderWidth:2,borderColor:theme===t.id?colors.accent:colors.border,backgroundColor:palette.bg,padding:12,gap:8}}>
           <View style={{flexDirection:'row',gap:4}}>{[palette.accent,palette.surface,palette.fg].map((v,i)=><View key={i} style={{backgroundColor:v,width:20,height:20,borderRadius:10}}/>)}</View>
           <Text style={{color:palette.fg,fontWeight:'700'}}>{t.label}</Text>
         </Pressable>})}</View>}

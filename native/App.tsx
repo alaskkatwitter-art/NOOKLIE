@@ -1,3 +1,4 @@
+import { Alert, Chrome, Sheets } from './NativeChrome';
 import {Home,History,Team,Agreement,Donations,Guides} from './NativeHome'
 import {Requests,Invites,Video,Join,Support,Jobs,Challenges,Characters,Services,Beta,Entre} from './NativeCommunity'
 import {Editorial,Connections} from './NativeEditorial'
@@ -7,7 +8,7 @@ import {Care} from './NativeCare'
 import {isNewsArticle} from '../lib/news/articles'
 import type {Props} from './CommunityUI'
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, BackHandler, Keyboard, PanResponder, Pressable, StatusBar, Text, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Keyboard, PanResponder, Pressable, StatusBar, Text, View, useColorScheme } from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import { NativeLibrary } from './NativeLibrary';
 import { NooklieAccountMenu, NooklieDock, NooklieDrawer, NooklieTopBar } from './NooklieShell';
@@ -348,8 +349,8 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
           <Text style={{color:colors.accent}}>Tentar sair novamente</Text>
         </Pressable>
       </View>}
-      {screen}
-      {!reading && !thread && !(section==='nookdocs'&&(id||query('documento'))) ? <NooklieDock active={activePath} colors={colors} navigate={navigate} /> : null}
+      <Sheets colors={colors}/>
+      <Chrome route={current} dock={!reading && !thread && !(section==='nookdocs'&&(id||query('documento'))) ? <NooklieDock active={activePath} colors={colors} navigate={navigate} /> : null}>{screen}</Chrome>
       <NooklieDrawer open={drawer} close={()=>setDrawer(false)} navigate={navigate} colors={colors}
         name={name} username={session.user.username} staff={staff} avatar={session.user.avatar_url} active={activePath} logout={()=>{
           setDrawer(false);

@@ -1,5 +1,6 @@
+import { Alert } from './NativeChrome';
 import React, { useState } from 'react';
-import { Alert, Image, Share, Switch, Text, View } from 'react-native';
+import { Image, Share, Switch, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { parseDocument } from 'htmlparser2';
 import { type Account, type Colors, type Navigate, Action, Avatar, Field, Glyph, Label, Page, Status, Tabs, attach, dateOf, messageOf, nameOf, styles, useResource } from './NativeUI';
@@ -27,7 +28,7 @@ export function NativeReviews({colors,navigate,diary}:{colors:Colors;navigate:Na
     <Label colors={colors} title>NookView</Label>
     <Tabs colors={colors} items={Object.keys(scopes)} value={tab} change={value=>{setTab(value as keyof typeof scopes);setPage(0);}}/>
     <Status colors={colors} busy={result.busy} error={error || result.error} retry={()=>void result.refresh()} empty={!result.value?.entries.length ? 'Nenhuma resenha por aqui.' : undefined}/>
-    {result.value?.entries.map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+    {result.value?.entries.map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border}]}>
       <Text style={{color:colors.fg,fontWeight:'800',fontSize:18}}>{item.title}</Text>
       <Label colors={colors} muted>{item.display_name || item.username}{item.stars==null ? '' : ' · '+item.stars+' de 5'}</Label>
       {item.body && ((item.spoiler && reveal!==item.id) ? <Action colors={colors} label="Mostrar texto com spoilers" onPress={()=>setReveal(item.id)}/> :
@@ -96,7 +97,7 @@ export function NativeSavedReplies({colors,navigate}:{colors:Colors;navigate:Nav
   return <Page colors={colors}>
     <Label colors={colors} title>Respostas salvas</Label>
     <Status colors={colors} busy={result.busy} error={result.error} retry={()=>void result.refresh()} empty={!result.value?.comments.length ? 'Nenhuma resposta salva.' : undefined}/>
-    {result.value?.comments.map(reply=><View key={reply.id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+    {result.value?.comments.map(reply=><View key={reply.id} style={[styles.card,{borderColor:colors.border}]}>
       <Label colors={colors}>{reply.content}</Label>
       <Action colors={colors} label="Abrir conversa do post" onPress={()=>navigate(queryPath('/feed',{post:reply.post_id}))}/>
     </View>)}
@@ -183,7 +184,7 @@ export function NativeReadingLists({colors,navigate,id,story}:{colors:Colors;nav
       </View> : <Action colors={colors} label={list ? 'Renomear lista' : 'Criar lista'} icon={list ? 'create-outline' : 'add'}
         disabled={busy} onPress={()=>{setName(list?.name || '');setDescription('');setEditing(true);}}/>}
       {!list && !rows.length && <Label colors={colors} muted>Nenhuma lista criada.</Label>}
-      {rows.map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+      {rows.map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border}]}>
         {!!contentUri(item.image_url) && <Image source={{uri:contentUri(item.image_url)}} style={{width:'100%',aspectRatio:3,borderRadius:12}}/>}
         <Label colors={colors}>{item.name}</Label>
         {typeof item.count==='number' && <Label colors={colors} muted>{item.count} {item.count===1 ? 'obra' : 'obras'}</Label>}
@@ -194,7 +195,7 @@ export function NativeReadingLists({colors,navigate,id,story}:{colors:Colors;nav
           <Action colors={colors} label="Ver lista" onPress={()=>navigate('/listas-de-leitura/'+item.id)}/>}
       </View>)}
       {list && !result.value.stories?.length && <Label colors={colors} muted>Esta lista está vazia.</Label>}
-      {list && stories.map((item,index)=><View key={item.id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+      {list && stories.map((item,index)=><View key={item.id} style={[styles.card,{borderColor:colors.border}]}>
         <View style={styles.row}>
           {!!contentUri(item.cover_url) && <Image source={{uri:contentUri(item.cover_url)}} style={{width:43,height:61,borderRadius:6}}/>}
           <Action colors={colors} style={{flex:1}} label={item.title} onPress={()=>navigate('/historia/'+item.id)}/>
@@ -240,7 +241,7 @@ export function NativeNews({colors,navigate,id,workspace}:{colors:Colors;navigat
         item.body || item.content || item.summary || item.description || ''}</Text>
       <NewsComments colors={colors} article={item.id}/>
     </React.Fragment> :
-      <View key={item.id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+      <View key={item.id} style={[styles.card,{borderColor:colors.border}]}>
         <Label colors={colors}>{item.title}</Label>
         {!!(item.summary || item.description) && <Label colors={colors} muted>{item.summary || item.description}</Label>}
         <Action colors={colors} label="Ler matéria" onPress={()=>navigate('/noticias/materia/'+item.id)}/>

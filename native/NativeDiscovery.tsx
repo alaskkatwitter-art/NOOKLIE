@@ -1,6 +1,7 @@
+import { Alert, Timeline, Vertical } from './NativeChrome';
 import {Backdrop} from './NativeBusiness'
 import React, { useRef, useState } from 'react';
-import { Alert, FlatList, useWindowDimensions, PanResponder, Image, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { useWindowDimensions, PanResponder, Image, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Account, Colors, Navigate, Action, Avatar, Field, Glyph, Label, Page, RailTabs, Status, dateOf, messageOf, nameOf, styles, useResource } from './NativeUI';
 import { api, contentUri, queryPath, send } from './pilot-api';
@@ -35,7 +36,7 @@ export function NativeExplore({ colors, navigate, fandom, tag, initialSearch='' 
   const active = featured[index % Math.max(1,featured.length)];
   const link = (book:Book)=>navigate('/historia/'+book.id);
   function search() {setTerm(input.trim());setPage(1);setIndex(0);}
-  return <FlatList style={{flex:1,backgroundColor:colors.bg}} data={featured.length ? books.slice(1) : books} numColumns={2} keyExtractor={book=>book.id}
+  return <Timeline style={{flex:1,backgroundColor:colors.bg}} data={featured.length ? books.slice(1) : books} numColumns={2} keyExtractor={book=>book.id}
     contentContainerStyle={{padding:14,paddingBottom:25,gap:10}} columnWrapperStyle={{gap:10}}
     refreshing={result.busy && !!result.value} onRefresh={()=>void result.refresh()} keyboardShouldPersistTaps="handled"
     ListHeaderComponent={<View style={{gap:12}}>
@@ -61,7 +62,7 @@ export function NativeExplore({ colors, navigate, fandom, tag, initialSearch='' 
         <Label colors={colors}>Pessoas</Label>
         <ScrollView horizontal contentContainerStyle={{gap:6}} showsHorizontalScrollIndicator={false}>
           {result.value.users.map(user=><Pressable key={user.id ?? user.username} onPress={()=>navigate('/perfil/'+encodeURIComponent(user.username ?? ''))}
-            style={[styles.card,{borderColor:colors.border,alignItems:'center',backgroundColor:colors.surface}]}>
+            style={[styles.card,{borderColor:colors.border,alignItems:'center'}]}>
             <Avatar person={user} colors={colors}/><Label colors={colors}>{nameOf(user)}</Label>
           </Pressable>)}
         </ScrollView>
@@ -132,7 +133,6 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
   const {width}=useWindowDimensions()
   const avatarSize=width>=720?116:88
   const profileTabs=['Obras','Mural','Listas','Republicados','Sobre']
-  const icons=['book-outline','document-text-outline','layers-outline','repeat-outline','information-circle-outline'] as const
   const swipe=React.useMemo(()=>PanResponder.create({
     onMoveShouldSetPanResponder:(_,g)=>g.x0>32&&Math.abs(g.dx)>22&&Math.abs(g.dx)>2*Math.abs(g.dy),
     onPanResponderRelease:(_,g)=>{if(Math.abs(g.dx)>50){setTab(old=>profileTabs[profileTabs.indexOf(old)+(g.dx<0?1:-1)]||old);setLimit(12)}}
@@ -201,9 +201,9 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
   }}/>;
   return <View style={{flex:1,backgroundColor:colors.bg}}>
     <Backdrop username={username}/>
-    <ScrollView style={{flex:1}} keyboardShouldPersistTaps="handled"
+    <Vertical style={{flex:1}} keyboardShouldPersistTaps="handled"
       contentContainerStyle={{paddingBottom:26}}>
-    <View style={{height:user?.header_layout==='immersive' ? 270 : Math.min(368,Math.max(200,width*.38)),backgroundColor:validTheme ? theme.gradient : colors.surface,overflow:'hidden'}}>
+    <View style={{height:user?.header_layout==='immersive' ? Math.min(300,width*.55) : Math.min(245,Math.max(125,width*.36)),backgroundColor:validTheme ? theme.gradient : colors.surface,overflow:'hidden'}}>
        {validTheme && <LinearGradient colors={[theme.gradient,theme.background]} style={StyleSheet.absoluteFill}/>}
       {!!cover && <ProfileMedia uri={cover} framing={user?.cover_animation}/>}
       <LinearGradient pointerEvents="none" colors={['transparent',colors.accent+'24']} style={{position:'absolute',left:0,right:0,bottom:0,height:'55%'}}/>
@@ -221,7 +221,7 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
     {user && <>
       <View style={{paddingHorizontal:16,gap:11}}>
         <View style={{flexDirection:right?'row-reverse':'row',alignItems:'flex-start',gap:16}}>
-          <View style={{width:'33%',maxWidth:144,minWidth:88,alignItems:'center',gap:8,marginTop:-20}}>
+          <View style={{width:avatarSize+12,alignItems:'center',gap:4,marginTop:-36}}>
             <View style={{width:avatarSize,height:avatarSize,overflow:'hidden',borderWidth:2,borderRadius:avatarSize/2,borderColor:colors.accent,backgroundColor:colors.bg}}>
               {animation?<ProfileMedia uri={animation} framing={user.avatar_animation}/>:<Avatar person={user} colors={colors} size={avatarSize-4}/>}
             </View>
@@ -234,10 +234,10 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
             </View>
           </View>
           <View style={{flex:1,paddingTop:10,gap:7}}>
-            <Text accessibilityRole="header" style={{color:colors.fg,fontSize:width>=720?32:24,letterSpacing:-.7,fontFamily:validTheme&&theme.font==='georgia'?'serif':'nkoutfit'}}>
+            <Text accessibilityRole="header" style={{color:colors.fg,fontSize:width>=720?28:22,letterSpacing:-.7,fontFamily:validTheme&&theme.font==='georgia'?'serif':'nkoutfit'}}>
               {nameOf(user)} {(user.verified||user.is_official)&&<Ionicons name="checkmark-circle" size={19} color={colors.accent} accessibilityLabel="Verificado"/>}{!!user.is_private&&<Ionicons name="lock-closed-outline" size={16} color={colors.muted}/>}
             </Text>
-            <Text style={{color:colors.muted,fontWeight:'600',marginTop:6}}>@{user.username}{user.pronouns?'  '+user.pronouns:''}</Text>
+            <Text style={{color:colors.muted,fontWeight:'500'}}>@{user.username}{user.pronouns?'  '+user.pronouns:''}</Text>
             {!!user.official_team_profile&&<Text style={{color:colors.accent,fontSize:12,fontWeight:'700'}}>Equipe oficial do Nooklie</Text>}
             {!page.value?.restricted&&!!user.bio&&<Text style={{color:colors.fg,fontSize:14,lineHeight:23}}>{user.bio}</Text>}
             {user.staff_badges?.map((x,i)=><Text key={i} style={{color:colors.accent,fontSize:12}}>{x.title} · {x.description}</Text>)}
@@ -258,7 +258,7 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
             [follow.value?.followers_count,'Seguidores'],
             [follow.value?.following_count,'Seguindo'],
             [page.value.posts?.length ?? 0,'Posts'],
-          ].map(([value,label],i)=><View key={label} style={{borderLeftWidth:i?1:0,borderColor:colors.border,minHeight:56,justifyContent:"center",gap:3,flex:1,alignItems:'center'}}>
+          ].map(([value,label],i)=><View key={label} style={{borderLeftWidth:i?1:0,borderColor:colors.border,minHeight:38,justifyContent:"center",gap:3,flex:1,alignItems:'center'}}>
             <Text style={{color:colors.fg,fontWeight:'800',fontSize:18}}>{value ?? '—'}</Text>
             <Text numberOfLines={1} style={{color:colors.muted,fontSize:11}}>{label}</Text>
           </View>)}
@@ -268,12 +268,7 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
       <Status colors={colors} error={controls.error || follow.error} retry={()=>{void controls.refresh();void follow.refresh();}}/>
       {page.value?.restricted ? <View style={{padding:16}}><Label colors={colors} muted>Este perfil tem acesso restrito.</Label></View> : page.value && <>
         <View {...swipe.panHandlers}>
-        <View accessibilityRole="tablist" style={{flexDirection:'row',borderColor:colors.border,borderTopWidth:1,borderBottomWidth:1,paddingTop:4,paddingHorizontal:6,gap:2}}>
-          {profileTabs.map((label,i)=><Pressable accessibilityRole="tab" accessibilityState={{selected:tab===label}} key={label} onPress={()=>{setTab(label);setLimit(12)}} style={{flex:1,alignItems:'center',justifyContent:'center',minHeight:62,gap:6,borderTopLeftRadius:12,borderTopRightRadius:12,backgroundColor:tab===label?colors.accent+'32':'transparent',borderBottomWidth:2,borderBottomColor:tab===label?colors.accent:'transparent'}}>
-            <Ionicons name={icons[i]} size={21} color={tab===label?colors.accent:colors.muted}/>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={{fontSize:12,color:tab===label?colors.accent:colors.fg,fontWeight:'700'}}>{label}</Text>
-          </Pressable>)}
-        </View>
+        <RailTabs colors={colors} items={profileTabs} value={tab} change={label=>{setTab(label);setLimit(12)}}/>
         {tab==='Mural'&&<RailTabs colors={colors} items={['Publicações','Recados']} value={wallTab} change={v=>{setWallTab(v);setLimit(12)}}/>}
         <View style={tab==='Mural'&&wallTab==='Publicações'||tab==='Republicados'?undefined:{padding:14,gap:10}}>
         {tab==='Mural'&&wallTab==='Publicações'&&<>
@@ -293,14 +288,14 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
           {!page.value.stories?.length && <Label colors={colors} muted>Nenhuma história publicada.</Label>}
           {[...(page.value.stories ?? [])].sort((left,right)=>Number(right.id===user.pinned_story_id)-Number(left.id===user.pinned_story_id))
             .map(book=><Pressable key={book.id} accessibilityRole="button" onPress={()=>navigate('/historia/'+book.id)}
-              style={[styles.card,styles.row,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+              style={[styles.card,styles.row,{borderColor:colors.border}]}>
               <View style={{width:64}}><Cover book={book} colors={colors} height={86}/></View>
               <View style={{flex:1,gap:4}}>{book.id===user.pinned_story_id && <Label colors={colors} muted>História fixada</Label>}
                 <Label colors={colors}>{book.title}</Label>{!!book.description && <Text numberOfLines={2} style={{color:colors.muted}}>{book.description}</Text>}</View>
             </Pressable>)}
         </>}
         {tab==='Mural' && wallTab==='Recados' && <>
-          {page.value.can_write_wall && <View style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+          {page.value.can_write_wall && <View style={[styles.card,{borderColor:colors.border}]}>
             <Field colors={colors} accessibilityLabel="Mensagem no mural" placeholder="Deixe uma mensagem" multiline maxLength={5000} value={wall} onChangeText={setWall}/>
             <Action colors={colors} label="Publicar no mural" disabled={working || !wall.trim()} onPress={()=>void updateProfile(async()=>{
               await send('/api/profile/mural',{profile_id:user.id,body:wall.trim()});
@@ -308,7 +303,7 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
             })}/>
           </View>}
           {!page.value.wall_messages?.length && <Label colors={colors} muted>O mural está vazio.</Label>}
-          {page.value.wall_messages?.slice(0,limit).map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+          {page.value.wall_messages?.slice(0,limit).map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border}]}>
             <View style={styles.row}><Avatar person={item.author} colors={colors} size={32}/><Label colors={colors}>{nameOf(item.author)}</Label>
               <Label colors={colors} muted>{item.pinned ? 'Fixada' : dateOf(item.created_at)}</Label></View>
             <Label colors={colors}>{item.body}</Label>
@@ -317,7 +312,7 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
         </>}
         {tab==='Listas' && <>
           {!page.value.reading_lists?.length && <Label colors={colors} muted>Nenhuma lista pública.</Label>}
-          {page.value.reading_lists?.map(list=><View key={list.id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+          {page.value.reading_lists?.map(list=><View key={list.id} style={[styles.card,{borderColor:colors.border}]}>
             <Action colors={colors} label={list.name} icon="list-outline" onPress={()=>setListId(listId===list.id ? undefined : list.id)}/>
             {!!list.description && <Label colors={colors} muted>{list.description}</Label>}
             {listId===list.id && list.items?.flatMap(item=>item.story ? [<Action key={item.story_id} colors={colors}
@@ -335,11 +330,11 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
         </View></View>
       </>}
     </>}
-  </ScrollView></View>;
+  </Vertical></View>;
 }
 
 const profileStyles=StyleSheet.create({
-  coverButton:{backgroundColor:'#101223CC',height:44,width:44,borderRadius:16,alignItems:'center',justifyContent:'center'},
+  coverButton:{backgroundColor:'#101223CC',height:44,width:44,borderRadius:24,alignItems:'center',justifyContent:'center'},
   stats:{flexDirection:'row',borderTopWidth:StyleSheet.hairlineWidth,borderBottomWidth:StyleSheet.hairlineWidth,paddingVertical:12},
 });
 
@@ -384,7 +379,7 @@ export function NativeCalendar({ colors }: {colors:Colors}) {
   return <Page colors={colors}>
     <Label colors={colors} title>Calendário</Label>
     <Status colors={colors} busy={events.busy} error={events.error} retry={()=>void events.refresh()} empty={!events.value?.events.length ? 'Nenhum evento disponível.' : undefined}/>
-    {events.value?.events.map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+    {events.value?.events.map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border}]}>
       <Label colors={colors}>{item.title}</Label>
       {(item.starts_at || item.ends_at) && <Label colors={colors} muted>{[dateOf(item.starts_at),dateOf(item.ends_at)].filter(Boolean).join(' a ')}</Label>}
       {open===item.id && !!item.description && <Label colors={colors}>{item.description}</Label>}

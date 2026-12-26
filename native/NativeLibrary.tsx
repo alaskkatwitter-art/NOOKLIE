@@ -1,10 +1,11 @@
+import { Alert, Timeline } from './NativeChrome';
 import {LinearGradient} from 'expo-linear-gradient'
 import {readingLabels,chapterPlainText,countChapterWords} from './reading-labels'
 import {storyKinds} from '../lib/stories/metadata'
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Share, Alert, BackHandler, FlatList, Image, Pressable, RefreshControl, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Share, BackHandler, Image, Pressable, RefreshControl, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { NativeReader, type Chapter, type PilotColors } from './NativeReader';
 import { contentUri, loadPilot, PilotError, queryPath, send } from './pilot-api';
 import { NativeReport } from './NativeSafety';
@@ -12,7 +13,7 @@ import { Avatar, Action as Button, Glyph, RailTabs, type Colors, type Navigate }
 
 type Author = { avatar_url?:string; username?: string; display_name?: string };
 type LibraryBook = {
-  story_id: string; title: string; cover_url?: string; author?: Author;
+  story_id: string; cover_orientation?:string; title: string; cover_url?: string; author?: Author;
   chapter_id?: string; progress_percent?: number; reading_completed?: boolean;
   reading_status?:ReadingStatus|null; has_favorite_chapter?:boolean;
 };
@@ -209,21 +210,23 @@ export function NativeLibrary({ reading, colors, onExit, onBack, queue, initialS
   },[canRead,resume])
   if(chapter&&book&&detail)return <NativeReader key={chapter.id} chapter={chapter} storyId={book.story_id} colors={colors} onExit={onExit} queue={queue}
     title={heading} back={back} chapters={detail.chapters} go={setChapter} previous={previous||undefined} next={next||undefined}/>
-  if(book)return <FlatList data={canRead?(reverse?[...(detail?.chapters||[])].reverse():detail?.chapters||[]):[]} keyExtractor={item=>item.id}
+  if(book)return <Timeline data={canRead?(reverse?[...(detail?.chapters||[])].reverse():detail?.chapters||[]):[]} keyExtractor={item=>item.id}
     contentContainerStyle={{paddingHorizontal:16,paddingTop:14,paddingBottom:30,gap:8,maxWidth:900,width:'100%',alignSelf:'center'}}
     ListHeaderComponent={<View style={{gap:16}}>
       {!initialStory&&<Action colors={colors} label="‹ Biblioteca" onPress={back}/>}
       {busy&&<Text style={{color:colors.muted}}>Carregando obra…</Text>}
       {!!error&&<><Text style={{color:colors.error}}>{error}</Text><Action colors={colors} label="Tentar novamente" onPress={retry}/></>}
       {story&&detail&&<>
-        <LinearGradient colors={[colors.accent+'18',colors.surface,colors.bg]} style={{borderRadius:24,borderWidth:1,borderColor:colors.border,padding:16,gap:18}}>
-          <View style={{flexDirection:landscape?'column':'row',gap:16,alignItems:landscape?'stretch':'flex-start'}}>
-            <View style={{width:landscape?'100%':width>=650?158:80,aspectRatio:landscape?1.5:2/3,borderRadius:12,overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:colors.surface}}>
+        <View style={{gap:18}}>
+          <View style={{alignItems:'center',gap:14,paddingTop:18}}>
+            {cover&&<Image source={{uri:cover}} blurRadius={20} style={{position:'absolute',width:'100%',height:245,opacity:.36}}/>}
+            <LinearGradient pointerEvents="none" colors={[colors.bg+'36',colors.bg]} style={{position:'absolute',width:'100%',height:246}}/>
+            <View style={{width:landscape?'90%':width>=650?180:142,aspectRatio:landscape?1.5:2/3,borderRadius:12,overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:colors.surface}}>
               {cover?<Image source={{uri:cover}} style={{width:'100%',height:'100%'}} accessibilityLabel={'Capa de '+story.title}/>:<Ionicons name="book-outline" color={colors.accent} size={32}/>}
             </View>
-            <View style={{flex:landscape?undefined:1,gap:10}}>
+            <View style={{width:'100%',alignItems:'center',gap:8}}>
               <Text style={{color:colors.accent,fontSize:12,fontWeight:'700'}}>{[story.story_kind&&storyKinds[story.story_kind],story.fandom||story.genre].filter(Boolean).join(' · ')}</Text>
-              <Text accessibilityRole="header" style={{color:colors.fg,fontFamily:'nkoutfit',fontSize:25,lineHeight:30,letterSpacing:-.6}}>{story.title}</Text>
+              <Text accessibilityRole="header" style={{color:colors.fg,fontFamily:'nkoutfit',textAlign:'center',fontSize:25,lineHeight:30,letterSpacing:-.6}}>{story.title}</Text>
               {story.coauthors?.map(a=><Text key={a.username} style={{color:colors.accent}} onPress={()=>navigate('/perfil/'+encodeURIComponent(a.username||''))}>Com @{a.username}</Text>)}
               <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,alignItems:'center'}}>
                 {!!story.status&&<Text style={{color:colors.dark?'#a7f3d0':'#126542',backgroundColor:'#34d39922',padding:6,borderRadius:15,fontSize:12}}>{story.status}</Text>}
@@ -231,7 +234,7 @@ export function NativeLibrary({ reading, colors, onExit, onBack, queue, initialS
                 <Text style={{color:colors.muted,fontSize:12}}>{detail.chapters.length} {detail.chapters.length===1?'capítulo':'capítulos'}</Text>
               </View>
               {!!story.author?.username&&<Pressable accessibilityRole="button" style={{flexDirection:'row',gap:8,alignItems:'center'}} onPress={()=>navigate('/perfil/'+encodeURIComponent(story.author!.username!))}>
-                <Avatar person={story.author} colors={colors} size={32}/><Text style={{color:colors.accent,fontWeight:'700',flex:1}}>{authorName(story.author)}</Text>
+                <Avatar person={story.author} colors={colors} size={32}/><Text style={{color:colors.accent,fontWeight:'700',flexShrink:1}}>{authorName(story.author)}</Text>
               </Pressable>}
             </View>
           </View>
@@ -261,19 +264,19 @@ export function NativeLibrary({ reading, colors, onExit, onBack, queue, initialS
           </View>
           {!!bookFeedback&&<Text style={{color:colors.muted}}>{bookFeedback}</Text>}
           {report&&<NativeReport colors={colors} type="story" id={story.id} close={()=>setReport(false)}/>}
-        </LinearGradient>
+        </View>
         {canRead&&<View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text accessibilityRole="header" style={{fontFamily:'nkoutfit',color:colors.fg,fontSize:24}}>Capítulos</Text><Glyph colors={colors} label="Inverter ordem" icon="swap-vertical" onPress={()=>setReverse(!reverse)}/></View>}
       </>}
     </View>}
     ListEmptyComponent={detail&&canRead&&!detail.chapters.length?<Text style={{color:colors.muted}}>Nenhum capítulo publicado.</Text>:null}
-    renderItem={({item})=><Pressable accessibilityRole="button" onPress={()=>setChapter(item)} style={{flexDirection:'row',gap:12,padding:15,alignItems:'center',borderRadius:16,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface}}>
+    renderItem={({item})=><Pressable accessibilityRole="button" onPress={()=>setChapter(item)} style={{flexDirection:'row',gap:12,padding:15,alignItems:'center',borderBottomWidth:0.6,borderColor:colors.border,backgroundColor:colors.bg}}>
       <Text style={{color:colors.accent,fontWeight:'800'}}>{labels.get(item.id)?.badge}</Text>
       <Text style={{flex:1,color:colors.fg,fontWeight:'600'}}>{item.title||labels.get(item.id)?.label}</Text>
       <Ionicons name={resume?.id===item.id?'bookmark':'chevron-forward'} size={19} color={colors.accent}/>
     </Pressable>}/>
   return <View style={{flex:1}}>
     <View style={{paddingHorizontal:16,paddingVertical:7,flexDirection:'row',alignItems:'center',gap:7}}>
-      <Text accessibilityRole="header" style={{color:colors.fg,fontWeight:'800',fontSize:23,flex:1}}>{heading}</Text>
+      <Text accessibilityRole="header" style={{color:colors.fg,fontFamily:'nkoutfit',fontSize:22,flex:1}}>{heading}</Text>
       <Glyph colors={colors} label={searching?'Fechar busca':'Buscar na biblioteca'} icon={searching?'close':'search-outline'} onPress={()=>{if(searching)setQuery('');setSearching(!searching)}}/>
       <Action colors={colors} label={manage?'Concluir':'Editar'} onPress={()=>setManage(!manage)}/>
     </View>
@@ -285,15 +288,15 @@ export function NativeLibrary({ reading, colors, onExit, onBack, queue, initialS
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{flexGrow:0}} contentContainerStyle={{gap:7,paddingHorizontal:16,paddingVertical:10}}>
         {['Todas',...Object.values(readingStatuses),'Favoritas'].map(label=><Pressable key={label} accessibilityRole="button"
           accessibilityState={{selected:filter===label}} onPress={()=>setFilter(label)}
-          style={{minHeight:42,paddingHorizontal:13,justifyContent:'center',borderRadius:13,
+          style={{minHeight:36,paddingHorizontal:12,justifyContent:'center',borderRadius:20,
             backgroundColor:filter===label ? colors.accent : colors.surface}}>
           <Text style={{color:filter===label ? colors.onAccent : colors.muted,fontSize:13,fontWeight:'700'}}>{label}</Text>
         </Pressable>)}
       </ScrollView>
-      <FlatList key={layout+cols} data={visible} numColumns={layout==='Lombadas' ? cols+2 : cols}
+      <Timeline key={layout+cols} data={visible} numColumns={layout==='Lombadas' ? cols+2 : cols}
         keyExtractor={item => item.story_id} style={{flex:1}}
-        contentContainerStyle={{padding:16,gap:12}}
-        columnWrapperStyle={{gap:8,borderBottomWidth:layout==='Grade' ? 0 : 7,borderColor:colors.border,paddingBottom:layout==='Grade' ? 0 : 5,alignItems:'flex-end'}}
+        contentContainerStyle={{paddingHorizontal:16,paddingBottom:20,paddingTop:6,gap:16}}
+        columnWrapperStyle={{gap:8,borderBottomWidth:layout==='Grade' ? 0 : 3,borderColor:colors.border,paddingBottom:layout==='Grade' ? 0 : 5,alignItems:'flex-end'}}
         keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={busy} onRefresh={retry}
           tintColor={colors.accent} colors={[colors.accent]}/>}
         ListHeaderComponent={error ? <><Text accessibilityLiveRegion="polite" style={{color:colors.error}}>{error}</Text>
@@ -314,19 +317,19 @@ export function NativeLibrary({ reading, colors, onExit, onBack, queue, initialS
           ]);
           const editStatus=()=>Alert.alert('Status de leitura',item.title,
             Object.entries(readingStatuses).map(([key,text])=>({text,onPress:()=>void changeBook(item,key as ReadingStatus)})),{cancelable:true});
-          return <View style={{width:tileWidth,gap:5,alignSelf:'stretch'}}>
+          return <View style={{width:tileWidth,gap:2,alignSelf:'flex-end'}}>
             <Pressable accessibilityRole="button" accessibilityLabel={[item.title,authorName(item.author),progress].filter(Boolean).join(', ')}
               onPress={()=>{setAcknowledged(false);setBook(item);}}
               style={{minHeight:44,gap:5,borderRadius:spine ? 5 : 9,overflow:'hidden',
-                backgroundColor:spine ? index%2 ? colors.border : colors.surface : 'transparent'}}>
-            {spine ? <View style={{height:Math.min(220,tileWidth*3.5)+(index%3)*7,justifyContent:'center',alignItems:'center',
-              borderLeftWidth:4,borderColor:colors.accent}}>
-              <Text numberOfLines={1} style={{color:colors.fg,fontWeight:'800',width:Math.min(190,tileWidth*3),textAlign:'center',
-                transform:[{rotate:'-90deg'}]}}>{item.title}</Text>
+                backgroundColor:spine ? colors.surface : 'transparent'}}>
+            {spine ? <View style={{height:Math.min(250,tileWidth*3.6)+(index%3)*7,justifyContent:'center',alignItems:'center',overflow:'hidden'}}>
+              {uri&&<Image source={{uri}} resizeMode="cover" style={{position:'absolute',width:'100%',height:'100%'}}/>}
+              <LinearGradient colors={['#00000060','#000000bc','#00000095']} style={{position:'absolute',width:'100%',height:'100%',borderLeftWidth:3,borderColor:colors.accent}}/>
+              <Text numberOfLines={1} style={{color:'#fff',fontSize:13,fontWeight:'700',width:Math.min(226,tileWidth*3.1),textAlign:'center',transform:[{rotate:'-90deg'}]}}>{item.title}</Text>
             </View> : <>
-              {uri ? <Image source={{uri}} resizeMode={shelf ? 'contain' : 'cover'}
+              {uri ? <Image source={{uri}} resizeMode={item.cover_orientation==='landscape'?'contain':'cover'}
                 style={{width:'100%',height:tileWidth*1.48,borderRadius:shelf ? 4 : 8,backgroundColor:colors.surface}}/> :
-                <View style={{height:tileWidth*1.4,justifyContent:'center',padding:8,backgroundColor:colors.border}}>
+                <View style={{height:tileWidth*1.48,justifyContent:'center',padding:8,backgroundColor:colors.border}}>
                   <Text numberOfLines={4} style={{color:colors.fg,fontWeight:'700',textAlign:'center'}}>{item.title}</Text>
                 </View>}
               <Text numberOfLines={1} style={{color:colors.fg,fontWeight:'800',fontSize:13}}>{item.title}</Text>
@@ -334,8 +337,7 @@ export function NativeLibrary({ reading, colors, onExit, onBack, queue, initialS
             </Pressable>
             {(manage || !spine) && <Pressable accessibilityRole="button" accessibilityLabel={manage ? 'Remover '+item.title : 'Mudar status de '+item.title}
               disabled={Boolean(savingId)} onPress={manage ? removed : editStatus}
-              style={{minHeight:44,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:3,
-                paddingHorizontal:4,borderWidth:1,borderColor:colors.border,borderRadius:9}}>
+              hitSlop={{top:4,bottom:6}} style={{minHeight:34,alignItems:'center',flexDirection:'row',gap:3}}>
               <Text numberOfLines={1} style={{color:manage ? colors.error : status==='reading' ? colors.accent : colors.muted,
                 fontSize:11,fontWeight:'700',flexShrink:1}}>{savingId===item.story_id ? 'Salvando…' : manage ? 'Remover' : progress}</Text>
               {!manage && <Ionicons name="chevron-down" size={10} color={colors.muted}/>}
@@ -344,6 +346,7 @@ export function NativeLibrary({ reading, colors, onExit, onBack, queue, initialS
               accessibilityValue={{min:0,max:100,now:percent}} style={{height:3,backgroundColor:colors.border,borderRadius:3,overflow:'hidden'}}>
               <View style={{width:`${percent}%`,height:3,backgroundColor:colors.accent}}/>
             </View>}
+            {!spine&&!manage&&(status!=='reading'||!percent)&&<View style={{height:3}}/>}
           </View>;
         }}/>
     </>

@@ -1,5 +1,6 @@
+import { Alert } from './NativeChrome';
 import React, { useState } from 'react';
-import { Alert } from 'react-native';
+
 import { Props, usePage } from './CommunityUI';
 type Surface = keyof typeof spaces;
 type Reason = string;

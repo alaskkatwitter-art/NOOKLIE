@@ -1,6 +1,7 @@
+import { Alert, Vertical } from './NativeChrome';
 import React, { useEffect, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Alert, Image, Pressable, Modal, ScrollView, useWindowDimensions, Switch, Text, View } from 'react-native';
+import { Image, Pressable, Modal, ScrollView, useWindowDimensions, Switch, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
@@ -99,7 +100,7 @@ export function NativeDocs({colors,navigate,account,name}:{name:string;colors:Co
         </ScrollView>
       </View>
     </Modal>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:14,gap:15,paddingBottom:110}}>
+    <Vertical keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:14,gap:15,paddingBottom:110}}>
     <Text accessibilityRole="header" style={{color:colors.fg,fontFamily:'nkoutfit',fontSize:23,letterSpacing:-.65}}>{titles[options.indexOf(tab)]}</Text>
     {tab==='Configurações' ? <>
       <View style={styles.row}><Label colors={colors}>Salvamento automático</Label>
@@ -112,7 +113,7 @@ export function NativeDocs({colors,navigate,account,name}:{name:string;colors:Co
         <Switch accessibilityLabel="Exibir em grade" value={prefs.value.grid} onValueChange={grid=>prefs.save({grid})}/></View>
     </> : tab==='Offline' ? <>
       {!offline.length && <Label colors={colors} muted>Nenhum documento salvo neste aparelho.</Label>}
-      {offline.filter(x=>x.title.toLocaleLowerCase("pt-BR").includes(term)).map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+      {offline.filter(x=>x.title.toLocaleLowerCase("pt-BR").includes(term)).map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border}]}>
         <Action colors={colors} label={item.title} icon="document-text-outline" onPress={()=>navigate(docRoute(item.id,true))}/>
         <Action colors={colors} label="Remover cópia offline" onPress={()=>void AsyncStorage.removeItem(localPrefix(account)+item.id)
           .then(loadOffline).catch(failure=>setError(messageOf(failure)))}/>
@@ -130,7 +131,7 @@ export function NativeDocs({colors,navigate,account,name}:{name:string;colors:Co
         empty={result.value && !cards.length ? 'Nenhum documento nesta área.' : undefined}/>
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:10}}>
         {cards.map(item=><Pressable key={item.id} accessibilityRole="button" onPress={()=>navigate(docRoute(item.id))}
-          style={{width:prefs.value.grid?(width-30-(cols-1)*10)/cols:'100%',padding:12,borderWidth:1,borderRadius:16,borderColor:colors.border,backgroundColor:colors.surface,gap:10}}>
+          style={{width:prefs.value.grid?(width-30-(cols-1)*10)/cols:'100%',padding:prefs.value.grid?12:2,borderBottomWidth:0.6,borderRadius:prefs.value.grid?12:0,borderColor:colors.border,backgroundColor:prefs.value.grid?colors.surface:colors.bg,gap:6}}>
           <View style={{flexDirection:'row',alignItems:'center',minHeight:44,gap:7}}>
             <Ionicons name="document-text" color={colors.accent} size={25}/>
             <Text numberOfLines={2} style={{flex:1,color:colors.fg,fontWeight:'700'}}>{item.title}</Text>
@@ -145,7 +146,7 @@ export function NativeDocs({colors,navigate,account,name}:{name:string;colors:Co
       </View>
     </>}
     <Status colors={colors} error={error}/>
-    </ScrollView>
+    </Vertical>
     {tab==='Documentos'&&<Pressable accessibilityLabel="Novo documento" accessibilityRole="button" disabled={busy} onPress={()=>void create()} style={{position:'absolute',bottom:20,right:16,width:60,height:60,borderRadius:16,backgroundColor:colors.accent,alignItems:'center',justifyContent:'center',elevation:5}}>
       <Ionicons name="add" size={32} color={colors.onAccent}/>
     </Pressable>}
@@ -310,7 +311,7 @@ function Editor({initial,colors,writing,account,reload,back}:{back:()=>void;init
       <Text style={{color:colors.muted,fontSize:12}}>{wordCount} palavras{draft.word_goal?' de '+draft.word_goal:''}</Text>
       <Text accessibilityLiveRegion="polite" style={{color:error?colors.error:colors.muted,fontSize:12}}>{busy?'Aguarde…':error?'Erro':!editable?'Leitura':dirty?'Não salvo':'Salvo'}</Text>
     </View>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:14,gap:12}}>
+    <Vertical keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:14,gap:12}}>
     {tab==='Texto' && <>
       <Field colors={colors} accessibilityLabel="Manuscrito" value={draft.body} onChangeText={body=>change({body})} editable={editable}
         onSelectionChange={event=>setSelection(event.nativeEvent.selection)} multiline maxLength={50000}
@@ -384,7 +385,7 @@ function Editor({initial,colors,writing,account,reload,back}:{back:()=>void;init
         setDoc(result.document);setDraft(pickDraft(result.document));setGoal(String(result.document.word_goal));setMembers(result.members);setVersions(result.versions);
       })}])}/>}
     {!!notice && <Text accessibilityLiveRegion="polite" style={{color:colors.accent}}>{notice}</Text>}
-  </ScrollView></View>;
+  </Vertical></View>;
 }
 
 function OfflineDocument({id,colors,account}:{id:string;colors:Colors;account:string}) {

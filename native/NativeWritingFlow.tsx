@@ -1,5 +1,6 @@
+import { Alert } from './NativeChrome';
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Image, Switch, Text, View } from 'react-native';
+import { Image, Switch, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { type Colors, type Navigate, Action, Field, Label, Page, Status, Tabs, attach, dateOf, messageOf, styles, useResource } from './NativeUI';
 import { type Book, Cover } from './NativeDiscovery';
@@ -62,7 +63,7 @@ export function NativeCreateStory({colors,navigate}:{colors:Colors;navigate:Navi
       if (value===stages[0] || (title.trim() && description.trim())) setStep(stages.indexOf(value));
       else setError('Preencha o título e a sinopse primeiro.');
     }}/>
-    <View style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+    <View style={[styles.card,{borderColor:colors.border}]}>
       {step===0 && <>
         <Label colors={colors}>Título</Label><Field colors={colors} placeholder="Título da história" value={title} onChangeText={setTitle} maxLength={150}/>
         <Label colors={colors}>Sinopse</Label><Field colors={colors} placeholder="Escreva a sinopse" value={description} onChangeText={setDescription} multiline maxLength={5000}/>
@@ -109,7 +110,7 @@ export function NativeMyStories({ colors,navigate }: {colors:Colors;navigate:Nav
     <Label colors={colors} title>Minhas histórias</Label>
     <Action colors={colors} label="Nova história" primary icon="add" onPress={()=>navigate('/criar')}/>
     <Status colors={colors} busy={data.busy} error={data.error} retry={()=>void data.refresh()} empty={!data.value?.stories.length ? 'Você ainda não criou uma história.' : undefined}/>
-    {data.value?.stories.map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+    {data.value?.stories.map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border}]}>
       <View style={styles.row}><View style={{width:55}}><Cover book={item} colors={colors} height={70}/></View>
         <View style={{flex:1}}><Label colors={colors}>{item.title}</Label>
           <Label colors={colors} muted>{item.chapters_count} capítulos · {item.status}</Label></View></View>
@@ -125,7 +126,7 @@ export function NativeManageStory({id,colors,navigate}:{id:string;colors:Colors;
     <Status colors={colors} busy={data.busy} error={data.error} retry={()=>void data.refresh()}/>
     {data.value && <>
       <Action colors={colors} label="Novo capítulo" icon="add" primary onPress={()=>navigate(queryPath('/capitulo/novo',{historia:id}))}/>
-      {data.value.chapters.map(chapter=><View key={chapter.id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+      {data.value.chapters.map(chapter=><View key={chapter.id} style={[styles.card,{borderColor:colors.border}]}>
         <Label colors={colors}>{chapter.title}</Label>
         <Label colors={colors} muted>{chapter.published ? 'Publicado' : chapter.scheduled_for ? 'Agendado' : 'Rascunho'}</Label>
         <Action colors={colors} label="Editar capítulo" icon="create-outline" onPress={()=>navigate(queryPath('/capitulo/'+chapter.id,{historia:id}))}/>

@@ -1,3 +1,4 @@
+import { Vertical } from './NativeChrome';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -30,7 +31,7 @@ export function NativeWriting({ colors, navigate }: { colors: Colors; navigate: 
     { title:'NookDocs', description:'Escreva, organize e compartilhe seus manuscritos.', icon:'document-text-outline' as const, route:'/nookdocs' },
     { title:'Minhas histórias', description:'Retome seus rascunhos e gerencie os capítulos publicados.', icon:'library-outline' as const, route:'/minhas-historias' },
   ];
-  return <ScrollView style={{flex:1,backgroundColor:colors.bg}} contentContainerStyle={styles.page}>
+  return <Vertical style={{flex:1,backgroundColor:colors.bg}} contentContainerStyle={styles.page}>
     <Text accessibilityRole="header" style={[styles.title,{color:colors.fg}]}>Escrever</Text>
     {actions.map(({title,description,icon,route},index)=><Pressable key={route} accessibilityRole="button" onPress={()=>navigate(route)}
       style={({pressed})=>[styles.writingCard,{backgroundColor:colors.surface,borderColor:index===0 ? colors.accent : colors.border,opacity:pressed ? .75 : 1}]}>
@@ -43,7 +44,7 @@ export function NativeWriting({ colors, navigate }: { colors: Colors; navigate: 
       </View>
       <Ionicons name="chevron-forward" size={18} color={colors.accent} />
     </Pressable>)}
-  </ScrollView>;
+  </Vertical>;
 }
 
 async function clubRequest(path = '', options?: Parameters<typeof pilotRequest>[1]) {
@@ -144,7 +145,7 @@ export function NativeClubs({ colors, navigate }: { colors: Colors; navigate: (p
 
   const pinned = clubs.filter(club=>club.pinned && club.status==='active');
   const openClub = (id: string) => navigate('/feed?clube='+encodeURIComponent(id));
-  return <ScrollView style={{flex:1,backgroundColor:colors.bg}} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled"
+  return <Vertical style={{flex:1,backgroundColor:colors.bg}} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled"
     refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accent} colors={[colors.accent]} onRefresh={()=>{
       setRefreshing(true); setError(''); void load(loadedFilter).finally(()=>setRefreshing(false));
     }} />}>
@@ -199,7 +200,7 @@ export function NativeClubs({ colors, navigate }: { colors: Colors; navigate: (p
       {loading && <ActivityIndicator color={colors.accent} />}
       {!loading && !error && clubs.length===0 && <Text style={{color:colors.muted}}>{loadedFilter ? 'Nenhum clube com esse nome.' : scope==='Convites' ? 'Você não tem convites pendentes.' : 'Nenhum clube nesta área.'}</Text>}
       {!loading && !error && catalog===false && <Text style={{color:colors.muted}}>Mostrando seus clubes e convites.</Text>}
-      {clubs.map(club=><View key={club.id} style={[styles.club,{backgroundColor:colors.surface,borderColor:colors.border}]}>
+      {clubs.map(club=><View key={club.id} style={[styles.club,{backgroundColor:colors.bg,borderColor:colors.border}]}>
         {club.cover_url && imageUri(club.cover_url) ? <Image source={{uri:imageUri(club.cover_url)}} style={styles.cover} resizeMode="cover" />
           : <View style={[styles.cover,styles.coverPlaceholder,{backgroundColor:colors.bg}]}>
               <Ionicons name="book-outline" size={30} color={colors.accent} />
@@ -237,14 +238,14 @@ export function NativeClubs({ colors, navigate }: { colors: Colors; navigate: (p
       </View>)}
       {hasMore && <Action label="Carregar mais clubes" colors={colors} disabled={busy} onPress={()=>void load(loadedFilter,page+1)} />}
     </>}
-  </ScrollView>;
+  </Vertical>;
 }
 
 const styles = StyleSheet.create({
   page:{padding:16,paddingBottom:24,gap:15,flexGrow:1},
-  title:{fontSize:29,fontWeight:'800',letterSpacing:-.65},
+  title:{fontSize:23,fontFamily:'nkoutfit',letterSpacing:-.65},
   heading:{flexDirection:'row',alignItems:'center',gap:9},
-  writingCard:{flexDirection:'row',alignItems:'center',gap:13,borderWidth:1,borderRadius:19,padding:15,minHeight:88},
+  writingCard:{flexDirection:'row',alignItems:'center',gap:13,borderBottomWidth:StyleSheet.hairlineWidth,paddingVertical:12,minHeight:68},
   glyph:{width:44,height:44,borderRadius:14,alignItems:'center',justifyContent:'center'},
   card:{borderRadius:18,gap:9,padding:13},
   cardTitle:{fontSize:18,fontWeight:'800'},
@@ -253,7 +254,7 @@ const styles = StyleSheet.create({
   action:{minHeight:43,paddingHorizontal:12,borderWidth:1,borderRadius:12,alignItems:'center',justifyContent:'center'},
   input:{minHeight:46,padding:9,borderWidth:1,borderRadius:12},
   search:{borderWidth:1,borderRadius:14,paddingLeft:12,paddingRight:4},
-  club:{borderWidth:1,borderRadius:18,overflow:'hidden'},
+  club:{borderBottomWidth:StyleSheet.hairlineWidth,borderRadius:8,overflow:'hidden'},
   cover:{width:'100%',aspectRatio:3},
   coverPlaceholder:{alignItems:'center',justifyContent:'center'},
   pin:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},

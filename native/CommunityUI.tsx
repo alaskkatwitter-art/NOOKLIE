@@ -1,5 +1,6 @@
+import { Alert } from './NativeChrome';
 import React, { useRef, useState } from 'react';
-import { Text, View, Pressable, Alert } from 'react-native';
+import { Text, View, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   Action,
@@ -84,20 +85,14 @@ export function usePage<T>(c: Colors, title: string, url: string | null) {
   }
   function card(key: string, heading: string, children: React.ReactNode) {
     return (
-      <LinearGradient
-        key={key}
-        colors={c.bg === '#000000' ? ['#241929', '#19121b'] : [c.surface, c.bg]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ gap: 12, padding: 20, borderRadius: 22, borderWidth: 1, borderColor: c.border }}
-      >
+      <View key={key} style={{gap:9,paddingVertical:12,borderBottomWidth:0.6,borderColor:c.border}}>
         {!!heading && (
-          <Text accessibilityRole="header" style={{ fontWeight: '700', fontSize: 20, color: c.fg }}>
+          <Text accessibilityRole="header" style={{ fontWeight: '700', fontSize: 17, color: c.fg }}>
             {heading}
           </Text>
         )}
         {children}
-      </LinearGradient>
+      </View>
     );
   }
   function input(k: string, label: string, multi = false, max = 500) {
@@ -134,7 +129,6 @@ export function usePage<T>(c: Colors, title: string, url: string | null) {
   function page(children: React.ReactNode) {
     return (
       <Page colors={c}>
-        <Text style={{ color: c.accent, letterSpacing: 1.45, fontSize: 11, fontWeight: '700' }}>NOOKLIE</Text>
         <Label colors={c} title>
           {title}
         </Label>

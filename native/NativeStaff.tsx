@@ -1,5 +1,7 @@
+import { Alert } from './NativeChrome';
 import React, { useRef, useState } from 'react';
-import { Alert, Image, Linking, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image, Linking, Pressable, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { randomUUID } from 'expo-crypto';
 import { reprimandLevels, reprimandRules, suspensionDays, type ReprimandLevel, type ReprimandRule } from '../lib/moderation/reprimands';
@@ -150,13 +152,13 @@ export function NativeAdmin({colors,navigate,access}:{colors:Colors;navigate:Nav
     <Status colors={colors} busy={data.busy} error={data.error} retry={()=>void data.refresh()}
       empty={data.value && key!=='overview' && !rows.length ? 'Nenhum resultado nesta área.' : undefined}/>
     {Object.entries(data.value?.stats ?? {}).filter(([,value])=>value!==null).map(([name,value])=>
-      <View key={name} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+      <View key={name} style={[styles.card,{borderColor:colors.border}]}>
         <Label colors={colors} muted>{adminStats[name] ?? name}</Label><Label colors={colors} title>{value}</Label>
       </View>)}
     {rows.map(row=>{
       const username=row.username ?? row.profile?.username ?? row.applicant?.username;
       const title=row.name || row.title || row.display_name || row.profile?.display_name || row.applicant?.display_name || username || row.action;
-      return <View key={row.id ?? row.user_id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+      return <View key={row.id ?? row.user_id} style={[styles.card,{borderColor:colors.border}]}>
         <Label colors={colors}>{title}</Label>
         <Label colors={colors} muted>{[row.department?.name,row.role?.name,row.opportunity?.title,row.status || row.account_status,dateOf(row.created_at)].filter(Boolean).join(' · ')}</Label>
         {!!row.description && <Label colors={colors}>{row.description}</Label>}
@@ -220,7 +222,7 @@ function CaseCard({item,tab,colors,navigate,canManage,refresh}:{
       ]);
   }
   const open=['pending','in_review','open'].includes(item.status);
-  return <View style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+  return <View style={[styles.card,{borderColor:colors.border}]}>
     <Label colors={colors}>{item.subject || item.reason || item.summary || target || 'Ocorrência'}</Label>
     <Label colors={colors} muted>{[caseLabels[item.status] ?? item.status,dateOf(item.created_at),reporter && 'Relato de @'+reporter,item.level && 'Nível '+item.level].filter(Boolean).join(' · ')}</Label>
     {!!item.details && <Label colors={colors}>{item.details}</Label>}
@@ -303,7 +305,7 @@ function ReprimandForm({colors,max,refresh}:{colors:Colors;max:number;refresh:()
       setMode('Salvar para análise');setMeasure(defaultMeasure);await refresh();
     });
   }
-  return <View style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+  return <View style={[styles.card,{borderColor:colors.border}]}>
     <Action colors={colors} label={expanded ? 'Fechar formulário' : 'Registrar ocorrência'} onPress={()=>setExpanded(!expanded)} disabled={action.busy}/>
     {expanded && <>
       <Field colors={colors} placeholder="@usuário" accessibilityLabel="Usuário envolvido" value={username} onChangeText={setUsername}
@@ -340,7 +342,7 @@ function ReprimandCard({item,colors,max,canReview,refresh}:{item:Case;colors:Col
       })},
     ]);
   }
-  return <View style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+  return <View style={[styles.card,{borderColor:colors.border}]}>
     <Label colors={colors}>@{item.username} · {item.level ? reprimandLevels[item.level] : item.rule ? reprimandRules[item.rule] : 'Ocorrência'}</Label>
     <Label colors={colors} muted>{item.revoked_at ? 'Revogada' : ({forwarded:'Encaminhada',applied:'Medida aplicada'} as Record<string,string>)[item.status] ?? caseLabels[item.status]} · {dateOf(item.created_at)}</Label>
     {!!item.reason && <Label colors={colors}>{item.reason}</Label>}
@@ -515,12 +517,23 @@ export function NativeTeamWork({colors,navigate,area,item}:{colors:Colors;naviga
   return <Page colors={colors}>
     <Label colors={colors} title>{journal ? 'Central do Jornal' : 'Central da Equipe'}</Label>
     <Status colors={colors} busy={data.busy} error={data.error} retry={()=>void data.refresh()}/>
-    {!!data.value && !item && <RailTabs colors={colors} items={data.value.departments.map(entry=>entry.name)}
+    {!!data.value && !!area && !item && <RailTabs colors={colors} items={data.value.departments.map(entry=>entry.name)}
       value={data.value.departments.find(entry=>entry.slug===area)?.name ?? ''}
       change={value=>navigate(route({area:data.value?.departments.find(entry=>entry.name===value)?.slug}))}/>}
     {area==='moderacao' && <Action colors={colors} label="Abrir Central de Moderação" onPress={()=>navigate('/moderacao')}/>}
-    {!area && data.value?.departments.some(entry=>["suporte","comunidade","equipe-editorial"].includes(entry.slug)) && <Action colors={colors} label="Novo guia de ajuda" onPress={()=>navigate("/equipe/documentos")}/> }
-    {!area && data.value?.departments.map(entry=><Action key={entry.id} colors={colors} label={entry.name} onPress={()=>navigate(route({area:entry.slug}))}/>)}
+    {!area && data.value?.departments.some(entry=>["suporte","comunidade","equipe-editorial"].includes(entry.slug)) && <Action colors={colors} icon="add-circle-outline" label="Novo guia de ajuda" onPress={()=>navigate("/equipe/documentos")}/> }
+    {!area && data.value && <View>
+      <Text style={{fontSize:13,fontWeight:'700',color:colors.muted,paddingBottom:8}}>Departamentos</Text>
+      {data.value.departments.map(entry=>{
+        const icons:Record<string,React.ComponentProps<typeof Ionicons>['name']>={moderacao:'shield-checkmark-outline','jornal-nooklie':'newspaper-outline',design:'brush-outline',eventos:'calendar-outline',comunidade:'people-outline','equipe-editorial':'book-outline',suporte:'help-buoy-outline','recursos-humanos':'person-add-outline',financeiro:'wallet-outline'};
+        return <Pressable accessibilityRole="button" key={entry.id} onPress={()=>navigate(route({area:entry.slug}))}
+          style={({pressed})=>[styles.row,{minHeight:58,paddingVertical:9,gap:14,borderTopWidth:0.6,borderColor:colors.border,backgroundColor:pressed?colors.surface:colors.bg}]}>
+          <Ionicons name={icons[entry.slug]??'briefcase-outline'} size={22} color={colors.accent}/>
+          <Text style={{flex:1,color:colors.fg,fontSize:15,fontWeight:'600'}}>{entry.name}</Text>
+          <Ionicons name="chevron-forward" color={colors.muted} size={16}/>
+        </Pressable>
+      })}
+    </View>}
     {data.value?.department && (item ? <WorkEditor key={data.value.item?.revision ?? 'new'} data={data.value} colors={colors}
       done={id=>{if(id===item) void data.refresh();else navigate(route({area,item:id}));}}/> : <>
       <View style={styles.wrap}>
@@ -531,7 +544,7 @@ export function NativeTeamWork({colors,navigate,area,item}:{colors:Colors;naviga
         value={workLabels[filter as keyof typeof workLabels] ?? 'Todos'}
         change={label=>{setPage(1);setFilter(Object.entries(workLabels).find(([,value])=>value===label)?.[0] ?? '');}}/>
       {!data.value.items.length && <Label colors={colors} muted>Nenhum item encontrado.</Label>}
-      {data.value.items.map(entry=><View key={entry.id} style={[styles.card,{borderColor:colors.border,backgroundColor:colors.surface}]}>
+      {data.value.items.map(entry=><View key={entry.id} style={[styles.card,{borderColor:colors.border}]}>
         <Text style={{color:colors.fg,fontWeight:'800',fontSize:17}}>{entry.title}</Text>
         <Label colors={colors} muted>{[workLabels[entry.status],entry.author_name,dateOf(entry.updated_at)].filter(Boolean).join(' · ')}</Label>
         <Action colors={colors} label="Abrir" onPress={()=>navigate(route({area,item:entry.id}))}/>
