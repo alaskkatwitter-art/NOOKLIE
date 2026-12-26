@@ -23,6 +23,11 @@ type Photo = {uri:string;gif:boolean;kind:ProfileImageKind;remote?:boolean};
 type PhotoResponse = Partial<Record<'avatar_url'|'cover_url',string>> &
   Partial<Record<'avatar_animation'|'cover_animation',ProfileAnimation|null>>;
 
+export function CoverFade({background,immersive}:{background:string;immersive:boolean}) {
+  return <LinearGradient pointerEvents="none" colors={[background+'00',background+'55',background+'db',background]}
+    locations={[0,0.42,0.84,1]} style={{position:'absolute',bottom:0,left:0,right:0,height:immersive?'86%':'64%'}}/>;
+}
+
 export function ProfileMedia({uri,framing}:{uri:string;framing?:ImageFraming|null}) {
   const {zoom,x,y}=framing ?? defaultImageFraming;
   const shift=(value:number)=>((1-zoom)*value)+'%' as `${number}%`;
@@ -179,7 +184,7 @@ export function NativeProfileEditor({colors,person,close,navigate,onHeader}:{onH
       <View style={{borderRadius:16,overflow:'hidden',backgroundColor:colors.bg}}>
         <View style={{height:layout==='immersive'?166:88,overflow:'hidden',backgroundColor:colors.border}}>
           {!!cover && <ProfileMedia uri={cover} framing={profile.cover_animation}/>}
-          {layout==='immersive'&&<LinearGradient colors={['transparent',colors.bg]} style={{position:'absolute',bottom:0,left:0,right:0,height:'85%'}}/>}
+          <CoverFade background={colors.bg} immersive={layout==='immersive'}/>
         </View>
         <View style={{flexDirection:position==='right'?'row-reverse':'row',alignItems:'center',gap:10,paddingHorizontal:12,paddingBottom:10,marginTop:layout==='immersive'?-64:-14}}>
           <View style={{width:58,height:58,borderRadius:30,overflow:'hidden',borderColor:colors.bg,borderWidth:2}}>

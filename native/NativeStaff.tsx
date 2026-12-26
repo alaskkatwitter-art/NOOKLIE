@@ -1,3 +1,4 @@
+import {ArticleEditor} from './NativeJournal';
 import {Intro,Heading,Metrics,Choices,Banner,panel} from './NativePanels';
 import { Alert } from './NativeChrome';
 import React, { useRef, useState } from 'react';
@@ -489,8 +490,9 @@ function WorkEditor({data,colors,done}:{data:WorkData;colors:Colors;done:(id:str
     {item && <Label colors={colors} muted>{workLabels[item.status]}</Label>}
     <Field colors={colors} placeholder="Título" accessibilityLabel="Título" value={title} onChangeText={setTitle} maxLength={160} editable={Boolean(editable)}/>
     <Field colors={colors} placeholder="Resumo" accessibilityLabel="Resumo" value={summary} onChangeText={setSummary} maxLength={350} multiline editable={Boolean(editable)}/>
-    <Field colors={colors} placeholder={journal ? 'Texto da matéria' : 'Descrição da tarefa'} accessibilityLabel="Texto"
-      value={body} onChangeText={setBody} maxLength={50000} multiline style={{minHeight:220}} editable={Boolean(editable)}/>
+    {journal ? <ArticleEditor colors={colors} body={body} change={setBody} editable={Boolean(editable)}/> :
+      <Field colors={colors} placeholder="Descrição da tarefa" accessibilityLabel="Texto"
+        value={body} onChangeText={setBody} maxLength={50000} multiline style={{minHeight:220}} editable={Boolean(editable)}/>}
     {!!item?.review_note && <Label colors={colors} muted>{item.review_note}</Label>}
     {!journal && item && <RailTabs colors={colors} items={[workLabels.todo,workLabels.doing,workLabels.done]} value={workLabels[status]}
       change={value=>setStatus(value===workLabels.todo ? 'todo' : value===workLabels.doing ? 'doing' : 'done')}/>}

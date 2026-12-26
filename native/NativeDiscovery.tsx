@@ -10,7 +10,7 @@ import { MotionIn } from './NativeMotion';
 import { PostCard, type Post } from './NativeFeed';
 import { LinearGradient } from 'expo-linear-gradient';
 import { profileThemeVariables, type ProfileTheme } from '../lib/profile/themes';
-import { NativeProfileEditor, ProfileMedia, type EditableProfile } from './NativeProfileEditor';
+import { CoverFade, NativeProfileEditor, ProfileMedia, type EditableProfile } from './NativeProfileEditor';
 import type { PostImage } from './PostImageViewer';
 
 export type Book = { id:string;title:string;description?:string;cover_url?:string;cover_orientation?:string;rating?:string;genre?:string;author?:Account;is_saved?:boolean };
@@ -207,7 +207,7 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
     <View style={{height:immersive ? Math.min(400,Math.max(236,width*.65)) : Math.min(245,Math.max(120,width/3)),backgroundColor:validTheme ? theme.gradient : colors.surface,overflow:'hidden'}}>
        {validTheme && <LinearGradient colors={[theme.gradient,theme.background]} style={StyleSheet.absoluteFill}/>}
       {!!cover && <ProfileMedia uri={cover} framing={user?.cover_animation}/>}
-      <LinearGradient pointerEvents="none" colors={immersive?['transparent',colors.bg+'80',colors.bg]:['transparent',colors.bg+'25']} style={{position:'absolute',left:0,right:0,bottom:0,height:immersive?'75%':'35%'}}/>
+      <CoverFade background={colors.bg} immersive={immersive}/>
       <View style={[styles.row,{justifyContent:'space-between',padding:12}]}>
         <Pressable accessibilityLabel="Voltar" accessibilityRole="button" onPress={back} style={profileStyles.coverButton}>
           <Ionicons name="arrow-back" size={21} color="#fff"/>

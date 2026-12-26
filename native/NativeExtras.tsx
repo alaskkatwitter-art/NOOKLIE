@@ -1,3 +1,4 @@
+import {ArticleText} from './NativeJournal';
 import { Alert } from './NativeChrome';
 import React, { useState } from 'react';
 import { Image, Share, Switch, Text, View } from 'react-native';
@@ -237,8 +238,8 @@ export function NativeNews({colors,navigate,id,workspace}:{colors:Colors;navigat
       <Action colors={colors} label="Compartilhar matéria" icon="share-social-outline" onPress={()=>void Share.share({
         message:item.title+'\nhttps://nooklie.app/noticias/materia/'+encodeURIComponent(item.id),
       }).catch(()=>{})}/>
-      <Text selectable style={{color:colors.fg,fontSize:16,lineHeight:25}}>{item.body_html ? plainText(item.body_html) :
-        item.body || item.content || item.summary || item.description || ''}</Text>
+      <ArticleText colors={colors} body={item.body || (item.body_html ? plainText(item.body_html) :
+        item.content || item.summary || item.description || '')}/>
       <NewsComments colors={colors} article={item.id}/>
     </React.Fragment> :
       <View key={item.id} style={[styles.card,{borderColor:colors.border}]}>

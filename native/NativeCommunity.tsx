@@ -358,10 +358,16 @@ export function Services({ colors: c, navigate }: Props) {
     'Designers e serviços',
     '/api/services',
   );
+  const providers=d?.providers.filter(p=>!f.category || f.category==='all' || p.categories.some(k=>k===f.category));
   return page(
     <>
       {btn('Leitura beta', () => navigate('/leitura-beta'))}
       {pick('tab', { p: 'Profissionais', r: 'Pedidos' }, 'p')}
+      {f.tab !== 'r' && <>
+        {text('Tipo de serviço')}
+        {pick('category',{all:'Todos',...serviceCategories},'all')}
+        {providers && text(providers.length ? providers.length===1?'1 profissional':providers.length+' profissionais':'Nenhum profissional nesta categoria.',true)}
+      </>}
       {f.tab === 'r'
         ? d?.requests.map((r) =>
             card(
@@ -387,13 +393,14 @@ export function Services({ colors: c, navigate }: Props) {
               </>,
             ),
           )
-        : d?.providers.map((p) =>
+        : d && providers?.map((p) =>
             card(
               p.profile_id,
               nameOf(p),
               <>
                 <Avatar colors={c} person={p} />
                 {text(p.headline)}
+                {text(p.categories.map(k=>serviceCategories[k]).join(' · '),true)}
                 {text(p.bio, true)}
                 {text(serviceStates[p.availability])}
                 {btn('Ver perfil', () => navigate('/perfil/' + enc(p.username || '')))}
