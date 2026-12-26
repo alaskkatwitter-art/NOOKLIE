@@ -1,3 +1,6 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import {RailTabs} from './NativeUI';
+import {LinearGradient} from 'expo-linear-gradient';
 import React, { useState } from 'react';
 import { Share, View, Text, Pressable } from 'react-native';
 import { Props, usePage } from './CommunityUI';
@@ -276,95 +279,7 @@ export function Room({ colors: c, navigate, id, query }: Props) {
   return page(
     <>
       {text(roomMonthLabel(r.month) + ' · ' + r.rescueCount + ' resgates', true)}
-      <View
-        accessibilityLabel="Prévia do quarto"
-        style={{
-          height: 204,
-          overflow: 'hidden',
-          borderRadius: 22,
-          backgroundColor: color('wall'),
-          alignItems: 'center',
-          justifyContent: 'flex-end',
-        }}
-      >
-        <View
-          style={{ position: 'absolute', bottom: 0, width: '100%', height: 56, backgroundColor: '#926851' }}
-        />
-        <View
-          style={{
-            width: '74%',
-            height: 40,
-            borderRadius: 80,
-            backgroundColor: color('rug'),
-            bottom: 10,
-            position: 'absolute',
-          }}
-        />
-        <View
-          style={{
-            borderWidth: 6,
-            borderColor: '#faead9',
-            backgroundColor: color('print'),
-            width: 67,
-            height: 80,
-            position: 'absolute',
-            top: 20,
-            left: '9%',
-          }}
-        />
-        <View
-          style={{
-            width: 5,
-            height: 98,
-            backgroundColor: '#402c25',
-            position: 'absolute',
-            bottom: 34,
-            right: '15%',
-          }}
-        />
-        <View
-          style={{
-            width: 52,
-            height: 40,
-            borderTopLeftRadius: 24,
-            borderTopRightRadius: 24,
-            backgroundColor: color('lamp'),
-            position: 'absolute',
-            bottom: 116,
-            right: '9%',
-          }}
-        />
-        <View
-          style={{
-            width: 42,
-            height: 55,
-            borderRadius: 22,
-            backgroundColor: color('plant'),
-            position: 'absolute',
-            bottom: 29,
-            left: '14%',
-          }}
-        />
-        <View
-          style={{
-            width: 52,
-            height: 55,
-            borderRadius: 30,
-            backgroundColor: color('skin'),
-            borderTopWidth: 18,
-            borderColor: color('hair'),
-          }}
-        />
-        <View
-          style={{
-            width: 70,
-            height: 62,
-            borderRadius: 22,
-            backgroundColor: color('outfit'),
-            marginBottom: 24,
-          }}
-        />
-      </View>
+      <Bedroom color={color}/>
       {pick('tab', { room: 'Decorar', goals: 'Missões' }, 'room')}
       {f.tab === 'goals' ? (
         missions.map((m) =>
@@ -386,17 +301,15 @@ export function Room({ colors: c, navigate, id, query }: Props) {
         )
       ) : (
         <>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {slots.map((s) => (
-              <View key={s}>{btn(slotNames[s], () => S(s), slot === s)}</View>
-            ))}
-          </View>
+          <RailTabs colors={c} items={slots.map(s=>slotNames[s])} value={slotNames[slot]}
+            change={name=>{const next=slots.find(s=>slotNames[s]===name);if(next)S(next)}}/>
           {decorCatalog[slot].map((o) => {
             const a = decorAccess(slot, o.id, r);
             return (
               <Pressable
                 key={o.id}
                 accessibilityRole="button"
+                accessibilityState={{selected:decor[slot]===o.id,disabled:busy||!a?.available}}
                 disabled={busy || !a?.available}
                 onPress={() => D({ ...decor, [slot]: o.id })}
                 style={{
@@ -406,6 +319,7 @@ export function Room({ colors: c, navigate, id, query }: Props) {
                   padding: 12,
                   borderWidth: 1,
                   borderRadius: 18,
+                  backgroundColor:decor[slot]===o.id?c.surface:c.bg,
                   borderColor: decor[slot] === o.id ? c.accent : c.border,
                 }}
               >
@@ -414,6 +328,7 @@ export function Room({ colors: c, navigate, id, query }: Props) {
                   {o.name}
                   {!a?.available ? ' · ' + (a?.mission?.title || a?.unlockAt + ' resgates') : ''}
                 </Text>
+                {decor[slot]===o.id?<Ionicons name="checkmark-circle" color={c.accent} size={22}/>:!a?.available?<Ionicons name="lock-closed-outline" color={c.muted} size={18}/>:null}
               </Pressable>
             );
           })}
@@ -434,4 +349,54 @@ export function Room({ colors: c, navigate, id, query }: Props) {
       )}
     </>,
   );
+}
+
+
+function Bedroom({color}:{color:(s:Slot)=>string}){
+  const skin=color('skin'),hair=color('hair'),cloth=color('outfit');
+  return <LinearGradient accessible accessibilityLabel="Prévia do quarto" colors={[color('wall'),color('wall'),'#402738']} style={{height:224,borderRadius:22,overflow:'hidden',alignItems:'center'}}>
+    <View style={{position:'absolute',bottom:0,width:'100%',height:70,backgroundColor:'#89584c',borderTopWidth:6,borderColor:'#edc7a4'}}>
+      {[15,36,59].map(top=><View key={top} style={{position:'absolute',top,width:'100%',height:1,backgroundColor:'#593c394d'}}/>)}
+    </View>
+    <View style={{position:'absolute',bottom:8,width:'78%',height:54,borderRadius:100,backgroundColor:color('rug'),padding:5}}>
+      <View style={{flex:1,borderRadius:90,borderWidth:2,borderColor:'#ffffff66'}}/>
+    </View>
+    <LinearGradient colors={['#373761','#c387ab']} style={{position:'absolute',left:'7%',top:20,width:'22%',height:84,borderRadius:9,borderWidth:5,borderColor:'#ffe3bc'}}>
+      <Ionicons name="moon" color="#ffebb4" size={19} style={{margin:6}}/>
+      <View style={{position:'absolute',left:'48%',width:4,height:'100%',backgroundColor:'#ffe3bc'}}/>
+      <View style={{position:'absolute',top:34,width:'100%',height:4,backgroundColor:'#ffe3bc'}}/>
+    </LinearGradient>
+    <View style={{position:'absolute',right:'19%',top:18,padding:6,borderWidth:4,borderColor:'#ffe8cd',backgroundColor:color('print'),transform:[{rotate:'4deg'}]}}>
+      <Ionicons name="planet-outline" size={26} color="#fff3db"/>
+    </View>
+    <View style={{position:'absolute',right:'4%',bottom:42,alignItems:'center'}}>
+      <View style={{position:'absolute',top:-23,width:104,height:104,borderRadius:52,backgroundColor:color('lamp'),opacity:.24}}/>
+      <View style={{width:48,height:38,borderTopLeftRadius:26,borderTopRightRadius:26,backgroundColor:color('lamp'),borderBottomWidth:4,borderColor:'#ffe8a7'}}/>
+      <View style={{height:68,width:5,backgroundColor:'#482e39'}}/><View style={{width:36,height:6,borderRadius:5,backgroundColor:'#482e39'}}/>
+    </View>
+    <View style={{position:'absolute',bottom:53,left:'8%',alignItems:'center'}}>
+      <View style={{width:56,height:58,backgroundColor:'#644135',padding:5,gap:5}}>
+        {[0,1].map(row=><View key={row} style={{flex:1,flexDirection:'row',gap:2,alignItems:'flex-end',backgroundColor:'#422f30'}}>
+          {['#e59a88','#f7c884','#87aa97','#b792ba','#eeceab'].map((backgroundColor,i)=><View key={i} style={{width:7,height:15+(i+row)%3*3,backgroundColor,borderBottomWidth:3,borderColor:'#fff4'}}/>)}
+        </View>)}
+      </View>
+    </View>
+    <View style={{position:'absolute',bottom:25,left:'19%',alignItems:'center'}}>
+      {[-42,0,42].map((a,i)=><View key={a} style={{position:'absolute',bottom:20,left:i*12-5,width:17,height:i===1?44:32,borderRadius:15,backgroundColor:color('plant'),transform:[{rotate:a+'deg'}]}}/>)}
+      <View style={{width:32,height:27,backgroundColor:'#d17e68',borderTopWidth:6,borderColor:'#ffb48a',borderRadius:8}}/>
+    </View>
+    <View style={{position:'absolute',bottom:31,alignItems:'center'}}>
+      <View style={{width:94,height:58,backgroundColor:cloth,borderRadius:29,borderBottomWidth:8,borderColor:'#0002'}}/>
+      <View style={{position:'absolute',bottom:48,width:78,height:78,borderRadius:38,backgroundColor:hair,alignItems:'center'}}>
+        <View style={{marginTop:19,width:68,height:57,borderRadius:29,backgroundColor:skin,alignItems:'center'}}>
+          <View style={{flexDirection:'row',gap:23,marginTop:21}}>{[0,1].map(i=><View key={i} style={{width:6,height:9,backgroundColor:'#331f29',borderRadius:4}}/>)}</View>
+          <View style={{width:11,height:6,borderBottomWidth:2,borderColor:'#602f37',borderRadius:6}}/>
+        </View>
+        <View style={{position:'absolute',left:4,top:10,width:44,height:22,backgroundColor:hair,borderRadius:20,transform:[{rotate:'-24deg'}]}}/>
+        <Ionicons name="star" color="#ffdf8a" size={15} style={{position:'absolute',right:6,top:14}}/>
+      </View>
+      <Ionicons name="book" color="#47527a" size={56} style={{position:'absolute',bottom:-4}}/>
+      {['left','right'].map(side=><View key={side} style={{position:'absolute',bottom:12,left:side==='left'?12:66,width:16,height:16,borderRadius:9,backgroundColor:skin}}/>)}
+    </View>
+  </LinearGradient>
 }

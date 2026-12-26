@@ -1,7 +1,8 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Alert } from './NativeChrome';
 import React, { useState } from 'react';
-import { Share, View } from 'react-native';
-import { Account, Avatar, dateOf, nameOf, NativeVideo } from './NativeUI';
+import { Share, View, Text, Pressable } from 'react-native';
+import { Account, RailTabs, Avatar, dateOf, nameOf, NativeVideo } from './NativeUI';
 import { Props, usePage } from './CommunityUI';
 import { plainText } from './NativeExtras';
 import { serviceCategories, serviceStates } from '../lib/community/options';
@@ -439,6 +440,7 @@ type Job = {
 };
 type Application = { id: string; opportunity_id: string; status: string; opportunity?: { title: string } };
 export function Jobs({ colors: c, navigate, query }: Props) {
+  const [expanded,expand]=useState<string>();
   const mine = query('minhas') === '1';
   const {
     page,
@@ -463,9 +465,8 @@ export function Jobs({ colors: c, navigate, query }: Props) {
   };
   return page(
     <>
-      {btn(mine ? 'Ver vagas' : 'Minhas candidaturas', () =>
-        navigate(mine ? '/oportunidades' : '/oportunidades?minhas=1'),
-      )}
+      <RailTabs colors={c} items={['Vagas','Minhas candidaturas']} value={mine?'Minhas candidaturas':'Vagas'}
+        change={v=>{if((v==='Vagas')===mine)navigate(mine?'/oportunidades':'/oportunidades?minhas=1')}}/>
       {d?.opportunities?.length === 0 && text('Nenhuma vaga aberta.')}
       {d?.applications?.length === 0 && text('Nenhuma candidatura encontrada.')}
       {d?.applications?.map((a) =>
@@ -476,11 +477,20 @@ export function Jobs({ colors: c, navigate, query }: Props) {
           j.id,
           j.title,
           <>
-            {text(j.openings + ' vaga(s) · até ' + dateOf(j.closes_at), true)}
-            {text(j.description)}
-            {text(j.requirements)}
-            {j.questions.map((q) => (
-              <View key={q.id}>
+            <View style={{flexDirection:'row',alignItems:'center',gap:7}}>
+              <Ionicons name="calendar-outline" color={c.accent} size={17}/>
+              {text(j.openings + (j.openings===1?' vaga':' vagas') + ' · até ' + dateOf(j.closes_at), true)}
+            </View>
+            <Text numberOfLines={expanded===j.id?undefined:3} style={{fontFamily:'nkdmsans',fontSize:15,lineHeight:22,color:c.fg}}>{j.description.trim()}</Text>
+            {btn(expanded===j.id?'Recolher vaga':'Detalhes e candidatura',()=>expand(expanded===j.id?undefined:j.id))}
+            {expanded===j.id && <>
+            {!!j.requirements?.trim() && <View style={{gap:6}}>
+              <Text style={{color:c.accent,fontFamily:'nkoutfit',fontSize:16}}>Requisitos</Text>
+              {text(j.requirements.trim())}
+            </View>}
+            {j.questions.map((q,i) => (
+              <View key={q.id} style={{gap:8,borderTopWidth:0.6,borderColor:c.border,paddingTop:12}}>
+                {text('Pergunta '+(i+1)+' de '+j.questions.length+(q.required?' · Obrigatória':''),true)}
                 {text(q.prompt)}
                 {input(j.id + q.id, 'Sua resposta', true, 3000)}
               </View>
@@ -506,6 +516,7 @@ export function Jobs({ colors: c, navigate, query }: Props) {
               true,
               j.questions.some((q) => q.required && !f[j.id + q.id]?.trim()),
             )}
+            </>}
           </>,
         ),
       )}
@@ -625,6 +636,7 @@ export function Entre({ colors: c, navigate, query }: Props) {
       people?: (Person & { story_title: string })[];
     }
   >(c, 'Entre Nooks', '/api/entre-nooks?view=' + path);
+  const tabs:Record<string,string>={week:'Pergunta da semana',...roomLabels,common:'Leituras em comum'};
   function info(x: Room) {
     return card(
       x.id,
@@ -645,15 +657,8 @@ export function Entre({ colors: c, navigate, query }: Props) {
   }
   return page(
     <>
-      {!room && (
-        <View style={{ gap: 6 }}>
-          {Object.entries({ week: 'Pergunta da semana', ...roomLabels, common: 'Leituras em comum' }).map(
-            ([k, v]) => (
-              <View key={k}>{btn(v, () => navigate('/entre-nooks?kind=' + k), k === kind)}</View>
-            ),
-          )}
-        </View>
-      )}
+      {!room && <RailTabs colors={c} items={Object.values(tabs)} value={tabs[kind]}
+        change={v=>{const key=Object.keys(tabs).find(k=>tabs[k]===v);if(key&&key!==kind)navigate('/entre-nooks?kind='+key)}}/>}
       {d?.rooms?.map(info)}
       {d?.rooms?.length === 0 && text('Nenhum encontro disponível.')}
       {d?.room && info(d.room)}
@@ -664,7 +669,10 @@ export function Entre({ colors: c, navigate, query }: Props) {
           btn('@' + p.username, () => navigate('/perfil/' + enc(p.username))),
         ),
       )}
-      {!!d?.question && text(d.question)}
+      {!!d?.question && <View style={{padding:16,backgroundColor:c.surface,borderRadius:16,gap:8,borderLeftWidth:3,borderColor:c.accent}}>
+        <Ionicons name="chatbubbles-outline" size={24} color={c.accent}/>
+        <Text style={{color:c.fg,fontFamily:'nkoutfit',fontSize:20,lineHeight:26}}>{d.question}</Text>
+      </View>}
       {(!!d?.question || (!!d?.room?.joined && !!d.room.active)) && (
         <>
           {input('body', 'Sua resposta', true, 1000)}
@@ -676,7 +684,13 @@ export function Entre({ colors: c, navigate, query }: Props) {
           )}
         </>
       )}
-      {d?.messages?.map((m) => card(m.id, '@' + m.username, text(m.body)))}
+      {!!d?.messages?.length && text('Respostas · '+d.messages.length,true)}
+      {d?.messages?.map(m=><View key={m.id} style={{flexDirection:'row',gap:10,paddingVertical:12,borderBottomWidth:0.6,borderColor:c.border}}>
+        <Pressable accessibilityRole="button" accessibilityLabel={'Perfil de '+m.username} onPress={()=>navigate('/perfil/'+enc(m.username))}>
+          <Avatar colors={c} person={{username:m.username}}/>
+        </Pressable>
+        <View style={{flex:1,gap:4}}><Text onPress={()=>navigate('/perfil/'+enc(m.username))} style={{color:c.fg,fontWeight:'700'}}>@{m.username}</Text>{text(m.body)}</View>
+      </View>)}
     </>,
   );
 }

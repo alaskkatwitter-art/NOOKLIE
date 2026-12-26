@@ -38,13 +38,18 @@ function useDockScroll():ScrollViewProps {
   if(!show)return {};
   return {scrollEventThrottle:32,
     onScrollBeginDrag:e=>{anchor.current=e.nativeEvent.contentOffset.y},
-    onScrollEndDrag:()=>{anchor.current=null},
+    onScrollEndDrag:e=>{
+      const {contentOffset:{y},contentSize,layoutMeasurement}=e.nativeEvent;
+      if(anchor.current!==null && y<anchor.current-3)show(true);
+      if(y+layoutMeasurement.height>=contentSize.height-12)show(true);
+      anchor.current=null;
+    },
     onScroll:e=>{
       const {contentOffset:{y},contentSize,layoutMeasurement}=e.nativeEvent;
-      if(y<=4||contentSize.height<=layoutMeasurement.height+4){show(true);anchor.current=anchor.current!==null&&y<=4?0:null;return}
+      if(y<=4||contentSize.height<=layoutMeasurement.height+y+12){show(true);anchor.current=anchor.current!==null&&y<=4?0:null;return}
       if(anchor.current===null)return;
       const dy=y-anchor.current;
-      if(dy>20||dy< -10){show(dy<0);anchor.current=y}
+      if(dy>20||dy< -6){show(dy<0);anchor.current=y}
     }};
 }
 export function Timeline<T>(props:FlatListProps<T>){

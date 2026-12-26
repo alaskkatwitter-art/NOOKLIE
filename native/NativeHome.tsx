@@ -1,3 +1,5 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import {Field} from './NativeUI';
 import { Alert } from './NativeChrome';
 import React, { useState } from 'react';
 import { FlatList, View, Text, Pressable } from 'react-native';
@@ -179,24 +181,35 @@ export function History({ colors: c }: Props) {
   );
 }
 export function Team({ colors: c, navigate }: Props) {
-  const { page, text, card, btn } = usePage(c, 'Guia de cargos', null);
-  return page(
-    <>
-      {btn('Ver vagas', () => navigate('/oportunidades'), true)}
-      {Object.entries(departmentGuides).map(([k, v]) =>
-        card(
-          k,
-          k
-            .replaceAll('-', ' ')
-            .replace(/^./, (x) => x.toUpperCase())
-            .replace('Moderacao', 'Moderação')
-            .replace('Politicas', 'Políticas')
-            .replace('nooklie', 'Nooklie'),
-          text(v),
-        ),
-      )}
-    </>,
-  );
+  const {page,btn,text}=usePage(c,'Guia de cargos',null);
+  const [search,setSearch]=useState('');
+  const [open,toggle]=useState<string>();
+  const normalize=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const roles=Object.entries(departmentGuides).map(([key,body])=>({
+    key,body,title:key.replaceAll('-',' ').replace(/^./,x=>x.toUpperCase()).replace('Moderacao','Moderação').replace('Politicas','Políticas').replace('nooklie','Nooklie')
+  })).filter(r=>normalize(r.title+' '+r.body).includes(normalize(search.trim())));
+  return page(<>
+    <Field colors={c} accessibilityLabel="Buscar cargo" placeholder="Buscar cargo ou atividade" value={search} onChangeText={setSearch}/>
+    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+      {text(roles.length===1?'1 cargo':roles.length+' cargos',true)}
+      {btn('Ver vagas',()=>navigate('/oportunidades'))}
+    </View>
+    {!roles.length && text('Nenhum cargo encontrado.')}
+    {roles.map(({key,title,body})=>{
+      const active=open===key;
+      return <View key={key} style={{borderBottomWidth:0.6,borderColor:c.border,paddingBottom:10,gap:8}}>
+        <Pressable accessibilityRole="button" accessibilityState={{expanded:active}} onPress={()=>toggle(active?undefined:key)}
+          style={{flexDirection:'row',gap:12,minHeight:48,alignItems:'center'}}>
+          <View style={{backgroundColor:c.surface,borderRadius:14,padding:10}}>
+            <Ionicons name={/Modera/.test(title)?'shield-checkmark-outline':/Design/.test(title)?'color-palette-outline':/Suporte/.test(title)?'headset-outline':/editorial|Leitura/.test(title)?'book-outline':'people-outline'} size={21} color={c.accent}/>
+          </View>
+          <Text style={{flex:1,color:c.fg,fontFamily:'nkoutfit',fontSize:17}}>{title}</Text>
+          <Ionicons name={active?'chevron-up':'chevron-down'} color={c.muted} size={18}/>
+        </Pressable>
+        {active && text(body)}
+      </View>
+    })}
+  </>);
 }
 export function Agreement({ colors: c }: Props) {
   const { page, card, text } = usePage(c, 'Exemplo do acordo de nomeação', null);

@@ -38,6 +38,8 @@ export function PostCard({ post, colors, navigate, openImage, changed, quote }: 
     catch (error) { setError(messageOf(error)); }
     finally { locked.current=false;setBusy(false); }
   }
+  const link=post.body?.match(/(?:^|\s)(https?:\/\/(?:www\.)?nooklie\.app\/(capitulo|historia|ler|capitulo-publicado)\/([a-z0-9_-]+))\s*$/i);
+  const body=link?post.body?.slice(0,link.index).trimEnd():post.body;
   const pictures = post.media?.length ? post.media : post.image_url ? [{id:post.id,media_url:post.image_url,media_type:'image'}] : [];
   const photos = pictures.flatMap((item,index)=>{
     const url = item.media_type==='video' ? undefined : contentUri(item.media_url);
@@ -95,15 +97,15 @@ export function PostCard({ post, colors, navigate, openImage, changed, quote }: 
             <Ionicons name="ellipsis-horizontal" size={19} color={colors.muted}/>
           </Pressable>
         </View>
-        {!!post.body && <Pressable accessibilityRole={quote ? undefined : 'button'} accessibilityHint={quote ? undefined : 'Abre a publicação e suas respostas'}
+        {!!body && <Pressable accessibilityRole={quote ? undefined : 'button'} accessibilityHint={quote ? undefined : 'Abre a publicação e suas respostas'}
           disabled={Boolean(quote)} onPress={openPost}>
-          <Text selectable={Boolean(quote)} style={{color:colors.fg,fontSize:15,lineHeight:22}}>{post.body}</Text>
+          <Text selectable={Boolean(quote)} style={{color:colors.fg,fontSize:15,lineHeight:22}}>{body}</Text>
         </Pressable>}
         {!!pictures.length && <View style={feedStyles.mediaGrid}>
           {pictures.map((item,index)=>{
             const multiple=pictures.length>1;
             if (item.media_type==='video') return <View key={item.id} style={[feedStyles.media,{width:'100%',borderColor:colors.border}]}>
-              <NativeVideo source={localUrl('/api/nook-posts/video/'+encodeURIComponent(item.id))}/>
+              <FeedVideo colors={colors} id={item.id}/>
             </View>;
             const uri=contentUri(item.media_url);
             return uri ? <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={'Abrir imagem '+(index+1)}
@@ -124,7 +126,9 @@ export function PostCard({ post, colors, navigate, openImage, changed, quote }: 
           </View>
           {!!post.quote.body && <Text numberOfLines={3} style={{color:colors.muted,fontSize:14,lineHeight:20}}>{post.quote.body}</Text>}
         </Pressable>}
-        {!!post.story_id && <Action label="Ler história" icon="book-outline" colors={colors} onPress={()=>navigate('/historia/'+post.story_id)}/>}
+        {!!(link||post.story_id) && <Action label={link&&link[2].toLowerCase()!=='historia'?'Ler capítulo':'Ler história'} icon="book-outline" colors={colors}
+          style={{backgroundColor:colors.surface,paddingHorizontal:14,borderWidth:0.7,borderRadius:15}}
+          onPress={()=>navigate(link?'/'+link[2].toLowerCase()+'/'+link[3]:'/historia/'+post.story_id)}/>}
         {!!post.news_slug && <Action label="Ler matéria" icon="newspaper-outline" colors={colors} onPress={()=>navigate('/noticias/'+post.news_slug)}/>}
         <View style={feedStyles.actions}>
           <PostControl colors={colors} label="Comentários" icon="chatbubble-outline" count={post.comments_count} onPress={openPost}/>
@@ -321,14 +325,16 @@ export function NativeFeed({ colors, navigate, account, club, search, following,
     setOlder([]);setCursor(undefined);setPagingError('');
     void feed.refresh();void stories.refresh(true);void pins.refresh(true);void clubInfo.refresh(true);
   }
+  const requested=useRef(false);
   async function more() {
-    if (!next || paging) return;
+    if (!next || paging || requested.current || feed.busy) return;
+    requested.current=true;
     setPaging(true);setPagingError('');
     try {
       const result = await api<Posts>(queryPath('/api/feed',{scope,club,before:next}));
       if (active.current===endpoint) {setOlder(old=>[...old,...result.posts]);setCursor(result.next_cursor || '');}
     } catch (error) {if (active.current===endpoint) setPagingError(messageOf(error));}
-    finally {setPaging(false);}
+    finally {requested.current=false;setPaging(false);}
   }
   function choose(tabName:string) {
     if (tabName==='Clubes') navigate('/clubes');else if (club) navigate(queryPath('/feed',{scope:tabName==='Seguindo' ? 'following' : undefined}));
@@ -337,7 +343,7 @@ export function NativeFeed({ colors, navigate, account, club, search, following,
   const users = [...new Map((stories.value?.stories ?? []).filter(s=>!s.expires_at || new Date(s.expires_at).getTime()>Date.now()).map(s=>[s.user_id,s])).values()];
   const selectMode = (value:Mode)=>{setPlus(false);setMode(value);};
   return <View style={{flex:1,backgroundColor:colors.bg}}>
-    <Timeline data={filtered} keyExtractor={item=>item.repost?.id || item.id} refreshing={feed.busy && !!feed.value} onRefresh={refresh}
+    <Timeline onEndReachedThreshold={0.35} onEndReached={()=>{if(!pagingError&&!term&&filtered.length)void more()}} data={filtered} keyExtractor={item=>item.repost?.id || item.id} refreshing={feed.busy && !!feed.value} onRefresh={refresh}
       keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:86}}
       ListHeaderComponent={<View>
         <View style={[styles.row,{justifyContent:'space-between',paddingHorizontal:14}]}>
@@ -373,7 +379,7 @@ export function NativeFeed({ colors, navigate, account, club, search, following,
       ListEmptyComponent={<Status colors={colors} busy={feed.busy} error={feed.error} retry={refresh} empty="Nenhuma publicação por aqui."/>}
       ListFooterComponent={<View style={{gap:8}}>
         {!!pagingError && <Status colors={colors} error={pagingError}/>}
-        {next && <Action colors={colors} label={paging ? 'Carregando…' : 'Carregar mais publicações'} disabled={paging} onPress={()=>void more()}/>}
+        {paging?<Status colors={colors} busy/>:next?<Action colors={colors} icon="chevron-down" style={{alignSelf:'center',paddingHorizontal:18,backgroundColor:colors.surface}} label={pagingError?'Tentar novamente':'Ver mais publicações'} onPress={()=>void more()}/>:null}
       </View>}
       renderItem={({item})=><PostCard post={item} colors={colors} navigate={navigate} openImage={openImage} changed={()=>void feed.refresh(true)}/>}/>
     {!club && <>
@@ -450,4 +456,16 @@ export function NativePost({ id, colors, navigate, openImage }: {id:string;color
     </View>}
     {quote && <Compose mode="quote" target={quote} colors={colors} close={()=>setQuote(undefined)} saved={()=>void post.refresh(true)}/>}
   </View>;
+}
+
+
+function FeedVideo({colors:c,id}:{colors:Colors;id:string}){
+  const [playing,start]=useState(false);
+  if(playing)return <NativeVideo autoPlay source={localUrl('/api/nook-posts/video/'+encodeURIComponent(id))}/>;
+  return <Pressable accessibilityRole="button" accessibilityLabel="Reproduzir vídeo" onPress={()=>start(true)}
+    style={({pressed})=>({flexDirection:'row',alignItems:'center',backgroundColor:c.surface,padding:14,gap:12,opacity:pressed?.7:1})}>
+    <Ionicons name="play-circle" size={42} color={c.accent}/>
+    <Text style={{fontFamily:'nkoutfit',fontSize:16,color:c.fg,flex:1}}>Reproduzir vídeo</Text>
+    <Ionicons name="videocam-outline" size={21} color={c.muted}/>
+  </Pressable>
 }

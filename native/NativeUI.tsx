@@ -106,8 +106,8 @@ export function Avatar({ person, colors, size = 42, source }: {person?:Account|n
   </View>;
 }
 
-export function NativeVideo({ source, fit = 'contain' }: { source:string; fit?:'contain'|'cover' }) {
-  const player = useVideoPlayer(source);
+export function NativeVideo({ source, fit = 'contain', autoPlay=false }: { autoPlay?:boolean;source:string; fit?:'contain'|'cover' }) {
+  const player = useVideoPlayer(source,p=>{if(autoPlay)p.play()});
   return <VideoView player={player} nativeControls contentFit={fit} style={{width:'100%',height:210}}/>;
 }
 

@@ -61,16 +61,16 @@ export function usePage<T>(c: Colors, title: string, url: string | null) {
         disabled={busy || disabled}
         accessibilityRole="button"
         accessibilityLabel={label}
-        style={({ pressed }) => ({ opacity: busy || disabled || pressed ? 0.55 : 1 })}
+        style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
         onPress={fn}
       >
         <LinearGradient
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0.45 }}
-          colors={c.accent === '#ff82c3' ? ['#ff78b9', '#e7a2ed'] : [c.accent, c.accent]}
+          colors={busy || disabled ? [c.surface,c.surface] : c.accent === '#ff82c3' ? ['#ff78b9', '#e7a2ed'] : [c.accent, c.accent]}
           style={{ borderRadius: 999, padding: 13, minHeight: 44 }}
         >
-          <Text style={{ color: c.onAccent, fontWeight: '700', textAlign: 'center' }}>{label}</Text>
+          <Text style={{ color: busy || disabled ? c.muted : c.onAccent, fontWeight: '700', textAlign: 'center' }}>{label}</Text>
         </LinearGradient>
       </Pressable>
     ) : (
@@ -79,15 +79,15 @@ export function usePage<T>(c: Colors, title: string, url: string | null) {
         label={label}
         disabled={busy || disabled}
         onPress={fn}
-        style={{ borderRadius: 99 }}
+        style={{ borderRadius: 18, borderWidth: 1, paddingHorizontal: 14, minHeight: 40 }}
       />
     );
   }
   function card(key: string, heading: string, children: React.ReactNode) {
     return (
-      <View key={key} style={{gap:9,paddingVertical:12,borderBottomWidth:0.6,borderColor:c.border}}>
+      <View key={key} style={{gap:11,padding:14,borderRadius:18,borderWidth:0.7,borderColor:c.border,backgroundColor:c.surface}}>
         {!!heading && (
-          <Text accessibilityRole="header" style={{ fontWeight: '700', fontSize: 17, color: c.fg }}>
+          <Text accessibilityRole="header" style={{ fontFamily:'nkoutfit', fontSize: 18, color: c.fg }}>
             {heading}
           </Text>
         )}
@@ -105,6 +105,7 @@ export function usePage<T>(c: Colors, title: string, url: string | null) {
         value={fields[k] ?? ''}
         onChangeText={(v) => set(k, v)}
         maxLength={max}
+        style={multi ? {minHeight:86,backgroundColor:c.bg} : undefined}
         editable={!busy}
       />
     );
