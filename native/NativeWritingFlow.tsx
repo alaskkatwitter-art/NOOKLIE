@@ -111,22 +111,30 @@ export function NativeMyStories({ colors,navigate }: {colors:Colors;navigate:Nav
   const data=useResource<{stories:(Book & {status:string;chapters_count:number})[]}>('/api/my-stories');
   const [tab,select]=useState('Todas');
   const stories=data.value?.stories||[];
+  const [search,setSearch]=useState('');
+  const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+  const term=normalize(search);
   const published=(s:typeof stories[number])=>['published','publicada','published_story'].includes(String(s.status).toLowerCase());
   const total=stories.filter(published).length;
-  const filtered=stories.filter(s=>tab==='Todas'||published(s)===(tab==='Publicadas'));
+  const filtered=stories.filter(s=>(tab==='Todas'||published(s)===(tab==='Publicadas'))&&normalize(s.title).includes(term));
   return <Page colors={colors}>
     <Banner colors={colors}>
       <Intro colors={colors} title="Minhas histórias" kicker="Escrita" icon="library-outline"/>
       <Metrics colors={colors} values={{Publicadas:total,Rascunhos:stories.length-total}}/>
     </Banner>
+    {!!stories.length&&<Field colors={colors} accessibilityLabel="Buscar minhas histórias" placeholder="Buscar pelo título" value={search} onChangeText={setSearch}/>}
     <Choices colors={colors} items={['Todas','Publicadas','Rascunhos']} value={tab} change={select}/>
     <Action colors={colors} label="Nova história" primary icon="add" onPress={()=>navigate('/criar')}/>
-    <Status colors={colors} busy={data.busy} error={data.error} retry={()=>void data.refresh()} empty={!filtered.length ? (stories.length?'Nenhuma história nesta categoria.':'Você ainda não criou uma história.') : undefined}/>
+    <Status colors={colors} busy={data.busy} error={data.error} retry={()=>void data.refresh()} empty={!filtered.length ? (term?'Nenhum título encontrado.':stories.length?'Nenhuma história nesta categoria.':'Você ainda não criou uma história.') : undefined}/>
     {filtered.map(item=><View key={item.id} style={panel(colors)}>
       <View style={styles.row}><View style={{width:80}}><Cover book={item} colors={colors} height={115}/></View>
-        <View style={{flex:1}}><Label colors={colors}>{item.title}</Label>
-          <Label colors={colors} muted>{item.chapters_count} capítulos · {published(item)?'Publicada':'Rascunho'}</Label></View></View>
-      <Action colors={colors} label="Gerenciar capítulos" icon="list-outline" onPress={()=>navigate('/editar-historia/'+item.id)}/>
+        <View style={{flex:1,gap:6}}>
+          <Text style={{color:colors.accent,fontWeight:'700',fontSize:12}}>{published(item)?'PUBLICADA':'RASCUNHO'}</Text>
+          <Heading colors={colors}>{item.title}</Heading>
+          <Label colors={colors} muted>{item.chapters_count??0} {item.chapters_count===1?'capítulo':'capítulos'}</Label>
+          <Action colors={colors} label="Gerenciar capítulos" icon="list-outline" onPress={()=>navigate('/editar-historia/'+item.id)}/>
+        </View></View>
+      {published(item)&&<Action colors={colors} label="Ver como leitor" icon="book-outline" onPress={()=>navigate('/historia/'+item.id)}/>}
     </View>)}
   </Page>;
 }

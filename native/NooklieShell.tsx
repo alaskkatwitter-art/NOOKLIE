@@ -13,7 +13,7 @@ type Destination = { label: string; path: string; icon: Icon };
 const dock: (Destination & { filled: Icon })[] = [
   { label: 'Explorar', path: '/explorar', icon: 'compass-outline', filled: 'compass' },
   { label: 'Biblioteca', path: '/biblioteca', icon: 'book-outline', filled: 'book' },
-  { label: 'Feed', path: '/feed', icon: 'chatbubble-outline', filled: 'chatbubble' },
+  { label: 'Feed', path: '/feed', icon: 'home-outline', filled: 'home' },
   { label: 'Chat', path: '/chat', icon: 'chatbubbles-outline', filled: 'chatbubbles' },
   { label: 'Escrever', path: '/escrever', icon: 'create-outline', filled: 'create' },
 ];
@@ -189,8 +189,7 @@ export function NooklieDrawer({ open, close, navigate, name, username, avatar, a
     onMoveShouldSetPanResponderCapture: (_, gesture) => gesture.dx < -20 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5,
     onPanResponderRelease: (_, gesture) => { if (gesture.dx < -42) closeDrawer.current(); },
   })).current;
-  useEffect(() => { if (!open) { setQuery(''); return; }
-    Keyboard.dismiss();
+  useEffect(() => { if (!open) { setQuery('');setExpanded(null); return; }
     const back=BackHandler.addEventListener('hardwareBackPress',()=>{closeDrawer.current();return true});
     return ()=>back.remove(); }, [open]);
 
@@ -208,17 +207,17 @@ export function NooklieDrawer({ open, close, navigate, name, username, avatar, a
   }
 
   if (!open) return null;
-  return <View accessibilityViewIsModal style={[StyleSheet.absoluteFill,styles.scrim,{zIndex:100}]}>
+  return <View accessibilityViewIsModal style={[StyleSheet.absoluteFill,styles.scrim,{flex:undefined,zIndex:100,elevation:16}]}>
       <View style={styles.drawer}>
-      <SafeAreaView style={{flex:1,backgroundColor:colors.bg,borderColor:colors.border,borderRightWidth:1}} edges={[]} {...swipe.panHandlers}>
-        <View style={styles.drawerHeader}>
+      <SafeAreaView style={{flex:1,backgroundColor:colors.bg,borderColor:colors.border,borderRightWidth:1}} edges={[]}>
+        <View style={styles.drawerHeader} {...swipe.panHandlers}>
           <View style={{flexDirection:'row',alignItems:'center',gap:9}}>
             <Ionicons name="cloud" size={24} color={colors.accent}/>
             <Text accessibilityRole="header" style={{color:colors.fg,fontSize:21,fontFamily:'nkoutfit'}}>Nooklie</Text>
           </View>
           <IconButton label="Fechar menu" icon="close" colors={colors} onPress={close} />
         </View>
-        <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.drawerContent}>
+        <ScrollView style={{flex:1}} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.drawerContent}>
           <Pressable accessibilityRole="button" accessibilityLabel="Meu perfil" onPress={() => navigate('/perfil')}
             style={({ pressed }) => [styles.account, { borderColor: colors.border, backgroundColor: pressed ? colors.surface : 'transparent' }]}>
             <Avatar avatar={avatar} name={name} colors={colors} size={46} />

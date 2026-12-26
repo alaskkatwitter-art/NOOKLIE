@@ -1,7 +1,7 @@
 import { Alert, Timeline, Vertical } from './NativeChrome';
 import {Backdrop} from './NativeBusiness'
 import React, { useRef, useState } from 'react';
-import { useWindowDimensions, PanResponder, Image, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { AppState, useWindowDimensions, PanResponder, Image, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Account, Colors, Navigate, Action, Avatar, Field, Glyph, Label, Page, RailTabs, Status, dateOf, messageOf, nameOf, styles, useResource } from './NativeUI';
 import { api, contentUri, queryPath, send } from './pilot-api';
@@ -146,8 +146,14 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
   const [playing,setPlaying]=useState<'avatar'|'cover'|null>(null);
   const animatedCover=contentUri(user?.cover_animation?.url);
   const coverPoster=contentUri(user?.cover_url);
-  const cover=playing==='cover'?animatedCover:coverPoster||animatedCover;
+  const cover=playing==='cover'?animatedCover:coverPoster===animatedCover?undefined:coverPoster;
   const animation=contentUri(user?.avatar_animation?.url);
+  const avatarPoster=contentUri(user?.avatar_url);
+  const staticUser=user&&animation&&avatarPoster===animation?{...user,avatar_url:null}:user;
+  React.useEffect(()=>{
+    const sub=AppState.addEventListener('change',state=>{if(state!=='active')setPlaying(null)});
+    return ()=>sub.remove();
+  },[]);
   const animate=(kind:'avatar'|'cover')=>setPlaying(prev=>prev===kind?null:kind);
   const right=user?.avatar_position==='right';
   const music=user?.spotify_link;
@@ -217,7 +223,7 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
         style={{position:'absolute',top:10,alignSelf:'center',padding:9,borderRadius:18,backgroundColor:'#0009',zIndex:2}}>
         <Text style={{color:'#fff',fontSize:12}}>{playing==='cover'?'Pausar GIF':'▶ GIF'}</Text>
       </Pressable>}
-      <View style={[styles.row,{justifyContent:'space-between',padding:12}]}>
+      <View style={[styles.row,{justifyContent:'space-between',padding:12,zIndex:2}]}>
         <Pressable accessibilityLabel="Voltar" accessibilityRole="button" onPress={back} style={profileStyles.coverButton}>
           <Ionicons name="arrow-back" size={21} color="#fff"/>
         </Pressable>
@@ -233,14 +239,15 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
         <View style={{flexDirection:right?'row-reverse':'row',alignItems:'center',gap:10,marginTop:immersive?-avatarSize-8:-26}}>
           <View style={{width:avatarSize,height:avatarSize,overflow:'hidden',borderWidth:3,borderRadius:avatarSize/2,borderColor:colors.bg,backgroundColor:colors.bg}}>
             {animation?<Pressable style={{flex:1}} accessibilityRole="button" accessibilityLabel="Alternar GIF do avatar" onPress={()=>animate('avatar')}>
-              {playing==='avatar'||!user.avatar_url?<ProfileMedia uri={animation} play={playing==='avatar'} framing={user.avatar_animation}/>:<Avatar person={user} colors={colors} size={avatarSize-6}/>}
+              {playing==='avatar'?<ProfileMedia uri={animation} play={playing==='avatar'} framing={user.avatar_animation}/>:<Avatar person={staticUser} colors={colors} size={avatarSize-6}/>}
               <Text style={{position:'absolute',bottom:4,alignSelf:'center',backgroundColor:'#0009',color:'#fff',fontSize:10,paddingHorizontal:6}}>{playing==='avatar'?'Pausar':'▶ GIF'}</Text>
             </Pressable>:<Avatar person={user} colors={colors} size={avatarSize-6}/>}
           </View>
           <View style={{flex:1,gap:3,paddingTop:immersive?22:30,alignItems:right?'flex-end':'flex-start'}}>
-            <Text accessibilityRole="header" style={{textAlign:right?'right':'left',color:colors.fg,fontSize:width>=720?28:22,letterSpacing:-.7,fontFamily}}>
-              {nameOf(user)} <Badge account={user}/>{!!user.is_private&&<Ionicons name="lock-closed-outline" size={16} color={colors.muted}/>}
-            </Text>
+            <View style={{flexDirection:'row',alignItems:'center',gap:5,maxWidth:'100%'}}>
+            <Text accessibilityRole="header" style={{flexShrink:1,textAlign:right?'right':'left',color:colors.fg,fontSize:width>=720?28:22,letterSpacing:-.7,fontFamily}}>
+              {nameOf(user)}</Text><Badge account={user}/>{!!user.is_private&&<Ionicons name="lock-closed-outline" size={16} color={colors.muted}/>}
+            </View>
             <Text style={{color:colors.muted,fontFamily}}>@{user.username}{user.pronouns?'  '+user.pronouns:''}</Text>
           </View>
         </View>
@@ -289,14 +296,14 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
         <View style={tab==='Mural'&&wallTab==='Publicações'||tab==='Republicados'?undefined:{padding:14,gap:10}}>
         {tab==='Mural'&&wallTab==='Publicações'&&<>
           {!page.value.posts?.length && <Label colors={colors} muted>Nenhuma publicação por aqui.</Label>}
-          {page.value.posts?.slice(0,limit).map(post=><PostCard preview key={post.id} post={{...post,author:user}} colors={colors}
+          {page.value.posts?.slice(0,limit).map(post=><PostCard preview fontFamily={fontFamily} key={post.id} post={{...post,author:staticUser}} colors={colors}
             navigate={navigate} openImage={openImage} changed={()=>void page.refresh(true)}/>)}
           {(page.value.posts?.length ?? 0)>limit && <Action colors={colors} label="Ver mais publicações" onPress={()=>setLimit(value=>value+12)}/>}
         </>}
         {tab==='Republicados' && <>
           <Status colors={colors} busy={reposts.busy} error={reposts.error} retry={()=>void reposts.refresh()}
             empty={reposts.value && !reposts.value.posts.length ? 'Nenhuma nooklada pública.' : undefined}/>
-          {reposts.value?.posts.slice(0,limit).map(post=><PostCard preview key={post.repost?.id ?? post.id} post={post} colors={colors}
+          {reposts.value?.posts.slice(0,limit).map(post=><PostCard preview fontFamily={fontFamily} key={post.repost?.id ?? post.id} post={post} colors={colors}
             navigate={navigate} openImage={openImage} changed={()=>void reposts.refresh(true)}/>)}
           {(reposts.value?.posts.length ?? 0)>limit && <Action colors={colors} label="Ver mais nookladas" onPress={()=>setLimit(value=>value+12)}/>}
         </>}

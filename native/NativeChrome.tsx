@@ -1,5 +1,5 @@
 import React, {createContext,useContext,useEffect,useRef,useState} from 'react';
-import {Animated,FlatList,Keyboard,KeyboardAvoidingView,Modal,Pressable,ScrollView,Text,View,StyleSheet,type FlatListProps,type ScrollViewProps,type AlertButton,type AlertOptions} from 'react-native';
+import {Animated,FlatList,Keyboard,Modal,Pressable,ScrollView,Text,View,StyleSheet,type FlatListProps,type ScrollViewProps,type AlertButton,type AlertOptions} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type {Colors} from './NativeUI';
@@ -9,10 +9,20 @@ const DockContext=createContext<((show:boolean)=>void)|undefined>(undefined);
 export function Chrome({route,children,dock}:React.PropsWithChildren<{route:string;dock:React.ReactNode}>) {
   const [shown,show]=useState(true);
   const [keyboard,setKeyboard]=useState(Keyboard.isVisible());
+  // Only reserve the part of the keyboard still covering the resized window.
+  const viewport=useRef<View>(null);
+  const [inset,setInset]=useState(0);
+  const measure=React.useCallback(()=>{
+    viewport.current?.measureInWindow((_x,y,_w,h)=>{
+      const kb=Keyboard.metrics();
+      setInset(kb?Math.max(0,Math.min(h,y+h-kb.screenY)):0);
+    });
+  },[]);
+  useEffect(()=>{if(keyboard)measure();else setInset(0)},[keyboard,route,measure]);
   const progress=useRef(new Animated.Value(1)).current;
   const reduced=useReducedMotion();
   useEffect(()=>{
-    const open=Keyboard.addListener('keyboardDidShow',()=>setKeyboard(true));
+    const open=Keyboard.addListener('keyboardDidShow',()=>{setKeyboard(true);measure()});
     const close=Keyboard.addListener('keyboardDidHide',()=>{setKeyboard(false);show(true)});
     return ()=>{open.remove();close.remove()};
   },[]);
@@ -24,9 +34,9 @@ export function Chrome({route,children,dock}:React.PropsWithChildren<{route:stri
     return ()=>animation.stop();
   },[visible,keyboard,reduced,progress]);
   return <DockContext.Provider value={dock?show:undefined}>
-    <KeyboardAvoidingView style={{flex:1}} behavior="height">
+    <View collapsable={false} ref={viewport} onLayout={measure} style={{flex:1,paddingBottom:keyboard?inset:0}}>
       {children}
-    </KeyboardAvoidingView>
+    </View>
     {!!dock&&<Animated.View importantForAccessibility={visible?'auto':'no-hide-descendants'} pointerEvents={visible?'auto':'none'}
       style={{overflow:'hidden',height:Animated.multiply(progress,56),opacity:progress}}>{dock}</Animated.View>}
   </DockContext.Provider>;

@@ -54,18 +54,20 @@ export function NativeLibrary({ reading, colors, onExit, onBack, queue, initialS
   const [layout,setLayout]=useState('Estante');
   const {width}=useWindowDimensions();
   const cols=width>=660 ? 5 : 3;
+  const spineCount=Math.max(4,Math.floor((width-24)/55));
+  const picked=useRef(false);
   const choices=['Grade','Estante','Lombadas'];
   useEffect(()=>{
     if (!account) return;
     let active=true;
-    void AsyncStorage.getItem('nooklie:library-view:'+account).then(value=>{
-      if(active && (value==='Grade' || value==='Estante' || value==='Lombadas')) setLayout(value);
+    void AsyncStorage.getItem('nooklie:library-view-v2:'+account).then(value=>{
+      if(active && !picked.current && (value==='Grade' || value==='Estante' || value==='Lombadas')) setLayout(value);
     }).catch(()=>{});
     return ()=>{active=false;};
   },[account]);
   function changeLayout(value:string) {
-    setLayout(value);
-    if(account) void AsyncStorage.setItem('nooklie:library-view:'+account,value).catch(()=>{});
+    picked.current=true;setLayout(value);
+    if(account) void AsyncStorage.setItem('nooklie:library-view-v2:'+account,value).catch(()=>{});
   }
   const [items, setItems] = useState<LibraryBook[]>([]);
   const [query, setQuery] = useState('');
@@ -293,7 +295,7 @@ export function NativeLibrary({ reading, colors, onExit, onBack, queue, initialS
           <Text style={{color:filter===label ? colors.onAccent : colors.muted,fontSize:13,fontWeight:'700'}}>{label}</Text>
         </Pressable>)}
       </ScrollView>
-      <Timeline key={layout+cols} data={visible} numColumns={layout==='Lombadas' ? cols+3 : cols}
+      <Timeline key={layout+(layout==="Lombadas"?spineCount:cols)} data={visible} numColumns={layout==='Lombadas' ? spineCount : cols}
         keyExtractor={item => item.story_id} style={{flex:1}}
         contentContainerStyle={{paddingHorizontal:16,paddingBottom:20,paddingTop:6,gap:16}}
         columnWrapperStyle={{gap:8,borderBottomWidth:layout==='Lombadas'?4:0,borderColor:'#996343',paddingBottom:layout==='Grade' ? 0 : 5,alignItems:'flex-end'}}
@@ -306,7 +308,7 @@ export function NativeLibrary({ reading, colors, onExit, onBack, queue, initialS
           const uri=contentUri(item.cover_url);
           const spine=layout==='Lombadas';
           const shelf=layout==='Estante';
-          const count=spine ? cols+3 : cols;
+          const count=spine ? spineCount : cols;
           const tileWidth=(width-32-8*(count-1))/count;
           const status=readingStatus(item);
           const percent=Math.min(100,Math.max(0,Math.round(item.progress_percent || 0)));
@@ -322,10 +324,10 @@ export function NativeLibrary({ reading, colors, onExit, onBack, queue, initialS
               onPress={()=>{setAcknowledged(false);setBook(item);}}
               style={{minHeight:44,gap:5,borderRadius:spine ? 5 : 9,overflow:'hidden',
                 backgroundColor:spine ? colors.surface : 'transparent'}}>
-            {spine ? <View style={{height:Math.min(176,tileWidth*3.15)+(index%3)*4,justifyContent:'center',alignItems:'center',overflow:'hidden'}}>
+            {spine ? <View style={{height:Math.min(148,tileWidth*2.85)+(index%3)*4,justifyContent:'center',alignItems:'center',overflow:'hidden'}}>
               {uri&&<Image source={{uri}} resizeMode="cover" style={{position:'absolute',width:'100%',height:'100%'}}/>}
               <LinearGradient colors={['#00000060','#000000bc','#00000095']} style={{position:'absolute',width:'100%',height:'100%',borderLeftWidth:3,borderColor:colors.accent}}/>
-              <Text numberOfLines={1} style={{color:'#fff',fontSize:13,fontWeight:'700',width:Math.min(158,tileWidth*2.8),textAlign:'center',transform:[{rotate:'-90deg'}]}}>{item.title}</Text>
+              <Text numberOfLines={1} style={{color:'#fff',fontSize:13,fontWeight:'700',width:Math.min(132,tileWidth*2.55),textAlign:'center',transform:[{rotate:'-90deg'}]}}>{item.title}</Text>
             </View> : <>
               {uri ? <Image source={{uri}} resizeMode={item.cover_orientation==='landscape'?'contain':'cover'}
                 style={{width:'100%',height:tileWidth*1.48,borderRadius:shelf ? 4 : 8,backgroundColor:colors.surface}}/> :
@@ -338,7 +340,9 @@ export function NativeLibrary({ reading, colors, onExit, onBack, queue, initialS
             {shelf&&<>
               {index%cols===0&&<View pointerEvents="none" style={{width:width-32,marginTop:-2}}>
                 <View style={{height:7,marginHorizontal:4,backgroundColor:'#edc098',transform:[{perspective:220},{rotateX:'38deg'}]}}/>
-                <LinearGradient colors={['#d59a6a','#925332']} style={{height:10,borderRadius:3,borderTopWidth:1,borderColor:'#ffdbb8',elevation:3}}/>
+                <LinearGradient colors={['#d59a6a','#925332']} style={{height:10,borderRadius:3,borderTopWidth:1,borderColor:'#ffdbb8',elevation:3}}>
+                  {[5,25,60,75].map((left,i)=><View key={left} style={{position:'absolute',left:left+'%' as `${number}%`,top:2+i%2*3,width:i%2?'21%':'13%',height:1,borderRadius:1,backgroundColor:'#6c341c55'}}/>)}
+                </LinearGradient>
                 <View style={{height:5,marginHorizontal:13,flexDirection:'row',justifyContent:'space-between'}}>
                   {[0,1].map(i=><View key={i} style={{width:12,borderBottomLeftRadius:4,borderBottomRightRadius:4,backgroundColor:'#714027'}}/>)}
                 </View>

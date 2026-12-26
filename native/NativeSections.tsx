@@ -31,6 +31,9 @@ export function NativeWriting({ colors, navigate }: { colors: Colors; navigate: 
     { title:'Nova história', description:'Comece pela capa, pelo título e pela sinopse.', icon:'add' as const, route:'/criar' },
     { title:'NookDocs', description:'Escreva, organize e compartilhe seus manuscritos.', icon:'document-text-outline' as const, route:'/nookdocs' },
     { title:'Minhas histórias', description:'Retome seus rascunhos e gerencie os capítulos publicados.', icon:'library-outline' as const, route:'/minhas-historias' },
+    { title:'Leitura beta',description:'Encontre leitores para revisar sua história.',icon:'reader-outline' as const,route:'/leitura-beta' },
+    { title:'Designers e serviços',description:'Procure capas, ilustrações, revisão e tradução.',icon:'brush-outline' as const,route:'/designers-e-servicos' },
+    { title:'Desafios de escrita',description:'Explore as propostas da comunidade.',icon:'trophy-outline' as const,route:'/desafios' },
   ];
   return <Vertical style={{flex:1,backgroundColor:colors.bg}} contentContainerStyle={styles.page}>
     <Banner colors={colors}><Intro title="Escrever" colors={colors} icon="create-outline" info="Comece uma história ou continue de onde parou."/></Banner>

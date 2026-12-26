@@ -82,7 +82,9 @@ function ChapterRoute({ reading,id, colors, back, onExit, queue, navigate }: {
   const result=useResource<{chapter:{story_id:string}}>(id ? '/api/chapters/'+encodeURIComponent(id) : null);
   if (result.value?.chapter?.story_id) return <NativeLibrary reading={reading} key={id} colors={colors} onBack={back} onExit={onExit}
     navigate={navigate} initialStory={result.value.chapter.story_id} initialChapter={id} queue={queue}/>;
-  return <Page colors={colors}><Label colors={colors}>{result.error || 'Abrindo capítulo…'}</Label></Page>;
+  return <Page colors={colors}><Label colors={colors}>{result.busy?'Abrindo capítulo…':result.error||'Capítulo indisponível.'}</Label>
+    {!result.busy&&<><Action colors={colors} primary label="Tentar novamente" onPress={()=>void result.refresh()}/>
+    <Action colors={colors} label="Voltar" onPress={back}/></>}</Page>;
 }
 
 function decodePart(value:string) {
@@ -145,9 +147,9 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
     if(path==='/chat/auditoria') path='/moderacao';
     if(path==='/designers-e-servicos?tab=beta') path='/leitura-beta';
     if(path?.startsWith('/convite/')) path='/perfil/'+path.split('/')[2];
+    setDrawer(false);
     if (!path) return;
     const target = path==='/' ? '/feed' : path;
-    setDrawer(false);
     if (target===current) return;
     leaveDraft(()=>{
       setDrawer(false);setLogoutError('');
@@ -340,10 +342,10 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
     <Action colors={colors} label="Voltar ao Feed" onPress={()=>navigate('/feed')}/></Page>;
 
   return (
-    <SafeAreaView style={{flex:1,backgroundColor:colors.bg}} {...(!thread && !drawer && !accountMenu ? openDrawer.panHandlers : {})}>
+    <SafeAreaView style={{flex:1,backgroundColor:colors.bg}} {...(!reading && !thread && !drawer && !accountMenu && section!=='nookdocs' ? openDrawer.panHandlers : {})}>
       <StatusBar barStyle={colors.dark ? 'light-content' : 'dark-content'} />
       {!reading && !thread && section!=='nookdocs' && section!=='perfil' && activePath!=='/configuracoes/perfil' && <NooklieTopBar colors={colors} avatar={session.user.avatar_url} name={name} navigate={navigate} unread={unread}
-        openMenu={()=>setDrawer(true)} openAccount={()=>setAccountMenu(true)} back={needsBack ? goBack : undefined}/>}
+        openMenu={()=>{Keyboard.dismiss();setDrawer(true)}} openAccount={()=>setAccountMenu(true)} back={needsBack ? goBack : undefined}/>}
       {!!logoutError && <View style={{padding:16,gap:8}}>
         <Text accessibilityLiveRegion="polite" style={{color:colors.error}}>{logoutError}</Text>
         <Pressable accessibilityRole="button" onPress={logout}>

@@ -275,11 +275,12 @@ export function Room({ colors: c, navigate, id, query }: Props) {
   const r = data?.room;
   if (!r) return page(null);
   const decor = draft || r.decor;
-  const color = (s: Slot) => decorAccess(s, decor[s], r)?.swatch || c.surface;
+  const swatches=new Map(slots.map(s=>[s,decorAccess(s,decor[s],r)?.swatch||c.surface]));
+  const color = (s: Slot) => swatches.get(s) || c.surface;
   return page(
     <>
       {text(roomMonthLabel(r.month) + ' · ' + r.rescueCount + ' resgates', true)}
-      {f.tab!=='goals'&&<View renderToHardwareTextureAndroid><Bedroom color={color}/></View>}
+      {f.tab!=='goals'&&<View pointerEvents="none"><Bedroom color={color}/></View>}
       {pick('tab', { room: 'Decorar', goals: 'Missões' }, 'room')}
       {f.tab === 'goals' ? (
         missions.map((m) =>
@@ -307,7 +308,7 @@ export function Room({ colors: c, navigate, id, query }: Props) {
             const a = decorAccess(slot, o.id, r);
             return (
               <Pressable
-                key={o.id}
+                key={slot+o.id}
                 accessibilityRole="button"
                 accessibilityState={{selected:decor[slot]===o.id,disabled:busy||!a?.available}}
                 disabled={busy || !a?.available}

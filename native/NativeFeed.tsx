@@ -1,3 +1,5 @@
+import {createVideoPlayer,type VideoThumbnail} from 'expo-video';
+import {Image as StillImage} from 'expo-image';
 import {LinearGradient} from 'expo-linear-gradient';
 import { Alert, Timeline } from './NativeChrome';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -25,24 +27,30 @@ type Mode = 'post' | 'story' | 'quote';
 const heart = '❤️';
 
 export function Badge({account}:{account?:Account}) {
-  const flags=account as (Account & {display_verified?:boolean;is_verified?:boolean})|undefined;
+  const flags=account as (Account & {display_verified?:boolean;is_verified?:boolean;staff_group?:string})|undefined;
   const enabled=(value:unknown)=>value===true || value===1 || value==='1' || value==='true';
   const official=enabled(flags?.is_official);
-  if(!official&&!enabled(flags?.display_verified??flags?.verified??flags?.is_verified))return null;
-  return <LinearGradient colors={official?['#8be8ff','#85b8ff']:['#ff78b9','#ff78b9']} start={{x:0,y:0}} end={{x:1,y:1}} accessible accessibilityRole="image" accessibilityLabel={official?'Conta oficial':'Conta verificada'}
+  const verified=enabled(flags?.display_verified??flags?.verified??flags?.is_verified);
+  const group=flags?.staff_group;
+  if(!official&&!verified&&!group)return null;
+  return <View style={{flexDirection:'row',alignItems:'center',gap:4}}>
+    {(official||verified)&&<LinearGradient colors={official?['#8be8ff','#85b8ff']:['#ff78b9','#ff78b9']} start={{x:0,y:0}} end={{x:1,y:1}} accessible accessibilityRole="image" accessibilityLabel={official?'Conta oficial':'Conta verificada'}
     style={{width:17,height:17,flexShrink:0,borderRadius:9,alignItems:'center',justifyContent:'center',}}>
     <Ionicons name={official?'star':'checkmark'} color={official?'#10212a':'#180d15'} size={12}/>
-  </LinearGradient>;
+  </LinearGradient>}
+    <Text accessibilityRole="image" accessibilityLabel={group==='support'?'Equipe Nooklie · Suporte':group==='social'?'Equipe Nooklie · Social':'Equipe Nooklie'}
+      style={{width:16,height:16,lineHeight:16,textAlign:'center',borderRadius:8,backgroundColor:group==='support'?'#7dd3fc':group==='social'?'#f0abfc':'#ff78b930',color:group?'#26132b':'#ee65a6',fontSize:12}}>✦</Text>
+  </View>;
 }
 
 export function Mentions({body,navigate,colors}:{body:string;navigate:Navigate;colors:Colors}){
   return <>{body.split(/(@[a-zA-Z0-9_]+(?:[.-][a-zA-Z0-9_]+)*)/g).map((part,i,parts)=>i%2&&!/[a-zA-Z0-9._%+@-]$/.test(parts[i-1])?
-    <Text key={i} accessibilityRole="link" style={{color:colors.accent,fontWeight:'700'}}
+    <Text key={i} accessibilityRole="link" style={{color:colors.accent,fontWeight:'700',textDecorationLine:"underline"}}
       onPress={e=>{e.stopPropagation();navigate('/perfil/'+encodeURIComponent(part.slice(1)))}}>{part}</Text>:part)}</>
 }
 
-export function PostCard({ preview=false, post, colors, navigate, openImage, changed, quote }: {
-  preview?:boolean;post:Post;colors:Colors;navigate:Navigate;openImage:(image:PostImage)=>void;changed:()=>void;quote?:(post:Post)=>void;
+export function PostCard({ preview=false, fontFamily, post, colors, navigate, openImage, changed, quote }: {
+  preview?:boolean;fontFamily?:string;post:Post;colors:Colors;navigate:Navigate;openImage:(image:PostImage)=>void;changed:()=>void;quote?:(post:Post)=>void;
 }) {
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
@@ -117,20 +125,20 @@ export function PostCard({ preview=false, post, colors, navigate, openImage, cha
         </View>
         {!!body && <Pressable accessibilityRole={quote ? undefined : 'button'} accessibilityHint={quote ? undefined : 'Abre a publicação e suas respostas'}
           disabled={Boolean(quote)} onPress={openPost}>
-          <Text selectable={Boolean(quote)} style={{color:colors.fg,fontSize:15,lineHeight:22}}><Mentions body={body} navigate={navigate} colors={colors}/></Text>
+          <Text selectable={Boolean(quote)} style={{fontFamily,color:colors.fg,fontSize:15,lineHeight:22}}><Mentions body={body} navigate={navigate} colors={colors}/></Text>
         </Pressable>}
         {!!pictures.length && <View style={feedStyles.mediaGrid}>
           {pictures.map((item,index)=>{
             const multiple=pictures.length>1;
             if (item.media_type==='video') return <View key={item.id} style={[feedStyles.media,{width:'100%',borderColor:colors.border}]}>
-              {preview?<NativeVideo source={localUrl('/api/nook-posts/video/'+encodeURIComponent(item.id))}/>:<FeedVideo colors={colors} id={item.id}/>}
+              {preview?<ProfileVideo colors={colors} id={item.id}/>:<FeedVideo colors={colors} id={item.id}/>}
             </View>;
             const uri=contentUri(item.media_url);
             return uri ? <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={'Abrir imagem '+(index+1)}
               onPress={()=>openImage({url:uri,id:post.id,number:index+1,photos})}
               style={[feedStyles.media,{width:multiple ? '49%' : '100%',aspectRatio:multiple ? 1.05 : 1.45,
                 borderColor:colors.border,backgroundColor:colors.surface}]}>
-              <Image source={{uri}} style={{width:'100%',height:'100%'}} resizeMode="cover"/>
+              <StillImage source={uri} autoplay={!preview} cachePolicy="disk" allowDownscaling recyclingKey={uri} style={{width:'100%',height:'100%'}} contentFit="cover"/>
             </Pressable> : null;
           })}
         </View>}
@@ -142,7 +150,7 @@ export function PostCard({ preview=false, post, colors, navigate, openImage, cha
             <Text numberOfLines={1} style={{color:colors.fg,fontWeight:'800',flexShrink:1}}>{nameOf(post.quote.author)}</Text><Badge account={post.quote.author}/>
             <Ionicons name="arrow-up-outline" size={15} color={colors.accent}/>
           </View>
-          {!!post.quote.body && <Text numberOfLines={3} style={{color:colors.muted,fontSize:14,lineHeight:20}}>{post.quote.body}</Text>}
+          {!!post.quote.body && <Text numberOfLines={3} style={{color:colors.muted,fontSize:14,lineHeight:20}}><Mentions body={post.quote.body} navigate={navigate} colors={colors}/></Text>}
         </Pressable>}
         {!!(link||post.story_id) && <Action label={link&&link[2].toLowerCase()!=='historia'?'Ler capítulo':'Ler história'} icon="book-outline" colors={colors}
           style={{backgroundColor:colors.surface,paddingHorizontal:14,borderWidth:0.7,borderRadius:15}}
@@ -455,7 +463,7 @@ export function NativePost({ id, colors, navigate, openImage }: {id:string;color
             <Text style={{fontSize:11,color:colors.muted}}>{dateOf(comment.created_at)}</Text>
           </View>
           {!!comment.author?.username&&<Text numberOfLines={1} style={{color:colors.muted,fontSize:12}}>@{comment.author.username}</Text>}
-          {!!comment.content&&<Text selectable style={{fontSize:15,lineHeight:22,color:colors.fg}}>{comment.content}</Text>}
+          {!!comment.content&&<Text selectable style={{fontSize:15,lineHeight:22,color:colors.fg}}><Mentions body={comment.content} navigate={navigate} colors={colors}/></Text>}
           {!!contentUri(comment.image_url)&&<Image source={{uri:contentUri(comment.image_url)}} style={{width:'100%',height:150,borderRadius:12}} resizeMode="contain"/>}
           <Pressable accessibilityRole="button" accessibilityLabel={'Responder a '+nameOf(comment.author)} style={[styles.row,{minHeight:44,alignSelf:'flex-start'}]}
             onPress={()=>{setReplying(comment);input.current?.focus()}}>
@@ -476,6 +484,35 @@ export function NativePost({ id, colors, navigate, openImage }: {id:string;color
   </View>;
 }
 
+
+// Decode one poster at a time and release the decoder before moving to the next post.
+let posters=Promise.resolve();
+function ProfileVideo({colors,id}:{colors:Colors;id:string}){
+  const [poster,setPoster]=useState<VideoThumbnail>();
+  const [playing,setPlaying]=useState(false);
+  const [failed,setFailed]=useState(false);
+  const source=localUrl('/api/nook-posts/video/'+encodeURIComponent(id));
+  useEffect(()=>{
+    let active=true;
+    if(playing)return;
+    posters=posters.then(async()=>{
+      if(!active)return;
+      const player=createVideoPlayer(source);
+      try {
+        const [frame]=await player.generateThumbnailsAsync([0.25],{maxWidth:640,maxHeight:420});
+        if(active){setPoster(frame);setFailed(!frame)}
+      } finally {player.release()}
+    }).catch(()=>{if(active)setFailed(true)});
+    return ()=>{active=false};
+  },[source,playing]);
+  if(playing)return <NativeVideo source={source} autoPlay/>;
+  return <Pressable accessibilityRole="button" accessibilityLabel="Reproduzir vídeo da publicação" onPress={()=>setPlaying(true)}
+    style={{height:210,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center'}}>
+    {poster&&<StillImage source={poster} style={StyleSheet.absoluteFill} contentFit="contain"/>}
+    <View style={{backgroundColor:'#0009',padding:13,borderRadius:28}}><Ionicons name="play" size={26} color="#fff"/></View>
+    {!poster&&<Text style={{color:colors.muted,marginTop:8}}>{failed?'Vídeo · toque para assistir':'Carregando prévia…'}</Text>}
+  </Pressable>
+}
 
 function FeedVideo({colors:c,id}:{colors:Colors;id:string}){
   const [playing,start]=useState(false);

@@ -124,6 +124,7 @@ export function NativeReader({ chapter, storyId, colors:base, onExit, queue, tit
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState('');
   const [ready, setReady] = useState(false);
+  const touched=useRef(false);
   const scroll = useRef<ScrollView>(null);
   const sizes = useRef({ content: 0, viewport: 0 });
   const progress = useRef({ account: '', saved: -1, position: 0, restored: false });
@@ -195,14 +196,16 @@ export function NativeReader({ chapter, storyId, colors:base, onExit, queue, tit
 
     async function open() {
       try {
-        const [data,options]=await Promise.all([loadPilot('chapter',{id:chapter.id}),api<{user_id:string;preferences:unknown}>('/api/reader/preferences',{timeoutMs:2000}).catch(()=>null)])
+        const optionsPromise=api<{user_id:string;preferences:unknown}>('/api/reader/preferences',{timeoutMs:2000}).catch(()=>null)
+        const data=await loadPilot('chapter',{id:chapter.id})
         if(!active)return
-        if(options?.user_id){user.current=options.user_id;if(isReaderPreferences(options.preferences))setPrefs(options.preferences)}
         if (data?.chapter?.id !== chapter.id || data.chapter.story_id !== storyId || typeof data.chapter.body !== 'string') {
           throw new Error('Capítulo indisponível.');
         }
-        if (!active) return;
         setContent(data.chapter);
+        const options=await optionsPromise
+        if(!active)return
+        if(options?.user_id){user.current=options.user_id;if(!touched.current&&isReaderPreferences(options.preferences))setPrefs(options.preferences)}
         try {
           // Opening a chapter should not wait indefinitely for previous writes.
           await Promise.race([queue.current,new Promise(resolve=>setTimeout(resolve,900))]);
@@ -211,7 +214,7 @@ export function NativeReader({ chapter, storyId, colors:base, onExit, queue, tit
           if (!active) return;
           current.account = typeof result?.account_id === 'string' ? result.account_id : '';
           const stored = result?.progress?.position;
-          if (Number.isInteger(stored) && stored >= 0 && stored <= 10000) current.saved = current.position = stored;
+          if (!touched.current && Number.isInteger(stored) && stored >= 0 && stored <= 10000) current.saved = current.position = stored;
         } catch (failure) {
           if (!active) return;
           if (failure instanceof PilotError && failure.status === 401) exit.current(failure.message);
@@ -248,12 +251,12 @@ export function NativeReader({ chapter, storyId, colors:base, onExit, queue, tit
       <Text style={{ color: colors.accent }}>Tentar novamente</Text>
     </Pressable>
   </View>;
-  if (!content || !ready) return <Text accessibilityLiveRegion="polite" style={{ padding: 20, color: colors.muted }}>Abrindo capítulo…</Text>;
+  if (!content) return <Text accessibilityLiveRegion="polite" style={{ padding: 20, color: colors.muted }}>Abrindo capítulo…</Text>;
 
   const banner = contentUri(content.banner_url);
   return <View style={{flex:1,backgroundColor:colors.bg}}>
     <ReadingProgress store={indicators} colors={colors} bar/>
-    <ScrollView ref={scroll} contentContainerStyle={{paddingHorizontal:(wide?8:18)+prefs.margin,paddingVertical:20,gap:15,width:'100%',maxWidth:wide?1100:740,alignSelf:'center'}}
+    <ScrollView ref={scroll} onScrollBeginDrag={()=>{touched.current=true;progress.current.restored=true}} contentContainerStyle={{paddingHorizontal:(wide?8:18)+prefs.margin,paddingVertical:20,gap:15,width:'100%',maxWidth:wide?1100:740,alignSelf:'center'}}
       onLayout={event => { sizes.current.viewport = event.nativeEvent.layout.height; restorePosition(); }}
       onContentSizeChange={(_, height) => { sizes.current.content = height; restorePosition(); }}
       scrollEventThrottle={150} onScroll={event => {

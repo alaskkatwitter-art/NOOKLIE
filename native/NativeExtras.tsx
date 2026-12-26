@@ -128,7 +128,8 @@ export function NativeReadingLists({colors,navigate,id,story}:{colors:Colors;nav
     finally {setBusy(false);}
   }
   const list=result.value?.list;
-  const rows=result.value?.lists ?? [];
+  const [filterLists,setFilterLists]=useState('');
+  const rows=(result.value?.lists ?? []).filter(item=>item.name.toLowerCase().includes(filterLists.trim().toLowerCase()));
   const stories=result.value?.stories ?? [];
   const image=contentUri(list?.image_url);
   async function move(index:number,target:number) {
@@ -188,10 +189,11 @@ export function NativeReadingLists({colors,navigate,id,story}:{colors:Colors;nav
         <Action colors={colors} label="Cancelar" disabled={busy} onPress={()=>setEditing(false)}/>
       </View> : <Action colors={colors} label={list ? 'Renomear lista' : 'Criar lista'} icon={list ? 'create-outline' : 'add'}
         disabled={busy} onPress={()=>{setName(list?.name || '');setDescription('');setEditing(true);}}/>}
-      {!list && !rows.length && <Label colors={colors} muted>Nenhuma lista criada.</Label>}
+      {!list && !!result.value.lists?.length && <Field colors={colors} placeholder="Buscar lista pelo nome" accessibilityLabel="Buscar lista" value={filterLists} onChangeText={setFilterLists}/>}
+      {!list && !rows.length && <Label colors={colors} muted>{filterLists?'Nenhuma lista encontrada.':'Nenhuma lista criada.'}</Label>}
       {rows.map(item=><View key={item.id} style={panel(colors)}>
         {!!contentUri(item.image_url) && <Image source={{uri:contentUri(item.image_url)}} style={{width:'100%',aspectRatio:3,borderRadius:12}}/>}
-        <Label colors={colors}>{item.name}</Label>
+        <View style={styles.row}><Ionicons name={item.is_public?'earth-outline':'lock-closed-outline'} size={20} color={colors.accent}/><Heading colors={colors}>{item.name}</Heading></View>
         {typeof item.count==='number' && <Label colors={colors} muted>{item.count} {item.count===1 ? 'obra' : 'obras'}</Label>}
         {!!item.description && <Label colors={colors} muted>{item.description}</Label>}
         {story ? <Action colors={colors} label={item.containsStory ? 'Remover da lista' : 'Adicionar à lista'} disabled={busy}
@@ -335,6 +337,11 @@ export function NativeSavedPosts({colors,navigate}:{colors:Colors;navigate:Navig
 export function NativeHelp({ colors,navigate }: { colors:Colors;navigate:Navigate }) {
   const [subject,setSubject]=useState('');
   const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+  const links:Record<string,[string,string]>={
+    Leitura:['Abrir biblioteca','/biblioteca'],Escrita:['Abrir NookDocs','/nookdocs'],Perfil:['Editar perfil','/configuracoes/perfil'],
+    Notificações:['Ver notificações','/notificacoes'],Imagens:['Abrir Feed','/feed'],Aparência:['Abrir configurações','/configuracoes'],
+    Serviços:['Encontrar profissionais','/designers-e-servicos'],Listas:['Abrir listas','/listas-de-leitura']
+  };
   const topics=helpTopics.filter(([title,copy])=>normalize(title+' '+copy).includes(normalize(subject)));
   return <Page colors={colors}>
     <Banner colors={colors}><Intro colors={colors} title="Ajuda com o aplicativo" icon="help-buoy-outline" kicker="Central de ajuda" info="Busque um assunto ou explore os atalhos abaixo."/></Banner>
@@ -347,12 +354,15 @@ export function NativeHelp({ colors,navigate }: { colors:Colors;navigate:Navigat
         <Heading colors={colors}>{title}</Heading>
       </View>
       <Label colors={colors}>{copy}</Label>
+      {links[title]&&<Action colors={colors} icon="arrow-forward-circle-outline" label={links[title][0]} onPress={()=>navigate(links[title][1])}/>}
     </View>)}
     {!topics.length&&<Label colors={colors} muted>Nenhum assunto encontrado. Tente outra palavra.</Label>}
     <Action colors={colors} primary icon="mail-outline" label="Falar com a Ouvidoria" onPress={()=>navigate('/ouvidoria')}/>
   </Page>;
 }
 const helpTopics=[
+      ['Serviços','Use os filtros para encontrar profissionais de capas, revisão, tradução e outros serviços.','brush-outline'],
+      ['Listas','Crie uma lista de leitura e escolha se ela aparece no seu perfil.','bookmarks-outline'],
       ['Leitura','Na Biblioteca, escolha Grade, Estante ou Lombadas. Toque na capa para abrir a obra e selecionar um capítulo.','book-outline'],
       ['Escrita','Em Escrever, abra Minhas histórias para editar capítulos. Para trabalhar em um documento, abra o NookDocs.','create-outline'],
       ['Perfil','Abra Editar perfil para personalizar a capa e a fonte. Publique o tema para exibi-lo no perfil.','person-outline'],

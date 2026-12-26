@@ -350,7 +350,7 @@ export function Services({ colors: c, navigate }: Props) {
     input,
     btn,
     card,
-    pick,
+    pick,set,
     f,
     post,
   } = usePage<{ providers: Provider[]; requests: Request[]; viewer: string }>(
@@ -365,7 +365,15 @@ export function Services({ colors: c, navigate }: Props) {
       {pick('tab', { p: 'Profissionais', r: 'Pedidos' }, 'p')}
       {f.tab !== 'r' && <>
         {text('Tipo de serviço')}
-        {pick('category',{all:'Todos',...serviceCategories},'all')}
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+          {Object.entries({all:'Todos',...serviceCategories}).map(([key,label])=>{
+            const active=(f.category||'all')===key;
+            return <Pressable key={key} accessibilityRole="button" accessibilityState={{selected:active}}
+              onPress={()=>set('category',key)} style={{minHeight:42,paddingHorizontal:14,justifyContent:'center',borderRadius:22,borderWidth:1,borderColor:active?c.accent:c.border,backgroundColor:active?c.accent:c.surface}}>
+              <Text style={{fontWeight:'600',color:active?c.onAccent:c.fg}}>{label}</Text>
+            </Pressable>
+          })}
+        </View>
         {providers && text(providers.length ? providers.length===1?'1 profissional':providers.length+' profissionais':'Nenhum profissional nesta categoria.',true)}
       </>}
       {f.tab === 'r'

@@ -187,7 +187,10 @@ function Editor({initial,colors,writing,account,reload,back}:{back:()=>void;init
   const [selection,setSelection]=useState({start:0,end:0});
   const lock=useRef(false);
   const editable=doc.access!=='read' && !doc.archived;
-  const dirty=JSON.stringify(draft)!==JSON.stringify(pickDraft(doc));
+  const dirty=React.useMemo(()=>{
+    const saved=pickDraft(doc);
+    return (Object.keys(saved) as (keyof Draft)[]).some(key=>draft[key]!==saved[key]);
+  },[draft,doc]);
   const prefs=useDocPreferences(account);
   const comments=useResource<{comments:Comment[]}>(tab==='Comentários' ? queryPath(endpoint+'/comments',{id:doc.id}) : null);
   const excerpt=draft.body.slice(selection.start,selection.end);
@@ -282,8 +285,7 @@ function Editor({initial,colors,writing,account,reload,back}:{back:()=>void;init
   const [options,setOptions]=useState(false)
   const [focus,setFocus]=useState(false)
   const [showFonts,setShowFonts]=useState(false)
-  const {height}=useWindowDimensions()
-  const [available,setAvailable]=useState(0)
+
   function switchTab(value:string){
     setTab(value);setOptions(false);setFocus(false)
     if(value==='Versões') void api<Detail>(queryPath(endpoint,{id:doc.id})).then(next=>setVersions(next.versions)).catch(e=>setError(messageOf(e)))
@@ -312,12 +314,13 @@ function Editor({initial,colors,writing,account,reload,back}:{back:()=>void;init
       <Text style={{color:colors.muted,fontSize:12}}>{wordCount} palavras{draft.word_goal?' de '+draft.word_goal:''}</Text>
       <Text accessibilityLiveRegion="polite" style={{color:error?colors.error:colors.muted,fontSize:12}}>{busy?'Aguarde…':error?'Erro':!editable?'Leitura':dirty?'Não salvo':'Salvo'}</Text>
     </View>
-    <Vertical style={{flex:1}} onLayout={e=>setAvailable(e.nativeEvent.layout.height)} keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:14,gap:12}}>
-    {tab==='Texto' && <>
+    {tab==='Texto' ? <View style={{flex:1,paddingHorizontal:12,paddingVertical:6}}>
+      {!!error && <Text accessibilityRole="alert" numberOfLines={3} style={{color:colors.error}}>{error}</Text>}
       <Field colors={colors} scrollEnabled accessibilityLabel="Manuscrito" value={draft.body} onChangeText={body=>change({body})} editable={editable}
-        onSelectionChange={event=>setSelection(event.nativeEvent.selection)} multiline maxLength={50000}
-        style={{height:Math.max(110,(available||height-220)-28),fontSize:18,lineHeight:29,padding:18,borderWidth:0,fontFamily:fonts[prefs.value.font],textAlign:draft.alignment}}/>
-    </>}
+        onSelectionChange={({nativeEvent:{selection:s}})=>setSelection(old=>
+          old.start===old.end && s.start===s.end ? old : s)} multiline maxLength={50000}
+        style={{flex:1,minHeight:0,fontSize:18,lineHeight:29,padding:18,borderWidth:0,fontFamily:fonts[prefs.value.font],textAlign:draft.alignment}}/>
+    </View> : <Vertical key={tab} style={{flex:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:14,gap:12}}>
     {tab==='Prévia' && <Manuscript body={draft.body} colors={colors} font={prefs.value.font} alignment={draft.alignment}/>}
     {tab==='Notas' && <>
       <Label colors={colors}>Meta de palavras</Label>
@@ -386,7 +389,7 @@ function Editor({initial,colors,writing,account,reload,back}:{back:()=>void;init
         setDoc(result.document);setDraft(pickDraft(result.document));setGoal(String(result.document.word_goal));setMembers(result.members);setVersions(result.versions);
       })}])}/>}
     {!!notice && <Text accessibilityLiveRegion="polite" style={{color:colors.accent}}>{notice}</Text>}
-  </Vertical></View>;
+  </Vertical>}</View>;
 }
 
 function OfflineDocument({id,colors,account}:{id:string;colors:Colors;account:string}) {

@@ -1,4 +1,4 @@
-import {Banner,Intro} from './NativePanels';
+import {Banner,Intro,Choices} from './NativePanels';
 import { Alert } from './NativeChrome';
 import React, { useRef, useState } from 'react';
 import { Text, View, Pressable } from 'react-native';
@@ -86,9 +86,9 @@ export function usePage<T>(c: Colors, title: React.ReactNode, url: string | null
   }
   function card(key: string, heading: string, children: React.ReactNode) {
     return (
-      <View key={key} style={{gap:11,padding:14,borderRadius:18,borderWidth:0.7,borderColor:c.border,backgroundColor:c.surface}}>
+      <View key={key} style={{gap:12,padding:16,borderRadius:18,borderWidth:1,borderColor:c.border,backgroundColor:c.surface}}>
         {!!heading && (
-          <Text accessibilityRole="header" style={{ fontFamily:'nkoutfit', fontSize: 18, color: c.fg }}>
+          <Text accessibilityRole="header" style={{fontFamily:'nkoutfit',fontSize:19,color:c.fg,borderLeftWidth:3,borderColor:c.accent,paddingLeft:10}}>
             {heading}
           </Text>
         )}
@@ -119,8 +119,9 @@ export function usePage<T>(c: Colors, title: React.ReactNode, url: string | null
     );
   }
   function pick(k: string, choices: Record<string, string>, fallback = '') {
+    const Selector=Object.keys(choices).length<=5?Choices:RailTabs;
     return (
-      <RailTabs
+      <Selector
         colors={c}
         items={Object.values(choices)}
         value={choices[fields[k] || fallback] || ''}

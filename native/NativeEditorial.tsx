@@ -1,4 +1,5 @@
 import React from 'react';
+import {Field,Action} from './NativeUI';
 import { Text, View } from 'react-native';
 import { Props, usePage } from './CommunityUI';
 import { publicRules } from '../lib/policies/public-rules';
@@ -28,6 +29,10 @@ export function Editorial({
       : id === 'termos'
         ? publicTerms.split(/\n\n+/)
         : articles[id] || [];
+  const [search,setSearch]=React.useState('');
+  const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+  const term=normalize(search);
+  const matching=term?rows.filter(s=>normalize(s).includes(term)):rows;
   return page(
     <>
       {news && text(news.description, true)}
@@ -35,7 +40,12 @@ export function Editorial({
         Object.entries(newsArticles).map(([slug, x]) => (
           <View key={slug}>{btn(x.title, () => navigate('/noticias/' + slug))}</View>
         ))}
-      {rows.map((s, i) => (
+      {rows.length>2&&<Field colors={c} accessibilityLabel="Buscar nesta página" placeholder="Buscar nesta página" value={search} onChangeText={setSearch}/>}
+      {!!term&&<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+        <Text style={{color:c.muted}}>{matching.length} {matching.length===1?'trecho encontrado':'trechos encontrados'}</Text>
+        <Action colors={c} label="Limpar busca" onPress={()=>setSearch('')}/>
+      </View>}
+      {matching.map((s, i) => (
         <Text
           key={i}
           selectable
@@ -53,6 +63,11 @@ export function Editorial({
         </Text>
       ))}
       {news && <NewsComments article={id} colors={c} />}
+      {!standalone&&!!titles[id]&&id!=='arquivo'&&<View style={{borderTopWidth:1,borderColor:c.border,paddingTop:16,gap:5}}>
+        <Text accessibilityRole="header" style={{color:c.fg,fontFamily:'nkoutfit',fontSize:19}}>Outras informações</Text>
+        {Object.entries(titles).filter(([key])=>key!==id&&key!=='arquivo').map(([key,label])=>
+          <Action key={key} colors={c} label={label} icon="chevron-forward" onPress={()=>navigate('/'+key)}/>)}
+      </View>}
       {!standalone && btn('Ouvidoria', () => navigate('/ouvidoria'))}
     </>,
   );

@@ -25,11 +25,12 @@ type PhotoResponse = Partial<Record<'avatar_url'|'cover_url',string>> &
 
 export function CoverFade({background,immersive}:{background:string;immersive:boolean}) {
   return <LinearGradient pointerEvents="none" colors={[background+'00',background+'55',background+'db',background]}
-    locations={[0,0.42,0.84,1]} style={{position:'absolute',bottom:0,left:0,right:0,height:immersive?'86%':'64%'}}/>;
+    locations={[0,0.38,0.8,1]} style={{position:'absolute',bottom:0,left:0,right:0,height:immersive?'100%':'85%',zIndex:1}}/>;
 }
 
 export function ProfileMedia({uri,framing,play=false}:{uri:string;play?:boolean;framing?:ImageFraming|null}) {
-  const {zoom,x,y}=framing ?? defaultImageFraming;
+  const clamp=(v:number|undefined,min:number,max:number,fallback:number)=>typeof v==='number'&&Number.isFinite(v)?Math.max(min,Math.min(max,v)):fallback;
+  const zoom=clamp(framing?.zoom,1,3,1),x=clamp(framing?.x,0,100,50),y=clamp(framing?.y,0,100,50);
   const shift=(value:number)=>((1-zoom)*value)+'%' as `${number}%`;
   return <Image autoplay={play} cachePolicy="disk" allowDownscaling recyclingKey={uri} source={uri} contentFit="cover" contentPosition={{left:x+'%',top:y+'%'}}
     style={{position:'absolute',width:`${zoom*100}%`,height:`${zoom*100}%`,left:shift(x),top:shift(y)}}/>;
@@ -113,8 +114,8 @@ export function NativeProfileEditor({colors,person,close,navigate,onHeader}:{onH
       }
     });
   }
-  const avatar=contentUri(profile.avatar_animation?.url) ?? contentUri(profile.avatar_url);
-  const cover=contentUri(profile.cover_animation?.url) ?? contentUri(profile.cover_url);
+  const avatar=contentUri(profile.avatar_url) ?? contentUri(profile.avatar_animation?.url);
+  const cover=contentUri(profile.cover_url) ?? contentUri(profile.cover_animation?.url);
   return <Page colors={colors}>
     <View style={styles.row}>
       <Glyph colors={colors} label="Voltar ao perfil" icon="arrow-back" disabled={busy} onPress={close}/>
@@ -219,7 +220,7 @@ function ThemeEditor({colors,person}:{colors:Colors;person:EditableProfile}) {
   const [advanced,setAdvanced]=useState(false);
   const [savedOpen,setSavedOpen]=useState(false);
   const [picker,setPicker]=useState<keyof typeof themeColors>();
-  const cover=contentUri(person.cover_animation?.url)??contentUri(person.cover_url);
+  const cover=contentUri(person.cover_url);
   const data=useResource<ProfileThemeCollection>('/api/profile/themes');
   const [editing,setEditing]=useState<ProfileTheme>();
 
@@ -245,7 +246,7 @@ function ThemeEditor({colors,person}:{colors:Colors;person:EditableProfile}) {
   const draft=editing??collection.active??profileThemePresets[0];
   const pending=parseProfileTheme(draft);
   const theme=pending??collection.active??profileThemePresets[0];
-  const fontFamily={dm:'nkdmsans',outfit:'nkoutfit',georgia:'serif'}[theme.font];
+  const fontFamily={dm:'nkdmsans',outfit:'nkoutfit',georgia:'serif'}[draft.font];
   const key=themeNameKey(draft.name);
   const matches=(item:ProfileTheme)=>themeNameKey(item.name)===key;
   const exists=collection.drafts.some(matches);
@@ -302,6 +303,8 @@ function ThemeEditor({colors,person}:{colors:Colors;person:EditableProfile}) {
       <Label colors={colors}>Fonte</Label>
       <Choices colors={colors} items={Object.values(themeFonts)} value={themeFonts[draft.font]}
         change={font=>setEditing({...draft,font:(Object.entries(themeFonts).find(([,label])=>label===font)?.[0]??'dm') as ProfileTheme['font']})}/>
+      <Text style={{fontFamily,fontSize:18,color:colors.fg,paddingVertical:8}}>{themeFonts[draft.font]} · Era uma vez uma história…</Text>
+      {draft.font==='georgia'&&<Label colors={colors} muted>Se Georgia não estiver instalada, o Android usa a fonte serifada do sistema.</Label>}
       <Action colors={colors} style={box} label="Salvar rascunho" disabled={!pending||busy} onPress={()=>persist(false)}/>
       {exists&&<Action colors={colors} style={box} icon="trash-outline" label="Excluir rascunho" disabled={busy} onPress={()=>Alert.alert('Excluir rascunho?',draft.name,[
         {text:'Cancelar',style:'cancel'},{text:'Excluir',style:'destructive',onPress:()=>void save(collection.drafts.filter(t=>!matches(t)),collection.active,'Rascunho excluído.')}
@@ -309,7 +312,8 @@ function ThemeEditor({colors,person}:{colors:Colors;person:EditableProfile}) {
     </>}
     <View style={{borderWidth:1,borderRadius:16,borderColor:theme.border,overflow:'hidden'}}>
       <LinearGradient colors={[theme.gradient,theme.background]} style={{height:96,overflow:'hidden'}}>
-        {!!cover&&<ProfileMedia uri={cover} framing={person.cover_animation}/>}
+        {!!cover&&<ProfileMedia uri={cover}/>}
+        <CoverFade background={theme.surface} immersive={person.header_layout==="immersive"}/>
       </LinearGradient>
       <View style={{backgroundColor:theme.surface,padding:16,gap:9,borderTopWidth:1,borderColor:theme.border}}>
         <Text style={{color:theme.text,fontFamily,fontSize:17}}>@{person.username}</Text>

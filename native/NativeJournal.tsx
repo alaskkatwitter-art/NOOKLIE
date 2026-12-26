@@ -1,6 +1,6 @@
 import React,{useRef,useState} from 'react';
-import {Linking,ScrollView,Text,View} from 'react-native';
-import {Action,Field,type Colors} from './NativeUI';
+import {Linking,TextInput,Text,View} from 'react-native';
+import {Action,type Colors} from './NativeUI';
 import {Alert} from './NativeChrome';
 import {commands,formatArticle,type Command} from './journal-format';
 
@@ -29,6 +29,7 @@ export function ArticleText({body,colors:c}:{body:string;colors:Colors}){
 }
 
 export function ArticleEditor({body,change,colors,editable}:{body:string;change:(s:string)=>void;colors:Colors;editable:boolean}){
+  const input=useRef<TextInput>(null);
   const range=useRef({start:0,end:0});
   const [selection,select]=useState<typeof range.current>();
   const [preview,setPreview]=useState(false);
@@ -38,17 +39,22 @@ export function ArticleEditor({body,change,colors,editable}:{body:string;change:
     change(next.value);
     range.current=next.selection;
     select(next.selection);
+    requestAnimationFrame(()=>{
+      input.current?.focus();
+      input.current?.setSelection(next.selection.start,next.selection.end);
+    });
   }
   if(!editable) return <ArticleText body={body} colors={colors}/>;
   return <>
     <Action colors={colors} label={preview?'Voltar a editar':'Prévia da matéria'} onPress={()=>setPreview(!preview)}/>
     {preview?<ArticleText colors={colors} body={body}/>:<>
-      <ScrollView horizontal keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:6}}>
+      <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
         {commands.map(cmd=><Action key={cmd} colors={colors} label={cmd} onPress={()=>apply(cmd)}/>)}
-      </ScrollView>
-      <Field colors={colors} placeholder="Texto da matéria" accessibilityLabel="Texto da matéria"
+      </View>
+      <Text style={{fontSize:13,color:colors.muted}}>Selecione um trecho e toque em um comando. Abra a prévia para conferir a formatação.</Text>
+      <TextInput ref={input} placeholderTextColor={colors.muted} selectionColor={colors.accent} placeholder="Texto da matéria" accessibilityLabel="Texto da matéria"
         selection={selection} onSelectionChange={e=>{range.current=e.nativeEvent.selection;select(undefined)}}
-        value={body} onChangeText={change} maxLength={50000} multiline style={{minHeight:220}}/>
+        value={body} onChangeText={change} maxLength={50000} multiline style={{minHeight:220,padding:14,borderWidth:1,borderColor:colors.border,borderRadius:14,color:colors.fg,backgroundColor:colors.surface,fontSize:16,textAlignVertical:"top"}}/>
     </>}
   </>;
 }
