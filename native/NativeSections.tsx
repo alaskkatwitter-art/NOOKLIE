@@ -1,4 +1,5 @@
 import { Vertical } from './NativeChrome';
+import {Intro,Banner} from './NativePanels';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -32,7 +33,7 @@ export function NativeWriting({ colors, navigate }: { colors: Colors; navigate: 
     { title:'Minhas histórias', description:'Retome seus rascunhos e gerencie os capítulos publicados.', icon:'library-outline' as const, route:'/minhas-historias' },
   ];
   return <Vertical style={{flex:1,backgroundColor:colors.bg}} contentContainerStyle={styles.page}>
-    <Text accessibilityRole="header" style={[styles.title,{color:colors.fg}]}>Escrever</Text>
+    <Banner colors={colors}><Intro title="Escrever" colors={colors} icon="create-outline" info="Comece uma história ou continue de onde parou."/></Banner>
     {actions.map(({title,description,icon,route},index)=><Pressable key={route} accessibilityRole="button" onPress={()=>navigate(route)}
       style={({pressed})=>[styles.writingCard,{backgroundColor:colors.surface,borderColor:index===0 ? colors.accent : colors.border,opacity:pressed ? .75 : 1}]}>
       <View style={[styles.glyph,{backgroundColor:index===0 ? colors.accent : colors.bg}]}>

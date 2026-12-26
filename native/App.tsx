@@ -147,7 +147,8 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
     if(path?.startsWith('/convite/')) path='/perfil/'+path.split('/')[2];
     if (!path) return;
     const target = path==='/' ? '/feed' : path;
-    if (target===current) {setDrawer(false);return;}
+    setDrawer(false);
+    if (target===current) return;
     leaveDraft(()=>{
       setDrawer(false);setLogoutError('');
       setStack(old=>{
@@ -333,7 +334,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   else if (section==='listas-de-leitura' || activePath==='/ler-depois') screen = <NativeReadingLists key={current} colors={colors} navigate={navigate} id={id} story={query('story')}/>;
   else if (activePath==='/publicacoes-salvas') screen = <NativeSavedPosts colors={colors} navigate={navigate}/>;
   else if (activePath==='/respostas-salvas') screen = <NativeSavedReplies colors={colors} navigate={navigate}/>;
-  else if (activePath==='/ajuda') screen = <NativeHelp colors={colors}/>;
+  else if (activePath==='/ajuda') screen = <NativeHelp colors={colors} navigate={navigate}/>;
   else screen = <Page colors={colors}><Label colors={colors} title>Área indisponível</Label>
     <Label colors={colors} muted>Esta área ainda está em desenvolvimento para Android.</Label>
     <Action colors={colors} label="Voltar ao Feed" onPress={()=>navigate('/feed')}/></Page>;

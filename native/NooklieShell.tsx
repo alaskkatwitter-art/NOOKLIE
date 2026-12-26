@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image } from 'expo-image';
+import { BackHandler, Keyboard, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { PilotColors } from './NativeReader';
@@ -10,9 +11,9 @@ import { MotionIn } from './NativeMotion';
 export type Icon = React.ComponentProps<typeof Ionicons>['name'];
 type Destination = { label: string; path: string; icon: Icon };
 const dock: (Destination & { filled: Icon })[] = [
-  { label: 'Feed', path: '/feed', icon: 'chatbubble-outline', filled: 'chatbubble' },
   { label: 'Explorar', path: '/explorar', icon: 'compass-outline', filled: 'compass' },
   { label: 'Biblioteca', path: '/biblioteca', icon: 'book-outline', filled: 'book' },
+  { label: 'Feed', path: '/feed', icon: 'chatbubble-outline', filled: 'chatbubble' },
   { label: 'Chat', path: '/chat', icon: 'chatbubbles-outline', filled: 'chatbubbles' },
   { label: 'Escrever', path: '/escrever', icon: 'create-outline', filled: 'create' },
 ];
@@ -80,7 +81,7 @@ function Avatar({ avatar, name, colors, size }: { avatar?: string | null; name?:
   const [failedUri, setFailedUri] = useState<string>();
   return <View style={{ width: size, height: size, borderRadius: size * .37, backgroundColor: colors.border,
     alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-    {uri && uri !== failedUri ? <Image source={{ uri }} onError={() => setFailedUri(uri)} style={{ width: size, height: size }} />
+    {uri && uri !== failedUri ? <Image autoplay={false} cachePolicy="disk" source={{ uri }} onError={() => setFailedUri(uri)} style={{ width: size, height: size }} />
       : <Text style={{ color: colors.accent, fontSize: size * .4, fontWeight: '800' }}>{name?.trim().slice(0, 1).toUpperCase() || 'N'}</Text>}
   </View>;
 }
@@ -188,7 +189,10 @@ export function NooklieDrawer({ open, close, navigate, name, username, avatar, a
     onMoveShouldSetPanResponderCapture: (_, gesture) => gesture.dx < -20 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5,
     onPanResponderRelease: (_, gesture) => { if (gesture.dx < -42) closeDrawer.current(); },
   })).current;
-  useEffect(() => { if (!open) setQuery(''); }, [open]);
+  useEffect(() => { if (!open) { setQuery(''); return; }
+    Keyboard.dismiss();
+    const back=BackHandler.addEventListener('hardwareBackPress',()=>{closeDrawer.current();return true});
+    return ()=>back.remove(); }, [open]);
 
   function row(link: Destination) {
     const selected = isCurrent(active, link.path);
@@ -204,10 +208,9 @@ export function NooklieDrawer({ open, close, navigate, name, username, avatar, a
   }
 
   if (!open) return null;
-  return <Modal visible transparent onRequestClose={close}>
-    <View style={styles.scrim}>
-      <MotionIn x={-240} y={0} style={styles.drawer}>
-      <SafeAreaView style={{flex:1,backgroundColor:colors.bg,borderColor:colors.border,borderRightWidth:1}} edges={['top', 'bottom', 'left']} {...swipe.panHandlers}>
+  return <View accessibilityViewIsModal style={[StyleSheet.absoluteFill,styles.scrim,{zIndex:100}]}>
+      <View style={styles.drawer}>
+      <SafeAreaView style={{flex:1,backgroundColor:colors.bg,borderColor:colors.border,borderRightWidth:1}} edges={[]} {...swipe.panHandlers}>
         <View style={styles.drawerHeader}>
           <View style={{flexDirection:'row',alignItems:'center',gap:9}}>
             <Ionicons name="cloud" size={24} color={colors.accent}/>
@@ -254,10 +257,9 @@ export function NooklieDrawer({ open, close, navigate, name, username, avatar, a
           </>}
         </ScrollView>
       </SafeAreaView>
-      </MotionIn>
+      </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Fechar menu" onPress={close} style={{ flex: 1 }} />
-    </View>
-  </Modal>;
+    </View>;
 }
 
 const styles = StyleSheet.create({

@@ -39,7 +39,10 @@ export function Editorial({
         <Text
           key={i}
           selectable
+          accessibilityRole={s.startsWith('## ')?'header':undefined}
           style={{
+            fontFamily:s.startsWith('## ')?'nkoutfit':'nkdmsans',
+            ...(s.startsWith('## ')?{marginTop:10,paddingVertical:8,paddingLeft:12,borderLeftWidth:3,borderColor:c.accent,backgroundColor:c.surface}:{}),
             color: c.fg,
             fontSize: s.startsWith('## ') ? 20 : 16,
             fontWeight: s.startsWith('## ') ? '700' : '400',

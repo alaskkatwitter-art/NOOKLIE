@@ -1,5 +1,5 @@
 import React, {createContext,useContext,useEffect,useRef,useState} from 'react';
-import {Animated,FlatList,Keyboard,Modal,Pressable,ScrollView,Text,View,StyleSheet,type FlatListProps,type ScrollViewProps,type AlertButton,type AlertOptions} from 'react-native';
+import {Animated,FlatList,Keyboard,KeyboardAvoidingView,Modal,Pressable,ScrollView,Text,View,StyleSheet,type FlatListProps,type ScrollViewProps,type AlertButton,type AlertOptions} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type {Colors} from './NativeUI';
@@ -24,7 +24,9 @@ export function Chrome({route,children,dock}:React.PropsWithChildren<{route:stri
     return ()=>animation.stop();
   },[visible,keyboard,reduced,progress]);
   return <DockContext.Provider value={dock?show:undefined}>
-    {children}
+    <KeyboardAvoidingView style={{flex:1}} behavior="height">
+      {children}
+    </KeyboardAvoidingView>
     {!!dock&&<Animated.View importantForAccessibility={visible?'auto':'no-hide-descendants'} pointerEvents={visible?'auto':'none'}
       style={{overflow:'hidden',height:Animated.multiply(progress,56),opacity:progress}}>{dock}</Animated.View>}
   </DockContext.Provider>;
@@ -56,7 +58,7 @@ export function Timeline<T>(props:FlatListProps<T>){
   return <FlatList {...useDockScroll()} {...props}/>;
 }
 export function Vertical(props:ScrollViewProps){
-  return <ScrollView {...useDockScroll()} {...props}/>;
+  return <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" {...useDockScroll()} {...props}/>;
 }
 
 type Sheet={title:string;message?:string;buttons:AlertButton[];options?:AlertOptions};

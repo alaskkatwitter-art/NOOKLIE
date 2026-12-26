@@ -51,7 +51,7 @@ export function NativeLibrary({ reading, colors, onExit, onBack, queue, initialS
   onBack: () => void;
   queue: React.RefObject<Promise<void>>;
 }) {
-  const [layout,setLayout]=useState('Grade');
+  const [layout,setLayout]=useState('Estante');
   const {width}=useWindowDimensions();
   const cols=width>=660 ? 5 : 3;
   const choices=['Grade','Estante','Lombadas'];
@@ -127,7 +127,7 @@ export function NativeLibrary({ reading, colors, onExit, onBack, queue, initialS
           if(chapters.length)void queue.current.then(()=>loadPilot('progress',{chapter:chapters[0].id,resume:'1'})).then(p=>{if(active)setSaved(p?.chapter_id)}).catch(()=>{})
 
         } else {
-          await queue.current;
+          await Promise.race([queue.current,new Promise(resolve=>setTimeout(resolve,900))]);
           if (!active) return;
           const data = await loadPilot('library');
           if (!Array.isArray(data?.items)) throw new Error('A biblioteca não pôde ser carregada.');
@@ -293,10 +293,10 @@ export function NativeLibrary({ reading, colors, onExit, onBack, queue, initialS
           <Text style={{color:filter===label ? colors.onAccent : colors.muted,fontSize:13,fontWeight:'700'}}>{label}</Text>
         </Pressable>)}
       </ScrollView>
-      <Timeline key={layout+cols} data={visible} numColumns={layout==='Lombadas' ? cols+2 : cols}
+      <Timeline key={layout+cols} data={visible} numColumns={layout==='Lombadas' ? cols+3 : cols}
         keyExtractor={item => item.story_id} style={{flex:1}}
         contentContainerStyle={{paddingHorizontal:16,paddingBottom:20,paddingTop:6,gap:16}}
-        columnWrapperStyle={{gap:8,borderBottomWidth:layout==='Grade' ? 0 : 3,borderColor:colors.border,paddingBottom:layout==='Grade' ? 0 : 5,alignItems:'flex-end'}}
+        columnWrapperStyle={{gap:8,borderBottomWidth:layout==='Lombadas'?4:0,borderColor:'#996343',paddingBottom:layout==='Grade' ? 0 : 5,alignItems:'flex-end'}}
         keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={busy} onRefresh={retry}
           tintColor={colors.accent} colors={[colors.accent]}/>}
         ListHeaderComponent={error ? <><Text accessibilityLiveRegion="polite" style={{color:colors.error}}>{error}</Text>
@@ -306,7 +306,7 @@ export function NativeLibrary({ reading, colors, onExit, onBack, queue, initialS
           const uri=contentUri(item.cover_url);
           const spine=layout==='Lombadas';
           const shelf=layout==='Estante';
-          const count=spine ? cols+2 : cols;
+          const count=spine ? cols+3 : cols;
           const tileWidth=(width-32-8*(count-1))/count;
           const status=readingStatus(item);
           const percent=Math.min(100,Math.max(0,Math.round(item.progress_percent || 0)));
@@ -322,19 +322,30 @@ export function NativeLibrary({ reading, colors, onExit, onBack, queue, initialS
               onPress={()=>{setAcknowledged(false);setBook(item);}}
               style={{minHeight:44,gap:5,borderRadius:spine ? 5 : 9,overflow:'hidden',
                 backgroundColor:spine ? colors.surface : 'transparent'}}>
-            {spine ? <View style={{height:Math.min(250,tileWidth*3.6)+(index%3)*7,justifyContent:'center',alignItems:'center',overflow:'hidden'}}>
+            {spine ? <View style={{height:Math.min(176,tileWidth*3.15)+(index%3)*4,justifyContent:'center',alignItems:'center',overflow:'hidden'}}>
               {uri&&<Image source={{uri}} resizeMode="cover" style={{position:'absolute',width:'100%',height:'100%'}}/>}
               <LinearGradient colors={['#00000060','#000000bc','#00000095']} style={{position:'absolute',width:'100%',height:'100%',borderLeftWidth:3,borderColor:colors.accent}}/>
-              <Text numberOfLines={1} style={{color:'#fff',fontSize:13,fontWeight:'700',width:Math.min(226,tileWidth*3.1),textAlign:'center',transform:[{rotate:'-90deg'}]}}>{item.title}</Text>
+              <Text numberOfLines={1} style={{color:'#fff',fontSize:13,fontWeight:'700',width:Math.min(158,tileWidth*2.8),textAlign:'center',transform:[{rotate:'-90deg'}]}}>{item.title}</Text>
             </View> : <>
               {uri ? <Image source={{uri}} resizeMode={item.cover_orientation==='landscape'?'contain':'cover'}
                 style={{width:'100%',height:tileWidth*1.48,borderRadius:shelf ? 4 : 8,backgroundColor:colors.surface}}/> :
                 <View style={{height:tileWidth*1.48,justifyContent:'center',padding:8,backgroundColor:colors.border}}>
                   <Text numberOfLines={4} style={{color:colors.fg,fontWeight:'700',textAlign:'center'}}>{item.title}</Text>
                 </View>}
-              <Text numberOfLines={1} style={{color:colors.fg,fontWeight:'800',fontSize:13}}>{item.title}</Text>
+              {!shelf&&<Text numberOfLines={1} style={{color:colors.fg,fontWeight:'800',fontSize:13}}>{item.title}</Text>}
             </>}
             </Pressable>
+            {shelf&&<>
+              {index%cols===0&&<View pointerEvents="none" style={{width:width-32,marginTop:-2}}>
+                <View style={{height:7,marginHorizontal:4,backgroundColor:'#edc098',transform:[{perspective:220},{rotateX:'38deg'}]}}/>
+                <LinearGradient colors={['#d59a6a','#925332']} style={{height:10,borderRadius:3,borderTopWidth:1,borderColor:'#ffdbb8',elevation:3}}/>
+                <View style={{height:5,marginHorizontal:13,flexDirection:'row',justifyContent:'space-between'}}>
+                  {[0,1].map(i=><View key={i} style={{width:12,borderBottomLeftRadius:4,borderBottomRightRadius:4,backgroundColor:'#714027'}}/>)}
+                </View>
+              </View>}
+              {index%cols!==0&&<View style={{height:20}}/>}
+              <Text numberOfLines={1} style={{color:colors.fg,fontWeight:'700',fontSize:13}}>{item.title}</Text>
+            </>}
             {(manage || !spine) && <Pressable accessibilityRole="button" accessibilityLabel={manage ? 'Remover '+item.title : 'Mudar status de '+item.title}
               disabled={Boolean(savingId)} onPress={manage ? removed : editStatus}
               hitSlop={{top:4,bottom:6}} style={{minHeight:34,alignItems:'center',flexDirection:'row',gap:3}}>

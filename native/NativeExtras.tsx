@@ -1,3 +1,5 @@
+import {Intro,Banner,panel,Heading} from './NativePanels';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {ArticleText} from './NativeJournal';
 import { Alert } from './NativeChrome';
 import React, { useState } from 'react';
@@ -29,7 +31,7 @@ export function NativeReviews({colors,navigate,diary}:{colors:Colors;navigate:Na
     <Label colors={colors} title>NookView</Label>
     <Tabs colors={colors} items={Object.keys(scopes)} value={tab} change={value=>{setTab(value as keyof typeof scopes);setPage(0);}}/>
     <Status colors={colors} busy={result.busy} error={error || result.error} retry={()=>void result.refresh()} empty={!result.value?.entries.length ? 'Nenhuma resenha por aqui.' : undefined}/>
-    {result.value?.entries.map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border}]}>
+    {result.value?.entries.map(item=><View key={item.id} style={panel(colors)}>
       <Text style={{color:colors.fg,fontWeight:'800',fontSize:18}}>{item.title}</Text>
       <Label colors={colors} muted>{item.display_name || item.username}{item.stars==null ? '' : ' · '+item.stars+' de 5'}</Label>
       {item.body && ((item.spoiler && reveal!==item.id) ? <Action colors={colors} label="Mostrar texto com spoilers" onPress={()=>setReveal(item.id)}/> :
@@ -98,7 +100,7 @@ export function NativeSavedReplies({colors,navigate}:{colors:Colors;navigate:Nav
   return <Page colors={colors}>
     <Label colors={colors} title>Respostas salvas</Label>
     <Status colors={colors} busy={result.busy} error={result.error} retry={()=>void result.refresh()} empty={!result.value?.comments.length ? 'Nenhuma resposta salva.' : undefined}/>
-    {result.value?.comments.map(reply=><View key={reply.id} style={[styles.card,{borderColor:colors.border}]}>
+    {result.value?.comments.map(reply=><View key={reply.id} style={panel(colors)}>
       <Label colors={colors}>{reply.content}</Label>
       <Action colors={colors} label="Abrir conversa do post" onPress={()=>navigate(queryPath('/feed',{post:reply.post_id}))}/>
     </View>)}
@@ -158,7 +160,9 @@ export function NativeReadingLists({colors,navigate,id,story}:{colors:Colors;nav
     finally {setBusy(false);}
   }
   return <Page colors={colors}>
-    <Label colors={colors} title>{list?.name || (story ? 'Adicionar a uma lista' : 'Listas de leitura')}</Label>
+    <Banner colors={colors}><Intro colors={colors} kicker="Biblioteca" icon="bookmarks-outline"
+      title={list?.name || (story ? 'Adicionar a uma lista' : 'Listas de leitura')}
+      info={list?undefined:'Organize suas leituras e escolha quais listas aparecem no perfil.'}/></Banner>
     <Status colors={colors} busy={result.busy} error={result.error} retry={()=>void result.refresh()}/>
     <Status colors={colors} error={error}/>
     {!!notice && <Text accessibilityLiveRegion="polite" style={{color:colors.accent}}>{notice}</Text>}
@@ -175,7 +179,7 @@ export function NativeReadingLists({colors,navigate,id,story}:{colors:Colors;nav
             'PATCH',value ? 'Lista visível no perfil.' : 'Lista privada.')}/>
       </View>}
       {list?.description && <Label colors={colors} muted>{list.description}</Label>}
-      {editing ? <View style={[styles.card,{borderColor:colors.border}]}>
+      {editing ? <View style={panel(colors)}>
         <Field colors={colors} accessibilityLabel="Nome da lista" placeholder="Nome da lista" value={name} onChangeText={setName} maxLength={80} editable={!busy}/>
         {!list && <Field colors={colors} accessibilityLabel="Descrição da lista" placeholder="Descrição (opcional)" value={description} onChangeText={setDescription} maxLength={240} editable={!busy}/>}
         <Action colors={colors} label="Salvar lista" primary disabled={busy || !name.trim()} onPress={()=>void (list
@@ -185,7 +189,7 @@ export function NativeReadingLists({colors,navigate,id,story}:{colors:Colors;nav
       </View> : <Action colors={colors} label={list ? 'Renomear lista' : 'Criar lista'} icon={list ? 'create-outline' : 'add'}
         disabled={busy} onPress={()=>{setName(list?.name || '');setDescription('');setEditing(true);}}/>}
       {!list && !rows.length && <Label colors={colors} muted>Nenhuma lista criada.</Label>}
-      {rows.map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border}]}>
+      {rows.map(item=><View key={item.id} style={panel(colors)}>
         {!!contentUri(item.image_url) && <Image source={{uri:contentUri(item.image_url)}} style={{width:'100%',aspectRatio:3,borderRadius:12}}/>}
         <Label colors={colors}>{item.name}</Label>
         {typeof item.count==='number' && <Label colors={colors} muted>{item.count} {item.count===1 ? 'obra' : 'obras'}</Label>}
@@ -196,7 +200,7 @@ export function NativeReadingLists({colors,navigate,id,story}:{colors:Colors;nav
           <Action colors={colors} label="Ver lista" onPress={()=>navigate('/listas-de-leitura/'+item.id)}/>}
       </View>)}
       {list && !result.value.stories?.length && <Label colors={colors} muted>Esta lista está vazia.</Label>}
-      {list && stories.map((item,index)=><View key={item.id} style={[styles.card,{borderColor:colors.border}]}>
+      {list && stories.map((item,index)=><View key={item.id} style={panel(colors)}>
         <View style={styles.row}>
           {!!contentUri(item.cover_url) && <Image source={{uri:contentUri(item.cover_url)}} style={{width:43,height:61,borderRadius:6}}/>}
           <Action colors={colors} style={{flex:1}} label={item.title} onPress={()=>navigate('/historia/'+item.id)}/>
@@ -242,7 +246,7 @@ export function NativeNews({colors,navigate,id,workspace}:{colors:Colors;navigat
         item.content || item.summary || item.description || '')}/>
       <NewsComments colors={colors} article={item.id}/>
     </React.Fragment> :
-      <View key={item.id} style={[styles.card,{borderColor:colors.border}]}>
+      <View key={item.id} style={panel(colors)}>
         <Label colors={colors}>{item.title}</Label>
         {!!(item.summary || item.description) && <Label colors={colors} muted>{item.summary || item.description}</Label>}
         <Action colors={colors} label="Ler matéria" onPress={()=>navigate('/noticias/materia/'+item.id)}/>
@@ -316,7 +320,7 @@ export function NativeSavedPosts({colors,navigate}:{colors:Colors;navigate:Navig
     <Label colors={colors} title>Publicações salvas</Label>
     <Status colors={colors} busy={data.busy} error={data.error} retry={()=>void data.refresh()}
       empty={data.value && !data.value.posts.length ? 'Nenhuma publicação salva por aqui.' : undefined}/>
-    {data.value?.posts.map(post=><View key={post.id} style={[styles.card,{borderColor:colors.border}]}>
+    {data.value?.posts.map(post=><View key={post.id} style={panel(colors)}>
       {!!contentUri(post.image_url) && <Image source={{uri:contentUri(post.image_url)}} style={{height:120,borderRadius:10}} resizeMode="cover"/>}
       {!!post.body && <Text numberOfLines={4} style={{color:colors.fg}}>{post.body}</Text>}
       <Action colors={colors} label="Abrir publicação" onPress={()=>navigate(queryPath('/feed',{post:post.id}))}/>
@@ -328,18 +332,31 @@ export function NativeSavedPosts({colors,navigate}:{colors:Colors;navigate:Navig
   </Page>;
 }
 
-export function NativeHelp({ colors }: { colors:Colors }) {
+export function NativeHelp({ colors,navigate }: { colors:Colors;navigate:Navigate }) {
   const [subject,setSubject]=useState('');
+  const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+  const topics=helpTopics.filter(([title,copy])=>normalize(title+' '+copy).includes(normalize(subject)));
   return <Page colors={colors}>
-    <Label colors={colors} title>Ajuda com o aplicativo</Label>
+    <Banner colors={colors}><Intro colors={colors} title="Ajuda com o aplicativo" icon="help-buoy-outline" kicker="Central de ajuda" info="Busque um assunto ou explore os atalhos abaixo."/></Banner>
     <Field colors={colors} accessibilityLabel="Buscar ajuda" placeholder="Buscar ajuda" value={subject} onChangeText={setSubject}/>
-    {[
-      ['Notificações','Use o sino para abrir as notificações. O selo no ícone do app pode ser ativado nas configurações do Android.'],
-      ['Imagens','Abra uma imagem pelo Feed e toque nos três pontos para denunciar ou salvar na pasta Imagens/nooklie.'],
-      ['Aparência','Abra Configurações no menu para escolher o tema do aplicativo.'],
-    ].filter(row=>row.join(' ').toLowerCase().includes(subject.toLowerCase())).map(([title,copy])=><View key={title} style={[styles.card,{borderColor:colors.border}]}>
-      <Text style={{color:colors.fg,fontWeight:'800'}}>{title}</Text>
-      <Label colors={colors} muted>{copy}</Label>
+    {topics.map(([title,copy,icon])=><View key={title} style={panel(colors)}>
+      <View style={styles.row}>
+        <View style={{padding:9,borderRadius:14,backgroundColor:colors.accent+'22'}}>
+          <Ionicons name={icon} size={21} color={colors.accent}/>
+        </View>
+        <Heading colors={colors}>{title}</Heading>
+      </View>
+      <Label colors={colors}>{copy}</Label>
     </View>)}
+    {!topics.length&&<Label colors={colors} muted>Nenhum assunto encontrado. Tente outra palavra.</Label>}
+    <Action colors={colors} primary icon="mail-outline" label="Falar com a Ouvidoria" onPress={()=>navigate('/ouvidoria')}/>
   </Page>;
 }
+const helpTopics=[
+      ['Leitura','Na Biblioteca, escolha Grade, Estante ou Lombadas. Toque na capa para abrir a obra e selecionar um capítulo.','book-outline'],
+      ['Escrita','Em Escrever, abra Minhas histórias para editar capítulos. Para trabalhar em um documento, abra o NookDocs.','create-outline'],
+      ['Perfil','Abra Editar perfil para personalizar a capa e a fonte. Publique o tema para exibi-lo no perfil.','person-outline'],
+      ['Notificações','Use o sino para abrir as notificações. O selo no ícone do app pode ser ativado nas configurações do Android.','notifications-outline'],
+      ['Imagens','Abra uma imagem pelo Feed e toque nos três pontos para denunciar ou salvar na pasta Imagens/nooklie.','images-outline'],
+      ['Aparência','Abra Configurações no menu para escolher o tema do aplicativo.','color-palette-outline'],
+] as const;

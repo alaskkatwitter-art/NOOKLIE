@@ -1,3 +1,4 @@
+import {LinearGradient} from 'expo-linear-gradient';
 import { Alert, Timeline } from './NativeChrome';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -23,19 +24,25 @@ type Story = { id:string; user_id:string; user:Account; media_type:string; media
 type Mode = 'post' | 'story' | 'quote';
 const heart = '❤️';
 
-function Badge({account}:{account?:Account}) {
+export function Badge({account}:{account?:Account}) {
   const flags=account as (Account & {display_verified?:boolean;is_verified?:boolean})|undefined;
   const enabled=(value:unknown)=>value===true || value===1 || value==='1' || value==='true';
   const official=enabled(flags?.is_official);
   if(!official&&!enabled(flags?.display_verified??flags?.verified??flags?.is_verified))return null;
-  return <View accessible accessibilityRole="image" accessibilityLabel={official?'Conta oficial':'Conta verificada'}
-    style={{width:17,height:17,flexShrink:0,borderRadius:9,alignItems:'center',justifyContent:'center',backgroundColor:official?'#ffcb61':'#65bbff'}}>
-    <Ionicons name="checkmark" color="#071525" size={14}/>
-  </View>;
+  return <LinearGradient colors={official?['#8be8ff','#85b8ff']:['#ff78b9','#ff78b9']} start={{x:0,y:0}} end={{x:1,y:1}} accessible accessibilityRole="image" accessibilityLabel={official?'Conta oficial':'Conta verificada'}
+    style={{width:17,height:17,flexShrink:0,borderRadius:9,alignItems:'center',justifyContent:'center',}}>
+    <Ionicons name={official?'star':'checkmark'} color={official?'#10212a':'#180d15'} size={12}/>
+  </LinearGradient>;
 }
 
-export function PostCard({ post, colors, navigate, openImage, changed, quote }: {
-  post:Post;colors:Colors;navigate:Navigate;openImage:(image:PostImage)=>void;changed:()=>void;quote?:(post:Post)=>void;
+export function Mentions({body,navigate,colors}:{body:string;navigate:Navigate;colors:Colors}){
+  return <>{body.split(/(@[a-zA-Z0-9_]+(?:[.-][a-zA-Z0-9_]+)*)/g).map((part,i,parts)=>i%2&&!/[a-zA-Z0-9._%+@-]$/.test(parts[i-1])?
+    <Text key={i} accessibilityRole="link" style={{color:colors.accent,fontWeight:'700'}}
+      onPress={e=>{e.stopPropagation();navigate('/perfil/'+encodeURIComponent(part.slice(1)))}}>{part}</Text>:part)}</>
+}
+
+export function PostCard({ preview=false, post, colors, navigate, openImage, changed, quote }: {
+  preview?:boolean;post:Post;colors:Colors;navigate:Navigate;openImage:(image:PostImage)=>void;changed:()=>void;quote?:(post:Post)=>void;
 }) {
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
@@ -110,13 +117,13 @@ export function PostCard({ post, colors, navigate, openImage, changed, quote }: 
         </View>
         {!!body && <Pressable accessibilityRole={quote ? undefined : 'button'} accessibilityHint={quote ? undefined : 'Abre a publicação e suas respostas'}
           disabled={Boolean(quote)} onPress={openPost}>
-          <Text selectable={Boolean(quote)} style={{color:colors.fg,fontSize:15,lineHeight:22}}>{body}</Text>
+          <Text selectable={Boolean(quote)} style={{color:colors.fg,fontSize:15,lineHeight:22}}><Mentions body={body} navigate={navigate} colors={colors}/></Text>
         </Pressable>}
         {!!pictures.length && <View style={feedStyles.mediaGrid}>
           {pictures.map((item,index)=>{
             const multiple=pictures.length>1;
             if (item.media_type==='video') return <View key={item.id} style={[feedStyles.media,{width:'100%',borderColor:colors.border}]}>
-              <FeedVideo colors={colors} id={item.id}/>
+              {preview?<NativeVideo source={localUrl('/api/nook-posts/video/'+encodeURIComponent(item.id))}/>:<FeedVideo colors={colors} id={item.id}/>}
             </View>;
             const uri=contentUri(item.media_url);
             return uri ? <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={'Abrir imagem '+(index+1)}

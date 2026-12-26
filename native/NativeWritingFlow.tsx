@@ -1,4 +1,4 @@
-import {Intro,Heading,Metrics,panel,Choices} from './NativePanels';
+import {Banner,Intro,Heading,Metrics,panel,Choices} from './NativePanels';
 import type {StoryMetadata} from '../lib/stories/metadata';
 import {ChapterPreview} from './NativeReader';
 import { Alert } from './NativeChrome';
@@ -109,14 +109,23 @@ export function NativeCreateStory({colors,navigate}:{colors:Colors;navigate:Navi
 
 export function NativeMyStories({ colors,navigate }: {colors:Colors;navigate:Navigate}) {
   const data=useResource<{stories:(Book & {status:string;chapters_count:number})[]}>('/api/my-stories');
+  const [tab,select]=useState('Todas');
+  const stories=data.value?.stories||[];
+  const published=(s:typeof stories[number])=>['published','publicada','published_story'].includes(String(s.status).toLowerCase());
+  const total=stories.filter(published).length;
+  const filtered=stories.filter(s=>tab==='Todas'||published(s)===(tab==='Publicadas'));
   return <Page colors={colors}>
-    <Label colors={colors} title>Minhas histórias</Label>
+    <Banner colors={colors}>
+      <Intro colors={colors} title="Minhas histórias" kicker="Escrita" icon="library-outline"/>
+      <Metrics colors={colors} values={{Publicadas:total,Rascunhos:stories.length-total}}/>
+    </Banner>
+    <Choices colors={colors} items={['Todas','Publicadas','Rascunhos']} value={tab} change={select}/>
     <Action colors={colors} label="Nova história" primary icon="add" onPress={()=>navigate('/criar')}/>
-    <Status colors={colors} busy={data.busy} error={data.error} retry={()=>void data.refresh()} empty={!data.value?.stories.length ? 'Você ainda não criou uma história.' : undefined}/>
-    {data.value?.stories.map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border}]}>
-      <View style={styles.row}><View style={{width:55}}><Cover book={item} colors={colors} height={70}/></View>
+    <Status colors={colors} busy={data.busy} error={data.error} retry={()=>void data.refresh()} empty={!filtered.length ? (stories.length?'Nenhuma história nesta categoria.':'Você ainda não criou uma história.') : undefined}/>
+    {filtered.map(item=><View key={item.id} style={panel(colors)}>
+      <View style={styles.row}><View style={{width:80}}><Cover book={item} colors={colors} height={115}/></View>
         <View style={{flex:1}}><Label colors={colors}>{item.title}</Label>
-          <Label colors={colors} muted>{item.chapters_count} capítulos · {item.status}</Label></View></View>
+          <Label colors={colors} muted>{item.chapters_count} capítulos · {published(item)?'Publicada':'Rascunho'}</Label></View></View>
       <Action colors={colors} label="Gerenciar capítulos" icon="list-outline" onPress={()=>navigate('/editar-historia/'+item.id)}/>
     </View>)}
   </Page>;

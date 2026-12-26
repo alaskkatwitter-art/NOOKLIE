@@ -1,6 +1,7 @@
 import { Vertical } from './NativeChrome';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+import {Image} from 'expo-image';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import type { Icon } from './NooklieShell';
@@ -101,7 +102,7 @@ export function Avatar({ person, colors, size = 42, source }: {person?:Account|n
   const uri = contentUri(source || person?.avatar_url);
   const [failed,setFailed] = useState<string>();
   return <View style={{width:size,height:size,borderRadius:size/2,backgroundColor:colors.border,overflow:'hidden',alignItems:'center',justifyContent:'center'}}>
-    {uri && uri!==failed ? <Image source={{uri}} onError={()=>setFailed(uri)} style={{width:size,height:size}}/> :
+    {uri && uri!==failed ? <Image autoplay={false} cachePolicy="disk" recyclingKey={uri} source={{uri}} onError={()=>setFailed(uri)} style={{width:size,height:size}}/> :
       <Text style={{color:colors.accent,fontWeight:'800',fontSize:size*.35}}>{(person?.display_name || person?.username || 'N').charAt(0).toUpperCase()}</Text>}
   </View>;
 }

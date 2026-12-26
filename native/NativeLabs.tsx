@@ -279,7 +279,7 @@ export function Room({ colors: c, navigate, id, query }: Props) {
   return page(
     <>
       {text(roomMonthLabel(r.month) + ' · ' + r.rescueCount + ' resgates', true)}
-      <Bedroom color={color}/>
+      {f.tab!=='goals'&&<View renderToHardwareTextureAndroid><Bedroom color={color}/></View>}
       {pick('tab', { room: 'Decorar', goals: 'Missões' }, 'room')}
       {f.tab === 'goals' ? (
         missions.map((m) =>
@@ -352,7 +352,7 @@ export function Room({ colors: c, navigate, id, query }: Props) {
 }
 
 
-function Bedroom({color}:{color:(s:Slot)=>string}){
+const Bedroom=React.memo(function Bedroom({color}:{color:(s:Slot)=>string}){
   const skin=color('skin'),hair=color('hair'),cloth=color('outfit');
   return <LinearGradient accessible accessibilityLabel="Prévia do quarto" colors={[color('wall'),color('wall'),'#402738']} style={{height:224,borderRadius:22,overflow:'hidden',alignItems:'center'}}>
     <View style={{position:'absolute',bottom:0,width:'100%',height:70,backgroundColor:'#89584c',borderTopWidth:6,borderColor:'#edc7a4'}}>
@@ -399,4 +399,4 @@ function Bedroom({color}:{color:(s:Slot)=>string}){
       {['left','right'].map(side=><View key={side} style={{position:'absolute',bottom:12,left:side==='left'?12:66,width:16,height:16,borderRadius:9,backgroundColor:skin}}/>)}
     </View>
   </LinearGradient>
-}
+}, (a,b)=>slots.every(slot=>a.color(slot)===b.color(slot)));

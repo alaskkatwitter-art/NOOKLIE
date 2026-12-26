@@ -95,6 +95,22 @@ export function ChapterPreview({html,colors}:{html:string;colors:PilotColors}) {
   return <View style={{gap:12}}>{blocks(parseDocument(html).children,colors,DEFAULT_READER_PREFERENCES)}</View>
 }
 
+// Scroll events update the indicators without reconciling chapter paragraphs.
+function createProgress() {
+  let value=0;
+  const listeners=new Set<()=>void>();
+  return {
+    read:()=>value,
+    subscribe:(listener:()=>void)=>{listeners.add(listener);return ()=>{listeners.delete(listener)}},
+    show:(next:number)=>{if(next!==value){value=next;listeners.forEach(listener=>listener())}}
+  };
+}
+function ReadingProgress({store,colors,bar}:{store:ReturnType<typeof createProgress>;colors:PilotColors;bar?:boolean}){
+  const percent=React.useSyncExternalStore(store.subscribe,store.read);
+  return bar?<View style={{height:3,backgroundColor:colors.border}}><View style={{backgroundColor:colors.accent,height:3,width:`${percent}%`}}/></View>:
+    <Text style={{color:colors.muted}}>{percent}%</Text>;
+}
+
 export function NativeReader({ chapter, storyId, colors:base, onExit, queue, title,back,chapters,go,previous,next }: {
   chapter: Chapter;
   storyId: string;
@@ -118,7 +134,8 @@ export function NativeReader({ chapter, storyId, colors:base, onExit, queue, tit
   const body = useMemo(() => content ? parseDocument(content.body).children : [], [content]);
   const [prefs,setPrefs]=useState(DEFAULT_READER_PREFERENCES)
   const [wide,W]=useState(false)
-  const [percent,show]=useState(0)
+  const indicators=useMemo(createProgress,[])
+  const show=indicators.show
   const user=useRef('')
   const colors=useMemo(()=>paper(base,prefs.theme),[base,prefs.theme])
   const paragraphs=useMemo(()=>blocks(body,colors,prefs),[body,colors.fg,colors.border,prefs])
@@ -161,9 +178,10 @@ export function NativeReader({ chapter, storyId, colors:base, onExit, queue, tit
       lastSave = key;
       queue.current = queue.current.then(async () => {
         try {
-          await loadPilot('progress', {}, { method: 'PUT', account: current.account, body: JSON.stringify({
+          await loadPilot('progress', {}, { method: 'PUT', timeoutMs:5000, account: current.account, body: JSON.stringify({
             story_id: storyId, chapter_id: chapter.id, percent: position / 100, position, read_seconds: readSeconds,
           }) });
+          current.saved=position;
           if (active) setStatus('Posição salva na sua conta.');
         } catch (failure) {
           if (lastSave === key) lastSave = '';
@@ -177,7 +195,7 @@ export function NativeReader({ chapter, storyId, colors:base, onExit, queue, tit
 
     async function open() {
       try {
-        const [data,options]=await Promise.all([loadPilot('chapter',{id:chapter.id}),api<{user_id:string;preferences:unknown}>('/api/reader/preferences',{timeoutMs:4500}).catch(()=>null)])
+        const [data,options]=await Promise.all([loadPilot('chapter',{id:chapter.id}),api<{user_id:string;preferences:unknown}>('/api/reader/preferences',{timeoutMs:2000}).catch(()=>null)])
         if(!active)return
         if(options?.user_id){user.current=options.user_id;if(isReaderPreferences(options.preferences))setPrefs(options.preferences)}
         if (data?.chapter?.id !== chapter.id || data.chapter.story_id !== storyId || typeof data.chapter.body !== 'string') {
@@ -186,9 +204,10 @@ export function NativeReader({ chapter, storyId, colors:base, onExit, queue, tit
         if (!active) return;
         setContent(data.chapter);
         try {
-          await queue.current;
+          // Opening a chapter should not wait indefinitely for previous writes.
+          await Promise.race([queue.current,new Promise(resolve=>setTimeout(resolve,900))]);
           if (!active) return;
-          const result = await loadPilot('progress', { chapter: chapter.id });
+          const result = await loadPilot('progress', { chapter: chapter.id },{timeoutMs:3500});
           if (!active) return;
           current.account = typeof result?.account_id === 'string' ? result.account_id : '';
           const stored = result?.progress?.position;
@@ -233,11 +252,11 @@ export function NativeReader({ chapter, storyId, colors:base, onExit, queue, tit
 
   const banner = contentUri(content.banner_url);
   return <View style={{flex:1,backgroundColor:colors.bg}}>
-    <View style={{height:3,backgroundColor:colors.border}}><View style={{backgroundColor:colors.accent,height:3,width:(percent+'%') as `${number}%`}}/></View>
+    <ReadingProgress store={indicators} colors={colors} bar/>
     <ScrollView ref={scroll} contentContainerStyle={{paddingHorizontal:(wide?8:18)+prefs.margin,paddingVertical:20,gap:15,width:'100%',maxWidth:wide?1100:740,alignSelf:'center'}}
       onLayout={event => { sizes.current.viewport = event.nativeEvent.layout.height; restorePosition(); }}
       onContentSizeChange={(_, height) => { sizes.current.content = height; restorePosition(); }}
-      scrollEventThrottle={100} onScroll={event => {
+      scrollEventThrottle={150} onScroll={event => {
         if (!progress.current.restored) return;
         const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
         const distance = contentSize.height - layoutMeasurement.height;
@@ -269,7 +288,7 @@ export function NativeReader({ chapter, storyId, colors:base, onExit, queue, tit
     </ScrollView>
     <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:15,paddingVertical:10,borderTopWidth:1,borderColor:colors.border}}>
       <Pressable hitSlop={8} onPress={back}><Text style={{color:colors.accent}}>‹ Obra</Text></Pressable>
-      <Text style={{color:colors.muted}}>{percent}%</Text>
+      <ReadingProgress store={indicators} colors={colors}/>
       <Pressable hitSlop={8} onPress={()=>scroll.current?.scrollTo({y:0})}><Text style={{color:colors.accent}}>Topo ↑</Text></Pressable>
     </View>
     {!!status && <Text accessibilityLiveRegion="polite" style={{ color: colors.muted, paddingHorizontal: 18, paddingVertical: 5 }}>{status}</Text>}

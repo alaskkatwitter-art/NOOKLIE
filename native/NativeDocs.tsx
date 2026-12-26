@@ -191,7 +191,7 @@ function Editor({initial,colors,writing,account,reload,back}:{back:()=>void;init
   const prefs=useDocPreferences(account);
   const comments=useResource<{comments:Comment[]}>(tab==='Comentários' ? queryPath(endpoint+'/comments',{id:doc.id}) : null);
   const excerpt=draft.body.slice(selection.start,selection.end);
-  const wordCount=draft.body.trim() ? draft.body.trim().split(/\s+/u).length : 0;
+  const wordCount=React.useMemo(()=>draft.body.trim()?draft.body.trim().split(/\s+/u).length:0,[draft.body]);
   useEffect(()=>{
     writing.current=editable && dirty;
     return ()=>{writing.current=false;};
@@ -283,6 +283,7 @@ function Editor({initial,colors,writing,account,reload,back}:{back:()=>void;init
   const [focus,setFocus]=useState(false)
   const [showFonts,setShowFonts]=useState(false)
   const {height}=useWindowDimensions()
+  const [available,setAvailable]=useState(0)
   function switchTab(value:string){
     setTab(value);setOptions(false);setFocus(false)
     if(value==='Versões') void api<Detail>(queryPath(endpoint,{id:doc.id})).then(next=>setVersions(next.versions)).catch(e=>setError(messageOf(e)))
@@ -311,11 +312,11 @@ function Editor({initial,colors,writing,account,reload,back}:{back:()=>void;init
       <Text style={{color:colors.muted,fontSize:12}}>{wordCount} palavras{draft.word_goal?' de '+draft.word_goal:''}</Text>
       <Text accessibilityLiveRegion="polite" style={{color:error?colors.error:colors.muted,fontSize:12}}>{busy?'Aguarde…':error?'Erro':!editable?'Leitura':dirty?'Não salvo':'Salvo'}</Text>
     </View>
-    <Vertical keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:14,gap:12}}>
+    <Vertical style={{flex:1}} onLayout={e=>setAvailable(e.nativeEvent.layout.height)} keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:14,gap:12}}>
     {tab==='Texto' && <>
-      <Field colors={colors} accessibilityLabel="Manuscrito" value={draft.body} onChangeText={body=>change({body})} editable={editable}
+      <Field colors={colors} scrollEnabled accessibilityLabel="Manuscrito" value={draft.body} onChangeText={body=>change({body})} editable={editable}
         onSelectionChange={event=>setSelection(event.nativeEvent.selection)} multiline maxLength={50000}
-        style={{minHeight:Math.max(320,height-(focus?140:220)),fontSize:18,lineHeight:29,padding:18,borderWidth:0,fontFamily:fonts[prefs.value.font],textAlign:draft.alignment}}/>
+        style={{height:Math.max(110,(available||height-220)-28),fontSize:18,lineHeight:29,padding:18,borderWidth:0,fontFamily:fonts[prefs.value.font],textAlign:draft.alignment}}/>
     </>}
     {tab==='Prévia' && <Manuscript body={draft.body} colors={colors} font={prefs.value.font} alignment={draft.alignment}/>}
     {tab==='Notas' && <>

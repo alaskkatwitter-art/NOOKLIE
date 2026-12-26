@@ -28,10 +28,10 @@ export function CoverFade({background,immersive}:{background:string;immersive:bo
     locations={[0,0.42,0.84,1]} style={{position:'absolute',bottom:0,left:0,right:0,height:immersive?'86%':'64%'}}/>;
 }
 
-export function ProfileMedia({uri,framing}:{uri:string;framing?:ImageFraming|null}) {
+export function ProfileMedia({uri,framing,play=false}:{uri:string;play?:boolean;framing?:ImageFraming|null}) {
   const {zoom,x,y}=framing ?? defaultImageFraming;
   const shift=(value:number)=>((1-zoom)*value)+'%' as `${number}%`;
-  return <Image source={uri} contentFit="cover" contentPosition={{left:x+'%',top:y+'%'}}
+  return <Image autoplay={play} cachePolicy="disk" allowDownscaling recyclingKey={uri} source={uri} contentFit="cover" contentPosition={{left:x+'%',top:y+'%'}}
     style={{position:'absolute',width:`${zoom*100}%`,height:`${zoom*100}%`,left:shift(x),top:shift(y)}}/>;
 }
 

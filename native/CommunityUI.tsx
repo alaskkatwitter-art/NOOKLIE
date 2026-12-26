@@ -1,3 +1,4 @@
+import {Banner,Intro} from './NativePanels';
 import { Alert } from './NativeChrome';
 import React, { useRef, useState } from 'react';
 import { Text, View, Pressable } from 'react-native';
@@ -127,10 +128,14 @@ export function usePage<T>(c: Colors, title: React.ReactNode, url: string | null
       />
     );
   }
+  const info=typeof title==='string'&&/Sobre o Nooklie|Privacidade|Políticas|Termos de Uso|Medidas de imagens|Ouvidoria|doação/i.test(title);
+  const writing=typeof title==='string'&&/escrita|serviços|leitura beta/i.test(title);
   function page(children: React.ReactNode) {
     return (
       <Page colors={c}>
-         {typeof title==='string' ? <Label colors={c} title>{title}</Label> : title}
+         {typeof title==='string' ? <Banner colors={c}><Intro colors={c} title={title}
+           icon={info?'information-circle-outline':writing?'create-outline':'people-outline'}
+           kicker={info?'Informações':writing?'Escrita':'Comunidade'}/></Banner> : title}
         <Status
           colors={c}
           busy={r.busy || busy}

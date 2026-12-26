@@ -7,7 +7,7 @@ import { Account, Colors, Navigate, Action, Avatar, Field, Glyph, Label, Page, R
 import { api, contentUri, queryPath, send } from './pilot-api';
 import { NativeReport } from './NativeSafety';
 import { MotionIn } from './NativeMotion';
-import { PostCard, type Post } from './NativeFeed';
+import { Badge, PostCard, type Post } from './NativeFeed';
 import { LinearGradient } from 'expo-linear-gradient';
 import { profileThemeVariables, type ProfileTheme } from '../lib/profile/themes';
 import { CoverFade, NativeProfileEditor, ProfileMedia, type EditableProfile } from './NativeProfileEditor';
@@ -123,6 +123,7 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
   const own=Boolean(page.value?.is_self || username.toLowerCase()===self.username?.toLowerCase());
   const user=page.value?.user ?? (own && self.id ? {...self,id:self.id} as Person : undefined);
   const theme=page.value?.theme;
+  const fontFamily=theme?.font==='georgia'?'serif':theme?.font==='outfit'?'nkoutfit':'nkdmsans';
   const validTheme=theme && [theme.background,theme.surface,theme.text,theme.accent,theme.border,theme.gradient].every(value=>/^#[0-9a-f]{6}$/i.test(value));
   const colors=validTheme ? {...baseColors,bg:theme.background,surface:theme.surface,fg:theme.text,border:theme.border,
     accent:theme.accent,muted:theme.text+'CC',onAccent:profileThemeVariables(theme)['--profile-theme-accent-text']} : baseColors;
@@ -136,14 +137,18 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
   const profileTabs=['Obras','Mural','Listas','Republicados','Sobre']
   const swipe=React.useMemo(()=>PanResponder.create({
     onMoveShouldSetPanResponder:(_,g)=>g.x0>32&&Math.abs(g.dx)>22&&Math.abs(g.dx)>2*Math.abs(g.dy),
-    onPanResponderRelease:(_,g)=>{if(Math.abs(g.dx)>50){setTab(old=>profileTabs[profileTabs.indexOf(old)+(g.dx<0?1:-1)]||old);setLimit(12)}}
+    onPanResponderRelease:(_,g)=>{if(Math.abs(g.dx)>50){setTab(old=>profileTabs[profileTabs.indexOf(old)+(g.dx<0?1:-1)]||old);setLimit(6)}}
   }),[])
 
-  const [limit,setLimit]=useState(12);
+  const [limit,setLimit]=useState(6);
   const [wall,setWall]=useState('');
   const [listId,setListId]=useState<string>();
-  const cover=contentUri(user?.cover_animation?.url) ?? contentUri(user?.cover_url);
+  const [playing,setPlaying]=useState<'avatar'|'cover'|null>(null);
+  const animatedCover=contentUri(user?.cover_animation?.url);
+  const coverPoster=contentUri(user?.cover_url);
+  const cover=playing==='cover'?animatedCover:coverPoster||animatedCover;
   const animation=contentUri(user?.avatar_animation?.url);
+  const animate=(kind:'avatar'|'cover')=>setPlaying(prev=>prev===kind?null:kind);
   const right=user?.avatar_position==='right';
   const music=user?.spotify_link;
   const controls=useResource<{blocked:boolean;muted:boolean}>(user?.id && !own ? queryPath('/api/profile/control',{target:user.id}) : null);
@@ -206,8 +211,12 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
       contentContainerStyle={{paddingBottom:26}}>
     <View style={{height:immersive ? Math.min(400,Math.max(236,width*.65)) : Math.min(245,Math.max(120,width/3)),backgroundColor:validTheme ? theme.gradient : colors.surface,overflow:'hidden'}}>
        {validTheme && <LinearGradient colors={[theme.gradient,theme.background]} style={StyleSheet.absoluteFill}/>}
-      {!!cover && <ProfileMedia uri={cover} framing={user?.cover_animation}/>}
+      {!!cover && <ProfileMedia key={cover} uri={cover} play={playing==='cover'} framing={cover===animatedCover?user?.cover_animation:null}/>}
       <CoverFade background={colors.bg} immersive={immersive}/>
+      {!!animatedCover&&<Pressable accessibilityRole="button" accessibilityLabel="Alternar GIF da capa" onPress={()=>animate('cover')}
+        style={{position:'absolute',top:10,alignSelf:'center',padding:9,borderRadius:18,backgroundColor:'#0009',zIndex:2}}>
+        <Text style={{color:'#fff',fontSize:12}}>{playing==='cover'?'Pausar GIF':'▶ GIF'}</Text>
+      </Pressable>}
       <View style={[styles.row,{justifyContent:'space-between',padding:12}]}>
         <Pressable accessibilityLabel="Voltar" accessibilityRole="button" onPress={back} style={profileStyles.coverButton}>
           <Ionicons name="arrow-back" size={21} color="#fff"/>
@@ -223,13 +232,16 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
       <View style={{paddingHorizontal:16,gap:11}}>
         <View style={{flexDirection:right?'row-reverse':'row',alignItems:'center',gap:10,marginTop:immersive?-avatarSize-8:-26}}>
           <View style={{width:avatarSize,height:avatarSize,overflow:'hidden',borderWidth:3,borderRadius:avatarSize/2,borderColor:colors.bg,backgroundColor:colors.bg}}>
-            {animation?<ProfileMedia uri={animation} framing={user.avatar_animation}/>:<Avatar person={user} colors={colors} size={avatarSize-6}/>}
+            {animation?<Pressable style={{flex:1}} accessibilityRole="button" accessibilityLabel="Alternar GIF do avatar" onPress={()=>animate('avatar')}>
+              {playing==='avatar'||!user.avatar_url?<ProfileMedia uri={animation} play={playing==='avatar'} framing={user.avatar_animation}/>:<Avatar person={user} colors={colors} size={avatarSize-6}/>}
+              <Text style={{position:'absolute',bottom:4,alignSelf:'center',backgroundColor:'#0009',color:'#fff',fontSize:10,paddingHorizontal:6}}>{playing==='avatar'?'Pausar':'▶ GIF'}</Text>
+            </Pressable>:<Avatar person={user} colors={colors} size={avatarSize-6}/>}
           </View>
           <View style={{flex:1,gap:3,paddingTop:immersive?22:30,alignItems:right?'flex-end':'flex-start'}}>
-            <Text accessibilityRole="header" style={{textAlign:right?'right':'left',color:colors.fg,fontSize:width>=720?28:22,letterSpacing:-.7,fontFamily:validTheme&&theme.font==='georgia'?'serif':'nkoutfit'}}>
-              {nameOf(user)} {(user.verified||user.is_official)&&<Ionicons name="checkmark-circle" size={19} color={colors.accent} accessibilityLabel="Verificado"/>}{!!user.is_private&&<Ionicons name="lock-closed-outline" size={16} color={colors.muted}/>}
+            <Text accessibilityRole="header" style={{textAlign:right?'right':'left',color:colors.fg,fontSize:width>=720?28:22,letterSpacing:-.7,fontFamily}}>
+              {nameOf(user)} <Badge account={user}/>{!!user.is_private&&<Ionicons name="lock-closed-outline" size={16} color={colors.muted}/>}
             </Text>
-            <Text style={{color:colors.muted,fontWeight:'500'}}>@{user.username}{user.pronouns?'  '+user.pronouns:''}</Text>
+            <Text style={{color:colors.muted,fontFamily}}>@{user.username}{user.pronouns?'  '+user.pronouns:''}</Text>
           </View>
         </View>
         <View style={{flexDirection:'row',alignItems:'center',gap:8,flexWrap:'wrap'}}>
@@ -243,7 +255,7 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
         </View>
         <View style={{gap:5}}>
             {!!user.official_team_profile&&<Text style={{color:colors.accent,fontSize:12,fontWeight:'700'}}>Equipe oficial do Nooklie</Text>}
-            {!page.value?.restricted&&!!user.bio&&<Text style={{color:colors.fg,fontSize:14,lineHeight:21,fontFamily:theme?.font==='georgia'?'serif':theme?.font==='outfit'?'nkoutfit':'nkdmsans'}}>{user.bio}</Text>}
+            {!page.value?.restricted&&!!user.bio&&<Text style={{color:colors.fg,fontSize:14,lineHeight:21,fontFamily}}>{user.bio}</Text>}
             {user.staff_badges?.map((x,i)=><Text key={i} style={{color:colors.accent,fontSize:12}}>{x.title} · {x.description}</Text>)}
         </View>
         {!page.value?.restricted && !!music?.url && /^https:\/\/(?:open\.spotify\.com|(?:www\.)?youtube\.com|youtu\.be)\//i.test(music.url) &&
@@ -252,7 +264,7 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
 
         {!page.value?.restricted && !!user.mood && <View style={[styles.row,{alignSelf:'flex-start',backgroundColor:colors.surface,borderRadius:10,paddingHorizontal:10,paddingVertical:own?0:7,maxWidth:'100%'}]}>
           <Ionicons name="sparkles-outline" size={15} color={colors.accent}/>
-          <Text style={{color:colors.fg,fontSize:13,flexShrink:1}}>Mood · {user.mood}</Text>
+          <Text style={{color:colors.fg,fontFamily,fontSize:13,flexShrink:1}}>Mood · {user.mood}</Text>
           {own&&<Glyph colors={colors} label="Editar mood" icon="pencil-outline" onPress={()=>navigate('/configuracoes?area=mood')}/>}
         </View>}
         {own&&!user.mood&&<Pressable onPress={()=>navigate('/configuracoes?area=mood')} accessibilityRole="button"><Text style={{fontSize:12,paddingVertical:8,color:colors.accent,fontWeight:'700'}}>Adicionar mood</Text></Pressable>}
@@ -272,19 +284,19 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
       <Status colors={colors} error={controls.error || follow.error} retry={()=>{void controls.refresh();void follow.refresh();}}/>
       {page.value?.restricted ? <View style={{padding:16}}><Label colors={colors} muted>Este perfil tem acesso restrito.</Label></View> : page.value && <>
         <View {...swipe.panHandlers}>
-        <RailTabs colors={colors} items={profileTabs} value={tab} change={label=>{setTab(label);setLimit(12)}}/>
-        {tab==='Mural'&&<RailTabs colors={colors} items={['Publicações','Recados']} value={wallTab} change={v=>{setWallTab(v);setLimit(12)}}/>}
+        <RailTabs colors={colors} items={profileTabs} value={tab} change={label=>{setTab(label);setLimit(6)}}/>
+        {tab==='Mural'&&<RailTabs colors={colors} items={['Publicações','Recados']} value={wallTab} change={v=>{setWallTab(v);setLimit(6)}}/>}
         <View style={tab==='Mural'&&wallTab==='Publicações'||tab==='Republicados'?undefined:{padding:14,gap:10}}>
         {tab==='Mural'&&wallTab==='Publicações'&&<>
           {!page.value.posts?.length && <Label colors={colors} muted>Nenhuma publicação por aqui.</Label>}
-          {page.value.posts?.slice(0,limit).map(post=><PostCard key={post.id} post={{...post,author:user}} colors={colors}
+          {page.value.posts?.slice(0,limit).map(post=><PostCard preview key={post.id} post={{...post,author:user}} colors={colors}
             navigate={navigate} openImage={openImage} changed={()=>void page.refresh(true)}/>)}
           {(page.value.posts?.length ?? 0)>limit && <Action colors={colors} label="Ver mais publicações" onPress={()=>setLimit(value=>value+12)}/>}
         </>}
         {tab==='Republicados' && <>
           <Status colors={colors} busy={reposts.busy} error={reposts.error} retry={()=>void reposts.refresh()}
             empty={reposts.value && !reposts.value.posts.length ? 'Nenhuma nooklada pública.' : undefined}/>
-          {reposts.value?.posts.slice(0,limit).map(post=><PostCard key={post.repost?.id ?? post.id} post={post} colors={colors}
+          {reposts.value?.posts.slice(0,limit).map(post=><PostCard preview key={post.repost?.id ?? post.id} post={post} colors={colors}
             navigate={navigate} openImage={openImage} changed={()=>void reposts.refresh(true)}/>)}
           {(reposts.value?.posts.length ?? 0)>limit && <Action colors={colors} label="Ver mais nookladas" onPress={()=>setLimit(value=>value+12)}/>}
         </>}
