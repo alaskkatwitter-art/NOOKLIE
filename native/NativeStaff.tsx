@@ -1,3 +1,4 @@
+import {Intro,Heading,Metrics,Choices,Banner,panel} from './NativePanels';
 import { Alert } from './NativeChrome';
 import React, { useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -40,7 +41,7 @@ type AdminRow = {id?:string;user_id?:string;name?:string;title?:string;username?
   opportunity?:{id:string;department_id?:string;title:string;questions?:{id:string;prompt:string}[]};
   answers?:Record<string,string>;internal_notes?:string;
   department?:{name?:string};role?:{name?:string};profile?:{username?:string;display_name?:string}};
-type AdminData = {stats?:Record<string,number|null>} & Partial<Record<typeof adminAreas[AdminArea],AdminRow[]>>;
+type AdminData = {is_platform_admin?:boolean;stats?:Record<string,number|null>} & Partial<Record<typeof adminAreas[AdminArea],AdminRow[]>>;
 const adminStats:Record<string,string>={users:'Contas',departments:'Departamentos',roles:'Cargos',members:'Integrantes'};
 
 function RoleEditor({colors, row, refresh}:{colors:Colors; row:AdminRow; refresh:()=>Promise<unknown>}) {
@@ -141,9 +142,14 @@ export function NativeAdmin({colors,navigate,access}:{colors:Colors;navigate:Nav
     key==='applications' ? '/api/admin/applications' : key==='users' && term.length<2 ? null : queryPath('/api/admin/manage',{resource:key,q:key==='users' ? term : undefined}));
   const rows=key==='overview' ? [] : data.value?.[key] ?? [];
   return <Page colors={colors}>
-    <Label colors={colors} title>Administração</Label>
-    {access.applications_view && <Action colors={colors} label="Exemplo do acordo de nomeação" onPress={()=>navigate("/admin/termo-de-nomeacao")}/> }
-    <RailTabs colors={colors} items={Object.keys(adminAreas).filter(label=>label!=='Candidaturas' || access.applications_view)} value={tab} change={value=>setTab(value as AdminArea)}/>
+    <Intro colors={colors} kicker="Nooklie • Administração" title="Painel da equipe" info="Gerencie departamentos, cargos e integrantes com segurança."/>
+    {data.value?.is_platform_admin && <Text style={{color:colors.accent,fontWeight:'700'}}>Administração principal</Text>}
+    <Choices colors={colors} items={Object.keys(adminAreas).filter(label=>label!=='Candidaturas' || access.applications_view)} value={tab} change={value=>{setApplication(undefined);setTab(value as AdminArea)}}/>
+    {key==='overview' ? <Heading colors={colors}>Visão geral</Heading> : key==='opportunities'||key==='applications' ?
+      <Banner colors={colors}><Intro colors={colors} icon="briefcase-outline" title={key==='opportunities'?'Vagas da equipe':'Candidaturas'}/>
+        {access.applications_view && <Action colors={colors} icon="document-text-outline" label="Exemplo do acordo de nomeação" onPress={()=>navigate('/admin/termo-de-nomeacao')}/>}
+        <Action colors={colors} label="Ver vagas abertas" primary onPress={()=>navigate('/oportunidades')}/>
+      </Banner> : <Heading colors={colors}>{key==='users'?'Gerenciar usuários':tab}</Heading>}
     {key==='users' && <View style={styles.row}>
       <Field colors={colors} style={{flex:1}} placeholder="Buscar por @usuário" accessibilityLabel="Buscar contas"
         value={search} onChangeText={setSearch} onSubmitEditing={()=>setTerm(search.trim().replace(/^@/,''))} autoCapitalize="none"/>
@@ -151,15 +157,12 @@ export function NativeAdmin({colors,navigate,access}:{colors:Colors;navigate:Nav
     </View>}
     <Status colors={colors} busy={data.busy} error={data.error} retry={()=>void data.refresh()}
       empty={data.value && key!=='overview' && !rows.length ? 'Nenhum resultado nesta área.' : undefined}/>
-    {Object.entries(data.value?.stats ?? {}).filter(([,value])=>value!==null).map(([name,value])=>
-      <View key={name} style={[styles.card,{borderColor:colors.border}]}>
-        <Label colors={colors} muted>{adminStats[name] ?? name}</Label><Label colors={colors} title>{value}</Label>
-      </View>)}
+    {key==='overview' && <Metrics colors={colors} values={Object.fromEntries(Object.entries(data.value?.stats??{}).map(([name,n])=>[adminStats[name]??name,n]))}/>}
     {rows.map(row=>{
       const username=row.username ?? row.profile?.username ?? row.applicant?.username;
       const title=row.name || row.title || row.display_name || row.profile?.display_name || row.applicant?.display_name || username || row.action;
-      return <View key={row.id ?? row.user_id} style={[styles.card,{borderColor:colors.border}]}>
-        <Label colors={colors}>{title}</Label>
+      return <View key={row.id ?? row.user_id} style={panel(colors)}>
+        <Heading colors={colors}>{title}</Heading>
         <Label colors={colors} muted>{[row.department?.name,row.role?.name,row.opportunity?.title,row.status || row.account_status,dateOf(row.created_at)].filter(Boolean).join(' · ')}</Label>
         {!!row.description && <Label colors={colors}>{row.description}</Label>}
         {!!username && <Action colors={colors} label={'Ver @'+username} onPress={()=>navigate('/perfil/'+encodeURIComponent(username))}/>}
@@ -222,8 +225,8 @@ function CaseCard({item,tab,colors,navigate,canManage,refresh}:{
       ]);
   }
   const open=['pending','in_review','open'].includes(item.status);
-  return <View style={[styles.card,{borderColor:colors.border}]}>
-    <Label colors={colors}>{item.subject || item.reason || item.summary || target || 'Ocorrência'}</Label>
+  return <View style={panel(colors)}>
+    <Heading colors={colors}>{item.subject || item.reason || item.summary || target || 'Ocorrência'}</Heading>
     <Label colors={colors} muted>{[caseLabels[item.status] ?? item.status,dateOf(item.created_at),reporter && 'Relato de @'+reporter,item.level && 'Nível '+item.level].filter(Boolean).join(' · ')}</Label>
     {!!item.details && <Label colors={colors}>{item.details}</Label>}
     {!!(item.content?.body || item.content?.title || item.evidence?.body) && <Label colors={colors}>{item.content?.body || item.content?.title || item.evidence?.body}</Label>}
@@ -305,7 +308,7 @@ function ReprimandForm({colors,max,refresh}:{colors:Colors;max:number;refresh:()
       setMode('Salvar para análise');setMeasure(defaultMeasure);await refresh();
     });
   }
-  return <View style={[styles.card,{borderColor:colors.border}]}>
+  return <View style={panel(colors)}>
     <Action colors={colors} label={expanded ? 'Fechar formulário' : 'Registrar ocorrência'} onPress={()=>setExpanded(!expanded)} disabled={action.busy}/>
     {expanded && <>
       <Field colors={colors} placeholder="@usuário" accessibilityLabel="Usuário envolvido" value={username} onChangeText={setUsername}
@@ -329,7 +332,7 @@ function ReprimandForm({colors,max,refresh}:{colors:Colors;max:number;refresh:()
   </View>;
 }
 
-function ReprimandCard({item,colors,max,canReview,refresh}:{item:Case;colors:Colors;max:number;canReview:boolean;refresh:()=>Promise<unknown>}) {
+function ReprimandCard({item,colors,max,canReview,refresh,navigate}:{navigate:Navigate;item:Case;colors:Colors;max:number;canReview:boolean;refresh:()=>Promise<unknown>}) {
   const action=useStaffAction();
   const [measure,setMeasure]=useState(defaultMeasure);
   const [reason,setReason]=useState('');
@@ -342,7 +345,7 @@ function ReprimandCard({item,colors,max,canReview,refresh}:{item:Case;colors:Col
       })},
     ]);
   }
-  return <View style={[styles.card,{borderColor:colors.border}]}>
+  return <View style={panel(colors)}>
     <Label colors={colors}>@{item.username} · {item.level ? reprimandLevels[item.level] : item.rule ? reprimandRules[item.rule] : 'Ocorrência'}</Label>
     <Label colors={colors} muted>{item.revoked_at ? 'Revogada' : ({forwarded:'Encaminhada',applied:'Medida aplicada'} as Record<string,string>)[item.status] ?? caseLabels[item.status]} · {dateOf(item.created_at)}</Label>
     {!!item.reason && <Label colors={colors}>{item.reason}</Label>}
@@ -351,7 +354,7 @@ function ReprimandCard({item,colors,max,canReview,refresh}:{item:Case;colors:Col
     {item.evidence_files?.map((file,index)=><Image key={file} source={{uri:contentUri(reprimandEndpoint+'/evidence/'+item.id+'/'+encodeURIComponent(file))}}
       accessibilityLabel={'Evidência '+(index+1)} resizeMode="contain" style={{height:180,width:'100%'}}/>)}
     {item.evidence_links?.filter(url=>url.startsWith('https://')).map((url,index)=><Action key={url} colors={colors} label={'Link de evidência '+(index+1)}
-      onPress={()=>void Linking.openURL(url).catch(()=>{})}/>)}
+      onPress={()=>url.startsWith('https://nooklie.app/')?navigate(url):void Linking.openURL(url).catch(()=>{})}/>)}
     {!!item.appeal_reason && <Label colors={colors}>Recurso · {item.appeal_reason}</Label>}
     {!!item.decision_reason && <Label colors={colors}>Decisão · {item.decision_reason}</Label>}
     {unresolved && <>
@@ -389,13 +392,13 @@ function TriagePanel({data,colors,navigate,refresh}:{data:ModerationData;colors:
     <Field colors={colors} placeholder="Comportamento observado" value={reason} onChangeText={setReason} multiline maxLength={1000}/>
     <Action colors={colors} label="Adicionar à observação" disabled={action.busy || !username.trim() || reason.trim().length<10}
       onPress={()=>submit({action:'watch',username,reason})}/>
-    {data.observed?.map(item=><View key={item.username} style={[styles.card,{borderColor:colors.border}]}>
+    {data.observed?.map(item=><View key={item.username} style={panel(colors)}>
       <Action colors={colors} label={'@'+item.username} onPress={()=>navigate('/perfil/'+encodeURIComponent(item.username))}/>
       <Label colors={colors}>{item.reason}</Label>
       <Action colors={colors} label="Retirar da observação" disabled={action.busy} onPress={()=>submit({action:'unwatch',username:item.username})}/>
     </View>)}
     <Label colors={colors}>Sugestões</Label>
-    {data.suggestions?.map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border}]}>
+    {data.suggestions?.map(item=><View key={item.id} style={panel(colors)}>
       <Label colors={colors}>{item.subject}</Label><Label colors={colors} muted>{item.details}</Label>
       <View style={styles.wrap}>
         <Action colors={colors} label={'Útil · '+item.useful} primary={item.vote===1} disabled={action.busy}
@@ -426,9 +429,9 @@ export function NativeModeration({colors,navigate,access,reprimands}:{reprimands
   }) : null);
   const rows=data.value?.reports ?? data.value?.tickets ?? data.value?.cases ?? data.value?.items ?? [];
   return <Page colors={colors}>
-    <Label colors={colors} title>Central de Moderação</Label>
-    <Action colors={colors} label="NookCare" onPress={()=>navigate('/moderacao/nookcare')}/>
-    <RailTabs colors={colors} items={tabs} value={tab || ''} change={value=>{setPage(1);setSelected(value as ModerationArea);}}/>
+    <Intro colors={colors} kicker="Cuidar da comunidade" title="Central de moderação" icon="shield-checkmark-outline" info="Analise os relatos, registre decisões e oriente as pessoas envolvidas."/>
+    <Action colors={colors} icon="heart-outline" label="NookCare" onPress={()=>navigate('/moderacao/nookcare')}/>
+    <Choices colors={colors} items={tabs} value={tab || ''} change={value=>{setPage(1);setSelected(value as ModerationArea);}}/>
     <Status colors={colors} busy={data.busy} error={data.error} retry={()=>void data.refresh()}
       empty={!tab ? 'Área reservada à equipe de moderação.' : data.value && tab!=='Observação' && !rows.length ? 'Nenhuma ocorrência nesta área.' : undefined}/>
     {tab==='Repreensões' && <>
@@ -440,7 +443,7 @@ export function NativeModeration({colors,navigate,access,reprimands}:{reprimands
         <Action colors={colors} label="Buscar" onPress={()=>{setTerm(username.trim());setPage(1);}}/>
       </View>
     </>}
-    {tab && rows.map(item=>tab==='Repreensões' ? <ReprimandCard key={tab+item.id}
+    {tab && rows.map(item=>tab==='Repreensões' ? <ReprimandCard navigate={navigate} key={tab+item.id}
       item={item} colors={colors} max={access.reprimand_level ?? 1} canReview={Boolean(data.value?.state?.canReview)} refresh={()=>data.refresh()}/>
       : <CaseCard key={tab+item.id} item={item} tab={tab} colors={colors} navigate={navigate}
         canManage={Boolean(access.moderation_manage)} refresh={()=>data.refresh()}/>)}

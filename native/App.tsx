@@ -130,9 +130,9 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
       proceed();
       return;
     }
-    Alert.alert('Alterações ainda não salvas', 'Aguarde o salvamento ou saia sem manter as últimas alterações neste documento.', [
+    Alert.alert('Alterações ainda não salvas', section==='editar-historia'?'Se sair agora, você perderá as alterações da obra.':'Aguarde o salvamento ou saia sem manter as últimas alterações neste documento.', [
       {text:'Continuar editando',style:'cancel'},
-      {text:'Sair do documento',style:'destructive',onPress:()=>{
+      {text:section==='editar-historia'?'Descartar e sair':'Sair do documento',style:'destructive',onPress:()=>{
         writing.current=false;
         proceed();
       }},
@@ -306,12 +306,12 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   else if (activePath==='/escrever') screen = <NativeWriting colors={colors} navigate={navigate}/>;
   else if (activePath==='/criar') screen = <NativeCreateStory colors={colors} navigate={navigate}/>;
   else if (activePath==='/minhas-historias') screen = <NativeMyStories colors={colors} navigate={navigate}/>;
-  else if (section==='editar-historia' && id) screen = <NativeManageStory key={current} id={id} colors={colors} navigate={navigate}/>;
+  else if (section==='editar-historia' && id) screen = <NativeManageStory writing={writing} key={current} id={id} colors={colors} navigate={navigate}/>;
   else if (section==='historia' && id && third==='novo-capitulo') screen = <NativeChapterEditor key={current} story={id} colors={colors} navigate={navigate}/>;
   else if (section==='capitulo' && id && query('historia')) screen = <NativeChapterEditor key={current} story={query('historia')!}
     id={id==='novo' ? undefined : id} colors={colors} navigate={navigate}/>;
   else if ((section==='perfil' || activePath==='/configuracoes/perfil') && profileName) screen = <NativeProfile key={current} back={()=>{if(!goBack()) navigate('/feed');}} openImage={setImage} startEditing={query('editar')==='1' || activePath==='/configuracoes/perfil'} colors={colors} navigate={navigate} self={session.user} username={profileName}/>;
-  else if (activePath==='/configuracoes') screen = <NativeSettings moodFirst={query('area')==='mood'} expired={()=>onExit('Senha alterada. Entre com a nova senha.')} colors={colors} theme={theme} change={changeTheme} navigate={navigate}/>;
+  else if (activePath==='/configuracoes') screen = <NativeSettings alertsFirst={query('area')==='notificacoes'} moodFirst={query('area')==='mood'} expired={()=>onExit('Senha alterada. Entre com a nova senha.')} colors={colors} theme={theme} change={changeTheme} navigate={navigate}/>;
   else if (activePath==='/configuracoes/conteudo') screen = <NativeContentSettings colors={colors}/>;
   else if (activePath==='/configuracoes/palavras-silenciadas') screen = <NativeMutedWords colors={colors} words={mutedWords} save={saveMutedWords}/>;
   else if (activePath==='/configuracoes/excluir-conta') screen = <NativeDeleteAccount colors={colors} onDeleted={()=>{

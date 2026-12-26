@@ -91,6 +91,10 @@ function blocks(nodes: ChildNode[], colors: PilotColors,prefs:ReaderPreferences,
   return result;
 }
 
+export function ChapterPreview({html,colors}:{html:string;colors:PilotColors}) {
+  return <View style={{gap:12}}>{blocks(parseDocument(html).children,colors,DEFAULT_READER_PREFERENCES)}</View>
+}
+
 export function NativeReader({ chapter, storyId, colors:base, onExit, queue, title,back,chapters,go,previous,next }: {
   chapter: Chapter;
   storyId: string;

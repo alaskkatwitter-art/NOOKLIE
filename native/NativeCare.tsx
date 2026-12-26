@@ -1,3 +1,4 @@
+import {Intro,Metrics} from './NativePanels';
 import { Alert } from './NativeChrome';
 import React, { useState } from 'react';
 
@@ -77,10 +78,10 @@ export function Care({ colors: c, navigate }: Props) {
     post,
     pick,
     f,
-  } = usePage<Queue>(c, 'NookCare', endpoint + '?page=' + index);
+  } = usePage<Queue>(c, <Intro colors={c} kicker="Central de moderação" title="NookCare" icon="heart-outline"/>, endpoint + '?page=' + index);
   return page(
     <>
-      {q?.metrics.map((m) => card(m.event, metricLabels[m.event], text(m.total)))}
+      {q && <Metrics colors={c} values={Object.fromEntries(q.metrics.map(m=>[metricLabels[m.event],Number(m.total)]))}/>}
       {q?.cases.length === 0 && text('Nenhuma ocorrência encontrada.')}
       {q?.cases.map((x) => {
         const options = Object.fromEntries(

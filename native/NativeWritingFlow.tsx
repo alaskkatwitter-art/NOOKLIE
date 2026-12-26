@@ -1,8 +1,11 @@
+import {Intro,Heading,Metrics,panel,Choices} from './NativePanels';
+import type {StoryMetadata} from '../lib/stories/metadata';
+import {ChapterPreview} from './NativeReader';
 import { Alert } from './NativeChrome';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Switch, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { type Colors, type Navigate, Action, Field, Label, Page, Status, Tabs, attach, dateOf, messageOf, styles, useResource } from './NativeUI';
+import { type Colors, type Navigate, Action, Field, Glyph, Label, Page, Status, Tabs, attach, dateOf, messageOf, styles, useResource } from './NativeUI';
 import { type Book, Cover } from './NativeDiscovery';
 import { queryPath, send } from './pilot-api';
 import { definitionLimit, escapeHtml, markChapterTerm } from './chapter-glossary';
@@ -119,19 +122,157 @@ export function NativeMyStories({ colors,navigate }: {colors:Colors;navigate:Nav
   </Page>;
 }
 
-export function NativeManageStory({id,colors,navigate}:{id:string;colors:Colors;navigate:Navigate}) {
-  const data=useResource<{story:Book;chapters:Chapter[]}>(queryPath('/api/stories/'+id,{editor:'1'}));
-  return <Page colors={colors}>
-    <Label colors={colors} title>{data.value?.story.title || 'História'}</Label>
-    <Status colors={colors} busy={data.busy} error={data.error} retry={()=>void data.refresh()}/>
-    {data.value && <>
-      <Action colors={colors} label="Novo capítulo" icon="add" primary onPress={()=>navigate(queryPath('/capitulo/novo',{historia:id}))}/>
-      {data.value.chapters.map(chapter=><View key={chapter.id} style={[styles.card,{borderColor:colors.border}]}>
-        <Label colors={colors}>{chapter.title}</Label>
-        <Label colors={colors} muted>{chapter.published ? 'Publicado' : chapter.scheduled_for ? 'Agendado' : 'Rascunho'}</Label>
-        <Action colors={colors} label="Editar capítulo" icon="create-outline" onPress={()=>navigate(queryPath('/capitulo/'+chapter.id,{historia:id}))}/>
+type Work = Book & Partial<StoryMetadata> & {
+  status?:string;chapters?:Chapter[];tags?:(string|{name:string})[];spotify_link?:{url:string};
+  views_count?:number;readers_count?:number;likes?:number;chapter_votes_count?:number;
+  engagement?:{returning_readers:number;chapter_voters:number;chapter_comments:number;commenters:number};
+};
+export function NativeManageStory({id,colors,navigate,writing}:{writing:React.RefObject<boolean>;id:string;colors:Colors;navigate:Navigate}) {
+  const data=useResource<{story:Work;chapters?:Chapter[]}>(queryPath('/api/stories/'+id,{editor:'1'}));
+  if(!data.value?.story) return <Page colors={colors}><Status colors={colors} busy={data.busy} error={data.error} retry={()=>void data.refresh()}/></Page>;
+  return <Studio writing={writing} key={id} work={data.value.story} chapters={data.value.story.chapters??data.value.chapters??[]} colors={colors} navigate={navigate}/>;
+}
+function studioValues(w:Work) {
+  return {
+    title:w.title,description:w.description??'',genre:w.genre??'',rating:w.rating??'',status:w.status??'',
+    tags:(w.tags??[]).map(t=>typeof t==='string'?t:t.name).filter(t=>t!==w.genre).join(', '),
+    cover_orientation:w.cover_orientation||'portrait',spotify_url:w.spotify_link?.url??'',
+    story_kind:w.story_kind??'',story_format:w.story_format??'',fandom:w.fandom??'',
+    series_name:w.series_name??'',series_volume:String(w.series_volume??''),
+    work_has_ai:!!w.work_has_ai,cover_has_ai:!!w.cover_has_ai,accepts_translation:!!w.accepts_translation,
+    allows_download:!!w.allows_download,feedback_preference:w.feedback_preference??'',
+    has_content_warnings:!!w.has_content_warnings,content_warnings:w.content_warnings??'',
+  };
+}
+function Studio({work,chapters,colors:c,navigate,writing}:{writing:React.RefObject<boolean>;work:Work;chapters:Chapter[];colors:Colors;navigate:Navigate}) {
+  const [base,setBase]=useState(()=>studioValues(work));
+  const [draft,setDraft]=useState(base);
+  const [tab,select]=useState('Capítulos');
+  const [cover,setCover]=useState<ImagePicker.ImagePickerAsset>();
+  const [savedCover,setSavedCover]=useState<string>();
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const [notice,setNotice]=useState('');
+  const keys=Object.keys(base) as (keyof typeof base)[];
+  const changed=keys.filter(k=>draft[k]!==base[k]);
+  const dirty=!!cover||changed.length>0;
+  function edit(patch:Partial<typeof draft>) {
+    setDraft(old=>({...old,...patch}));setNotice('');setError('');
+  }
+  function field(key:keyof typeof draft,label:string,limit:number,multi=false) {
+    return <View style={{gap:6}}>
+      <Label colors={c}>{label}</Label>
+      <Field colors={c} value={String(draft[key])} accessibilityLabel={label} editable={!busy}
+        style={{backgroundColor:c.bg}} onChangeText={v=>edit({[key]:v})} maxLength={limit} multiline={multi}/>
+    </View>
+  }
+  function options(key:'story_kind'|'story_format'|'feedback_preference'|'cover_orientation'|'status'|'rating',label:string,values:Record<string,string>) {
+    return <View style={{gap:7}}><Label colors={c}>{label}</Label>
+      <Choices colors={c} items={Object.values(values)} value={values[key==='status'?draft.status.toUpperCase():draft[key]]??''}
+        change={value=>{if(busy)return;
+          const id=Object.keys(values).find(k=>values[k]===value);
+          if(id===undefined)return;
+          if(key==='story_kind'&&id!==draft.story_kind){
+            if(id==='fanfic') edit({story_kind:id,story_format:'',series_name:'',series_volume:''});
+            else edit({story_kind:'original',fandom:''});
+          }else edit({[key]:id});
+        }}/>
+    </View>
+  }
+  async function pick(){
+    try{
+      const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:draft.cover_orientation==='landscape'?[3,2]:[2,3],quality:.92});
+      if(!result.canceled){setCover(result.assets[0]);setNotice('');setError('')}
+    }catch(e){setError(messageOf(e))}
+  }
+  async function save(){
+    if(!dirty||busy)return;
+    setBusy(true);setError('');setNotice('');
+    try{
+      const form=new FormData();
+      const fields=new Set(changed);
+      if(fields.has('genre')||fields.has('tags')){
+        if(draft.tags.split(',').filter(t=>t.trim()).length>30)throw Error('Use até 30 tags.');
+        fields.add('genre');fields.add('tags');
+      }
+      if(fields.has('series_name')||fields.has('series_volume')){
+        fields.add('series_name');fields.add('series_volume');
+      }
+      for(const key of fields)form.append(key,String(draft[key]));
+      if(cover)attach(form,'cover',cover);
+      await send('/api/stories/'+work.id,form,'PUT');
+      if(cover)setSavedCover(cover.uri);
+      setCover(undefined);setBase(draft);setNotice('Alterações salvas.');
+    }catch(e){setError(messageOf(e))}finally{setBusy(false)}
+  }
+  const stats=work.engagement;
+  const uri=cover?.uri??savedCover;
+  useEffect(()=>{
+    writing.current=dirty;
+    return ()=>{writing.current=false};
+  },[writing,dirty]);
+  function openChapter(id:string){
+    navigate(queryPath('/capitulo/'+id,{historia:work.id}));
+  }
+  return <Page colors={c}>
+    <View style={styles.row}>
+      <View style={{width:76}}>{uri?<Image source={{uri}} style={{height:110,borderRadius:10}} resizeMode="contain"/>:<Cover book={work} colors={c} height={110}/>}</View>
+      <View style={{flex:1,paddingLeft:5}}><Intro colors={c} kicker="Editar obra" title={base.title} info={[base.status,base.rating&&'Classificação '+base.rating].filter(Boolean).join(' · ')}/></View>
+    </View>
+    <Choices colors={c} items={['Capítulos','Informações da obra','Capa e tags','Preferências',...(stats?['Desempenho']:[])]} value={tab} change={select}/>
+    {tab==='Capítulos' && <>
+      <Action colors={c} label="Novo capítulo" icon="add" primary disabled={busy} onPress={()=>openChapter('novo')}/>
+      {!chapters.length&&<Label colors={c} muted>Ainda não há capítulos nesta obra.</Label>}
+      {chapters.map((chapter,index)=><View key={chapter.id} style={[panel(c),styles.row]}>
+        <Text style={{fontFamily:'nkoutfit',fontSize:20,color:c.accent}}>{String(index+1).padStart(2,'0')}</Text>
+        <View style={{flex:1}}><Heading colors={c}>{chapter.title}</Heading>
+          <Label colors={c} muted>{chapter.published?'Publicado':chapter.scheduled_for?'Agendado · '+dateOf(chapter.scheduled_for):'Rascunho'}</Label></View>
+        <Glyph colors={c} icon="create-outline" label={'Editar '+chapter.title} disabled={busy} onPress={()=>openChapter(chapter.id)}/>
       </View>)}
     </>}
+    {tab==='Informações da obra'&&<View style={panel(c)}>
+      <Heading colors={c}>Informações da obra</Heading>
+      {field('title','Título',150)}
+      {field('description','Sinopse',5000,true)}
+      {options('status','Status',{'EM ANDAMENTO':'Em andamento','CONCLUÍDA':'Concluída',HIATUS:'Hiatus'})}
+      {options('rating','Classificação indicativa',Object.fromEntries(ratings.map(r=>[r,r])))}
+      {options('story_kind','Tipo de obra',kinds)}
+      {draft.story_kind==='fanfic'?field('fandom','Fandom',200):<>
+        {options('story_format','Formato',formats)}
+        {field('series_name','Série',100)}
+        {!!draft.series_name&&field('series_volume','Volume',3)}
+      </>}
+      {field('spotify_url','Link da música',1000)}
+    </View>}
+    {tab==='Capa e tags'&&<View style={panel(c)}>
+      <Heading colors={c}>Capa da obra</Heading>
+      {uri?<Image source={{uri}} resizeMode="contain" style={{height:200}}/>:<Cover book={work} colors={c} height={200}/>}
+      {options('cover_orientation','Formato da capa',{portrait:'Vertical',landscape:'Horizontal'})}
+      <Action colors={c} label="Trocar capa" icon="image-outline" disabled={busy} onPress={()=>void pick()}/>
+      {cover&&<Action colors={c} label="Desfazer troca" disabled={busy} onPress={()=>setCover(undefined)}/>}
+      {field('genre','Gênero',80)}
+      {field('tags','Tags separadas por vírgulas',2500,true)}
+    </View>}
+    {tab==='Preferências'&&<View style={panel(c)}>
+      <Heading colors={c}>Avisos e permissões</Heading>
+      {Object.entries({...permissionLabels,has_content_warnings:'Avisos de conteúdo'}).map(([name,label])=>
+        <View key={name} style={[styles.row,{justifyContent:'space-between'}]}>
+          <Label colors={c}>{label}</Label>
+          <Switch accessibilityLabel={label} disabled={busy} trackColor={{true:c.accent,false:c.border}}
+            value={Boolean(draft[name as keyof typeof draft])} onValueChange={v=>edit({[name]:v})}/>
+        </View>)}
+      {draft.has_content_warnings&&field('content_warnings','Conteúdo sensível',2000,true)}
+      {options('feedback_preference','Críticas construtivas',{'':'Sem preferência',welcome:'Aceito',declined:'Prefiro não receber'})}
+    </View>}
+    {tab==='Desempenho'&&stats&&<>
+      <Heading colors={c}>Desempenho da obra</Heading>
+      <Metrics colors={c} values={{'Visitas registradas':work.views_count,'Leitores únicos':work.readers_count,
+        'Leitores que voltaram':stats.returning_readers,'Curtidas na obra':work.likes,'Votos nos capítulos':work.chapter_votes_count,
+        'Pessoas que votaram':stats.chapter_voters,'Comentários nos capítulos':stats.chapter_comments,'Pessoas que comentaram':stats.commenters}}/>
+    </>}
+    <Status colors={c} error={error}/>
+    {!!notice&&<Text accessibilityLiveRegion="polite" style={{color:c.accent}}>{notice}</Text>}
+    {dirty&&<Action colors={c} label={busy?'Salvando…':'Salvar alterações'} icon="checkmark" primary disabled={busy||!draft.title.trim()} onPress={()=>void save()}/>}
   </Page>;
 }
 
@@ -141,6 +282,7 @@ function toHtml(value:string) {
 
 function ChapterEditor({id,story,initial,colors,navigate}: {id?:string;story:string;initial?:Chapter;colors:Colors;navigate:Navigate}) {
   const [title,setTitle]=useState(initial?.title || '');
+  const [preview,setPreview]=useState(false);
   const [body,setBody]=useState(initial?.body || '');
   const [notes,setNotes]=useState(initial?.author_notes || '');
   const [term,setTerm]=useState('');
@@ -170,12 +312,16 @@ function ChapterEditor({id,story,initial,colors,navigate}: {id?:string;story:str
     finally {setBusy(false);}
   }
   return <Page colors={colors}>
-    <Label colors={colors} title>{initial ? 'Editar capítulo' : 'Novo capítulo'}</Label>
+    <Intro colors={colors} kicker="Editar obra" title={initial?'Editar capítulo':'Novo capítulo'}/>
+    <View style={panel(colors)}>
     <Label colors={colors}>Título</Label>
     <Field colors={colors} placeholder="Título do capítulo" value={title} onChangeText={setTitle} maxLength={150} editable={!busy}/>
     <Label colors={colors}>{initial ? 'Conteúdo e formatação do capítulo' : 'Capítulo'}</Label>
-    <Field colors={colors} multiline placeholder="Escreva seu capítulo" value={body} onChangeText={setBody} style={{minHeight:240}} editable={!busy}/>
-    <Label colors={colors}>Grifos com significado</Label>
+    <Choices colors={colors} items={['Escrever','Prévia']} value={preview?'Prévia':'Escrever'} change={v=>setPreview(v==='Prévia')}/>
+    {preview?<ChapterPreview html={initial?body:toHtml(body)} colors={colors}/>:<Field colors={colors} multiline placeholder="Escreva seu capítulo" value={body} onChangeText={setBody} style={{minHeight:280,backgroundColor:colors.bg,lineHeight:25}} editable={!busy}/>}
+    </View>
+    <View style={panel(colors)}>
+    <Heading colors={colors}>Grifos com significado</Heading>
     <Label colors={colors} muted>O grifo aparece na primeira ocorrência do termo que ainda não tem marcação.</Label>
     <Field colors={colors} accessibilityLabel="Termo a grifar" placeholder="Palavra ou expressão do capítulo"
       value={term} onChangeText={setTerm} maxLength={100} editable={!busy}/>
@@ -190,11 +336,12 @@ function ChapterEditor({id,story,initial,colors,navigate}: {id?:string;story:str
       <Label colors={colors} muted>{item.meaning}</Label>
       <Action colors={colors} label="Remover grifo" disabled={busy} onPress={()=>setDefinitions(current=>current.filter((_,i)=>i!==index))}/>
     </View>)}
-    <Label colors={colors}>Notas do autor</Label>
-    <Field colors={colors} multiline value={notes} onChangeText={setNotes} maxLength={5000} editable={!busy}/>
+    </View>
+    <View style={panel(colors)}><Heading colors={colors}>Notas do autor</Heading>
+    <Field colors={colors} multiline value={notes} onChangeText={setNotes} maxLength={5000} editable={!busy}/></View>
     <Status colors={colors} error={error}/>
     <View style={styles.wrap}>
-      <Action colors={colors} label={busy ? 'Salvando…' : initial ? 'Salvar alterações' : 'Salvar rascunho'} disabled={busy || !title.trim() || !body.trim()} onPress={()=>void save()}/>
+      <Action colors={colors} primary icon="save-outline" label={busy ? 'Salvando…' : initial ? 'Salvar alterações' : 'Salvar rascunho'} disabled={busy || !title.trim() || !body.trim()} onPress={()=>void save()}/>
       {!initial?.published && <Action colors={colors} primary label="Publicar agora" disabled={busy || !title.trim() || !body.trim()}
         onPress={()=>Alert.alert('Publicar este capítulo agora?','',[{text:'Voltar',style:'cancel'},{text:'Publicar',onPress:()=>void save('published')}])}/>}
     </View>

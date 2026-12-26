@@ -144,7 +144,7 @@ export function NativeRegistration({ colors, recover, back, done }: {
   </Page>;
 }
 
-export function NativeSettings({ colors, theme, change, navigate, moodFirst,expired }: { moodFirst?:boolean; expired:()=>void;
+export function NativeSettings({ colors, theme, change, navigate, moodFirst,alertsFirst,expired }: { alertsFirst?:boolean; moodFirst?:boolean; expired:()=>void;
   colors: Colors; theme: string; change: (theme: string) => void; navigate: Navigate;
 }) {
   const access=useResource<{id:string}>('/nookbusiness/access');
@@ -190,6 +190,7 @@ export function NativeSettings({ colors, theme, change, navigate, moodFirst,expi
   }
   const ageValue=age??String(bio.value?.age??'')
   const moodValue=mood??bio.value?.mood??''
+  const alerts=section('Notificações','notifications-outline',<>{toggle('chapter_notifications')}{toggle('social_notifications')}</>)
   const moodPanel=section('Idade e mood','happy-outline',<View style={{padding:14,gap:10}}>
     <Status colors={colors} busy={bio.busy} error={bio.error} retry={()=>void bio.refresh()}/>
     <Label colors={colors}>Idade (opcional, só você vê)</Label>
@@ -205,6 +206,7 @@ export function NativeSettings({ colors, theme, change, navigate, moodFirst,expi
   </View>)
   return <Page colors={colors}>
     <Label colors={colors} title>Configurações</Label>
+    {alertsFirst&&alerts}
     {moodFirst&&moodPanel}
     {section('Minha conta','person-outline',<>
       {row('Personalizar perfil','create-outline',()=>navigate('/configuracoes/perfil'),'Fotos, temas, cabeçalho e música')}
@@ -224,7 +226,7 @@ export function NativeSettings({ colors, theme, change, navigate, moodFirst,expi
       {row('Conexões e convites','people-outline',()=>navigate('/conexoes'))}
     </>)}
     <Status colors={colors} busy={prefs.busy} error={prefs.error} retry={()=>void prefs.refresh()}/>
-    {section('Notificações','notifications-outline',<>{toggle('chapter_notifications')}{toggle('social_notifications')}</>)}
+    {!alertsFirst&&alerts}
     {section('Aparência','color-palette-outline',<>
       {row('Tema do aplicativo','contrast-outline',()=>setExpanded(!expanded),themes.find(item=>item.id===theme)?.label,expanded)}
       {expanded&&<View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',padding:10,gap:10}}>{themes.map(t=>{

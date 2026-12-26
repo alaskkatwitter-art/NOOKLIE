@@ -1,3 +1,4 @@
+import {Choices,panel,Heading} from './NativePanels';
 import { Alert } from './NativeChrome';
 import {ThemePicker} from './NativeBusiness'
 import React, { useRef, useState } from 'react';
@@ -112,10 +113,11 @@ export function NativeProfileEditor({colors,person,close,navigate}:{colors:Color
   return <Page colors={colors}>
     <View style={styles.row}>
       <Glyph colors={colors} label="Voltar ao perfil" icon="arrow-back" disabled={busy} onPress={close}/>
-      <Label colors={colors} title>Personalizar perfil</Label>
+      <Label colors={colors} title>Editar perfil</Label>
     </View>
-    <RailTabs colors={colors} items={['Fotos e capa','Temas','Dados']} value={tab} change={value=>{if(!busy){setTab(value);setPhoto(undefined);setNotice('');setError('');}}}/>
-    {tab==='Fotos e capa' && (photo ? <>
+    <Action colors={colors} label="Ver medidas de imagens" icon="resize-outline" onPress={()=>navigate('/medidas-de-imagens')}/>
+    <Choices colors={colors} items={['Fotos e capa','Temas','Dados']} value={tab} change={value=>{if(!busy){setTab(value);setPhoto(undefined);setNotice('');setError('');}}}/>
+    {tab==='Fotos e capa' && (photo ? <View style={panel(colors)}>
       <View style={{aspectRatio:photo.kind==='avatar' ? 1 : 3,width:'100%',maxWidth:photo.kind==='avatar' ? 220 : undefined,
         alignSelf:'center',overflow:'hidden',borderRadius:16,backgroundColor:colors.surface}}>
         <ProfileMedia uri={photo.uri} framing={framing}/>
@@ -130,31 +132,30 @@ export function NativeProfileEditor({colors,person,close,navigate}:{colors:Color
         </View>)}
       <View style={styles.wrap}><Action colors={colors} label="Salvar imagem" primary disabled={busy} onPress={()=>void upload()}/>
         <Action colors={colors} label="Cancelar" disabled={busy} onPress={()=>setPhoto(undefined)}/></View>
-    </> : <>
-      <Label colors={colors}>Capa</Label>
+    </View> : <View style={panel(colors)}>
+      <Heading colors={colors}>Fotos e enquadramento</Heading>
       <View style={{width:'100%',aspectRatio:3,borderRadius:15,overflow:'hidden',backgroundColor:colors.surface}}>
         {!!cover && <ProfileMedia uri={cover} framing={profile.cover_animation}/>}
       </View>
-      <View style={styles.wrap}>
-        <Action colors={colors} label="Trocar capa" icon="image-outline" disabled={busy} onPress={()=>void pick('cover')}/>
-        {!!cover && <Action colors={colors} label="Enquadrar capa" disabled={busy} onPress={()=>existing('cover')}/>}
+      <View style={{marginTop:-46,marginLeft:12,alignSelf:'flex-start',borderWidth:4,borderColor:colors.surface,borderRadius:48,backgroundColor:colors.bg,overflow:'hidden'}}>
+        {avatar ? <View style={{width:84,height:84}}><ProfileMedia uri={avatar} framing={profile.avatar_animation}/></View>
+          : <Avatar person={profile} colors={colors} size={84}/>}
       </View>
-      <Label colors={colors}>Foto de perfil</Label>
-      {avatar ? <View style={{width:80,height:80,borderRadius:40,overflow:'hidden'}}><ProfileMedia uri={avatar} framing={profile.avatar_animation}/></View>
-        : <Avatar person={profile} colors={colors} size={80}/>}
-      <View style={styles.wrap}>
-        <Action colors={colors} label="Trocar foto" icon="image-outline" disabled={busy} onPress={()=>void pick('avatar')}/>
-        {!!avatar && <Action colors={colors} label="Enquadrar foto" disabled={busy} onPress={()=>existing('avatar')}/>}
-      </View>
-    </>)}
-    {tab==='Dados' && <>
+      {(['cover','avatar'] as const).map(kind=><View key={kind} style={[styles.wrap,{borderTopWidth:1,borderColor:colors.border,paddingTop:10}]}>
+        <Action colors={colors} label={kind==='cover'?'Trocar capa':'Trocar foto'} icon={kind==='cover'?'image-outline':'camera-outline'} disabled={busy} onPress={()=>void pick(kind)}/>
+        {!!(kind==='cover'?cover:avatar) && <Action colors={colors} icon="crop-outline" label={kind==='cover'?'Enquadrar capa':'Enquadrar foto'} disabled={busy} onPress={()=>existing(kind)}/>}
+      </View>)}
+    </View>)}
+    {tab==='Dados' && <View style={panel(colors)}>
       <Label colors={colors}>Nome de exibição</Label>
       <Field colors={colors} accessibilityLabel="Nome de exibição" value={name} onChangeText={setName} maxLength={50} editable={!busy}/>
       <Label colors={colors}>Biografia</Label>
       <Field colors={colors} accessibilityLabel="Biografia" value={bio} onChangeText={setBio} maxLength={500} multiline editable={!busy}/>
       <Label colors={colors}>Pronomes</Label>
       <Field colors={colors} accessibilityLabel="Pronomes" value={pronouns} onChangeText={setPronouns} maxLength={40} editable={!busy}/>
-      <Label colors={colors}>Música do perfil</Label>
+      </View>}
+    {tab==='Dados' && <View style={panel(colors)}>
+      <Heading colors={colors}>Música do perfil</Heading>
       <Field colors={colors} accessibilityLabel="Link da música" placeholder="Link do Spotify ou YouTube" value={music} maxLength={1000}
         autoCapitalize="none" autoCorrect={false} keyboardType="url" editable={!busy}
         onChangeText={value=>{setMusic(value);setTrack('');setArtists('');setMusicDirty(true);}}/>
@@ -169,8 +170,9 @@ export function NativeProfileEditor({colors,person,close,navigate}:{colors:Color
           ...(musicDirty && {spotify_url:music.trim(),spotify_title:track.trim(),spotify_artists:artists.trim()})},'PATCH');
         setMusicDirty(false);setNotice('Dados do perfil atualizados.');
       })}/>
-    </>}
+    </View>}
     {tab==='Temas' && <>
+      <View style={panel(colors)}>
       <ThemePicker colors={colors}/>
       <Action colors={colors} label="Tema do aplicativo" icon="color-palette-outline" onPress={()=>navigate('/configuracoes')}/>
       <Label colors={colors}>Cabeçalho</Label>
@@ -179,10 +181,11 @@ export function NativeProfileEditor({colors,person,close,navigate}:{colors:Color
       <Label colors={colors}>Posição do avatar</Label>
       <RailTabs colors={colors} items={['Esquerda','Direita']} value={position==='left' ? 'Esquerda' : 'Direita'}
         change={value=>setPosition(value==='Esquerda' ? 'left' : 'right')}/>
-      <Action colors={colors} label="Salvar cabeçalho" disabled={busy} onPress={()=>void run(async()=>{
+      <Action colors={colors} primary label="Salvar cabeçalho" disabled={busy} onPress={()=>void run(async()=>{
         await send('/api/profile/update',{header_layout:layout,avatar_position:position},'PATCH');
         setNotice('Cabeçalho atualizado.');
       })}/>
+      </View>
       <ThemeEditor colors={colors} person={profile}/>
     </>}
     <Status colors={colors} busy={busy} error={error}/>
@@ -223,7 +226,7 @@ function ThemeEditor({colors,person}:{colors:Colors;person:EditableProfile}) {
       : [...collection.drafts,pending];
     void save(drafts,collection.active,'Tema salvo em seus rascunhos.');
   }
-  return <View style={[styles.card,{borderColor:colors.border}]}>
+  return <View style={panel(colors)}>
     <Label colors={colors} title>Temas do perfil</Label>
     <Status colors={colors} busy={data.busy || busy} error={data.error || error} retry={()=>void data.refresh()}/>
     {!!notice && <Label colors={colors}>{notice}</Label>}

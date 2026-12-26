@@ -1,8 +1,9 @@
+import {Banner,Intro,Heading,Choices} from './NativePanels';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Alert } from './NativeChrome';
 import React, { useState } from 'react';
 import { Share, View, Text, Pressable } from 'react-native';
-import { Account, RailTabs, Avatar, dateOf, nameOf, NativeVideo } from './NativeUI';
+import { Account, useResource, RailTabs, Avatar, dateOf, nameOf, NativeVideo } from './NativeUI';
 import { Props, usePage } from './CommunityUI';
 import { plainText } from './NativeExtras';
 import { serviceCategories, serviceStates } from '../lib/community/options';
@@ -430,6 +431,7 @@ export function Services({ colors: c, navigate }: Props) {
   );
 }
 type Job = {
+  department?:{name:string};
   id: string;
   title: string;
   description: string;
@@ -442,6 +444,8 @@ type Application = { id: string; opportunity_id: string; status: string; opportu
 export function Jobs({ colors: c, navigate, query }: Props) {
   const [expanded,expand]=useState<string>();
   const mine = query('minhas') === '1';
+  const history=useResource<{applications:Application[]}>(mine?null:'/api/applications/mine');
+  const applied=(id:string)=>history.value?.applications.find(a=>a.opportunity_id===id);
   const {
     page,
     data: d,
@@ -453,7 +457,12 @@ export function Jobs({ colors: c, navigate, query }: Props) {
     post,
   } = usePage<{ opportunities?: Job[]; applications?: Application[] }>(
     c,
-    'Oportunidades',
+    <Banner colors={c}>
+      <Intro colors={c} kicker="Nooklie • Comunidade" title="Central de oportunidades" info="Faça parte dos projetos, conte um pouco sobre você e acompanhe suas candidaturas."/>
+      <Pressable accessibilityRole="button" onPress={()=>navigate('/oportunidades/cargos')} style={{flexDirection:'row',alignItems:'center',gap:8,minHeight:46,padding:12,borderRadius:12,borderWidth:1,borderColor:c.border}}>
+        <Ionicons name="people-outline" size={18} color={c.accent}/><Text style={{color:c.accent,fontWeight:'700',flexShrink:1}}>Conheça os cargos da equipe</Text>
+      </Pressable>
+    </Banner>,
     mine ? '/api/applications/mine' : '/api/opportunities',
   );
   const status: Record<string, string> = {
@@ -465,8 +474,9 @@ export function Jobs({ colors: c, navigate, query }: Props) {
   };
   return page(
     <>
-      <RailTabs colors={c} items={['Vagas','Minhas candidaturas']} value={mine?'Minhas candidaturas':'Vagas'}
+      <Choices colors={c} items={['Vagas','Minhas candidaturas']} value={mine?'Minhas candidaturas':'Vagas'}
         change={v=>{if((v==='Vagas')===mine)navigate(mine?'/oportunidades':'/oportunidades?minhas=1')}}/>
+      <Heading colors={c}>{mine?'Minhas candidaturas':'Vagas abertas'}</Heading>
       {d?.opportunities?.length === 0 && text('Nenhuma vaga aberta.')}
       {d?.applications?.length === 0 && text('Nenhuma candidatura encontrada.')}
       {d?.applications?.map((a) =>
@@ -475,24 +485,28 @@ export function Jobs({ colors: c, navigate, query }: Props) {
       {d?.opportunities?.map((j) =>
         card(
           j.id,
-          j.title,
+          '',
           <>
+            <Text style={{color:c.accent,fontSize:12,letterSpacing:1,fontWeight:'800'}}>{(j.department?.name||'Nooklie').toUpperCase()}</Text>
+            <Heading colors={c}>{j.title}</Heading>
             <View style={{flexDirection:'row',alignItems:'center',gap:7}}>
               <Ionicons name="calendar-outline" color={c.accent} size={17}/>
               {text(j.openings + (j.openings===1?' vaga':' vagas') + ' · até ' + dateOf(j.closes_at), true)}
             </View>
-            <Text numberOfLines={expanded===j.id?undefined:3} style={{fontFamily:'nkdmsans',fontSize:15,lineHeight:22,color:c.fg}}>{j.description.trim()}</Text>
-            {btn(expanded===j.id?'Recolher vaga':'Detalhes e candidatura',()=>expand(expanded===j.id?undefined:j.id))}
-            {expanded===j.id && <>
-            {!!j.requirements?.trim() && <View style={{gap:6}}>
-              <Text style={{color:c.accent,fontFamily:'nkoutfit',fontSize:16}}>Requisitos</Text>
+            {!!j.description && text(j.description.trim())}
+            {!!j.requirements?.trim() && <View style={{gap:6,padding:14,borderRadius:12,backgroundColor:c.bg}}>
+              <Text style={{color:c.muted,fontWeight:'700',letterSpacing:1,fontSize:12}}>REQUISITOS</Text>
               {text(j.requirements.trim())}
             </View>}
+            {applied(j.id) ? btn('Ver candidatura',()=>navigate('/oportunidades?minhas=1')) :
+              btn(expanded===j.id?'Fechar formulário':'Quero me candidatar',()=>expand(expanded===j.id?undefined:j.id),expanded!==j.id,history.busy)}
+            {expanded===j.id && !applied(j.id) && <View style={{gap:14,padding:14,borderRadius:16,borderWidth:1,borderColor:c.accent}}>
+            <Heading colors={c}>Sua candidatura</Heading>
             {j.questions.map((q,i) => (
               <View key={q.id} style={{gap:8,borderTopWidth:0.6,borderColor:c.border,paddingTop:12}}>
                 {text('Pergunta '+(i+1)+' de '+j.questions.length+(q.required?' · Obrigatória':''),true)}
                 {text(q.prompt)}
-                {input(j.id + q.id, 'Sua resposta', true, 3000)}
+                {input(j.id + q.id, 'Sua resposta', true, 8000)}
               </View>
             ))}
             {btn(
@@ -516,7 +530,7 @@ export function Jobs({ colors: c, navigate, query }: Props) {
               true,
               j.questions.some((q) => q.required && !f[j.id + q.id]?.trim()),
             )}
-            </>}
+            </View>}
           </>,
         ),
       )}

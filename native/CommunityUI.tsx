@@ -21,7 +21,7 @@ export type Props = {
   id?: string;
   query: (name: string) => string | undefined;
 };
-export function usePage<T>(c: Colors, title: string, url: string | null) {
+export function usePage<T>(c: Colors, title: React.ReactNode, url: string | null) {
   const r = useResource<T>(url);
   const [busy, B] = useState(false),
     [error, E] = useState(''),
@@ -130,9 +130,7 @@ export function usePage<T>(c: Colors, title: string, url: string | null) {
   function page(children: React.ReactNode) {
     return (
       <Page colors={c}>
-        <Label colors={c} title>
-          {title}
-        </Label>
+         {typeof title==='string' ? <Label colors={c} title>{title}</Label> : title}
         <Status
           colors={c}
           busy={r.busy || busy}
