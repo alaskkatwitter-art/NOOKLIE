@@ -12,6 +12,7 @@
     const url=new URL(input instanceof Request?input.url:input,location.href);
     if(url.origin!==location.origin)return raw(input,init);
     const feed=url.pathname==='/api/feed';
+    if(feed){mounted=true;schedule()}
     if(feed&&active()){
       url.searchParams.set('assunto',active());
       input=input instanceof Request?new Request(url,input):url.href;
@@ -70,7 +71,9 @@
     d.onclick=e=>{if(e.target===d&&e.clientY<d.getBoundingClientRect().top)d.close()};
     document.body.append(d);d.showModal();
   }
+  let mounted=false;
   function paint(){
+    if(!mounted&&!one('.nook-composer-feed[open]'))return;
     const nav=one('.feed-timeline-tabs'),n=active();
     if(nav&&(!nav.nextElementSibling?.classList.contains('ns-bar')||nav.nextElementSibling.dataset.value!==String(n))){
       if(nav.nextElementSibling?.classList.contains('ns-bar'))nav.nextElementSibling.remove();

@@ -22,7 +22,7 @@ async function save(db,user,id,subject,moderating){
 }
 async function route(req,db){
   const {pathname:p,searchParams:q}=new URL(req.url);
-  if(p==='/feed-assuntos-v1.js')return new Response(client,{headers:{'Content-Type':'application/javascript;charset=utf-8','Cache-Control':'public,max-age=300'}});
+  if(p==='/feed-assuntos-v2.js'||p==='/feed-assuntos-v1.js')return new Response(client,{headers:{'Content-Type':'application/javascript;charset=utf-8','Cache-Control':'public,max-age=300'}});
   if(req.method==='POST'&&p==='/api/feed/assunto'){
     if(req.headers.get('origin')!=='https://nooklie.app')return fail(403);
     const user=await viewer(req,db);
@@ -73,7 +73,7 @@ async function route(req,db){
   }
   const response=await origin.fetch(req);
   if(req.method!=='GET'||response.status!==200||!response.headers.get('content-type')?.includes('text/html'))return response;
-  return new HTMLRewriter().on('head',{element(e){e.prepend('<script src="/feed-assuntos-v1.js"></script>',{html:true})}}).transform(response);
+  return new HTMLRewriter().on('head',{element(e){e.prepend('<script src="/feed-assuntos-v2.js"></script>',{html:true})}}).transform(response);
 }
 export default {async fetch(req,env){
   try{return await route(req,env.DB)}catch(e){console.error('Assuntos',e.message?.slice(0,130));return fail(503)}
