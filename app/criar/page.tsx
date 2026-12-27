@@ -34,6 +34,7 @@ export default function CriarPage() {
   const [genre, setGenre] = useState('');
   const [rating, setRating] = useState('');
 
+  const [au, setAu] = useState(false);
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
 
@@ -177,6 +178,13 @@ export default function CriarPage() {
       }
     }
 
+    if (au && !finalTags.some(tag => tag.toLowerCase() === 'nookau')) {
+      if (finalTags.length >= 30) {
+        setError('Reserve uma das 30 tags para NookAU.');
+        return;
+      }
+      finalTags.unshift('NookAU');
+    }
     if (finalTags.length > 30) {
       setError(
         'Você pode adicionar no máximo 30 tags.'
@@ -432,6 +440,16 @@ export default function CriarPage() {
             </div>
 
             <div className="space-y-5">
+              <fieldset>
+                <legend className="mb-2 text-sm font-bold">Formato da obra</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {['História tradicional', 'NookAU'].map((label,index) =>
+                    <button key={label} type="button" aria-pressed={au === Boolean(index)}
+                      onClick={() => setAu(Boolean(index))}
+                      className="min-h-12 rounded-2xl border border-white/15 px-2 text-sm font-bold aria-pressed:border-ui-accent aria-pressed:bg-ui-accent/10 aria-pressed:text-ui-accent">{label}</button>)}
+                </div>
+                <p className="mt-2 text-sm text-white/70">{au ? 'Monte uma thread com prints, posts, conversas e narração. A tag NookAU identifica a obra e ocupa uma das 30 vagas.' : 'Escreva em capítulos com o editor de texto.'}</p>
+              </fieldset>
               {/* GÊNERO + CLASSIFICAÇÃO */}
 
               <div className="grid gap-5 md:grid-cols-2">

@@ -294,6 +294,8 @@ export function d1Books(db: NooklieD1, sanitizeChapter: (html: string) => string
         lower(trim(s.status)) IN ('concluída','concluÍda') AND r.progress_percent>=100 AND c.id=(
           SELECT id FROM chapters WHERE story_id=s.id AND published=1 ORDER BY chapter_number DESC,id DESC LIMIT 1
         ) AS reading_completed,
+        EXISTS(SELECT 1 FROM story_tags st JOIN tags t ON t.id=st.tag_id
+          WHERE st.story_id=s.id AND t.slug='nookau') AS is_au,
         EXISTS(SELECT 1 FROM chapter_favorites f JOIN chapters fc ON f.chapter_id=fc.id
           WHERE f.user_id=v.profile_id AND fc.story_id=s.id AND fc.published=1) AS has_favorite_chapter,
         p.username AS author_username,p.display_name AS author_display_name,
@@ -306,11 +308,11 @@ export function d1Books(db: NooklieD1, sanitizeChapter: (html: string) => string
         LEFT JOIN chapters c ON c.id=r.chapter_id AND c.story_id=s.id AND c.published=1
         ORDER BY i.added_at DESC,i.id`).bind(hash).all<{
           title:string;description:string|null;status:string|null;rating:string|null;cover_url:string|null;
-          reading_completed:number|null;has_favorite_chapter:number;author:string;
+          is_au:number;reading_completed:number|null;has_favorite_chapter:number;author:string;
         }>();
       if (!result.success) throw Error('Unable to load library');
       return result.results.map(row=>({
-        ...row,story_title:row.title,story_description:row.description,story_status:row.status,
+        ...row,is_au:Boolean(row.is_au),story_title:row.title,story_description:row.description,story_status:row.status,
         story_rating:row.rating,story_cover_url:row.cover_url,author:JSON.parse(row.author),
         reading_completed:Boolean(row.reading_completed),has_favorite_chapter:Boolean(row.has_favorite_chapter),
       }));

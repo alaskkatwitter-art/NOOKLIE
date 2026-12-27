@@ -30,6 +30,7 @@ export function safeChapterHtml(
       ...(offline ? [] : ["a", "img"]),
     ],
     allowedAttributes: {
+      blockquote: ["data-au"],
       mark: [chapterDefinitionAttribute, "role", "tabindex", "aria-haspopup"],
       img: ["src", "alt", "title", "data-media-id"],
       a: ["href", "title", "target", "rel"],
@@ -46,6 +47,12 @@ export function safeChapterHtml(
       },
     },
     transformTags: {
+      blockquote: (tagName, attribs) => {
+        if (!["print", "profile", "post", "reply", "repost", "quote", "in", "out", "notice", "deleted"].includes(attribs["data-au"])) {
+          delete attribs["data-au"];
+        }
+        return { tagName, attribs };
+      },
       mark: (_tag, attrs): sanitizeHtml.Tag => {
         const definition = attrs[chapterDefinitionAttribute]?.trim().slice(0, maxChapterDefinitionLength);
         return definition

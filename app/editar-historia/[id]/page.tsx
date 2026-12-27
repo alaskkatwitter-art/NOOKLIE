@@ -1,4 +1,5 @@
 'use client';
+import { AuComposer } from '@/components/NookAU';
 
 import { countChapterWords } from '@/lib/stories/reading-labels';
 import { profilePhotoAccept, profilePhotoType } from '@/lib/profile/photo-client';
@@ -1485,7 +1486,7 @@ export default function EditarHistoriaPage() {
     setShowLinkBox(false);
   }
 
-  function insertPendingMediaBatch(mediaItems: EditorMedia[]) {
+  function insertPendingMediaBatch(mediaItems: EditorMedia[], target?: HTMLElement) {
     restoreSelection();
 
     const editor = editorRef.current;
@@ -1513,10 +1514,18 @@ export default function EditarHistoriaPage() {
         setError(`Não foi possível abrir “${image.alt}”. Remova a imagem e selecione outro arquivo.`);
       }, { once: true });
       marker.append(image);
-      fragment.append(marker);
+      if (target === editor) {
+        const frame = document.createElement('blockquote');
+        frame.dataset.au = 'print';
+        frame.append(marker);
+        fragment.append(frame);
+      } else {
+        fragment.append(marker);
+      }
     }
     const last = fragment.lastChild;
-    range.insertNode(fragment);
+    if (target && editor.contains(target)) target.append(fragment);
+    else range.insertNode(fragment);
     if (last && selection) {
       range.setStartAfter(last);
       range.collapse(true);
@@ -1566,7 +1575,7 @@ export default function EditarHistoriaPage() {
     }
   }
 
-  async function handleMediaSelect(event: ChangeEvent<HTMLInputElement>) {
+  async function handleMediaSelect(event: ChangeEvent<HTMLInputElement>, target?: HTMLElement) {
     const input = event.currentTarget;
     const files = Array.from(input.files ?? []);
     input.value = '';
@@ -1605,7 +1614,7 @@ export default function EditarHistoriaPage() {
         id: crypto.randomUUID(), url: URL.createObjectURL(file), type: file.type === 'image/gif' ? 'gif' : 'image',
         existing: false, file,
       }));
-      insertPendingMediaBatch(newMedia);
+      insertPendingMediaBatch(newMedia, target);
       setChapterMedia(current => [...current, ...newMedia]);
       setSuccess('Imagens adicionadas ao texto. Salve o capítulo para enviar os arquivos.');
     } catch (cause) {
@@ -3205,7 +3214,7 @@ export default function EditarHistoriaPage() {
                               accept={profilePhotoAccept}
                               multiple
                               onChange={
-                                handleMediaSelect
+                                event => void handleMediaSelect(event)
                               }
                               className="hidden"
                             />
@@ -3363,6 +3372,9 @@ export default function EditarHistoriaPage() {
                           <input type="file" className="sr-only" accept=".docx,.doc,.pdf" disabled={importingChapter || savingChapter} onChange={event => void handleImportChapter(event)} />
                         </label>
 
+                        {(tags.some(tag => tag.toLowerCase() === 'nookau') || chapterBody.includes('data-au=')) &&
+                          <AuComposer key={chapter.id} editor={editorRef} onChange={syncEditorBody}
+                            disabled={savingChapter || mediaUploading} upload={handleMediaSelect} />}
                         <ChapterTextTools editor={editorRef} onChange={syncEditorBody}
                           onRulesChange={updateReplacementRules} />
                         <div

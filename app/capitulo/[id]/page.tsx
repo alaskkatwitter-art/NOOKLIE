@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { BookOpen, ChevronLeft, ChevronRight, List, Maximize2, Minimize2, X } from 'lucide-react';
 import { countChapterWords, readingLabels } from '@/lib/stories/reading-labels';
 import { chapterKinds, type ChapterKind, type SeriesBook } from '@/lib/stories/metadata';
+import { AuReader } from '@/components/NookAU';
 import {contentMediaUrl} from '@/lib/security/content-media';
 import {
   useEffect,
@@ -1032,6 +1033,7 @@ export default function CapituloPage() {
         )}
 
         <section className="chapter-reader-text" aria-label="Texto do capítulo">
+          {chapter.body?.includes('data-au=') && <AuReader key={id} editor={chapterBodyRef} body={chapter.body} />}
           <InlineCommentMarkers comments={comments} onOpen={setActiveCommentGroup}>{renderChapterBody()}</InlineCommentMarkers>
         </section>
 

@@ -1,0 +1,163 @@
+.au-panel,
+.au-tools,
+.au-dialog {
+  font-family: system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.au-panel {
+  margin: 12px 16px;
+  border: 1px solid #ed86ae55;
+  border-radius: 16px;
+  background: #ff94bb08;
+}
+.au-panel summary {
+  padding: 14px;
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--ui-accent, #ffa2c8);
+}
+.au-panel fieldset,
+.au-panel label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.au-panel fieldset {
+  padding: 0 16px 16px;
+  gap: 14px;
+}
+.au-panel :is(input:not([type='file'], [type='checkbox']), textarea, select) {
+  border: 1px solid #ffffff40;
+  background: #191219;
+  color: white;
+  border-radius: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  font-size: 16px;
+}
+.au-panel .au-action,
+.au-tools button {
+  cursor: pointer;
+  border: 1px solid #ed86ae80;
+  background: #ef86ac18;
+  border-radius: 22px;
+  padding: 10px 16px;
+  text-align: center;
+  font-weight: 600;
+}
+.au-panel .au-action:focus-within {
+  outline: 2px solid currentColor;
+}
+.au-panel button:disabled {
+  opacity: 0.45;
+}
+.au-flags,
+.au-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.au-flags label {
+  display: flex;
+}
+.au-dialog {
+  margin: auto;
+  width: min(92vw, 460px);
+  padding: 20px;
+  background: #1c1520;
+  color: white;
+  border-radius: 20px;
+}
+.au-dialog::backdrop {
+  background: #0009;
+}
+.au-dialog h2 {
+  margin-top: 16px;
+}
+body blockquote[data-au] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  margin: 14px 0;
+  padding: 15px;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 18px;
+  font:
+    normal 1rem/1.55 system-ui,
+    sans-serif;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+}
+body blockquote[data-au][hidden] {
+  display: none !important;
+}
+body blockquote[data-au] :is(i, em) {
+  font:
+    normal 0.84em/1.5 system-ui,
+    sans-serif;
+  opacity: 0.8;
+}
+body blockquote[data-au] i {
+  order: 5;
+}
+body blockquote[data-au] img {
+  max-width: 100%;
+  border-radius: 12px;
+}
+body blockquote:is([data-au='in'], [data-au='out'], [data-au='deleted']) {
+  width: fit-content;
+  max-width: 85%;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  border-bottom-left-radius: 4px;
+}
+body blockquote[data-au='out'] {
+  margin-left: auto;
+  background: #eb6ca426;
+  border-radius: 18px 18px 4px 18px;
+}
+body blockquote[data-au='quote'] em {
+  border-left: 3px solid #ed86ae;
+  padding-left: 10px;
+}
+body blockquote[data-au='notice'],
+body blockquote[data-au='deleted'] {
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+body blockquote[data-au='profile'] {
+  background: linear-gradient(145deg, #e788b329, transparent);
+}
+body blockquote[data-au='profile'] > :is(img, div:has(img)):first-of-type {
+  order: -1;
+}
+body blockquote[data-au='profile'] > img:first-of-type,
+body blockquote[data-au='profile'] > div:first-of-type img {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 50%;
+  margin: 0;
+}
+body blockquote[data-au='profile'] > :is(img, div:has(img)):nth-of-type(2) {
+  order: -2;
+}
+body blockquote[data-au='profile'] > img:nth-of-type(2),
+body blockquote[data-au='profile'] > div:nth-of-type(2) img {
+  width: 100%;
+  height: 110px;
+  object-fit: cover;
+  margin: 0;
+}
+body blockquote[data-au='print'] {
+  padding: 0;
+  border: none;
+}
+body blockquote[data-au='print'] img {
+  margin: 0 auto;
+}

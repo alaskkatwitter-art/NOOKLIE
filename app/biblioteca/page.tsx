@@ -22,6 +22,7 @@ type CurrentUser = {
 };
 
 type LibraryItem = {
+  is_au?: boolean;
   story_id: string;
   story_title: string;
   story_description?: string | null;
@@ -52,6 +53,7 @@ type LibraryItem = {
 const libraryFilters = {
   all: 'Todas',
   ...readingStatuses,
+  au: 'AUs',
   favorites: 'Favoritas',
 } as const;
 
@@ -67,6 +69,7 @@ function inferredReadingStatus(item: LibraryItem): ReadingStatus {
 
 function matchesFilter(item: LibraryItem, filter: LibraryFilter, readingDetailsAvailable: boolean) {
   if (filter === 'all') return true;
+  if (filter === 'au') return Boolean(item.is_au);
   if (filter === 'favorites') return readingDetailsAvailable && item.has_favorite_chapter === true;
   return (item.reading_status ?? (readingDetailsAvailable ? inferredReadingStatus(item) : null)) === filter;
 }

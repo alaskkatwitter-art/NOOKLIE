@@ -32,7 +32,7 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
     cursorType === 'repost' ? cursorId ?? '~' : '',
     pageSize + 1,
   ];
-  function bind(value: string) {
+  function bind(value: string | number) {
     bindings.push(value);
     return '?' + bindings.length;
   }

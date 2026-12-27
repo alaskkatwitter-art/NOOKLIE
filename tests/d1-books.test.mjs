@@ -116,3 +116,12 @@ test('chapter definitions survive the HTML sanitizer as plain text and keep the 
   assert.equal(safeChapterHtml('<mark data-chapter-definition=" ">palavra</mark>'), '<span>palavra</span>');
   assert.doesNotMatch(safeChapterHtml('<span data-chapter-definition="texto">palavra</span>'), /data-chapter-definition/);
 });
+
+test('NookAU retains only supported chapter blocks, including when saved a second time', () => {
+  for (const kind of ['print','profile','post','reply','quote','repost','in','out','notice','deleted']) {
+    const html = '<blockquote data-au="' + kind + '"><strong>Lia</strong><span>Olá</span></blockquote>';
+    assert.equal(safeChapterHtml(safeChapterHtml(html)),html);
+  }
+  assert.equal(safeChapterHtml('<blockquote data-au="other" onclick="bad()">texto</blockquote>'),'<blockquote>texto</blockquote>');
+  assert.equal(safeChapterHtml('<p data-au="post">texto</p>'),'<p>texto</p>');
+});

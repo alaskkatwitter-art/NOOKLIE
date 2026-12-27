@@ -412,6 +412,7 @@ export default function ExplorarContent() {
             )}
           </div>
           <nav aria-label="Mais formas de explorar" className="explore-quick-links">
+            <Link href="/explorar?includeTag=nookau">AUs</Link>
             <Link href="/fandoms">Fandoms</Link>
             <Link href="/noticias">Jornal Nooklie</Link>
             <Link href="/labs/historias-escondidas" prefetch={false}>Histórias Escondidas</Link>
