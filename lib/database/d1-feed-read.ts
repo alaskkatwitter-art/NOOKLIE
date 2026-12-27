@@ -21,7 +21,7 @@ type FeedRow = {
 
 export async function readD1Feed(db: NooklieD1, hash: string | null, following: boolean, tag: string,
   cursor: { time: number; key: string } | null, pageSize: number,
-  reposts?: { post: string | null; profile: string | null }, postId?: string, ownProfileId?: string, clubId?: string) {
+  reposts?: { post: string | null; profile: string | null }, postId?: string, ownProfileId?: string, clubId?: string, subject?: number) {
   const cursorType = cursor?.key.startsWith('repost:') ? 'repost' : 'post';
   const cursorId = cursor?.key.split(':')[1];
   const postTime = "CAST(round(unixepoch(p.created_at, 'subsec') * 1000) AS INTEGER)";
@@ -36,6 +36,9 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
     bindings.push(value);
     return '?' + bindings.length;
   }
+  const subjectFilter = !subject ? '' : subject === 10
+    ? 'AND NOT EXISTS (SELECT 1 FROM feed_subjects fs WHERE fs.post=p.id AND fs.subject<>10)'
+    : 'AND p.id IN (SELECT post FROM feed_subjects WHERE subject=' + bind(subject) + ')';
   const tagFilter = tag ? 'AND EXISTS (SELECT 1 FROM json_each(p.hashtags) WHERE value = ' + bind(tag) + ')' : '';
   const postFilter = postId ? 'AND p.id = ' + bind(postId) : '';
   const ownerFilter = ownProfileId ? 'AND p.quote_post_id IS NULL AND p.user_id = ' + bind(ownProfileId) : '';
@@ -75,7 +78,7 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
         AND (p.quote_post_id IS NULL OR a.reposts_private = 0 OR a.id = v.profile_id)
         AND (${postTime}, p.id) < (?2, ?3)
         ${reposts?.post ? 'AND 0' : ''} ${profile ? 'AND p.quote_post_id IS NOT NULL AND p.user_id = ' + profile : ''}
-        ${ownProfileId ? '' : hideMarkedStories} ${postId || tag || profile ? '' : 'AND coalesce(p.nookread_position,1)=1'} ${tagFilter} ${postFilter} ${ownerFilter} ${follows()} ${clubFilter}
+        ${ownProfileId ? '' : hideMarkedStories} ${postId || tag || profile ? '' : 'AND coalesce(p.nookread_position,1)=1'} ${subjectFilter} ${tagFilter} ${postFilter} ${ownerFilter} ${follows()} ${clubFilter}
       ORDER BY event_time DESC, p.id DESC LIMIT ?5
     ), recent_reposts AS (
       SELECT r.post_id, 'repost:' || r.id AS event_key, ${repostTime} AS event_time, r.id AS repost_id
@@ -86,7 +89,7 @@ export async function readD1Feed(db: NooklieD1, hash: string | null, following: 
         AND (rep.reposts_private = 0 OR rep.id = v.profile_id)
         AND (${repostTime}, r.id) < (?2, ?4)
         ${profile ? 'AND r.user_id = ' + profile : ''}
-        ${hideMarkedStories} ${tagFilter} ${repostTarget}
+        ${hideMarkedStories} ${subjectFilter} ${tagFilter} ${repostTarget}
       ORDER BY event_time DESC, r.id DESC LIMIT ?5
     ), page AS (
       SELECT * FROM recent_posts UNION ALL SELECT * FROM recent_reposts
