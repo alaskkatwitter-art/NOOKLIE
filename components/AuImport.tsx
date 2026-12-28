@@ -8,7 +8,9 @@ import {
 
 export default function AuImport({
   insert,
+  action = 'Inserir no capítulo',
 }: {
+  action?: string;
   insert: (name: string, entries: AuEntry[]) => void;
 }) {
   const [archive, mode] = useState(false),
@@ -167,7 +169,7 @@ export default function AuImport({
                 rename('');
               }}
             >
-              Inserir no capítulo ({selected.length})
+              {action} ({selected.length})
             </button>
           )}
         </>

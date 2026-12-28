@@ -27,6 +27,8 @@ type Kind = keyof typeof formats;
 type Editor = RefObject<HTMLElement | null>;
 type ComposerProps = {
   startImport?: boolean;
+  focusPanel?: boolean;
+  saveDraft?: () => void;
   editor: Editor;
   onChange: () => void;
   disabled: boolean;
@@ -52,6 +54,8 @@ export function AuComposer({
   disabled,
   upload,
   startImport = false,
+  focusPanel = false,
+  saveDraft,
 }: ComposerProps) {
   const [mode, setMode] = useState(startImport ? 'import' : 'new');
   const panel = useRef<HTMLDetailsElement>(null);
@@ -68,8 +72,9 @@ export function AuComposer({
     );
   }
   useEffect(() => {
-    if (startImport) panel.current?.scrollIntoView({ block: 'center' });
-  }, [startImport]);
+    if (startImport || focusPanel)
+      panel.current?.scrollIntoView({ block: 'start' });
+  }, [startImport, focusPanel]);
   const [kind, setKind] = useState<Kind>('post');
   const [author, setAuthor] = useState('');
   const [names, setNames] = useState<string[]>([]);
@@ -129,6 +134,7 @@ export function AuComposer({
     root.append(block);
     setTarget('');
     onChange();
+    setNames(profiles(root).map(nameOf));
     setMessage('');
     setStats('');
     if (!chat) setContext('');
@@ -224,8 +230,40 @@ export function AuComposer({
         )}
         {mode === 'new' && (
           <>
+            <div
+              className="au-shortcuts"
+              role="group"
+              aria-label="Atalhos de escrita"
+            >
+              {(
+                ['post', 'in', 'out', 'reply', 'profile', 'narration'] as const
+              ).map((value, index) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={value === kind}
+                  onClick={() => {
+                    setKind(value);
+                    setContext('');
+                    setStats('');
+                    setFeedback('');
+                  }}
+                >
+                  {
+                    [
+                      'Post',
+                      'Recebida',
+                      'Enviada',
+                      'Resposta',
+                      'Perfil',
+                      'Narração',
+                    ][index]
+                  }
+                </button>
+              ))}
+            </div>
             <label>
-              Tipo de bloco
+              Todos os formatos
               <select
                 value={kind}
                 onChange={(e) => {
@@ -304,31 +342,67 @@ export function AuComposer({
                 />
               </label>
             )}
-            {!narrative && (
-              <label>
-                Data, hora ou confirmação (opcional)
-                <input
-                  placeholder="Ontem, 22h03 · Visualizado"
-                  value={time}
-                  maxLength={90}
-                  onChange={(e) => setTime(e.target.value)}
-                />
-              </label>
+            {message.trim() && (
+              <div className="au-live chapter-content">
+                <small>Prévia</small>
+                {narrative ? (
+                  <p>{message}</p>
+                ) : (
+                  <blockquote
+                    data-au={kind}
+                    data-initial={
+                      author.replace(/^@/, '')[0]?.toUpperCase() || '@'
+                    }
+                  >
+                    {needsName && <strong>{author || 'Personagem'}</strong>}
+                    {context && (
+                      <em>
+                        {kind === 'reply' ? 'Em resposta a ' : ''}
+                        {context}
+                      </em>
+                    )}
+                    <span>
+                      {kind === 'deleted' ? 'Mensagem apagada' : message}
+                    </span>
+                    {(time || stats) && (
+                      <i>{[time, stats].filter(Boolean).join(' · ')}</i>
+                    )}
+                  </blockquote>
+                )}
+              </div>
             )}
-            {(social || profile) && (
-              <label>
-                Estatísticas fictícias (opcional)
-                <input
-                  placeholder={
-                    profile
-                      ? '32 seguindo · 540 seguidores'
-                      : '85 curtidas · 6 republicações · 1 mil visualizações'
-                  }
-                  maxLength={140}
-                  value={stats}
-                  onChange={(e) => setStats(e.target.value)}
-                />
-              </label>
+            {!narrative && (
+              <details className="au-optional">
+                <summary>
+                  Horário{social || profile ? ' e estatísticas' : ''}
+                </summary>
+                {!narrative && (
+                  <label>
+                    Data, hora ou confirmação (opcional)
+                    <input
+                      placeholder="Ontem, 22h03 · Visualizado"
+                      value={time}
+                      maxLength={90}
+                      onChange={(e) => setTime(e.target.value)}
+                    />
+                  </label>
+                )}
+                {(social || profile) && (
+                  <label>
+                    Estatísticas fictícias (opcional)
+                    <input
+                      placeholder={
+                        profile
+                          ? '32 seguindo · 540 seguidores'
+                          : '85 curtidas · 6 republicações · 1 mil visualizações'
+                      }
+                      maxLength={140}
+                      value={stats}
+                      onChange={(e) => setStats(e.target.value)}
+                    />
+                  </label>
+                )}
+              </details>
             )}
             <button
               className="au-action"
@@ -342,55 +416,80 @@ export function AuComposer({
             >
               Inserir no capítulo
             </button>
-            <label>
-              Destino da imagem
-              <select
-                value={target}
-                onFocus={refreshTargets}
-                onPointerDown={refreshTargets}
-                onChange={(e) => setTarget(e.target.value)}
-              >
-                <option value="">Último bloco</option>
-                {targets.map((label, index) => (
-                  <option key={index} value={index}>
-                    {index + 1} · {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="au-action">
-              Anexar imagem ou GIF
-              <input
-                className="sr-only"
-                type="file"
-                accept="image/jpeg,image/webp,image/png,image/gif"
-                multiple
-                onChange={(e) => {
-                  const last =
-                    target !== ''
-                      ? editor.current?.querySelectorAll<HTMLElement>(
-                          'blockquote[data-au]:not([data-au="print"])',
-                        )[Number(target)]
-                      : editor.current?.querySelector<HTMLElement>(
-                          ':scope > blockquote[data-au]:last-child',
-                        );
-                  if (last) void upload(e, last);
-                  else {
-                    e.target.value = '';
-                    setFeedback(
-                      'Insira um bloco NookAU antes de anexar a imagem.',
-                    );
-                  }
-                }}
-              />
-            </label>
-            <p>
-              Em um perfil, a primeira imagem é a foto e a segunda é a capa. Use
-              o mesmo @ nos posts para exibir a foto na leitura.
-            </p>
+            <details className="au-optional">
+              <summary>Anexar imagem ou GIF</summary>
+              <label>
+                Destino da imagem
+                <select
+                  value={target}
+                  onFocus={refreshTargets}
+                  onPointerDown={refreshTargets}
+                  onChange={(e) => setTarget(e.target.value)}
+                >
+                  <option value="">Último bloco</option>
+                  {targets.map((label, index) => (
+                    <option key={index} value={index}>
+                      {index + 1} · {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="au-action">
+                Anexar imagem ou GIF
+                <input
+                  className="sr-only"
+                  type="file"
+                  accept="image/jpeg,image/webp,image/png,image/gif"
+                  multiple
+                  onChange={(e) => {
+                    const last =
+                      target !== ''
+                        ? editor.current?.querySelectorAll<HTMLElement>(
+                            'blockquote[data-au]:not([data-au="print"])',
+                          )[Number(target)]
+                        : editor.current?.querySelector<HTMLElement>(
+                            ':scope > blockquote[data-au]:last-child',
+                          );
+                    if (last) void upload(e, last);
+                    else {
+                      e.target.value = '';
+                      setFeedback(
+                        'Insira um bloco NookAU antes de anexar a imagem.',
+                      );
+                    }
+                  }}
+                />
+              </label>
+              <p>
+                Em um perfil, a primeira imagem é a foto e a segunda é a capa.
+                Use o mesmo @ nos posts para exibir a foto na leitura.
+              </p>
+            </details>
           </>
         )}
         <div role="status">{feedback}</div>
+        <div className="au-tabs">
+          <button
+            type="button"
+            onClick={() => editor.current?.scrollIntoView({ block: 'center' })}
+          >
+            Ver sequência
+          </button>
+          {saveDraft && (
+            <button
+              type="button"
+              disabled={!!message.trim()}
+              onClick={saveDraft}
+            >
+              Salvar rascunho
+            </button>
+          )}
+        </div>
+        {saveDraft && !!message.trim() && (
+          <p>
+            Toque em Inserir no capítulo para incluir este texto no rascunho.
+          </p>
+        )}
       </fieldset>
     </details>
   );

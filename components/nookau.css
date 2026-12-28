@@ -349,3 +349,51 @@ body
 .au-panel [hidden] {
   display: none !important;
 }
+.au-panel {
+  scroll-margin-top: 92px;
+}
+.au-shortcuts {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.au-shortcuts button,
+.au-optional summary {
+  border-radius: 16px;
+  border: 1px solid #ffffff28;
+  min-height: 42px;
+  padding: 9px 13px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+}
+.au-shortcuts button[aria-pressed='true'] {
+  background: var(--ui-accent, #ffa2c8);
+  color: var(--ui-on-action, #231421);
+}
+.au-optional[open] > :not(summary) {
+  margin-top: 12px;
+}
+.au-optional[open] > summary {
+  color: var(--ui-accent);
+}
+.au-live {
+  border-radius: 16px;
+  padding: 14px;
+  background: #0002;
+  min-width: 0;
+}
+.au-live small {
+  color: var(--ui-accent);
+  font-weight: 700;
+}
+.au-live p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.au-panel .au-tabs button:disabled {
+  opacity: 0.45;
+}
+.au-panel .au-tabs button {
+  min-width: 76px;
+}

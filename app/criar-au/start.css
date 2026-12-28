@@ -1,0 +1,197 @@
+.au-start {
+  max-width: 720px;
+  margin: auto;
+  padding: 26px clamp(14px, 4vw, 32px) 145px;
+  color: var(--ui-text, #fff);
+  --edge: color-mix(in srgb, currentColor 14%, transparent);
+  --tint: color-mix(in srgb, var(--ui-accent) 10%, transparent);
+}
+.au-start fieldset {
+  min-width: 0;
+}
+.au-start .au-hero {
+  margin-bottom: 22px;
+}
+.au-hero > span {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ui-accent);
+  letter-spacing: 0.22em;
+}
+.au-hero h1 {
+  font-size: clamp(32px, 6vw, 42px);
+  line-height: 1.25;
+  margin: 6px 0;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.au-start p {
+  font-size: 14px;
+  line-height: 1.55;
+  color: color-mix(in srgb, currentColor 76%, transparent);
+}
+.au-start .au-panel,
+.au-identity,
+.au-sequence article {
+  padding: clamp(14px, 3vw, 22px);
+  border-radius: 22px;
+  border: 1px solid var(--edge);
+  background: var(--ui-surface, #191219);
+  margin: 12px 0;
+}
+.au-start .au-panel {
+  border-color: color-mix(in srgb, var(--ui-accent) 30%, transparent);
+  background:
+    linear-gradient(155deg, var(--tint), transparent 62%),
+    var(--ui-surface, #191219);
+}
+.au-identity label,
+.au-write,
+.au-start .au-import,
+.au-sequence details[open] {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.au-start label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.au-start input:not([type='file'], [type='checkbox']),
+.au-start textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--edge);
+  border-radius: 13px;
+  background: var(--ui-bg, #100d12);
+  color: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  padding: 12px;
+  outline-offset: 2px;
+}
+.au-start :is(input, textarea, button, summary):focus-visible,
+.au-drop:focus-within {
+  outline: 2px solid var(--ui-accent);
+}
+.au-start .au-tabs {
+  display: flex;
+  gap: 5px;
+  margin: 12px 0 0;
+}
+.au-start .au-tabs button {
+  border: 1px solid var(--edge);
+  min-width: 0;
+  font-size: 14px;
+}
+.au-start .au-panel > .au-tabs {
+  margin: 0 0 16px;
+  background: none;
+  border: none;
+  padding: 0;
+}
+.au-start .au-panel > .au-tabs button {
+  flex-direction: column;
+  gap: 5px;
+  min-height: 70px;
+  font-size: 13px;
+}
+.au-start .au-tabs button[aria-pressed='true'] {
+  border-color: var(--ui-accent);
+  color: var(--ui-accent);
+}
+.au-start button,
+.au-start summary,
+.au-drop {
+  cursor: pointer;
+}
+.au-start button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.au-start .au-action,
+.au-save button,
+.au-sequence header,
+.au-sequence header button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+}
+.au-start [hidden] {
+  display: none !important;
+}
+.au-start .au-drop {
+  padding: 30px;
+  place-items: center;
+  text-align: center;
+  color: var(--ui-accent);
+  border: 1px dashed currentColor;
+  border-radius: 16px;
+}
+.au-sequence {
+  margin: 24px 0 16px;
+}
+.au-sequence h2 {
+  font-weight: 700;
+  font-size: 18px;
+  margin-bottom: 8px;
+}
+.au-sequence article {
+  padding: 8px 15px 15px;
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.au-sequence header strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ui-accent);
+  font-size: 14px;
+}
+.au-sequence header button {
+  width: 40px;
+}
+.au-sequence summary {
+  white-space: pre-wrap;
+}
+.au-sequence img {
+  width: 100%;
+  max-height: 340px;
+  object-fit: contain;
+  border-radius: 12px;
+}
+.au-save {
+  display: grid;
+  gap: 10px;
+}
+.au-save button {
+  width: 100%;
+  background: var(--ui-action, #ff91bf);
+  color: var(--ui-on-action, #221019);
+  font-weight: 750;
+  min-height: 52px;
+  border-radius: 18px;
+}
+.au-save p {
+  text-align: center;
+  font-size: 13px;
+}
+.au-start [role='alert'] {
+  color: var(--ui-accent);
+  font-size: 15px;
+  font-weight: 650;
+}
+.au-undo {
+  color: var(--ui-accent);
+  font-size: 14px;
+  padding: 12px 0;
+}
+.au-start .au-hero + fieldset > .au-undo {
+  display: block;
+  margin: 4px auto;
+}

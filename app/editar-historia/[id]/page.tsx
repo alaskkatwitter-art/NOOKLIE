@@ -3006,6 +3006,9 @@ export default function EditarHistoriaPage() {
                       </article>
                     ) : (
                       <>
+                        {(tags.some(tag => tag.toLowerCase() === 'nookau') || chapterBody.includes('data-au=')) &&
+                          <AuComposer focusPanel={searchParams.get('montar')==='1'} saveDraft={chapterStatus==='draft'?()=>void saveChapter('draft'):undefined} startImport={searchParams.get('importar')==='x'} key={chapter.id} editor={editorRef} onChange={syncEditorBody}
+                            disabled={savingChapter || mediaUploading} upload={handleMediaSelect} />}
                         <div className="sticky top-[var(--site-shell-height)] z-30 border-b border-white/10 bg-[#0d0a0e]/98 backdrop-blur">
                           <div className="flex items-center gap-1 overflow-x-auto p-2 sm:flex-wrap">
                             <button
@@ -3372,9 +3375,6 @@ export default function EditarHistoriaPage() {
                           <input type="file" className="sr-only" accept=".docx,.doc,.pdf" disabled={importingChapter || savingChapter} onChange={event => void handleImportChapter(event)} />
                         </label>
 
-                        {(tags.some(tag => tag.toLowerCase() === 'nookau') || chapterBody.includes('data-au=')) &&
-                          <AuComposer startImport={searchParams.get('importar')==='x'} key={chapter.id} editor={editorRef} onChange={syncEditorBody}
-                            disabled={savingChapter || mediaUploading} upload={handleMediaSelect} />}
                         <ChapterTextTools editor={editorRef} onChange={syncEditorBody}
                           onRulesChange={updateReplacementRules} />
                         <div
