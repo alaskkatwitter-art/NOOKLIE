@@ -73,7 +73,7 @@ export function d1Feed(db: NooklieD1) {
        AND user_id=(SELECT profile_id FROM viewer)) AS liked,
      EXISTS(SELECT 1 FROM nook_saved_replies WHERE comment_id=c.id AND user_id=(SELECT profile_id FROM viewer)) AS saved
      FROM replies c JOIN d1_profiles_with_badges a ON a.id=c.author_id
-     WHERE (?2 IS NULL OR c.post_id=?2) AND (?3 IS NULL OR c.id=?3)
+     WHERE ${postId==null?'?2 IS NULL':'c.post_id=?2'} AND ${replyId==null?'?3 IS NULL':'c.id=?3'}
      ORDER BY c.created_at,c.id LIMIT 300`)
      .bind(hash,postId,replyId).all<{ id: string; post_id: string; content: string; parent_id: string|null;
        image_url: string | null; author_id: string; username: string; display_name: string|null; avatar_url: string|null; avatar_animation: string|null;

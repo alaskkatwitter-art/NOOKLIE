@@ -32,7 +32,7 @@ export async function d1Discovery(db: NooklieD1, hash: string): Promise<Discover
     SELECT e.story_id,sum(e.viewed) AS views,sum(e.read) AS reads,
       sum(CASE WHEN e.activity_day>=date('now','-3 hours','-6 days') THEN e.viewed ELSE 0 END) AS week_views,
       sum(CASE WHEN e.activity_day>=date('now','-3 hours','-6 days') THEN e.read ELSE 0 END) AS week_reads
-    FROM story_daily_engagement e JOIN visible s ON s.id=e.story_id GROUP BY e.story_id
+    FROM story_daily_engagement e GROUP BY e.story_id
   ) SELECT s.id,s.author_id,s.title,substr(s.description,1,240) AS description,s.cover_url,s.cover_orientation,s.fandom,
     s.rating,s.work_has_ai,s.cover_has_ai,s.has_content_warnings,s.content_warnings,s.created_at,s.updated_at,
     p.username,p.display_name,p.display_verified AS verified,p.is_official,
