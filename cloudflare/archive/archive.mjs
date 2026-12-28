@@ -83,7 +83,7 @@ const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nos
 async function render(req,env){
  const {pathname,searchParams:q}=new URL(req.url);
  if(req.method!=='GET')return new Response(null,{status:405});
- if(pathname===root+'/home.js')return new Response('('+mount.toString()+')()',{headers:{'Content-Type':'application/javascript;charset=utf-8','Cache-Control':'public,max-age=300'}});
+ if(pathname===root+'/home.js')return new Response('('+mount.toString()+')();('+nookMeLink.toString()+')();('+nookCastLink.toString()+')()',{headers:{'Content-Type':'application/javascript;charset=utf-8','Cache-Control':'public,max-age=300'}});
  const db=env.DB;
  if(pathname===root+'/arte'){
   const id=q.get('id');
@@ -120,3 +120,48 @@ async function render(req,env){
 export default {async fetch(req,env){
  try{return await render(req,env)}catch(err){console.error('Acervo',err.message);return new Response('Acervo temporariamente indisponível. Tente novamente.',{headers,status:503})}
 }};
+
+function nookMeLink(){
+ function add(){
+  const nav=document.querySelector('nav[aria-label="Criar uma obra"]')
+  if(!nav||nav.querySelector('a[href="/nookme"]'))return
+  const a=document.createElement('a')
+  a.href='/nookme'
+  a.className=nav.querySelector('a')?.className||''
+  a.style.gridColumn='1/-1'
+  a.innerHTML='<strong class="text-base font-extrabold sm:text-xl">NookMe</strong><span class="text-sm leading-5 opacity-75">Guarde um universo só para você.</span>'
+  nav.append(a)
+ }
+ add()
+ new MutationObserver(()=>{if(location.pathname==='/escrever')add()}).observe(document.body,{subtree:true,childList:true})
+}
+
+function nookCastLink(){
+ function add(){
+  for(const nav of document.querySelectorAll('nav[aria-label="Criar uma obra"]')){
+   if(nav.querySelector('a[href^="/nookcast"]'))continue
+   const a=document.createElement('a')
+   a.href='/nookcast?tab=create'
+   a.className=nav.querySelector('a')?.className||''
+   a.style.gridColumn='1/-1'
+   a.innerHTML='<strong class="text-base font-extrabold sm:text-xl">Criar Apply Fic</strong><span class="text-sm leading-5 opacity-75">NookCast · Abra vagas e escolha o elenco da sua história.</span>'
+   nav.insertBefore(a,nav.querySelector('a[href="/nookme"]')||null)
+  }
+  for(const au of document.querySelectorAll('a[href="/criar-au"]')){
+   if(au.closest('nav[aria-label="Criar uma obra"]')||(au.closest('ul')||au.parentElement).querySelector('a[href="/nookcast"]'))continue
+   const a=document.createElement('a')
+   a.href='/nookcast'
+   a.className=au.className
+   a.textContent='Apply Fics'
+   if(au.parentElement.tagName==='LI'){
+    const li=document.createElement('li')
+    li.append(a)
+    au.parentElement.after(li)
+   }else au.after(a)
+  }
+ }
+ let pending=false
+ add()
+ new MutationObserver(()=>{if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;add()})}}).observe(document.body,{subtree:true,childList:true})
+}
+

@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>NookCast · Nooklie</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(ellipse at 70% 0, #35172b, transparent 480px), #100d13;
+        color: #fff5fa;
+        font: 16px/1.5 system-ui;
+        min-height: 100vh;
+        overflow-wrap: anywhere;
+        color-scheme: dark;
+      }
+      main,
+      header {
+        width: min(920px, 92%);
+        margin: auto;
+        padding: 24px 0;
+      }
+      header,
+      .row,
+      nav {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      header,
+      .spread {
+        justify-content: space-between;
+      }
+      a,
+      button {
+        color: #ffabd3;
+        text-decoration: none;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button,
+      .btn,
+      nav a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        background: #fa80b514;
+        border: 1px solid #ffa4cc33;
+        border-radius: 24px;
+        padding: 9px 16px;
+        font-size: 14px;
+      }
+      .active,
+      button[type="submit"],
+      .primary {
+        background: #ffaacf;
+        color: #2d1121;
+      }
+      button:hover,
+      a:hover {
+        filter: brightness(1.2);
+        text-decoration: underline;
+      }
+      h1 {
+        font-size: clamp(36px, 8vw, 64px);
+        letter-spacing: -0.05em;
+        line-height: 1.06;
+        margin: 12px 0;
+      }
+      h2,
+      h3 {
+        line-height: 1.2;
+        margin: 8px 0 14px;
+      }
+      p,
+      small {
+        color: #cfbecb;
+        white-space: pre-line;
+      }
+      small {
+        font-size: 14px;
+      }
+      b,
+      .brand {
+        color: #ffa8d0;
+      }
+      .brand {
+        font-size: 22px;
+        letter-spacing: -1px;
+      }
+      nav {
+        margin: 26px 0;
+        gap: 6px;
+      }
+      nav a {
+        padding: 8px 12px;
+      }
+      section,
+      article,
+      form {
+        padding: clamp(16px, 4vw, 28px);
+        border-radius: 24px;
+        border: 1px solid #ffffff18;
+        background: #211a24;
+        margin-bottom: 16px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+        gap: 14px;
+      }
+      .grid a {
+        display: flex;
+        flex-direction: column;
+        color: inherit;
+        font-weight: 400;
+      }
+      .grid article {
+        height: 100%;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .grid p {
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .grid b {
+        margin-top: auto;
+      }
+      input,
+      select,
+      textarea {
+        font: inherit;
+        padding: 12px;
+        width: 100%;
+        min-width: 0;
+        color: inherit;
+        background: #140f17;
+        border: 1px solid #ffffff30;
+        border-radius: 12px;
+        margin: 6px 0 12px;
+      }
+      textarea {
+        min-height: 110px;
+        resize: vertical;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+      }
+      .field {
+        display: grid;
+        grid-template-columns: 1fr 74px 46px;
+        align-items: center;
+        gap: 8px;
+      }
+      .q {
+        grid-template-columns: 1fr 46px;
+      }
+      .field button {
+        padding: 0;
+      }
+      h3 {
+        margin-top: 26px;
+      }
+      summary {
+        cursor: pointer;
+      }
+      #error:not(:empty) {
+        position: sticky;
+        top: 10px;
+        background: #62273a;
+        padding: 16px;
+        border-radius: 12px;
+        z-index: 2;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a href="/inicio" class="brand">nooklie</a
+      ><a href="/escrever">← Área de escrita</a>
+    </header>
+    <main>
+      <div role="alert" id="error"></div>
+      <div id="app">Carregando seleções…</div>
+    </main>
+    <script src="/nookcast/app.js"></script>
+  </body>
+</html>
