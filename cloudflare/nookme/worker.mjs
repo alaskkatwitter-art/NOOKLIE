@@ -1,0 +1,36 @@
+const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"default-src 'none'; script-src 'self'; connect-src 'self'; img-src data: blob:; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}
+const json=(data,status=200)=>Response.json(data,{status,headers})
+async function serve(req,{DB}){
+ const {pathname,searchParams}=new URL(req.url)
+ if(req.method==='GET'){
+  if(/^\/nookme\/?$/.test(pathname))return new Response(PAGE,{headers:{...headers,'Content-Type':'text/html;charset=utf-8'}})
+  if(pathname==='/nookme/app.js')return new Response(APP,{headers:{...headers,'Content-Type':'application/javascript;charset=utf-8'}})
+ }
+ if(pathname!=='/nookme/books')return json({},404)
+ const token=req.headers.get('cookie')?.match(/(?:^|;\s*)toriland_session=([^;]+)/)?.[1]
+ if(!token)return json({},401)
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),b=>b.toString(16).padStart(2,'0')).join('')
+ const owner=(await DB.prepare('SELECT profile_id FROM d1_social_actors WHERE token_hash=?').bind(hash).first())?.profile_id
+ if(!owner)return json({},401)
+ const id=searchParams.get('id')
+ if(req.method==='GET'){
+  if(searchParams.has('check'))return json({owner});if(!id)return json({owner,books:(await DB.prepare('SELECT id,summary,rev,changed FROM nookme_books WHERE owner=? ORDER BY changed DESC LIMIT 51 OFFSET ?').bind(owner,Math.max(0,Number(searchParams.get('offset'))|0)).all()).results})
+  const row=await DB.prepare('SELECT rev,payload FROM nookme_books WHERE owner=? AND id=?').bind(owner,id).first()
+  return row?json({owner,...row}):json({},404)
+ }
+ if(req.method!=='POST'||req.headers.get('origin')!=='https://nooklie.app'||req.headers.get('content-type')!=='application/json')return json({},403)
+ if(+req.headers.get('content-length')>1900000)return json({},413)
+ const b=await req.json().catch(()=>null)
+ if(!b||b.owner!==owner||!Number.isSafeInteger(b.rev)||b.rev<0||!/^[a-f0-9-]{36}$/.test(id))return json({},400)
+ let result
+ if(b.remove)result=await DB.prepare('DELETE FROM nookme_books WHERE owner=? AND id=? AND rev=?').bind(owner,id,b.rev).run()
+ else{
+  if(typeof b.summary!=='string'||typeof b.payload!=='string'||!b.payload)return json({},400)
+  if(b.summary.length>32000||b.payload.length>1800000)return json({},413)
+  const fields=[b.summary,b.payload,Date.now(),owner,id]
+  result=await (b.rev===0?DB.prepare('INSERT INTO nookme_books(summary,payload,changed,owner,id,rev) VALUES(?,?,?,?,?,1) ON CONFLICT DO NOTHING').bind(...fields):
+  DB.prepare('UPDATE nookme_books SET summary=?,payload=?,changed=?,rev=rev+1 WHERE owner=? AND id=? AND rev=?').bind(...fields,b.rev)).run()
+ }
+ return result.meta.changes?json({rev:b.rev+1}):json({},409)
+}
+export default {async fetch(req,env){try{return await serve(req,env)}catch{return json({},503)}}}
