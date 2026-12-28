@@ -161,3 +161,191 @@ body blockquote[data-au='print'] {
 body blockquote[data-au='print'] img {
   margin: 0 auto;
 }
+.au-panel {
+  border-radius: 22px;
+  background: linear-gradient(135deg, #e977ab0e, transparent 65%);
+  margin: 16px clamp(8px, 2vw, 28px);
+}
+.au-panel summary {
+  padding: 18px;
+  font-size: 16px;
+}
+.au-panel .au-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 4px;
+  border: 1px solid #ffffff12;
+  background: #08060a50;
+  border-radius: 16px;
+}
+.au-tabs button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 13px;
+  min-height: 44px;
+  padding: 6px;
+  cursor: pointer;
+  border-radius: 12px;
+}
+.au-tabs button[aria-pressed='true'] {
+  background: #f789bc24;
+  color: var(--ui-accent, #ffa2c8);
+}
+.au-panel fieldset.au-import {
+  padding: 0;
+}
+.au-panel button.au-action:not(:disabled) {
+  background: var(--ui-action, #f694bf);
+  color: var(--ui-on-action, #210b19);
+}
+.au-panel p {
+  font-size: 14px;
+  opacity: 0.8;
+}
+.au-panel input[type='file'] {
+  max-width: 100%;
+}
+.au-checks {
+  display: grid;
+  gap: 10px;
+  max-height: 360px;
+  overflow: auto;
+}
+.au-panel .au-checks label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border: 1px solid #ffffff22;
+  border-radius: 14px;
+  padding: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.au-checks input {
+  accent-color: #f98abb;
+  flex-shrink: 0;
+  margin-top: 5px;
+}
+.au-checks b {
+  font-size: 13px;
+  color: var(--ui-accent);
+}
+body
+  blockquote:is(
+    [data-au='post'],
+    [data-au='reply'],
+    [data-au='repost'],
+    [data-au='quote']
+  ) {
+  position: relative;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  border-radius: 0;
+  margin: 0;
+  padding: 20px 4px 18px 54px;
+  gap: 6px;
+  font:
+    normal 16px/1.48 system-ui,
+    sans-serif;
+}
+body
+  blockquote:is(
+    [data-au='post'],
+    [data-au='reply'],
+    [data-au='repost'],
+    [data-au='quote']
+  )::before {
+  content: attr(data-initial);
+  position: absolute;
+  left: 0;
+  top: 18px;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  font: 700 17px system-ui;
+  color: #461335;
+  background: var(--au-photo, linear-gradient(130deg, #ffd5de, #cb99ff))
+    center/cover;
+}
+body
+  .chapter-editor
+  blockquote:is(
+    [data-au='post'],
+    [data-au='reply'],
+    [data-au='repost'],
+    [data-au='quote']
+  )::before {
+  content: '@';
+}
+body blockquote[data-au='reply'] > strong::before {
+  position: absolute;
+  content: '';
+  left: 20px;
+  top: -16px;
+  height: 29px;
+  width: 2px;
+  background: currentColor;
+  opacity: 0.2;
+}
+body blockquote[data-au] strong {
+  font:
+    700 16px/1.4 system-ui,
+    sans-serif;
+}
+body blockquote[data-au] em {
+  color: var(--reader-link, var(--ui-accent));
+  opacity: 1;
+}
+body blockquote[data-au] i {
+  font-size: 13px;
+  opacity: 0.7;
+}
+body
+  .chapter-content
+  blockquote:is(
+    [data-au='post'],
+    [data-au='reply'],
+    [data-au='repost'],
+    [data-au='quote']
+  )
+  > strong:after {
+  content: '· AU';
+  font-size: 11px;
+  letter-spacing: 1px;
+  opacity: 0.6;
+  margin-left: 6px;
+}
+
+body
+  .chapter-content
+  blockquote:is(
+    [data-au='post'],
+    [data-au='reply'],
+    [data-au='repost'],
+    [data-au='quote']
+  )::after {
+  content: '';
+  order: 6;
+  display: block;
+  margin-top: 6px;
+  width: min(100%, 290px);
+  height: 22px;
+  background: currentColor;
+  opacity: 0.6;
+  mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20260%2022%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.65%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%2016A9%208%200%201%201%209%2019L3%2021Z%22/%3E%3Cpath%20d%3D%22M69%208V6Q69%204%2072%204H85L81%201M85%204L81%208M85%2014V16Q85%2018%2082%2018H69L73%2014M69%2018L73%2021%22/%3E%3Cpath%20d%3D%22M142%2020L134%2012C128%204%20138%20-1%20142%206C146%20-1%20156%204%20150%2012Z%22/%3E%3Cpath%20d%3D%22M199%2018V11M204%2018V4M209%2018V8M214%2018V2M244%203H257V20L250.5%2015L244%2020Z%22/%3E%3C/svg%3E')
+    left center/contain no-repeat;
+}
+.reader-surface .chapter-content blockquote[data-au] {
+  font-family: system-ui, sans-serif !important;
+  line-height: 1.48 !important;
+}
+.au-panel [hidden] {
+  display: none !important;
+}

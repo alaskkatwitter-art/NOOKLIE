@@ -1,4 +1,5 @@
 "use client";
+import CreateLinks from '@/components/CreateLinks';
 
 
 import { NooklieCloud } from "@/components/NooklieCloud";
@@ -26,14 +27,8 @@ export default function EscreverPage() {
               publique suas histórias no Nooklie.
             </p>
 
-            <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-              <Link
-                href="/criar"
-                className="rounded-full bg-gradient-to-r from-ui-action to-ui-action-end px-7 py-3.5 text-center font-bold text-ui-on-action shadow-[0_10px_35px_rgba(255,104,174,0.15)] transition hover:-translate-y-0.5 hover:brightness-110"
-              >
-                Criar nova história
-              </Link>
-
+            <CreateLinks />
+            <div className="flex flex-wrap gap-3">
               <Link
                 href="/minhas-historias"
                 className="rounded-full border border-white/10 bg-white/5 px-7 py-3.5 text-center font-bold text-white/70 transition hover:border-ui-accent/30 hover:bg-ui-accent/10 hover:text-white"

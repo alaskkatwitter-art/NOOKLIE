@@ -1,4 +1,5 @@
 'use client';
+import CreateLinks from '@/components/CreateLinks';
 
 
 import StoryConnections from '@/components/StoryConnections';
@@ -76,24 +77,6 @@ function ArrowLeftIcon() {
   );
 }
 
-function PlusIcon() {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M12 5v14M5 12h14"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
 
 function BookIcon() {
   return (
@@ -752,23 +735,9 @@ export default function MinhasHistoriasPage() {
               </span>
             </button>
 
-            <Link
-              href="/criar"
-              className="hidden items-center gap-2 rounded-full bg-ui-action px-5 py-3 text-xs font-black text-ui-on-action transition hover:brightness-110 sm:inline-flex"
-            >
-              <PlusIcon />
-              Nova história
-            </Link>
-
-            <Link
-              href="/criar"
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-ui-action text-ui-on-action transition hover:brightness-110 sm:hidden"
-              aria-label="Nova história"
-            >
-              <PlusIcon />
-            </Link>
           </div>
         </header>
+        <CreateLinks />
 
         {currentUser && <StoryConnections mode="inbox" />}
 
@@ -857,12 +826,7 @@ export default function MinhasHistoriasPage() {
             </h2>
           </div>
 
-          <Link
-            href="/criar"
-            className="hidden text-xs font-bold text-white/30 transition hover:text-ui-accent sm:block"
-          >
-            Criar nova →
-          </Link>
+
         </div>
 
         {loading ? (
@@ -909,13 +873,7 @@ export default function MinhasHistoriasPage() {
                 escrevendo quando quiser.
               </p>
 
-              <Link
-                href="/criar"
-                className="mt-6 inline-flex items-center gap-2 rounded-full bg-ui-action px-5 py-3 text-xs font-black text-ui-on-action transition hover:brightness-110"
-              >
-                <PlusIcon />
-                Criar minha primeira história
-              </Link>
+
             </div>
           </div>
         ) : (

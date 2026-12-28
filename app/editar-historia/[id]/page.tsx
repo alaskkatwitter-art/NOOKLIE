@@ -3373,7 +3373,7 @@ export default function EditarHistoriaPage() {
                         </label>
 
                         {(tags.some(tag => tag.toLowerCase() === 'nookau') || chapterBody.includes('data-au=')) &&
-                          <AuComposer key={chapter.id} editor={editorRef} onChange={syncEditorBody}
+                          <AuComposer startImport={searchParams.get('importar')==='x'} key={chapter.id} editor={editorRef} onChange={syncEditorBody}
                             disabled={savingChapter || mediaUploading} upload={handleMediaSelect} />}
                         <ChapterTextTools editor={editorRef} onChange={syncEditorBody}
                           onRulesChange={updateReplacementRules} />

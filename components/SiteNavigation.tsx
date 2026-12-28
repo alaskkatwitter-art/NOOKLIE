@@ -71,6 +71,8 @@ const links = [
 ] as const;
 const workspaceRoutes = new Set(["/inicio", "/explorar", "/feed", "/biblioteca", "/notificacoes", "/chat", "/configuracoes"]);
 const writingLinks = [
+  ["/criar-au", "Criar AU", MessagesSquare],
+  ["/criar", "Criar História", BookOpen],
   ["/minhas-historias", "Minhas histórias e planejamento", NotebookPen],
   ["/nookdocs", "NookDocs", NotebookPen],
   ["/designers-e-servicos", "Designers e serviços", Briefcase],
