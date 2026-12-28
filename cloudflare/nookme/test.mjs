@@ -11,6 +11,8 @@ for(const x of ['one','two']){
  db.prepare('insert into d1_social_actors values(?,?)').run(createHash('sha256').update(x).digest('hex'),x)
 }
 const DB={prepare:q=>({bind:(...v)=>({first:()=>db.prepare(q).get(...v),all:()=>({results:db.prepare(q).all(...v)}),run:()=>({meta:db.prepare(q).run(...v)})})})}
+db.exec("CREATE TABLE stories(id,title,author_id,release_at,moderation_hidden_at,created_at);CREATE TABLE chapters(story_id);INSERT INTO stories VALUES('a','Destino','one','infinity',NULL,1)")
+let drafts=0
 const origin='https://nooklie.app',url=origin+'/nookme'
 const call=(who,path='',body)=>worker.fetch(new Request(url+'/books'+path,{headers:{origin,cookie:'toriland_session='+who,'content-type':'application/json'},method:body?'POST':'GET',body:JSON.stringify(body)}),{DB})
 const path='?id='+crypto.randomUUID(),b={owner:'one',summary:'{}',payload:'hidden',rev:0}
@@ -32,6 +34,13 @@ page.on('pageerror',e=>console.log(e.message))
 page.on('dialog',async d=>{console.log(d.message());await d.accept()})
 await page.route('**/*',async route=>{
  const q=route.request()
+ if(q.url().endsWith('/api/chapters/create')){
+  const data=q.postDataJSON()
+  assert.equal(data.publication_status,'draft')
+  assert.equal(data.story_id,'a')
+  drafts++
+  return route.fulfill({json:{publication_status:'draft',published:false},status:201})
+ }
  const r=await worker.fetch(new Request(q.url(),{method:q.method(),headers:{...q.headers(),cookie:'toriland_session=one'},body:q.postData()}),{DB})
  await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:await r.text()})
 })
@@ -61,5 +70,10 @@ await page.locator('summary').nth(1).click()
 const event=page.waitForEvent('download')
 await click('#epub')
 await (await event).saveAs('/tmp/nooktest.epub')
+await page.locator('summary').last().click()
+await click('#targetsBtn')
+await click('#targets button')
+await page.waitForSelector('#targets a')
+assert.equal(drafts,2)
 console.log('mobile, leitura, senha, EPUB OK')
 }finally{await browser.close()}

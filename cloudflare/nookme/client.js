@@ -134,8 +134,8 @@ function edit(){
  <details class="hide"><summary>Privacidade, exportação e publicação</summary>
  <div class="row"><button id="lock">${key?'Remover senha':'Proteger com senha'}</button><button id="pdf">Imprimir / PDF</button><button id="epub">EPUB</button></div>
  <p>Os arquivos exportados ficam sem senha. Guarde-os em local seguro.</p>
- <details><summary>Preparar uma cópia pública</summary><p>Abra Criar História, preencha a classificação e as tags e cole o conteúdo desejado. Só a nova cópia poderá ser publicada. As notas ficam aqui.</p>
- <div class="row"><button id="copy">Copiar capítulo atual</button><button id="all">Copiar obra inteira</button><a class="btn" href="/criar" target="_blank" rel="noopener">Criar História ↗</a></div></details>
+ <details><summary>Preparar uma cópia pública</summary><p>Abra Criar História, preencha os dados e volte aqui. Escolha uma história vazia para copiar os capítulos com texto como rascunhos. Revise e publique no editor comum. O original fica privado.</p>
+ <div class="row"><button id="copy">Copiar capítulo atual</button><button id="all">Copiar obra inteira</button><a class="btn" href="/criar" target="_blank" rel="noopener">Criar História ↗</a><button id="targetsBtn">Buscar histórias vazias</button></div><div id="targets" class="row"></div></details>
  <button id="del">Excluir obra</button></details>`
  $('#chap').value=index
  $('#chap').onchange=e=>{index=+e.target.value;edit()}
@@ -175,18 +175,20 @@ function edit(){
  $('#read').onclick=()=>{main.classList.remove('focus');read()}
  $('#lock').onclick=async()=>{
   main.inert=true
+  clearTimeout(timer)
   try{
-   if(!await save())return
+   if(saving&&!await saving)return
    if(key){if(!confirm('Retirar a senha adicional? A obra seguirá privada.'))return;key=null}
    else{salt=base(random(16));key=await password(salt,true);if(!key)return}
    change();if(await save())edit()
-  }finally{main.inert=false}
+  }finally{main.inert=false;if(dirty)timer=setTimeout(save,1500)}
  }
  $('#del').onclick=async()=>{
   if(!confirm('Excluir definitivamente esta obra e seus capítulos?'))return
   main.inert=true
   try{if(await save()){if(rev)await api('?id='+id,{remove:true,rev});await init()}}catch(e){alert(e.message)}finally{main.inert=false}
  }
+ $('#targetsBtn').onclick=destinations
  $('#pdf').onclick=()=>{$('#print').innerHTML='<h1>'+esc(book.title)+'</h1>'+book.chapters.map((ch,i)=>article(i)).join('');print();$('#print').replaceChildren()}
  $('#epub').onclick=epub
  async function copy(html){
@@ -197,6 +199,51 @@ function edit(){
  $('#copy').onclick=()=>copy(article(index))
  $('#all').onclick=()=>copy('<h1>'+esc(book.title)+'</h1><p>'+esc(book.syn||'')+'</p>'+book.chapters.map((_,i)=>article(i)).join(''))
 }
+async function destinations(){
+ const box=$('#targets')
+ try{
+  const {stories}=await api('?targets=1')
+  box.replaceChildren()
+  if(!stories.length){box.textContent='Crie uma história vazia e volte aqui para atualizar a lista.';return}
+  for(const story of stories){
+   const button=document.createElement('button')
+   button.textContent='Enviar rascunhos para “'+story.title+'”'
+   button.onclick=async()=>{
+    const chapters=book.chapters.map((c,i)=>{
+     const tmp=document.createElement('div')
+     tmp.innerHTML=clean(c.html)
+     tmp.querySelectorAll('img').forEach(n=>n.remove())
+     return {title:c.name||'Capítulo '+(i+1),body:tmp.innerHTML,empty:!tmp.textContent.trim()}
+    }).filter(c=>!c.empty)
+    if(!chapters.length)return alert('Escreva pelo menos um capítulo com texto.')
+    if(!confirm('Copiar '+chapters.length+' capítulo(s) para “'+story.title+'”? A cópia sairá do NookMe e poderá ser vista por colaboradores da história. As imagens e as notas ficam aqui.'))return
+    main.inert=true
+    let sent=0
+    try{
+     if(!await save())return
+     const available=await api('?targets=1')
+     if(!available.stories.some(x=>x.id===story.id&&x.title===story.title))throw Error('Atualize a lista de destinos.')
+     for(const {title,body} of chapters){
+      const response=await fetch('/api/chapters/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({story_id:story.id,title,body,publication_status:'draft'})})
+      const result=await response.json()
+      if(!response.ok||result.publication_status!=='draft'||result.published)throw Error(result.error||'Confira a cópia no editor.')
+      sent++
+     }
+     box.replaceChildren()
+    }catch(e){alert(sent+' rascunho(s) confirmado(s). '+e.message+' Confira o destino antes de tentar novamente.')}
+    finally{main.inert=false}
+    if(sent){
+     const a=document.createElement('a')
+     a.href='/editar-historia/'+encodeURIComponent(story.id)
+     a.textContent='Revisar '+sent+' rascunho(s) no Nooklie →'
+     box.replaceChildren(a)
+    }
+   }
+   box.append(button)
+  }
+ }catch(e){box.textContent=e.message}
+}
+
 function article(i){
  const c=book.chapters[i]
  return '<article><h2>'+esc(c.name||'Capítulo '+(i+1))+'</h2>'+clean(c.html)+'</article>'

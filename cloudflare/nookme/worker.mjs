@@ -14,6 +14,7 @@ async function serve(req,{DB}){
  if(!owner)return json({},401)
  const id=searchParams.get('id')
  if(req.method==='GET'){
+  if(searchParams.has('targets'))return json({owner,stories:(await DB.prepare("SELECT id,title FROM stories s WHERE author_id=? AND release_at='infinity' AND moderation_hidden_at IS NULL AND NOT EXISTS(SELECT 1 FROM chapters c WHERE c.story_id=s.id) ORDER BY created_at DESC LIMIT 20").bind(owner).all()).results})
   if(searchParams.has('check'))return json({owner});if(!id)return json({owner,books:(await DB.prepare('SELECT id,summary,rev,changed FROM nookme_books WHERE owner=? ORDER BY changed DESC LIMIT 51 OFFSET ?').bind(owner,Math.max(0,Number(searchParams.get('offset'))|0)).all()).results})
   const row=await DB.prepare('SELECT rev,payload FROM nookme_books WHERE owner=? AND id=?').bind(owner,id).first()
   return row?json({owner,...row}):json({},404)
