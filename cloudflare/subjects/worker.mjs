@@ -73,7 +73,7 @@ async function route(req,db){
   }
   const response=await origin.fetch(req);
   if(req.method!=='GET'||response.status!==200||!response.headers.get('content-type')?.includes('text/html'))return response;
-  return new HTMLRewriter().on('head',{element(e){e.prepend('<script src="/feed-assuntos-v2.js"></script>',{html:true})}}).transform(response);
+  return new HTMLRewriter().on('head',{element(e){e.prepend('<script src="/feed-assuntos-v2.js"></script><script defer src="/acervo-literario/home.js"></script>',{html:true})}}).transform(response);
 }
 export default {async fetch(req,env){
   try{return await route(req,env.DB)}catch(e){console.error('Assuntos',e.message?.slice(0,130));return fail(503)}
