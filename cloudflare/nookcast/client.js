@@ -17,20 +17,49 @@ const state = {
   no: "Não selecionado",
   pending: "Em análise",
 };
+const icons = {
+  open: "M3 5h18v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6zM15 5v2m0 4v2m0 4v2",
+  mine: "M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15",
+  sent: "M8 5H5v16h14V5h-3M8 3h8v5H8zM9 14l2 2 4-4",
+  create: "M12 5v14M5 12h14",
+  arrow: "M4 12h16m-6-6 6 6-6 6",
+  user: "M4 21v-2a8 5 0 0 1 16 0v2M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
+  link: "M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2m2 7a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2",
+};
+const icon = (k, n = 18) =>
+  `<svg aria-hidden="true" width="${n}" height="${n}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[k]}"/></svg>`;
+const art = `<svg aria-hidden="true" class="art" viewBox="0 0 280 180">
+<defs><linearGradient id="ink" x2=".8" y2="1"><stop stop-color="#ffe0ec"/><stop offset="1" stop-color="#ff83b9"/></linearGradient>
+<path id="ticket" d="M12 0H163Q175 0 175 12V36a12 12 0 0 0 0 24V84Q175 96 163 96H12Q0 96 0 84V60a12 12 0 0 0 0-24V12Q0 0 12 0Z"/>
+<path id="spark" d="M0-13Q1 0 10 0Q1 1 0 13Q-1 1-10 0Q-1-1 0-13"/></defs>
+<g transform="translate(65 25) rotate(13 88 48)"><use href="#ticket" fill="#b098fe"/><rect x="10" y="9" rx="9" width="155" height="78" stroke="#624677" stroke-width="2" fill="none"/></g>
+<g transform="translate(38 52) rotate(-13 88 48)"><use href="#ticket" fill="#7b3f68" y="5"/><use href="#ticket" fill="url(#ink)"/>
+<path d="M121 0V96" stroke="#9c517a" stroke-width="2" stroke-dasharray="5 5"/>
+<path d="M60 15 70 36 94 39 76 55 81 79 60 67 39 79 44 55 26 39 50 36Z" fill="#753756" stroke="#753756" stroke-linejoin="round" stroke-width="4"/>
+<path d="M137 20h22m-22 5h22m-22 4h22m-22 8h22m-22 3h22m-22 6h22m-22 6h22m-22 8h22m-22 4h22m-22 8h22" stroke="#773956" stroke-width="2"/></g>
+<g fill="#fff2da"><use href="#spark" x="34" y="34"/><use href="#spark" x="247" y="141"/><use href="#spark" x="188" y="160"/><circle cx="16" cy="62" r="3"/><circle cx="258" cy="77" r="3"/></g></svg>`;
+const hero = (
+  title = "Nook<span>Cast</span>",
+  desc = "Encontre um papel para seu personagem ou monte o elenco da sua história.",
+) =>
+  `<div class="hero"><div class="eyebrow">${icon("open")} Apply Fics</div><h1>${title}</h1><p>${desc}</p>${art}</div>`;
 const nav =
-  "<nav>" +
+  '<nav class="tabs" aria-label="NookCast">' +
   Object.entries({
     open: "Seleções",
     mine: "Minhas obras",
     sent: "Inscrições",
-    create: "+ Criar Apply Fic",
+    create: "Criar Apply Fic",
   })
     .map(
       ([k, t]) =>
-        `<a href="?tab=${k}" class="${!id && tab === k ? "active" : ""}">${t}</a>`,
+        `<a href="?tab=${k}" ${!id && tab === k ? 'aria-current="page"' : ""} class="${k === "create" ? "primary" : !id && tab === k ? "active" : ""}">${icon(k)}${t}</a>`,
     )
     .join("") +
   "</nav>";
+function empty(k, title, desc, href, label) {
+  return `<section class="empty"><span class="icon">${icon(k, 28)}</span><h2>${title}</h2><p>${desc}</p><a class="btn" href="${href}">${label} ${icon("arrow")}</a></section>`;
+}
 let viewer,
   busy = false;
 async function api(body) {
@@ -46,7 +75,14 @@ async function api(body) {
   );
   if (res.status === 401) {
     app.innerHTML =
-      '<h1>NookCast</h1><p>Entre no Nooklie para descobrir histórias e inscrever seu personagem.</p><a class="btn primary" href="/login">Entrar no Nooklie</a>';
+      hero() +
+      empty(
+        "user",
+        "Entre para participar",
+        "Use sua conta do Nooklie para ver as seleções e enviar fichas.",
+        "/login",
+        "Entrar no Nooklie",
+      );
     throw Error("");
   }
   const data = await res.json();
@@ -73,48 +109,78 @@ function pager(more, n) {
   return `<nav>${offset ? `<a href="${page(Math.max(0, offset - n))}">Anterior</a>` : ""}${more ? `<a href="${page(offset + n)}">Próxima</a>` : ""}</nav>`;
 }
 function list(calls) {
+  const key = ["sent", "mine"].includes(tab) ? tab : "open";
+  const info = {
+    open: [
+      "Explore as histórias",
+      "Nenhuma seleção aberta",
+      "Quando alguém abrir vagas, as histórias aparecerão aqui.",
+      "?tab=create",
+      "Abrir uma seleção",
+    ],
+    sent: [
+      "Minhas inscrições",
+      "Você ainda não enviou fichas",
+      "Escolha uma história para inscrever seu primeiro personagem.",
+      "?tab=open",
+      "Explorar seleções",
+    ],
+    mine: [
+      "Minhas obras",
+      "Seu elenco começa aqui",
+      "Escolha uma obra e conte quais personagens você procura.",
+      "?tab=create",
+      "Criar Apply Fic",
+    ],
+  }[key];
   app.innerHTML =
-    "<b>NOOKLIE / APPLY FICS</b><h1>NookCast</h1><p>Crie um personagem para a história de alguém ou encontre o elenco da sua.</p>" +
+    hero() +
     nav +
-    '<div class="grid">' +
-    (calls
-      .slice(0, 20)
-      .map((c) => {
-        const n =
-          JSON.parse(c.roles).reduce((sum, r) => sum + r.n, 0) - c.filled;
-        return `<a href="${link(c.id)}"><article><small>@${esc(c.username)} · ${esc(c.rating)}</small><h2>${esc(c.title)}</h2><p>${esc(c.pitch)}</p><b>${state[c.state] || (!c.opened ? "Inscrições encerradas" : n ? n + " vaga(s) disponíveis" : "Elenco completo")} →</b></article></a>`;
-      })
-      .join("") ||
-      "<section><h2>" +
-        ({
-          mine: "Você ainda não abriu uma seleção.",
-          sent: "Você ainda não enviou fichas.",
-        }[tab] || "Nenhuma seleção aberta por enquanto.") +
-        '</h2><a href="?tab=create">Criar Apply Fic →</a></section>') +
-    "</div>" +
+    (calls.length
+      ? `<h2>${info[0]}</h2><div class="grid">${calls
+          .slice(0, 20)
+          .map((c) => {
+            const roles = JSON.parse(c.roles),
+              total = roles.reduce((sum, r) => sum + r.n, 0),
+              n = total - c.filled;
+            const live = c.opened && n > 0;
+            return `<a href="${link(c.id)}"><article><div class="row spread"><span class="icon">${icon(key, 22)}</span><span class="chip ${live ? "live" : ""}">${state[c.state] || (!c.opened ? "Encerrada" : n ? "Inscrições abertas" : "Elenco completo")}</span></div><h2>${esc(c.title)}</h2><small>@${esc(c.username)} · ${esc(c.rating)}</small><p>${esc(c.pitch)}</p><div class="meta"><div class="row spread"><b>${n === 1 ? "1 vaga livre" : n + " vagas livres"}</b>${icon("arrow")}</div><progress aria-label="Vagas livres" max="${total}" value="${n}"></progress></div></article></a>`;
+          })
+          .join("")}</div>`
+      : empty(key, ...info.slice(1))) +
     pager(calls.length > 20, 20);
 }
 function create(stories) {
   app.innerHTML =
-    "<h1>Criar Apply Fic</h1>" +
-    nav +
-    '<p>Escolha uma história do seu perfil público ou <a href="/criar">crie uma história</a> e volte aqui. Cada obra pode ter uma seleção.</p>';
+    hero(
+      "Criar Apply Fic",
+      "Monte a ficha e escolha os papéis da sua história.",
+    ) + nav;
   if (!stories.length) {
-    app.innerHTML +=
-      '<section>Nenhuma história disponível. Confira também <a href="?tab=mine">Minhas obras</a>.</section>';
+    app.innerHTML += empty(
+      "mine",
+      "Escolha uma história primeiro",
+      "Cada obra do seu perfil público pode ter uma seleção. Se já abriu uma, consulte Minhas obras.",
+      "/criar",
+      "Criar história",
+    );
     return;
   }
-  app.innerHTML += `<form><h2>1. Chamada pública</h2><label>História<select required name="story"><option value="">Escolha uma obra</option>${stories.map((s) => `<option value="${esc(s.id)}">${esc(s.title)}</option>`).join("")}</select></label>
+  app.innerHTML += `<form><h2><span class="step">1</span>Chamada pública</h2><p>Uma seleção por obra do seu perfil público. <a href="/criar">Criar história</a></p><label>História<select required name="story"><option value="">Escolha uma obra</option>${stories.map((s) => `<option value="${esc(s.id)}">${esc(s.title)}</option>`).join("")}</select></label>
  <small>Mesmo se a obra for um rascunho, a chamada ficará visível para a comunidade. Os capítulos seguem privados até a publicação.</small>
  <label>Título da seleção<input name="title" required maxlength="90" placeholder="Ex. O último baile"></label>
  <label>Enredo e regras<textarea name="pitch" required maxlength="1500" placeholder="Conte onde a história se passa e quais personagens você procura."></textarea></label>
- <h3>2. Papéis e número de vagas</h3><div id="roles"></div><button type="button" data-add="roles">+ Papel</button>
- <h3>3. Ficha de personagem</h3><p>O nome já está incluído. Todas as perguntas são obrigatórias. Peça apenas informações fictícias.</p><div id="questions"></div><button type="button" data-add="questions">+ Pergunta</button>
+ <h3><span class="step">2</span>Papéis e vagas</h3><small>Indique de quantos personagens precisa para cada papel.</small><div id="roles"></div><button type="button" data-add="roles">+ Adicionar papel</button>
+ <h3><span class="step">3</span>Ficha de personagem</h3><p>O nome já está incluído. Todas as perguntas são obrigatórias. Peça apenas informações fictícias.</p><div id="questions"></div><button type="button" data-add="questions">+ Adicionar pergunta</button>
  <p>Revise antes de abrir. Os papéis e as perguntas ficam fixos após a abertura.</p><button type="submit">Abrir inscrições</button></form>`;
   function field(k, v = "") {
     const box = $("#" + k),
       r = k === "roles";
-    if (box.children.length >= (r ? 15 : 12)) return;
+    if (box.children.length >= (r ? 15 : 12)) {
+      err.textContent = r ? "Limite de 15 papéis." : "Limite de 12 perguntas.";
+      return;
+    }
+    err.textContent = "";
     box.insertAdjacentHTML(
       "beforeend",
       `<div class="field ${r ? "" : "q"}"><input aria-label="${r ? "Papel" : "Pergunta"}" name="${k}" required maxlength="${r ? 80 : 120}" placeholder="${r ? "Ex. Rival" : "O que deseja saber?"}" value="${esc(v)}">${r ? '<input aria-label="Vagas" type="number" required name="n" min="1" max="30" value="1">' : ""}<button type="button" aria-label="Remover">×</button></div>`,
@@ -155,14 +221,18 @@ function detail({ call: c, entries, cast, counts, owner }) {
   const role = (i) => esc(c.roles[i].label);
   const answers = (e) =>
     JSON.parse(e.answers)
-      .map((a, i) => `<strong>${esc(c.questions[i])}</strong><p>${esc(a)}</p>`)
+      .map(
+        (a, i) =>
+          `<div class="answer"></div><strong>${esc(c.questions[i])}</strong><p>${esc(a)}</p>`,
+      )
       .join("");
-  app.innerHTML = `<b>NOOKCAST · ${c.opened ? "INSCRIÇÕES ABERTAS" : "INSCRIÇÕES ENCERRADAS"}</b><h1>${esc(c.title)}</h1><p>@${esc(c.username)} · ${esc(c.rating)}</p>${nav}
- <section><p>${esc(c.pitch)}</p><div class="row"><button id="share">Copiar link</button>${c.published ? `<a class="btn" href="/historia/${encodeURIComponent(id)}">Ler história</a>` : ""}${owner ? `<button data-action="${c.opened ? "close" : "open"}">${c.opened ? "Encerrar" : "Reabrir"} inscrições</button><a href="/editar-historia/${encodeURIComponent(id)}">Editar obra</a>` : ""}</div>
- <h3>Vagas</h3>${c.roles.map((r, i) => `<p class="row spread"><strong>${role(i)}</strong><b>${left[i]} de ${r.n} livres</b></p>`).join("")}</section>`;
+  const total = left.reduce((a, b) => a + b, 0);
+  app.innerHTML = `${nav}<div class="intro"><span class="eyebrow">NookCast · ${!c.opened ? "Inscrições encerradas" : total ? "Inscrições abertas" : "Elenco completo"}</span><h1>${esc(c.title)}</h1><p>@${esc(c.username)} · ${esc(c.rating)}</p></div>
+ <section><p>${esc(c.pitch)}</p><div class="row"><button id="share">${icon("link")} Copiar link</button>${c.published ? `<a class="btn" href="/historia/${encodeURIComponent(id)}">Ler história</a>` : ""}${owner ? `<button data-action="${c.opened ? "close" : "open"}">${c.opened ? "Encerrar" : "Reabrir"} inscrições</button><a href="/editar-historia/${encodeURIComponent(id)}">Editar obra</a>` : ""}</div>
+ <h3>Papéis e vagas</h3>${c.roles.map((r, i) => `<div class="slot"><strong>${role(i)}</strong><b>${left[i]} de ${r.n} livres</b></div><progress aria-label="Vagas livres" value="${left[i]}" max="${r.n}"></progress>`).join("")}</section>`;
   if (owner) {
     app.innerHTML +=
-      "<h2>Fichas em análise</h2>" +
+      "<h2 class=intro>Fichas em análise</h2><br>" +
       (entries
         .slice(0, 10)
         .map(
@@ -180,7 +250,10 @@ function detail({ call: c, entries, cast, counts, owner }) {
   app.innerHTML +=
     '<section id="elenco"><h2>Elenco oficial</h2>' +
     (cast
-      .map((e) => `<p><b>${esc(e.name)}</b> · ${role(e.role)}</p>`)
+      .map(
+        (e) =>
+          `<div class="member"><span class="icon">${icon("user")}</span><div><b>${esc(e.name)}</b><small>${role(e.role)}</small></div></div>`,
+      )
       .join("") || "<p>Os personagens aprovados aparecerão aqui.</p>") +
     "</section>";
   $("#share").onclick = async (e) => {
