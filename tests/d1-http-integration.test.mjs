@@ -1245,7 +1245,7 @@ test('D1 Nookulture can manage events without platform administration', async ()
     assert.equal((await create()).status,201);
     assert.equal((await (await route.GET(f.request('/api/events'))).json()).can_manage,true);
     const admin = f.load(root+'/app/api/admin/access/route.ts');
-    assert.equal((await (await admin.GET()).json()).allowed,false);
+    assert.equal((await (await admin.GET(f.request('/api/admin/access'))).json()).allowed,false);
   } finally { f.sqlite.close(); }
 });
 
@@ -1785,9 +1785,9 @@ test('D1 admin access and post detail respect session and account permissions', 
     const id = '11000000-0000-4000-8000-000000000041';
     f.sqlite.prepare('INSERT INTO nook_posts (id,user_id,body) VALUES (?,?,?)').run(id, f.profile, 'Post de teste');
     const request = f.request('/api/nook-posts/detail?id=' + id);
-    assert.equal((await (await admin.GET()).json()).allowed, false);
+    assert.equal((await (await admin.GET(f.request('/api/admin/access'))).json()).allowed, false);
     f.sqlite.prepare('INSERT INTO platform_admins(user_id) VALUES (?)').run(f.user);
-    assert.deepEqual(await (await admin.GET()).json(), { allowed: true, moderation_allowed: true, workspace_allowed: true, plans_pilot_allowed: false });
+    assert.deepEqual(await (await admin.GET(f.request('/api/admin/access'))).json(), { allowed: true, moderation_allowed: true, workspace_allowed: true, plans_pilot_allowed: false });
     const nativeAccess = await (await admin.GET(f.request('/api/admin/access?native=1'))).json();
     assert.equal(nativeAccess.moderation_reports,true);
     assert.equal(nativeAccess.moderation_manage,true);
@@ -1796,7 +1796,7 @@ test('D1 admin access and post detail respect session and account permissions', 
     assert.equal(post.status, 200);
     assert.equal((await post.json()).post.author.id, f.profile);
     f.sqlite.prepare("UPDATE auth_accounts SET account_status='suspended' WHERE id=?").run(f.user);
-    assert.equal((await (await admin.GET()).json()).allowed, false);
+    assert.equal((await (await admin.GET(f.request('/api/admin/access'))).json()).allowed, false);
     assert.equal((await detail.GET(request)).status, 401);
   } finally {
     f.sqlite.close();
@@ -2066,7 +2066,7 @@ test('Reprimand HTTP flow validates permissions, stores private evidence, expire
     f.setToken(stranger.hash);
     assert.equal((await send(randomUUID())).status,403);
     f.setToken(secretary.hash);
-    assert.deepEqual(await (await access.GET()).json(),{allowed:false,moderation_allowed:true,workspace_allowed:false,plans_pilot_allowed:false});
+    assert.deepEqual(await (await access.GET(f.request('/api/admin/access'))).json(),{allowed:false,moderation_allowed:true,workspace_allowed:false,plans_pilot_allowed:false});
     assert.equal((await send(randomUUID(),{level:'4',days:'3'},true)).status,403);
     assert.equal((await send(randomUUID(),{level:'5'})).status,403);
     assert.equal(count(),0);

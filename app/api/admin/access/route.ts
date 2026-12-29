@@ -14,9 +14,9 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request?: Request) {
+export async function GET(request: Request) {
   try {
-    const native = request ? new URL(request.url).searchParams.get('native') === '1' : false;
+    const native = new URL(request.url).searchParams.get('native') === '1';
     const db = getD1PreviewDatabase('auth');
     if (db) {
       const hash = await getSessionTokenHash();
