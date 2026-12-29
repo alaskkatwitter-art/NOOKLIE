@@ -1,9 +1,10 @@
+import {PublishedGuides} from './NativeReaderDocuments';
 import {Intro,Banner,panel,Heading} from './NativePanels';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {ArticleText} from './NativeJournal';
 import { Alert } from './NativeChrome';
 import React, { useState } from 'react';
-import { Image, Share, Switch, Text, View } from 'react-native';
+import { Image, Pressable, Share, Switch, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { parseDocument } from 'htmlparser2';
 import { type Account, type Colors, type Navigate, Action, Avatar, Field, Glyph, Label, Page, Status, Tabs, attach, dateOf, messageOf, nameOf, styles, useResource } from './NativeUI';
@@ -192,14 +193,20 @@ export function NativeReadingLists({colors,navigate,id,story}:{colors:Colors;nav
       {!list && !!result.value.lists?.length && <Field colors={colors} placeholder="Buscar lista pelo nome" accessibilityLabel="Buscar lista" value={filterLists} onChangeText={setFilterLists}/>}
       {!list && !rows.length && <Label colors={colors} muted>{filterLists?'Nenhuma lista encontrada.':'Nenhuma lista criada.'}</Label>}
       {rows.map(item=><View key={item.id} style={panel(colors)}>
-        {!!contentUri(item.image_url) && <Image source={{uri:contentUri(item.image_url)}} style={{width:'100%',aspectRatio:3,borderRadius:12}}/>}
-        <View style={styles.row}><Ionicons name={item.is_public?'earth-outline':'lock-closed-outline'} size={20} color={colors.accent}/><Heading colors={colors}>{item.name}</Heading></View>
+        {!story && <Pressable accessibilityRole="button" accessibilityLabel={'Abrir '+item.name} onPress={()=>navigate('/listas-de-leitura/'+item.id)}
+          style={{flexDirection:'row',gap:10,alignItems:'center',minHeight:44}}>
+          {contentUri(item.image_url) ? <Image source={{uri:contentUri(item.image_url)}} style={{width:56,height:48,borderRadius:9}}/> :
+            <Ionicons name="list-outline" size={23} color={colors.accent}/>}
+          <View style={{flex:1}}><Heading colors={colors}>{item.name}</Heading>
+            {!!item.description && <Label colors={colors} muted>{item.description}</Label>}</View>
+          <Ionicons name="chevron-forward" size={18} color={colors.muted}/>
+        </Pressable>}
+        <View style={styles.row}><Ionicons name={item.is_public?'earth-outline':'lock-closed-outline'} size={16} color={colors.accent}/><Label colors={colors} muted>{item.is_public ? 'Pública' : 'Privada'}</Label>{story && <Heading colors={colors}>{item.name}</Heading>}</View>
         {typeof item.count==='number' && <Label colors={colors} muted>{item.count} {item.count===1 ? 'obra' : 'obras'}</Label>}
-        {!!item.description && <Label colors={colors} muted>{item.description}</Label>}
-        {story ? <Action colors={colors} label={item.containsStory ? 'Remover da lista' : 'Adicionar à lista'} disabled={busy}
+        {!!item.description && !!story && <Label colors={colors} muted>{item.description}</Label>}
+        {story && <Action colors={colors} label={item.containsStory ? 'Remover da lista' : 'Adicionar à lista'} disabled={busy}
           onPress={()=>void update({listId:item.id,storyId:story},item.containsStory ? 'DELETE' : 'POST',
-            item.containsStory ? 'História removida da lista.' : 'História adicionada à lista.')}/> :
-          <Action colors={colors} label="Ver lista" onPress={()=>navigate('/listas-de-leitura/'+item.id)}/>}
+            item.containsStory ? 'História removida da lista.' : 'História adicionada à lista.')}/>}
       </View>)}
       {list && !result.value.stories?.length && <Label colors={colors} muted>Esta lista está vazia.</Label>}
       {list && stories.map((item,index)=><View key={item.id} style={panel(colors)}>
@@ -346,6 +353,8 @@ export function NativeHelp({ colors,navigate }: { colors:Colors;navigate:Navigat
   return <Page colors={colors}>
     <Banner colors={colors}><Intro colors={colors} title="Ajuda com o aplicativo" icon="help-buoy-outline" kicker="Central de ajuda" info="Busque um assunto ou explore os atalhos abaixo."/></Banner>
     <Field colors={colors} accessibilityLabel="Buscar ajuda" placeholder="Buscar ajuda" value={subject} onChangeText={setSubject}/>
+    <PublishedGuides colors={colors} query={subject}/>
+    <Heading colors={colors}>Atalhos de ajuda</Heading>
     {topics.map(([title,copy,icon])=><View key={title} style={panel(colors)}>
       <View style={styles.row}>
         <View style={{padding:9,borderRadius:14,backgroundColor:colors.accent+'22'}}>
@@ -356,7 +365,7 @@ export function NativeHelp({ colors,navigate }: { colors:Colors;navigate:Navigat
       <Label colors={colors}>{copy}</Label>
       {links[title]&&<Action colors={colors} icon="arrow-forward-circle-outline" label={links[title][0]} onPress={()=>navigate(links[title][1])}/>}
     </View>)}
-    {!topics.length&&<Label colors={colors} muted>Nenhum assunto encontrado. Tente outra palavra.</Label>}
+    {!topics.length&&<Label colors={colors} muted>Nenhum atalho encontrado.</Label>}
     <Action colors={colors} primary icon="mail-outline" label="Falar com a Ouvidoria" onPress={()=>navigate('/ouvidoria')}/>
   </Page>;
 }

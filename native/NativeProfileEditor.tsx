@@ -1,3 +1,4 @@
+import { profileFontFamily } from './native-themes';
 import {Choices,panel,Heading} from './NativePanels';
 import { Alert } from './NativeChrome';
 import {ThemePicker} from './NativeBusiness'
@@ -246,7 +247,7 @@ function ThemeEditor({colors,person}:{colors:Colors;person:EditableProfile}) {
   const draft=editing??collection.active??profileThemePresets[0];
   const pending=parseProfileTheme(draft);
   const theme=pending??collection.active??profileThemePresets[0];
-  const fontFamily={dm:'nkdmsans',outfit:'nkoutfit',georgia:'serif'}[draft.font];
+  const fontFamily=profileFontFamily[draft.font];
   const key=themeNameKey(draft.name);
   const matches=(item:ProfileTheme)=>themeNameKey(item.name)===key;
   const exists=collection.drafts.some(matches);
@@ -304,7 +305,7 @@ function ThemeEditor({colors,person}:{colors:Colors;person:EditableProfile}) {
       <Choices colors={colors} items={Object.values(themeFonts)} value={themeFonts[draft.font]}
         change={font=>setEditing({...draft,font:(Object.entries(themeFonts).find(([,label])=>label===font)?.[0]??'dm') as ProfileTheme['font']})}/>
       <Text style={{fontFamily,fontSize:18,color:colors.fg,paddingVertical:8}}>{themeFonts[draft.font]} · Era uma vez uma história…</Text>
-      {draft.font==='georgia'&&<Label colors={colors} muted>Se Georgia não estiver instalada, o Android usa a fonte serifada do sistema.</Label>}
+      {draft.font==='georgia'&&<Label colors={colors} muted>Android usa Gelasio, com as mesmas métricas da Georgia.</Label>}
       <Action colors={colors} style={box} label="Salvar rascunho" disabled={!pending||busy} onPress={()=>persist(false)}/>
       {exists&&<Action colors={colors} style={box} icon="trash-outline" label="Excluir rascunho" disabled={busy} onPress={()=>Alert.alert('Excluir rascunho?',draft.name,[
         {text:'Cancelar',style:'cancel'},{text:'Excluir',style:'destructive',onPress:()=>void save(collection.drafts.filter(t=>!matches(t)),collection.active,'Rascunho excluído.')}

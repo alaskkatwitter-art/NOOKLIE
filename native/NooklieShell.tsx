@@ -7,6 +7,8 @@ import type { PilotColors } from './NativeReader';
 import { contentUri } from './pilot-api';
 import type { StaffAccess } from './NativeStaff';
 import { MotionIn } from './NativeMotion';
+import {Banner,Intro,panel} from './NativePanels';
+import {Page,type Colors} from './NativeUI';
 
 export type Icon = React.ComponentProps<typeof Ionicons>['name'];
 type Destination = { label: string; path: string; icon: Icon };
@@ -20,6 +22,8 @@ const dock: (Destination & { filled: Icon })[] = [
 
 const shortcuts: Destination[] = [
   {label:'Início',path:'/inicio',icon:'home-outline'},
+  {label:'Comunidade',path:'/comunidade',icon:'people-outline'},
+  {label:'Informações',path:'/informacoes',icon:'information-circle-outline'},
   { label: 'Feed', path: '/feed', icon: 'chatbubble-outline' },
   { label: 'NookDocs', path: '/nookdocs', icon: 'document-text-outline' },
   { label: 'Configurações', path: '/configuracoes', icon: 'settings-outline' },
@@ -64,6 +68,23 @@ const groups: { label?: string; links: Destination[] }[] = [
   ]},
   { links:[{label:'Ajuda',path:'/ajuda',icon:'help-buoy-outline'}] },
 ];
+
+export function NativeDirectory({section,colors,navigate}:{
+  section:'Comunidade'|'Informações'; colors:Colors; navigate:(path:string)=>void;
+}) {
+  const destinations=groups.find(group=>group.label===section)?.links ?? [];
+  const links=section==='Informações' ? [...destinations,{label:'Ajuda',path:'/ajuda',icon:'help-buoy-outline' as const}] : destinations;
+  return <Page colors={colors}>
+    <Banner colors={colors}><Intro colors={colors} title={section}
+      icon={section==='Comunidade' ? 'people-outline' : 'information-circle-outline'}/></Banner>
+    {links.map(link=><Pressable key={link.path} accessibilityRole="button" onPress={()=>navigate(link.path)}
+      style={({pressed})=>[panel(colors),{flexDirection:'row',alignItems:'center',minHeight:57,opacity:pressed ? .72 : 1}]}>
+      <Ionicons name={link.icon} size={22} color={colors.accent}/>
+      <Text style={{flex:1,color:colors.fg,fontFamily:'nkdmsans',fontWeight:'700',fontSize:16}}>{link.label}</Text>
+      <Ionicons name="chevron-forward" size={18} color={colors.muted}/>
+    </Pressable>)}
+  </Page>;
+}
 
 function isCurrent(path: string, destination: string) {
   return path === destination || path.startsWith(destination + '/');
@@ -184,11 +205,11 @@ export function NooklieDrawer({ open, close, navigate, name, username, avatar, a
   const drawerGroups = staffLinks.length ? [...groups,{label:'Equipe',links:staffLinks}] : groups;
   const results = term ? [...menuDestinations,...staffLinks].filter(destination => simplify(destination.label).includes(term)) : [];
   const closeDrawer = useRef(close);
-  closeDrawer.current = close;
-  const swipe = useRef(PanResponder.create({
+  closeDrawer.current = ()=>{Keyboard.dismiss();close()};
+  const swipe = React.useMemo(()=>PanResponder.create({
     onMoveShouldSetPanResponderCapture: (_, gesture) => gesture.dx < -20 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5,
     onPanResponderRelease: (_, gesture) => { if (gesture.dx < -42) closeDrawer.current(); },
-  })).current;
+  }),[]);
   useEffect(() => { if (!open) { setQuery('');setExpanded(null); return; }
     const back=BackHandler.addEventListener('hardwareBackPress',()=>{closeDrawer.current();return true});
     return ()=>back.remove(); }, [open]);
@@ -197,7 +218,7 @@ export function NooklieDrawer({ open, close, navigate, name, username, avatar, a
     const selected = isCurrent(active, link.path);
     return <Pressable key={link.path} accessibilityRole="button" accessibilityState={{ selected }}
       style={({ pressed }) => [styles.row, { backgroundColor: selected || pressed ? colors.accent + '18' : 'transparent' }]}
-      onPress={() => navigate(link.path)}>
+      onPress={() => {Keyboard.dismiss();navigate(link.path)}}>
       <View style={[styles.menuGlyph]}>
         <Ionicons name={link.icon} color={selected?colors.accent:colors.muted} size={21} />
       </View>
@@ -215,7 +236,7 @@ export function NooklieDrawer({ open, close, navigate, name, username, avatar, a
             <Ionicons name="cloud" size={24} color={colors.accent}/>
             <Text accessibilityRole="header" style={{color:colors.fg,fontSize:21,fontFamily:'nkoutfit'}}>Nooklie</Text>
           </View>
-          <IconButton label="Fechar menu" icon="close" colors={colors} onPress={close} />
+          <IconButton label="Fechar menu" icon="close" colors={colors} onPress={()=>closeDrawer.current()} />
         </View>
         <ScrollView style={{flex:1}} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.drawerContent}>
           <Pressable accessibilityRole="button" accessibilityLabel="Meu perfil" onPress={() => navigate('/perfil')}
@@ -257,7 +278,7 @@ export function NooklieDrawer({ open, close, navigate, name, username, avatar, a
         </ScrollView>
       </SafeAreaView>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Fechar menu" onPress={close} style={{ flex: 1 }} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Fechar menu" onPress={()=>closeDrawer.current()} style={{ flex: 1 }} />
     </View>;
 }
 

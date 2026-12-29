@@ -1,6 +1,6 @@
 import { Alert } from './NativeChrome';
 import React, { useEffect, useState } from 'react';
-import { Animated, Easing, useWindowDimensions, View, StyleSheet } from 'react-native';
+import { Animated, AppState, Easing, useWindowDimensions, View, StyleSheet } from 'react-native';
 import { useReducedMotion } from './NativeMotion';
 import { Image } from 'expo-image';
 import { Action, Colors, Label, messageOf, useResource } from './NativeUI';
@@ -21,9 +21,15 @@ export function Backdrop({ username }: { username: string }) {
   const slug = value?.profile_theme;
   const { height,width } = useWindowDimensions();
   const reduced = useReducedMotion();
+  const [foreground,setForeground]=useState(AppState.currentState==='active');
+  useEffect(()=>{
+    const subscription=AppState.addEventListener('change',state=>setForeground(state==='active'));
+    return ()=>subscription.remove();
+  },[]);
+  const animated=foreground && !reduced && Boolean(slug);
   const phase = React.useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (!slug || reduced) return;
+    if (!animated) return;
     const loop = Animated.loop(
       Animated.timing(phase, {
         toValue: 1,
@@ -38,7 +44,7 @@ export function Backdrop({ username }: { username: string }) {
       loop.stop();
       phase.setValue(0);
     };
-  }, [slug, reduced, phase]);
+  }, [slug, animated, phase]);
   const rain = slug === 'chuva';
   const stars = slug === 'lua-e-cosmos';
   const petals = slug === 'primavera' || slug === 'rosa-perola';
@@ -49,7 +55,7 @@ export function Backdrop({ username }: { username: string }) {
         source={'https://nooklie.app/nookbusiness/temas/' + slug + '?movimento=0'}
         contentFit="cover"
       />
-      {!reduced &&
+      {animated &&
         Array.from({ length: 14 }, (_, i) => {
           const size = rain ? 2 : petals ? 8 : 3 + (i % 3);
           const offset = (((i * 37) % 14)+0.5) / 14;

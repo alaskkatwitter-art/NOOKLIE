@@ -1,76 +1,60 @@
+import {ArticleText} from './NativeJournal';
+import {Heading,panel} from './NativePanels';
+import {normalizeReaderText,usePublishedReaderPage} from './NativeReaderDocuments';
 import React from 'react';
-import {Field,Action} from './NativeUI';
-import { Text, View } from 'react-native';
+import {Field,Action,Status,styles} from './NativeUI';
+import { View } from 'react-native';
 import { Props, usePage } from './CommunityUI';
 import { publicRules } from '../lib/policies/public-rules';
 import { publicTerms } from '../lib/policies/public-terms';
 import { newsArticles, isNewsArticle } from '../lib/news/articles';
 import { articles } from './editorial-content';
 import { NewsComments } from './NativeExtras';
-export function Editorial({
-  colors: c,
-  navigate,
-  id = 'sobre',
-  standalone,
-}: Props & { standalone?: boolean }) {
-  const titles: Record<string, string> = {
-    sobre: 'Sobre o Nooklie',
-    privacidade: 'Privacidade',
-    politicas: 'Políticas da comunidade',
-    termos: 'Termos de Uso',
-    'medidas-de-imagens': 'Medidas de imagens',
-    arquivo: 'Arquivo do Jornal',
-  };
+const infoTitles = {
+  sobre:'Sobre o Nooklie', privacidade:'Privacidade', politicas:'Políticas da comunidade',
+  termos:'Termos de Uso', 'medidas-de-imagens':'Medidas de imagens',
+} as const;
+
+export function Editorial({colors:c,navigate,id='sobre',standalone}:Props & {standalone?:boolean}) {
   const news = isNewsArticle(id) ? newsArticles[id] : null;
-  const { page, text, btn } = usePage(c, news?.title || titles[id], null);
-  const rows =
-    id === 'politicas'
-      ? publicRules.split(/\n\n+/)
-      : id === 'termos'
-        ? publicTerms.split(/\n\n+/)
-        : articles[id] || [];
+  const info = Object.hasOwn(infoTitles,id) ? id as keyof typeof infoTitles : undefined;
+  const heading = news?.title ?? (info ? infoTitles[info] : 'Arquivo do Jornal');
+  const {page,text,btn} = usePage(c, heading, null);
+  const published=usePublishedReaderPage(info);
   const [search,setSearch]=React.useState('');
-  const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
-  const term=normalize(search);
-  const matching=term?rows.filter(s=>normalize(s).includes(term)):rows;
-  return page(
-    <>
-      {news && text(news.description, true)}
-      {id === 'arquivo' &&
-        Object.entries(newsArticles).map(([slug, x]) => (
-          <View key={slug}>{btn(x.title, () => navigate('/noticias/' + slug))}</View>
-        ))}
-      {rows.length>2&&<Field colors={c} accessibilityLabel="Buscar nesta página" placeholder="Buscar nesta página" value={search} onChangeText={setSearch}/>}
-      {!!term&&<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
-        <Text style={{color:c.muted}}>{matching.length} {matching.length===1?'trecho encontrado':'trechos encontrados'}</Text>
-        <Action colors={c} label="Limpar busca" onPress={()=>setSearch('')}/>
-      </View>}
-      {matching.map((s, i) => (
-        <Text
-          key={i}
-          selectable
-          accessibilityRole={s.startsWith('## ')?'header':undefined}
-          style={{
-            fontFamily:s.startsWith('## ')?'nkoutfit':'nkdmsans',
-            ...(s.startsWith('## ')?{marginTop:10,paddingVertical:8,paddingLeft:12,borderLeftWidth:3,borderColor:c.accent,backgroundColor:c.surface}:{}),
-            color: c.fg,
-            fontSize: s.startsWith('## ') ? 20 : 16,
-            fontWeight: s.startsWith('## ') ? '700' : '400',
-            lineHeight: 26,
-          }}
-        >
-          {s.replace(/^## /, '')}
-        </Text>
-      ))}
-      {news && <NewsComments article={id} colors={c} />}
-      {!standalone&&!!titles[id]&&id!=='arquivo'&&<View style={{borderTopWidth:1,borderColor:c.border,paddingTop:16,gap:5}}>
-        <Text accessibilityRole="header" style={{color:c.fg,fontFamily:'nkoutfit',fontSize:19}}>Outras informações</Text>
-        {Object.entries(titles).filter(([key])=>key!==id&&key!=='arquivo').map(([key,label])=>
-          <Action key={key} colors={c} label={label} icon="chevron-forward" onPress={()=>navigate('/'+key)}/>)}
-      </View>}
-      {!standalone && btn('Ouvidoria', () => navigate('/ouvidoria'))}
-    </>,
-  );
+  const term=normalizeReaderText(search);
+  const fallback=id==='politicas' ? publicRules : id==='termos' ? publicTerms : (articles[id] || []).join('\n\n');
+  const sections=published.data?.sections ?? (fallback ? fallback.split(/(?=^## )/m).map(part=>{
+    const match=part.match(/^## ([^\n]+)\n?/);
+    return {title:match?.[1] ?? '',body:match ? part.slice(match[0].length).trim() : part.trim()};
+  }).filter(section=>section.body || section.title) : []);
+  const matching=term ? sections.filter(section=>normalizeReaderText(section.title+' '+section.body).includes(term)) : sections;
+  return page(<>
+    {news && text(news.description,true)}
+    {id==='arquivo' && Object.entries(newsArticles).map(([slug,article])=>
+      <View key={slug}>{btn(article.title,()=>navigate('/noticias/'+slug))}</View>)}
+    {!!published.data?.updated && text(published.data.updated,true)}
+    {published.busy && !published.data && !sections.length && <Status colors={c} busy/>}
+    {published.failed && <Status colors={c} retry={published.retry}
+      error={sections.length ? 'Exibindo a cópia disponível. Não foi possível conferir a versão online.' : 'Não foi possível carregar o documento.'}/>}
+    {sections.length>1 && <Field colors={c} accessibilityLabel="Buscar nesta página" placeholder="Buscar nesta página" value={search} onChangeText={setSearch}/>}
+    {!!term && <View style={styles.wrap}>
+      {text(matching.length+' '+(matching.length===1 ? 'seção encontrada' : 'seções encontradas'),true)}
+      <Action colors={c} label="Limpar busca" onPress={()=>setSearch('')}/>
+    </View>}
+    {matching.map(({title,body},index)=><View key={index+':'+title} style={panel(c)}>
+      {!!title && <Heading colors={c}>{title}</Heading>}
+      {!!body && <ArticleText colors={c} body={body}/>}
+    </View>)}
+    {news && <NewsComments article={id} colors={c}/>}
+    {!standalone && info && <View style={panel(c)}>
+      <Heading colors={c}>Outras informações</Heading>
+      {Object.entries(infoTitles).filter(([slug])=>slug!==info).map(([slug,label])=>
+        <Action key={slug} colors={c} label={label} icon="chevron-forward" onPress={()=>navigate('/'+slug)}/>)}
+      <Action colors={c} label="Central de ajuda" icon="help-buoy-outline" onPress={()=>navigate('/ajuda')}/>
+    </View>}
+    {!standalone && btn('Ouvidoria',()=>navigate('/ouvidoria'))}
+  </>);
 }
 export function Connections({ colors: c, navigate }: Props) {
   const { page, card, text, btn } = usePage(c, 'Conexões e convites', null);

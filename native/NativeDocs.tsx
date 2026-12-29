@@ -194,7 +194,8 @@ function Editor({initial,colors,writing,account,reload,back}:{back:()=>void;init
   const prefs=useDocPreferences(account);
   const comments=useResource<{comments:Comment[]}>(tab==='Comentários' ? queryPath(endpoint+'/comments',{id:doc.id}) : null);
   const excerpt=draft.body.slice(selection.start,selection.end);
-  const wordCount=React.useMemo(()=>draft.body.trim()?draft.body.trim().split(/\s+/u).length:0,[draft.body]);
+  const manuscript=React.useDeferredValue(draft.body);
+  const wordCount=React.useMemo(()=>manuscript.trim()?manuscript.trim().split(/\s+/u).length:0,[manuscript]);
   useEffect(()=>{
     writing.current=editable && dirty;
     return ()=>{writing.current=false;};
@@ -316,7 +317,7 @@ function Editor({initial,colors,writing,account,reload,back}:{back:()=>void;init
     </View>
     {tab==='Texto' ? <View style={{flex:1,paddingHorizontal:12,paddingVertical:6}}>
       {!!error && <Text accessibilityRole="alert" numberOfLines={3} style={{color:colors.error}}>{error}</Text>}
-      <Field colors={colors} scrollEnabled accessibilityLabel="Manuscrito" value={draft.body} onChangeText={body=>change({body})} editable={editable}
+      <Field colors={colors} scrollEnabled underlineColorAndroid="transparent" accessibilityLabel="Manuscrito" value={draft.body} onChangeText={body=>change({body})} editable={editable}
         onSelectionChange={({nativeEvent:{selection:s}})=>setSelection(old=>
           old.start===old.end && s.start===s.end ? old : s)} multiline maxLength={50000}
         style={{flex:1,minHeight:0,fontSize:18,lineHeight:29,padding:18,borderWidth:0,fontFamily:fonts[prefs.value.font],textAlign:draft.alignment}}/>

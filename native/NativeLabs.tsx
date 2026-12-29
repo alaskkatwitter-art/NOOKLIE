@@ -273,14 +273,19 @@ export function Room({ colors: c, navigate, id, query }: Props) {
       ),
     );
   const r = data?.room;
-  if (!r) return page(null);
-  const decor = draft || r.decor;
-  const swatches=new Map(slots.map(s=>[s,decorAccess(s,decor[s],r)?.swatch||c.surface]));
-  const color = (s: Slot) => swatches.get(s) || c.surface;
+  const decor = draft ?? r?.decor;
+  const swatches = React.useMemo(() => {
+    if (!r || !decor) return {};
+    return Object.fromEntries(slots.map(slot => [slot, decorAccess(slot, decor[slot], r)?.swatch]));
+  }, [r, decor]);
+  const options = React.useMemo(() => r ? decorCatalog[slot].map(item => ({
+    item, access: decorAccess(slot, item.id, r),
+  })) : [], [r, slot]);
+  if (!r || !decor) return page(null);
   return page(
     <>
       {text(roomMonthLabel(r.month) + ' · ' + r.rescueCount + ' resgates', true)}
-      {f.tab!=='goals'&&<View pointerEvents="none"><Bedroom color={color}/></View>}
+      {f.tab!=='goals'&&<View pointerEvents="none"><Bedroom swatches={swatches} fallback={c.surface}/></View>}
       {pick('tab', { room: 'Decorar', goals: 'Missões' }, 'room')}
       {f.tab === 'goals' ? (
         missions.map((m) =>
@@ -304,8 +309,7 @@ export function Room({ colors: c, navigate, id, query }: Props) {
         <>
           <RailTabs colors={c} items={slots.map(s=>slotNames[s])} value={slotNames[slot]}
             change={name=>{const next=slots.find(s=>slotNames[s]===name);if(next)S(next)}}/>
-          {decorCatalog[slot].map((o) => {
-            const a = decorAccess(slot, o.id, r);
+          {options.map(({item: o, access: a}) => {
             return (
               <Pressable
                 key={slot+o.id}
@@ -353,7 +357,8 @@ export function Room({ colors: c, navigate, id, query }: Props) {
 }
 
 
-const Bedroom=React.memo(function Bedroom({color}:{color:(s:Slot)=>string}){
+const Bedroom=React.memo(function Bedroom({swatches,fallback}:{swatches:Partial<Record<Slot,string>>;fallback:string}){
+  const color = (slot:Slot) => swatches[slot] ?? fallback;
   const skin=color('skin'),hair=color('hair'),cloth=color('outfit');
   return <LinearGradient accessible accessibilityLabel="Prévia do quarto" colors={[color('wall'),color('wall'),'#402738']} style={{height:224,borderRadius:22,overflow:'hidden',alignItems:'center'}}>
     <View style={{position:'absolute',bottom:0,width:'100%',height:70,backgroundColor:'#89584c',borderTopWidth:6,borderColor:'#edc7a4'}}>
@@ -400,4 +405,4 @@ const Bedroom=React.memo(function Bedroom({color}:{color:(s:Slot)=>string}){
       {['left','right'].map(side=><View key={side} style={{position:'absolute',bottom:12,left:side==='left'?12:66,width:16,height:16,borderRadius:9,backgroundColor:skin}}/>)}
     </View>
   </LinearGradient>
-}, (a,b)=>slots.every(slot=>a.color(slot)===b.color(slot)));
+});

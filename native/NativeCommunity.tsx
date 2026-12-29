@@ -358,7 +358,7 @@ export function Services({ colors: c, navigate }: Props) {
     'Designers e serviços',
     '/api/services',
   );
-  const providers=d?.providers.filter(p=>!f.category || f.category==='all' || p.categories.some(k=>k===f.category));
+  const providers=d?.providers.filter(p=>!f.category || f.category==='all' || p.categories?.includes(f.category as keyof typeof serviceCategories));
   return page(
     <>
       {btn('Leitura beta', () => navigate('/leitura-beta'))}
@@ -408,7 +408,7 @@ export function Services({ colors: c, navigate }: Props) {
               <>
                 <Avatar colors={c} person={p} />
                 {text(p.headline)}
-                {text(p.categories.map(k=>serviceCategories[k]).join(' · '),true)}
+                {text((p.categories ?? []).map(k=>serviceCategories[k]).join(' · '),true)}
                 {text(p.bio, true)}
                 {text(serviceStates[p.availability])}
                 {btn('Ver perfil', () => navigate('/perfil/' + enc(p.username || '')))}

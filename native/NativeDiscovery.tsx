@@ -1,3 +1,4 @@
+import { profileFontFamily } from './native-themes';
 import { Alert, Timeline, Vertical } from './NativeChrome';
 import {Backdrop} from './NativeBusiness'
 import React, { useRef, useState } from 'react';
@@ -123,7 +124,7 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
   const own=Boolean(page.value?.is_self || username.toLowerCase()===self.username?.toLowerCase());
   const user=page.value?.user ?? (own && self.id ? {...self,id:self.id} as Person : undefined);
   const theme=page.value?.theme;
-  const fontFamily=theme?.font==='georgia'?'serif':theme?.font==='outfit'?'nkoutfit':'nkdmsans';
+  const fontFamily=profileFontFamily[theme?.font ?? 'dm'] ?? profileFontFamily.dm;
   const validTheme=theme && [theme.background,theme.surface,theme.text,theme.accent,theme.border,theme.gradient].every(value=>/^#[0-9a-f]{6}$/i.test(value));
   const colors=validTheme ? {...baseColors,bg:theme.background,surface:theme.surface,fg:theme.text,border:theme.border,
     accent:theme.accent,muted:theme.text+'CC',onAccent:profileThemeVariables(theme)['--profile-theme-accent-text']} : baseColors;
@@ -146,10 +147,10 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
   const [playing,setPlaying]=useState<'avatar'|'cover'|null>(null);
   const animatedCover=contentUri(user?.cover_animation?.url);
   const coverPoster=contentUri(user?.cover_url);
-  const cover=playing==='cover'?animatedCover:coverPoster===animatedCover?undefined:coverPoster;
+  const cover=playing==='cover' ? animatedCover : coverPoster ?? animatedCover;
   const animation=contentUri(user?.avatar_animation?.url);
   const avatarPoster=contentUri(user?.avatar_url);
-  const staticUser=user&&animation&&avatarPoster===animation?{...user,avatar_url:null}:user;
+  const staticUser=user&&animation&&!avatarPoster ? {...user,avatar_url:animation} : user;
   React.useEffect(()=>{
     const sub=AppState.addEventListener('change',state=>{if(state!=='active')setPlaying(null)});
     return ()=>sub.remove();
@@ -212,12 +213,12 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
     void page.refresh();
   }}/>;
   return <View style={{flex:1,backgroundColor:colors.bg}}>
-    <Backdrop username={username}/>
+    {user && !page.value?.restricted && <Backdrop username={username}/>}
     <Vertical style={{flex:1}} keyboardShouldPersistTaps="handled"
       contentContainerStyle={{paddingBottom:26}}>
     <View style={{height:immersive ? Math.min(400,Math.max(236,width*.65)) : Math.min(245,Math.max(120,width/3)),backgroundColor:validTheme ? theme.gradient : colors.surface,overflow:'hidden'}}>
        {validTheme && <LinearGradient colors={[theme.gradient,theme.background]} style={StyleSheet.absoluteFill}/>}
-      {!!cover && <ProfileMedia key={cover} uri={cover} play={playing==='cover'} framing={cover===animatedCover?user?.cover_animation:null}/>}
+      {!!cover && <ProfileMedia key={cover} uri={cover} play={playing==='cover'} framing={cover===animatedCover ? user?.cover_animation : null}/>}
       <CoverFade background={colors.bg} immersive={immersive}/>
       {!!animatedCover&&<Pressable accessibilityRole="button" accessibilityLabel="Alternar GIF da capa" onPress={()=>animate('cover')}
         style={{position:'absolute',top:10,alignSelf:'center',padding:9,borderRadius:18,backgroundColor:'#0009',zIndex:2}}>
@@ -246,7 +247,7 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
           <View style={{flex:1,gap:3,paddingTop:immersive?22:30,alignItems:right?'flex-end':'flex-start'}}>
             <View style={{flexDirection:'row',alignItems:'center',gap:5,maxWidth:'100%'}}>
             <Text accessibilityRole="header" style={{flexShrink:1,textAlign:right?'right':'left',color:colors.fg,fontSize:width>=720?28:22,letterSpacing:-.7,fontFamily}}>
-              {nameOf(user)}</Text><Badge account={user}/>{!!user.is_private&&<Ionicons name="lock-closed-outline" size={16} color={colors.muted}/>}
+              {nameOf(user)}</Text><Badge account={user} size="normal"/>{!!user.is_private&&<Ionicons name="lock-closed-outline" size={16} color={colors.muted}/>}
             </View>
             <Text style={{color:colors.muted,fontFamily}}>@{user.username}{user.pronouns?'  '+user.pronouns:''}</Text>
           </View>
@@ -344,7 +345,7 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
         </>}
         {tab==='Sobre' && <>
           <Label colors={colors} title>Sobre</Label>
-          <Label colors={colors}>{user.bio||'Sem biografia.'}</Label>
+          <Text style={{color:colors.fg,fontFamily,lineHeight:22}}>{user.bio || 'Sem biografia.'}</Text>
           <Label colors={colors}>Clubes de leitura</Label>
           {!page.value.fic_clubs?.length && <Label colors={colors} muted>Nenhum clube público.</Label>}
           {page.value.fic_clubs?.map(club=><Action key={club.id} colors={colors} label={club.name || club.story?.title || 'Clube de leitura'}

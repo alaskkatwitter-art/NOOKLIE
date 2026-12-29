@@ -10,7 +10,7 @@ import { api, contentUri, imageUri } from './pilot-api';
 
 export type Colors = PilotColors & { onAccent: string; dark: boolean };
 export type Navigate = (path: string) => void;
-export type Account = { id?: string; username?: string; display_name?: string | null; avatar_url?: string | null; verified?: boolean; is_official?: boolean };
+export type Account = { id?: string; username?: string; display_name?: string | null; avatar_url?: string | null; verified?: boolean; is_official?: boolean; display_verified?: boolean | null; is_verified?: boolean | null; staff_group?: string | null };
 export const nameOf = (account?: Account | null) => account?.display_name || account?.username || 'Pessoa do Nooklie';
 export const messageOf = (error: unknown) => error instanceof Error ? error.message : 'Tente novamente.';
 export function dateOf(value?: string | null) {

@@ -1,29 +1,48 @@
-import React,{useRef,useState} from 'react';
+import React,{useMemo,useRef,useState} from 'react';
+import MarkdownIt from 'markdown-it';
+import {parseDocument} from 'htmlparser2';
 import {Linking,TextInput,Text,View} from 'react-native';
 import {Action,type Colors} from './NativeUI';
 import {Alert} from './NativeChrome';
 import {commands,formatArticle,type Command} from './journal-format';
 
+const markdown = new MarkdownIt({html:false});
+
+function inlineText(nodes: ReturnType<typeof parseDocument>['children'], accent: string): React.ReactNode {
+  return nodes.map((node, index) => {
+    if (node.type==='text') return node.data;
+    if (node.type!=='tag') return null;
+    const children = inlineText(node.children, accent);
+    if (node.name === 'strong') return <Text key={index} style={{fontWeight:'bold'}}>{children}</Text>;
+    if (node.name === 'em') return <Text key={index} style={{fontStyle:'italic'}}>{children}</Text>;
+    const url = node.name === 'a' ? node.attribs.href : undefined;
+    if (url && /^https?:\/\//i.test(url)) {
+      return <Text key={index} accessibilityRole="link" style={{color:accent,textDecorationLine:'underline'}}
+        onPress={() => void Linking.openURL(url).catch(() => Alert.alert('Não foi possível abrir o link.'))}>{children}</Text>;
+    }
+    return <React.Fragment key={index}>{children}</React.Fragment>;
+  });
+}
+
 export function ArticleText({body,colors:c}:{body:string;colors:Colors}){
-  let number=0;
-  return <View style={{gap:10}}>{body.replace(/\r\n?/g,'\n').split('\n').map((line,i)=>{
-    if(!/^\d+\. /.test(line)) number=0;
-    if(!line.trim()) return null;
-    if(line==='---') return <View key={i} style={{height:1,backgroundColor:c.border,marginVertical:6}}/>;
-    const title=line.startsWith('## ')?24:line.startsWith('### ')?20:0;
-    const quote=line.startsWith('> ');
-    const value=line.replace(/^(#{2,3} |> )/,'').replace(/^- /,'• ').replace(/^\d+\. /,()=>++number+'. ');
-    return <Text key={i} selectable style={[{color:c.fg,fontSize:16,lineHeight:25},
+  const lines = useMemo(() => {
+    let number = 0;
+    return body.replace(/\r\n?/g,'\n').split('\n').map(line => {
+      if (!/^\d+\. /.test(line)) number = 0;
+      const title = line.startsWith('## ') ? 24 : line.startsWith('### ') ? 20 : 0;
+      const quote = line.startsWith('> ');
+      const value = line.replace(/^(#{2,3} |> )/,'').replace(/^- /,'• ').replace(/^\d+\. /,() => ++number + '. ');
+      return {line,title,quote,nodes:parseDocument(markdown.renderInline(value)).children};
+    });
+  }, [body]);
+  return <View style={{gap:10}}>{lines.map(({line,title,quote,nodes},i)=>{
+    if (!line.trim()) return null;
+    if (line === '---') return <View key={i} style={{height:1,backgroundColor:c.border,marginVertical:6}}/>;
+    return <Text key={i} selectable accessibilityRole={title ? 'header' : undefined}
+      style={[{color:c.fg,fontSize:16,lineHeight:25},
       title>0 && {fontSize:title,lineHeight:title+7,fontWeight:'700'},
       quote && {borderLeftWidth:3,borderColor:c.accent,paddingLeft:12,fontStyle:'italic'}]}>
-      {value.split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\))/g).map((part,k)=>{
-        if(k%2===0) return part;
-        const link=part.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
-        if(link) return <Text key={k} accessibilityRole="link" style={{color:c.accent,textDecorationLine:'underline'}}
-          onPress={()=>void Linking.openURL(link[2]).catch(()=>Alert.alert('Não foi possível abrir o link.'))}>{link[1]}</Text>;
-        return part.startsWith('**')?<Text key={k} style={{fontWeight:'bold'}}>{part.slice(2,-2)}</Text>:
-          <Text key={k} style={{fontStyle:'italic'}}>{part.slice(1,-1)}</Text>;
-      })}
+      {inlineText(nodes,c.accent)}
     </Text>;
   })}</View>;
 }

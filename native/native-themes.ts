@@ -1,4 +1,9 @@
 import type { Colors } from './NativeUI';
+import type { ProfileTheme } from '../lib/profile/themes';
+
+export const profileFontFamily: Record<ProfileTheme['font'],string> = {
+  dm:'nkdmsans', outfit:'nkoutfit', georgia:'nkgelasio',
+};
 
 // Colors shared with the Nooklie appearance presets.
 const presets = [

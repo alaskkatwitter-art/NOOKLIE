@@ -3,7 +3,7 @@ import {Image as StillImage} from 'expo-image';
 import {LinearGradient} from 'expo-linear-gradient';
 import { Alert, Timeline } from './NativeChrome';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppState, Image, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
@@ -26,20 +26,29 @@ type Story = { id:string; user_id:string; user:Account; media_type:string; media
 type Mode = 'post' | 'story' | 'quote';
 const heart = '❤️';
 
-export function Badge({account}:{account?:Account}) {
-  const flags=account as (Account & {display_verified?:boolean;is_verified?:boolean;staff_group?:string})|undefined;
+export function Badge({account,size='small'}:{account?:Account;size?:'small'|'normal'}) {
   const enabled=(value:unknown)=>value===true || value===1 || value==='1' || value==='true';
-  const official=enabled(flags?.is_official);
-  const verified=enabled(flags?.display_verified??flags?.verified??flags?.is_verified);
-  const group=flags?.staff_group;
-  if(!official&&!verified&&!group)return null;
-  return <View style={{flexDirection:'row',alignItems:'center',gap:4}}>
-    {(official||verified)&&<LinearGradient colors={official?['#8be8ff','#85b8ff']:['#ff78b9','#ff78b9']} start={{x:0,y:0}} end={{x:1,y:1}} accessible accessibilityRole="image" accessibilityLabel={official?'Conta oficial':'Conta verificada'}
-    style={{width:17,height:17,flexShrink:0,borderRadius:9,alignItems:'center',justifyContent:'center',}}>
-    <Ionicons name={official?'star':'checkmark'} color={official?'#10212a':'#180d15'} size={12}/>
-  </LinearGradient>}
-    <Text accessibilityRole="image" accessibilityLabel={group==='support'?'Equipe Nooklie · Suporte':group==='social'?'Equipe Nooklie · Social':'Equipe Nooklie'}
-      style={{width:16,height:16,lineHeight:16,textAlign:'center',borderRadius:8,backgroundColor:group==='support'?'#7dd3fc':group==='social'?'#f0abfc':'#ff78b930',color:group?'#26132b':'#ee65a6',fontSize:12}}>✦</Text>
+  const official=enabled(account?.is_official);
+  const verified=enabled(account?.display_verified ?? account?.verified ?? account?.is_verified);
+  const group=account?.staff_group;
+  if (!official && !verified && !group) return null;
+  const diameter=size==='normal' ? 20 : 16;
+  const iconSize=official ? diameter*.7 : size==='normal' ? 12 : 10;
+  const staffColor=group==='support' ? '#7dd3fc' : group==='social' ? '#f0abfc' : '#ff78b933';
+  return <View style={{flexDirection:'row',alignItems:'center',gap:4,flexShrink:0}}>
+    {(official || verified) && <LinearGradient
+      colors={official ? ['#8be8ff','#85b8ff'] : ['#ff78b9','#ff78b9']}
+      start={{x:0,y:0}} end={{x:1,y:1}} accessible accessibilityRole="image"
+      accessibilityLabel={official ? 'Conta oficial do Nooklie' : 'Conta verificada'}
+      style={{width:diameter,height:diameter,borderRadius:diameter/2,alignItems:'center',justifyContent:'center'}}>
+      <Image accessible={false} source={official ? require('./assets/account-official.png') : require('./assets/account-verified.png')}
+        style={{width:iconSize,height:iconSize,tintColor:official ? '#10212a' : '#180d15'}}/>
+    </LinearGradient>}
+    <View accessible accessibilityRole="image"
+      accessibilityLabel={group==='support' ? 'Equipe Nooklie · Suporte' : group==='social' ? 'Equipe Nooklie · Social' : 'Equipe Nooklie'}
+      style={{width:16,height:16,borderRadius:8,alignItems:'center',justifyContent:'center',backgroundColor:staffColor}}>
+      <Text allowFontScaling={false} style={{color:group==='support' ? '#082f49' : group==='social' ? '#4a044e' : '#ff78b9',fontSize:12,includeFontPadding:false,fontWeight:'900'}}>✦</Text>
+    </View>
   </View>;
 }
 
@@ -485,33 +494,64 @@ export function NativePost({ id, colors, navigate, openImage }: {id:string;color
 }
 
 
-// Decode one poster at a time and release the decoder before moving to the next post.
-let posters=Promise.resolve();
+// Keep one decoder running at a time so multiple posts cannot stall the profile.
+let posterQueue=Promise.resolve();
+const thumbnailCache=new Map<string,VideoThumbnail>();
+
 function ProfileVideo({colors,id}:{colors:Colors;id:string}){
-  const [poster,setPoster]=useState<VideoThumbnail>();
+  const source=localUrl('/api/nook-posts/video/'+encodeURIComponent(id));
+  const [poster,setPoster]=useState(()=>thumbnailCache.get(source));
   const [playing,setPlaying]=useState(false);
   const [failed,setFailed]=useState(false);
-  const source=localUrl('/api/nook-posts/video/'+encodeURIComponent(id));
   useEffect(()=>{
+    if (!playing) return;
+    const sub=AppState.addEventListener('change',state=>{if(state!=='active')setPlaying(false)});
+    return ()=>sub.remove();
+  },[playing]);
+  useEffect(()=>{
+    if (playing || poster) return;
     let active=true;
-    if(playing)return;
-    posters=posters.then(async()=>{
-      if(!active)return;
+    const budget=setTimeout(()=>{active=false;setFailed(true)},8500);
+    posterQueue=posterQueue.then(async()=>{
+      if (!active) return;
+      const cached=thumbnailCache.get(source);
+      if (cached) {setPoster(cached);return;}
       const player=createVideoPlayer(source);
+      let timeout:ReturnType<typeof setTimeout>|undefined;
       try {
-        const [frame]=await player.generateThumbnailsAsync([0.25],{maxWidth:640,maxHeight:420});
-        if(active){setPoster(frame);setFailed(!frame)}
-      } finally {player.release()}
-    }).catch(()=>{if(active)setFailed(true)});
-    return ()=>{active=false};
-  },[source,playing]);
-  if(playing)return <NativeVideo source={source} autoPlay/>;
-  return <Pressable accessibilityRole="button" accessibilityLabel="Reproduzir vídeo da publicação" onPress={()=>setPlaying(true)}
-    style={{height:210,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center'}}>
-    {poster&&<StillImage source={poster} style={StyleSheet.absoluteFill} contentFit="contain"/>}
-    <View style={{backgroundColor:'#0009',padding:13,borderRadius:28}}><Ionicons name="play" size={26} color="#fff"/></View>
-    {!poster&&<Text style={{color:colors.muted,marginTop:8}}>{failed?'Vídeo · toque para assistir':'Carregando prévia…'}</Text>}
-  </Pressable>
+        const [frame]=await Promise.race([
+          player.generateThumbnailsAsync([0],{maxWidth:480,maxHeight:320}),
+          new Promise<VideoThumbnail[]>(resolve=>{timeout=setTimeout(()=>resolve([]),3500)}),
+        ]);
+        if (frame) {
+          if (thumbnailCache.size>=12) {
+            const oldest=thumbnailCache.keys().next().value;
+            if (oldest) thumbnailCache.delete(oldest);
+          }
+          thumbnailCache.set(source,frame);
+          if (active) setPoster(frame);
+        } else if (active) setFailed(true);
+      } finally {
+        clearTimeout(timeout);
+        player.release();
+      }
+    }).catch(()=>{if(active)setFailed(true)}).finally(()=>clearTimeout(budget));
+    return ()=>{active=false;clearTimeout(budget)};
+  },[source,playing,poster]);
+  return <>
+    <Pressable accessibilityRole="button" accessibilityLabel="Reproduzir vídeo da publicação" onPress={()=>setPlaying(true)}
+      style={{height:210,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center'}}>
+      {poster && <StillImage source={poster} style={StyleSheet.absoluteFill} contentFit="contain"/>}
+      <View style={{backgroundColor:'#000b',padding:13,borderRadius:28}}><Ionicons name="play" size={26} color="#fff"/></View>
+      {!poster && !failed && <Text style={{color:colors.muted,marginTop:8}}>Carregando prévia…</Text>}
+    </Pressable>
+    {playing && <Modal visible onRequestClose={()=>setPlaying(false)} animationType="fade" supportedOrientations={['portrait','landscape']}>
+      <SafeAreaView style={{flex:1,justifyContent:'center',backgroundColor:colors.bg,padding:14}}>
+        <Glyph colors={colors} label="Fechar vídeo" icon="close" onPress={()=>setPlaying(false)}/>
+        <NativeVideo source={source} autoPlay/>
+      </SafeAreaView>
+    </Modal>}
+  </>;
 }
 
 function FeedVideo({colors:c,id}:{colors:Colors;id:string}){

@@ -276,6 +276,55 @@ export function NativeLibrary({ reading, colors, onExit, onBack, queue, initialS
       <Text style={{flex:1,color:colors.fg,fontWeight:'600'}}>{item.title||labels.get(item.id)?.label}</Text>
       <Ionicons name={resume?.id===item.id?'bookmark':'chevron-forward'} size={19} color={colors.accent}/>
     </Pressable>}/>
+  const spine=layout==='Lombadas';
+  const shelf=layout==='Estante';
+  const count=spine ? spineCount : cols;
+  const rows=Array.from({length:Math.ceil(visible.length/count)},(_,index)=>
+    visible.slice(index*count,(index+1)*count));
+  function tile(item:LibraryBook,index:number) {
+          const uri=contentUri(item.cover_url);
+          const tileWidth=(width-32-8*(count-1))/count;
+          const status=readingStatus(item);
+          const percent=Math.min(100,Math.max(0,Math.round(item.progress_percent || 0)));
+          const progress=readingStatuses[status]+(status==='reading' && percent ? ' · '+percent+'%' : '');
+          const removed=()=>Alert.alert('Remover da biblioteca?',item.title,[
+            {text:'Cancelar',style:'cancel'},
+            {text:'Remover',style:'destructive',onPress:()=>void changeBook(item)},
+          ]);
+          const editStatus=()=>Alert.alert('Status de leitura',item.title,
+            Object.entries(readingStatuses).map(([key,text])=>({text,onPress:()=>void changeBook(item,key as ReadingStatus)})),{cancelable:true});
+          return <View key={item.story_id} style={{width:tileWidth,gap:2,alignSelf:'flex-end'}}>
+            <Pressable accessibilityRole="button" accessibilityLabel={[item.title,authorName(item.author),progress].filter(Boolean).join(', ')}
+              onPress={()=>{setAcknowledged(false);setBook(item);}}
+              style={{minHeight:44,gap:5,borderRadius:spine ? 5 : 9,overflow:'hidden',
+                backgroundColor:spine ? colors.surface : 'transparent'}}>
+            {spine ? <View style={{height:Math.min(128,tileWidth*2.6)+(index%3)*3,justifyContent:'center',alignItems:'center',overflow:'hidden'}}>
+              {uri&&<Image source={{uri}} resizeMode="cover" style={{position:'absolute',width:'100%',height:'100%'}}/>}
+              <LinearGradient colors={['#00000060','#000000bc','#00000095']} style={{position:'absolute',width:'100%',height:'100%',borderLeftWidth:3,borderColor:colors.accent}}/>
+              <Text numberOfLines={1} style={{color:'#fff',fontSize:13,fontWeight:'700',width:Math.min(132,tileWidth*2.55),textAlign:'center',transform:[{rotate:'-90deg'}]}}>{item.title}</Text>
+            </View> : <>
+              {uri ? <Image source={{uri}} resizeMode={item.cover_orientation==='landscape'?'contain':'cover'}
+                style={{width:'100%',height:tileWidth*1.48,borderRadius:shelf ? 4 : 8,backgroundColor:colors.surface}}/> :
+                <View style={{height:tileWidth*1.48,justifyContent:'center',padding:8,backgroundColor:colors.border}}>
+                  <Text numberOfLines={4} style={{color:colors.fg,fontWeight:'700',textAlign:'center'}}>{item.title}</Text>
+                </View>}
+              {<Text numberOfLines={1} style={{color:colors.fg,fontWeight:'800',fontSize:13}}>{item.title}</Text>}
+            </>}
+            </Pressable>
+            {(manage || !spine) && <Pressable accessibilityRole="button" accessibilityLabel={manage ? 'Remover '+item.title : 'Mudar status de '+item.title}
+              disabled={Boolean(savingId)} onPress={manage ? removed : editStatus}
+              hitSlop={{top:4,bottom:6}} style={{minHeight:34,alignItems:'center',flexDirection:'row',gap:3}}>
+              <Text numberOfLines={1} style={{color:manage ? colors.error : status==='reading' ? colors.accent : colors.muted,
+                fontSize:11,fontWeight:'700',flexShrink:1}}>{savingId===item.story_id ? 'Salvando…' : manage ? 'Remover' : progress}</Text>
+              {!manage && <Ionicons name="chevron-down" size={10} color={colors.muted}/>}
+            </Pressable>}
+            {!spine && !manage && status==='reading' && percent>0 && <View accessibilityRole="progressbar"
+              accessibilityValue={{min:0,max:100,now:percent}} style={{height:3,backgroundColor:colors.border,borderRadius:3,overflow:'hidden'}}>
+              <View style={{width:`${percent}%`,height:3,backgroundColor:colors.accent}}/>
+            </View>}
+            {!spine&&!manage&&(status!=='reading'||!percent)&&<View style={{height:3}}/>}
+          </View>;
+  }
   return <View style={{flex:1}}>
     <View style={{paddingHorizontal:16,paddingVertical:7,flexDirection:'row',alignItems:'center',gap:7}}>
       <Text accessibilityRole="header" style={{color:colors.fg,fontFamily:'nkoutfit',fontSize:22,flex:1}}>{heading}</Text>
@@ -295,75 +344,22 @@ export function NativeLibrary({ reading, colors, onExit, onBack, queue, initialS
           <Text style={{color:filter===label ? colors.onAccent : colors.muted,fontSize:13,fontWeight:'700'}}>{label}</Text>
         </Pressable>)}
       </ScrollView>
-      <Timeline key={layout+(layout==="Lombadas"?spineCount:cols)} data={visible} numColumns={layout==='Lombadas' ? spineCount : cols}
-        keyExtractor={item => item.story_id} style={{flex:1}}
+      <Timeline key={layout} data={rows} keyExtractor={row=>row[0].story_id} style={{flex:1}}
         contentContainerStyle={{paddingHorizontal:16,paddingBottom:20,paddingTop:6,gap:16}}
-        columnWrapperStyle={{gap:8,borderBottomWidth:layout==='Lombadas'?4:0,borderColor:'#996343',paddingBottom:layout==='Grade' ? 0 : 5,alignItems:'flex-end'}}
         keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={busy} onRefresh={retry}
           tintColor={colors.accent} colors={[colors.accent]}/>}
         ListHeaderComponent={error ? <><Text accessibilityLiveRegion="polite" style={{color:colors.error}}>{error}</Text>
           <Action label="Tentar novamente" colors={colors} onPress={retry}/></> : null}
         ListEmptyComponent={!busy && !error ? <Text style={{color:colors.muted}}>{term ? 'Nenhuma obra encontrada.' : 'Sua biblioteca está vazia.'}</Text> : null}
-        renderItem={({item,index})=>{
-          const uri=contentUri(item.cover_url);
-          const spine=layout==='Lombadas';
-          const shelf=layout==='Estante';
-          const count=spine ? spineCount : cols;
-          const tileWidth=(width-32-8*(count-1))/count;
-          const status=readingStatus(item);
-          const percent=Math.min(100,Math.max(0,Math.round(item.progress_percent || 0)));
-          const progress=readingStatuses[status]+(status==='reading' && percent ? ' · '+percent+'%' : '');
-          const removed=()=>Alert.alert('Remover da biblioteca?',item.title,[
-            {text:'Cancelar',style:'cancel'},
-            {text:'Remover',style:'destructive',onPress:()=>void changeBook(item)},
-          ]);
-          const editStatus=()=>Alert.alert('Status de leitura',item.title,
-            Object.entries(readingStatuses).map(([key,text])=>({text,onPress:()=>void changeBook(item,key as ReadingStatus)})),{cancelable:true});
-          return <View style={{width:tileWidth,gap:2,alignSelf:'flex-end'}}>
-            <Pressable accessibilityRole="button" accessibilityLabel={[item.title,authorName(item.author),progress].filter(Boolean).join(', ')}
-              onPress={()=>{setAcknowledged(false);setBook(item);}}
-              style={{minHeight:44,gap:5,borderRadius:spine ? 5 : 9,overflow:'hidden',
-                backgroundColor:spine ? colors.surface : 'transparent'}}>
-            {spine ? <View style={{height:Math.min(148,tileWidth*2.85)+(index%3)*4,justifyContent:'center',alignItems:'center',overflow:'hidden'}}>
-              {uri&&<Image source={{uri}} resizeMode="cover" style={{position:'absolute',width:'100%',height:'100%'}}/>}
-              <LinearGradient colors={['#00000060','#000000bc','#00000095']} style={{position:'absolute',width:'100%',height:'100%',borderLeftWidth:3,borderColor:colors.accent}}/>
-              <Text numberOfLines={1} style={{color:'#fff',fontSize:13,fontWeight:'700',width:Math.min(132,tileWidth*2.55),textAlign:'center',transform:[{rotate:'-90deg'}]}}>{item.title}</Text>
-            </View> : <>
-              {uri ? <Image source={{uri}} resizeMode={item.cover_orientation==='landscape'?'contain':'cover'}
-                style={{width:'100%',height:tileWidth*1.48,borderRadius:shelf ? 4 : 8,backgroundColor:colors.surface}}/> :
-                <View style={{height:tileWidth*1.48,justifyContent:'center',padding:8,backgroundColor:colors.border}}>
-                  <Text numberOfLines={4} style={{color:colors.fg,fontWeight:'700',textAlign:'center'}}>{item.title}</Text>
-                </View>}
-              {!shelf&&<Text numberOfLines={1} style={{color:colors.fg,fontWeight:'800',fontSize:13}}>{item.title}</Text>}
-            </>}
-            </Pressable>
-            {shelf&&<>
-              {index%cols===0&&<View pointerEvents="none" style={{width:width-32,marginTop:-2}}>
-                <View style={{height:7,marginHorizontal:4,backgroundColor:'#edc098',transform:[{perspective:220},{rotateX:'38deg'}]}}/>
-                <LinearGradient colors={['#d59a6a','#925332']} style={{height:10,borderRadius:3,borderTopWidth:1,borderColor:'#ffdbb8',elevation:3}}>
-                  {[5,25,60,75].map((left,i)=><View key={left} style={{position:'absolute',left:left+'%' as `${number}%`,top:2+i%2*3,width:i%2?'21%':'13%',height:1,borderRadius:1,backgroundColor:'#6c341c55'}}/>)}
-                </LinearGradient>
-                <View style={{height:5,marginHorizontal:13,flexDirection:'row',justifyContent:'space-between'}}>
-                  {[0,1].map(i=><View key={i} style={{width:12,borderBottomLeftRadius:4,borderBottomRightRadius:4,backgroundColor:'#714027'}}/>)}
-                </View>
-              </View>}
-              {index%cols!==0&&<View style={{height:20}}/>}
-              <Text numberOfLines={1} style={{color:colors.fg,fontWeight:'700',fontSize:13}}>{item.title}</Text>
-            </>}
-            {(manage || !spine) && <Pressable accessibilityRole="button" accessibilityLabel={manage ? 'Remover '+item.title : 'Mudar status de '+item.title}
-              disabled={Boolean(savingId)} onPress={manage ? removed : editStatus}
-              hitSlop={{top:4,bottom:6}} style={{minHeight:34,alignItems:'center',flexDirection:'row',gap:3}}>
-              <Text numberOfLines={1} style={{color:manage ? colors.error : status==='reading' ? colors.accent : colors.muted,
-                fontSize:11,fontWeight:'700',flexShrink:1}}>{savingId===item.story_id ? 'Salvando…' : manage ? 'Remover' : progress}</Text>
-              {!manage && <Ionicons name="chevron-down" size={10} color={colors.muted}/>}
-            </Pressable>}
-            {!spine && !manage && status==='reading' && percent>0 && <View accessibilityRole="progressbar"
-              accessibilityValue={{min:0,max:100,now:percent}} style={{height:3,backgroundColor:colors.border,borderRadius:3,overflow:'hidden'}}>
-              <View style={{width:`${percent}%`,height:3,backgroundColor:colors.accent}}/>
-            </View>}
-            {!spine&&!manage&&(status!=='reading'||!percent)&&<View style={{height:3}}/>}
-          </View>;
-        }}/>
+        renderItem={({item:row})=><View>
+          <View style={{flexDirection:'row',gap:8,alignItems:'flex-end'}}>{row.map(tile)}</View>
+          {(shelf || spine) && <View pointerEvents="none" accessible={false} style={{marginTop:4}}>
+            <View style={{height:4,marginHorizontal:3,backgroundColor:'#edc098',borderTopLeftRadius:3,borderTopRightRadius:3}}/>
+            <LinearGradient colors={['#d59a6a','#925332']} style={{height:spine ? 7 : 11,borderRadius:3,borderTopWidth:1,borderColor:'#ffdbb8'}}>
+              {[5,25,60,75].map(left=><View key={left} style={{position:'absolute',left:left+'%' as `${number}%`,top:4,width:'15%',height:1,backgroundColor:'#6c341c55'}}/>)}
+            </LinearGradient>
+          </View>}
+        </View>}/>
     </>
   </View>;
 }

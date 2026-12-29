@@ -1,9 +1,9 @@
 import {Banner,Intro,Heading,Metrics,panel,Choices} from './NativePanels';
 import type {StoryMetadata} from '../lib/stories/metadata';
 import {ChapterPreview} from './NativeReader';
-import { Alert } from './NativeChrome';
+import { Alert, Timeline } from './NativeChrome';
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Switch, Text, View } from 'react-native';
+import { Image, Switch, Text, View, Pressable } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { type Colors, type Navigate, Action, Field, Glyph, Label, Page, Status, Tabs, attach, dateOf, messageOf, styles, useResource } from './NativeUI';
 import { type Book, Cover } from './NativeDiscovery';
@@ -107,36 +107,71 @@ export function NativeCreateStory({colors,navigate}:{colors:Colors;navigate:Navi
   </Page>;
 }
 
-export function NativeMyStories({ colors,navigate }: {colors:Colors;navigate:Navigate}) {
-  const data=useResource<{stories:(Book & {status:string;chapters_count:number})[]}>('/api/my-stories');
+type MyStory=Book & {
+  status:string; chapters_count?:number; fandom?:string; editorial_status?:string;
+  views_count?:number; readers_count?:number; likes_count?:number;
+};
+const publicationLabels:Record<string,string>={
+  published:'Publicada',publicada:'Publicada',published_story:'Publicada',
+  scheduled:'Agendada',unpublished:'Despublicada',draft:'Rascunho',
+};
+const storiesTabs=['Todas','Publicadas','Rascunhos','Agendadas','Despublicadas'];
+
+export function NativeMyStories({colors,navigate}:{colors:Colors;navigate:Navigate}) {
+  const data=useResource<{stories:MyStory[]}>('/api/my-stories');
   const [tab,select]=useState('Todas');
-  const stories=data.value?.stories||[];
   const [search,setSearch]=useState('');
+  const stories=data.value?.stories ?? [];
   const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
   const term=normalize(search);
-  const published=(s:typeof stories[number])=>['published','publicada','published_story'].includes(String(s.status).toLowerCase());
-  const total=stories.filter(published).length;
-  const filtered=stories.filter(s=>(tab==='Todas'||published(s)===(tab==='Publicadas'))&&normalize(s.title).includes(term));
-  return <Page colors={colors}>
-    <Banner colors={colors}>
-      <Intro colors={colors} title="Minhas histórias" kicker="Escrita" icon="library-outline"/>
-      <Metrics colors={colors} values={{Publicadas:total,Rascunhos:stories.length-total}}/>
-    </Banner>
-    {!!stories.length&&<Field colors={colors} accessibilityLabel="Buscar minhas histórias" placeholder="Buscar pelo título" value={search} onChangeText={setSearch}/>}
-    <Choices colors={colors} items={['Todas','Publicadas','Rascunhos']} value={tab} change={select}/>
-    <Action colors={colors} label="Nova história" primary icon="add" onPress={()=>navigate('/criar')}/>
-    <Status colors={colors} busy={data.busy} error={data.error} retry={()=>void data.refresh()} empty={!filtered.length ? (term?'Nenhum título encontrado.':stories.length?'Nenhuma história nesta categoria.':'Você ainda não criou uma história.') : undefined}/>
-    {filtered.map(item=><View key={item.id} style={panel(colors)}>
-      <View style={styles.row}><View style={{width:80}}><Cover book={item} colors={colors} height={115}/></View>
-        <View style={{flex:1,gap:6}}>
-          <Text style={{color:colors.accent,fontWeight:'700',fontSize:12}}>{published(item)?'PUBLICADA':'RASCUNHO'}</Text>
-          <Heading colors={colors}>{item.title}</Heading>
-          <Label colors={colors} muted>{item.chapters_count??0} {item.chapters_count===1?'capítulo':'capítulos'}</Label>
-          <Action colors={colors} label="Gerenciar capítulos" icon="list-outline" onPress={()=>navigate('/editar-historia/'+item.id)}/>
-        </View></View>
-      {published(item)&&<Action colors={colors} label="Ver como leitor" icon="book-outline" onPress={()=>navigate('/historia/'+item.id)}/>}
-    </View>)}
-  </Page>;
+  const status=(story:MyStory)=>publicationLabels[String(story.status).toLowerCase()] ?? 'Rascunho';
+  const total=(label:string)=>stories.filter(story=>status(story)===label).length;
+  const filter:Record<string,string>={Publicadas:'Publicada',Rascunhos:'Rascunho',Agendadas:'Agendada',Despublicadas:'Despublicada'};
+  const filtered=stories.filter(story=>(tab==='Todas' || status(story)===filter[tab]) && normalize(story.title).includes(term));
+  return <Timeline data={filtered} keyExtractor={story=>story.id} style={{flex:1,backgroundColor:colors.bg}}
+    contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled"
+    ListHeaderComponent={<View style={{gap:14}}>
+      <Banner colors={colors}>
+        <Intro colors={colors} title="Minhas histórias" kicker="Escrita" icon="library-outline"/>
+        <Metrics colors={colors} values={{Publicadas:total('Publicada'),Rascunhos:total('Rascunho')}}/>
+        <Action colors={colors} label="Nova história" primary icon="add" onPress={()=>navigate('/criar')}/>
+      </Banner>
+      <Field colors={colors} accessibilityLabel="Buscar minhas histórias" placeholder="Buscar pelo título" value={search} onChangeText={setSearch}/>
+      <Choices colors={colors} items={storiesTabs} value={tab} change={select}/>
+      <Status colors={colors} busy={data.busy} error={data.error} retry={()=>void data.refresh()}/>
+    </View>}
+    ListEmptyComponent={!data.busy && !data.error ? <Label colors={colors} muted>
+      {term ? 'Nenhum título encontrado.' : stories.length ? 'Nenhuma história nesta categoria.' : 'Você ainda não criou uma história.'}
+    </Label> : null}
+    renderItem={({item})=>{
+      const state=status(item);
+      const tags=[state,item.editorial_status,item.fandom,item.genre,item.rating].filter(Boolean);
+      const chapters=item.chapters_count ?? 0;
+      const manage=()=>navigate('/editar-historia/'+encodeURIComponent(item.id));
+      const open=()=>navigate('/historia/'+encodeURIComponent(item.id));
+      return <View style={panel(colors)}>
+        <View style={[styles.row,{alignItems:'flex-start'}]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={'Abrir '+item.title} onPress={state==='Publicada' ? open : manage} style={{width:92}}>
+            <Cover book={item} colors={colors} height={132}/>
+          </Pressable>
+          <View style={{flex:1,gap:8}}>
+            <View style={styles.wrap}>{tags.map((label,index)=><Text key={index}
+              style={{color:index===0 ? colors.accent : colors.muted,backgroundColor:colors.bg,borderRadius:12,paddingVertical:4,paddingHorizontal:8,fontWeight:'700',fontSize:11}}>{label}</Text>)}</View>
+            <Heading colors={colors}>{item.title}</Heading>
+            {!!item.description && <Text numberOfLines={4} style={{color:colors.muted,fontFamily:'nkdmsans',lineHeight:19}}>{item.description}</Text>}
+            <Text style={{color:colors.muted,fontSize:12}}>
+              {[chapters+' '+(chapters===1 ? 'capítulo' : 'capítulos'),
+                item.readers_count==null ? '' : item.readers_count+' leitores',
+                item.likes_count==null ? '' : item.likes_count+' curtidas'].filter(Boolean).join(' · ')}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.wrap}>
+          <Action colors={colors} label="Gerenciar capítulos" icon="create-outline" onPress={manage}/>
+          {state==='Publicada' && <Action colors={colors} label="Ver como leitor" icon="book-outline" onPress={open}/>}
+        </View>
+      </View>;
+    }}/>;
 }
 
 type Work = Book & Partial<StoryMetadata> & {

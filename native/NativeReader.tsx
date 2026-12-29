@@ -5,7 +5,7 @@ import {LinearGradient} from 'expo-linear-gradient'
 import {DEFAULT_READER_PREFERENCES,isReaderPreferences,ReaderPreferences} from '../lib/reader/preferences'
 import {readingLabels,countChapterWords} from './reading-labels'
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { AppState, FlatList, Image, Pressable, Text, View } from 'react-native';
 import { parseDocument } from 'htmlparser2';
 import { definitionAttribute } from './chapter-glossary';
 import { contentUri,api,imageUri, loadPilot, PilotError } from './pilot-api';
@@ -125,7 +125,9 @@ export function NativeReader({ chapter, storyId, colors:base, onExit, queue, tit
   const [status, setStatus] = useState('');
   const [ready, setReady] = useState(false);
   const touched=useRef(false);
-  const scroll = useRef<ScrollView>(null);
+  const restoreTarget=useRef<number|undefined>(undefined);
+  const settle=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+  const scroll = useRef<FlatList<React.ReactNode>>(null);
   const sizes = useRef({ content: 0, viewport: 0 });
   const progress = useRef({ account: '', saved: -1, position: 0, restored: false });
   const debounce = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -152,9 +154,17 @@ export function NativeReader({ chapter, storyId, colors:base, onExit, queue, tit
   function restorePosition() {
     const current = progress.current;
     const { content: height, viewport } = sizes.current;
-    if (!ready || !height || !viewport || current.restored) return;
-    current.restored = true;show(Math.round(current.position/100));
-    if (current.position > 0) scroll.current?.scrollTo({ y: Math.max(0, height - viewport) * current.position / 10000, animated: false });
+    if (!ready || !height || !viewport) return;
+    if (!current.restored) {
+      current.restored=true;
+      restoreTarget.current=current.position;
+      show(Math.round(current.position/100));
+    }
+    const position=restoreTarget.current;
+    if (position===undefined) return;
+    if (position>0) scroll.current?.scrollToOffset({offset:Math.max(0,height-viewport)*position/10000,animated:false});
+    clearTimeout(settle.current);
+    settle.current=setTimeout(()=>{restoreTarget.current=undefined},650);
   }
 
   useEffect(() => { restorePosition(); }, [ready]);
@@ -238,6 +248,7 @@ export function NativeReader({ chapter, storyId, colors:base, onExit, queue, tit
     return () => {
       active = false;
       clearTimeout(debounce.current);
+      clearTimeout(settle.current);
       clearInterval(interval);
       subscription.remove();
       save();
@@ -256,18 +267,20 @@ export function NativeReader({ chapter, storyId, colors:base, onExit, queue, tit
   const banner = contentUri(content.banner_url);
   return <View style={{flex:1,backgroundColor:colors.bg}}>
     <ReadingProgress store={indicators} colors={colors} bar/>
-    <ScrollView ref={scroll} onScrollBeginDrag={()=>{touched.current=true;progress.current.restored=true}} contentContainerStyle={{paddingHorizontal:(wide?8:18)+prefs.margin,paddingVertical:20,gap:15,width:'100%',maxWidth:wide?1100:740,alignSelf:'center'}}
+    <FlatList ref={scroll} data={paragraphs} keyExtractor={(_item,index)=>String(index)}
+      renderItem={({item})=><View style={{marginBottom:15}}>{item}</View>} initialNumToRender={12} maxToRenderPerBatch={12} windowSize={11}
+      onScrollBeginDrag={()=>{touched.current=true;restoreTarget.current=undefined;progress.current.restored=true}} contentContainerStyle={{paddingHorizontal:(wide?8:18)+prefs.margin,paddingVertical:20,gap:15,width:'100%',maxWidth:wide?1100:740,alignSelf:'center'}}
       onLayout={event => { sizes.current.viewport = event.nativeEvent.layout.height; restorePosition(); }}
       onContentSizeChange={(_, height) => { sizes.current.content = height; restorePosition(); }}
       scrollEventThrottle={150} onScroll={event => {
-        if (!progress.current.restored) return;
+        if (!progress.current.restored || restoreTarget.current!==undefined) return;
         const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
         const distance = contentSize.height - layoutMeasurement.height;
         if (distance <= 0) return;
         progress.current.position = Math.round(Math.max(0, Math.min(1, contentOffset.y / distance)) * 10000);
         show(Math.round(progress.current.position/100));clearTimeout(debounce.current);
         debounce.current = setTimeout(() => saveProgress.current(), 2500);
-      }}>
+      }} ListHeaderComponent={<View style={{gap:15,marginBottom:15}}>
       <LinearGradient pointerEvents="none" colors={[colors.accent+'18','transparent']} style={{position:'absolute',height:310,left:0,right:0,top:0}}/>
       <Pressable onPress={back} accessibilityRole="button" style={{minHeight:40,justifyContent:'center'}}><Text numberOfLines={2} style={{fontFamily:'nkdmsans',fontSize:15,color:colors.accent}}>‹  {title}</Text></Pressable>
       <View style={{gap:7,marginBottom:6}}>
@@ -276,7 +289,7 @@ export function NativeReader({ chapter, storyId, colors:base, onExit, queue, tit
       </View>
       <ReaderControls colors={colors} chapters={chapters} id={chapter.id} go={go} prefs={prefs} save={apply} wide={wide} toggle={()=>{progress.current.restored=false;W(!wide)}}/>
       {banner&&<Image source={{uri:banner}} resizeMode="contain" style={{width:'100%',height:188,borderRadius:12}}/>}
-      {paragraphs}
+      </View>} ListFooterComponent={<View style={{gap:15}}>
       {!!content.author_notes?.trim() && <View style={{ padding: 14, gap: 8, backgroundColor: colors.surface }}>
         <Text accessibilityRole="header" style={{ color: colors.accent, fontWeight: '700' }}>Notas do autor</Text>
         <Text style={{ color: colors.fg, lineHeight: 23 }}>{content.author_notes}</Text>
@@ -288,11 +301,11 @@ export function NativeReader({ chapter, storyId, colors:base, onExit, queue, tit
         </Pressable>:null)}
       </View>
       <Engagement colors={colors} id={chapter.id}/>
-    </ScrollView>
+    </View>}/>
     <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:15,paddingVertical:10,borderTopWidth:1,borderColor:colors.border}}>
       <Pressable hitSlop={8} onPress={back}><Text style={{color:colors.accent}}>‹ Obra</Text></Pressable>
       <ReadingProgress store={indicators} colors={colors}/>
-      <Pressable hitSlop={8} onPress={()=>scroll.current?.scrollTo({y:0})}><Text style={{color:colors.accent}}>Topo ↑</Text></Pressable>
+      <Pressable hitSlop={8} onPress={()=>{restoreTarget.current=undefined;scroll.current?.scrollToOffset({offset:0,animated:true})}}><Text style={{color:colors.accent}}>Topo ↑</Text></Pressable>
     </View>
     {!!status && <Text accessibilityLiveRegion="polite" style={{ color: colors.muted, paddingHorizontal: 18, paddingVertical: 5 }}>{status}</Text>}
   </View>;

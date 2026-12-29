@@ -11,7 +11,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, Keyboard, PanResponder, Pressable, StatusBar, Text, View, useColorScheme } from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import { NativeLibrary } from './NativeLibrary';
-import { NooklieAccountMenu, NooklieDock, NooklieDrawer, NooklieTopBar } from './NooklieShell';
+import { NooklieAccountMenu, NooklieDock, NooklieDrawer, NooklieTopBar, NativeDirectory } from './NooklieShell';
 import { PilotConnectionError, PilotError, loadPilot, pilotRequest } from './pilot-api';
 
 import { SignInScreen, WelcomeScreen } from './WelcomeAccess';
@@ -103,7 +103,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   const [unread,setUnread] = useState(0);
   const [noticeRevision,setNoticeRevision] = useState(0);
   const [accountMenu,setAccountMenu] = useState(false);
-  const openDrawer = useRef(PanResponder.create({
+  const openDrawer = React.useMemo(()=>PanResponder.create({
     onMoveShouldSetPanResponderCapture: (_, gesture) => {
       // PanResponder sets x0 only after the view becomes responder.
       const startX = gesture.moveX - gesture.dx;
@@ -111,9 +111,9 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
         gesture.dx>18 && gesture.dx>Math.abs(gesture.dy)*1.65;
     },
     onPanResponderRelease: (_, gesture) => {
-      if (gesture.dx>32 && gesture.dx>Math.abs(gesture.dy)*1.3) setDrawer(true);
+      if (gesture.dx>32 && gesture.dx>Math.abs(gesture.dy)*1.3) {Keyboard.dismiss();setDrawer(true);}
     },
-  })).current;
+  }),[]);
   const [image,setImage] = useState<PostImage | null>(null);
   const readingSaves = useRef(Promise.resolve());
   const writing = useRef(false);
@@ -196,10 +196,10 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   }
 
   useEffect(()=>{
-    if (activePath==='/biblioteca' || ['historia','ler','capitulo-publicado'].includes(section) || (section==='capitulo' && !query('historia'))) return;
+    if (drawer || accountMenu || activePath==='/biblioteca' || ['historia','ler','capitulo-publicado'].includes(section) || (section==='capitulo' && !query('historia'))) return;
     const listener=BackHandler.addEventListener('hardwareBackPress',goBack);
     return ()=>listener.remove();
-  },[stack.length,activePath,section]);
+  },[stack.length,activePath,section,drawer,accountMenu]);
 
   useEffect(()=>{
     let active = true;
@@ -306,6 +306,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
     : <NativeInbox colors={colors} navigate={navigate}/>;
   else if (activePath==='/chat/novo') screen = <NativeNewChat colors={colors} navigate={navigate}/>;
   else if (activePath==='/notificacoes') screen = <MotionIn y={-34} style={{flex:1}}><NativeNotices colors={colors} navigate={navigate} changed={()=>setNoticeRevision(value=>value+1)}/></MotionIn>;
+  else if (activePath==='/comunidade' || activePath==='/informacoes') screen=<NativeDirectory colors={colors} navigate={navigate} section={activePath==='/comunidade' ? 'Comunidade' : 'Informações'}/>;
   else if (activePath==='/escrever') screen = <NativeWriting colors={colors} navigate={navigate}/>;
   else if (activePath==='/criar') screen = <NativeCreateStory colors={colors} navigate={navigate}/>;
   else if (activePath==='/minhas-historias') screen = <NativeMyStories colors={colors} navigate={navigate}/>;
@@ -353,7 +354,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
         </Pressable>
       </View>}
       <Sheets colors={colors}/>
-      <Chrome route={current} dock={!reading && !thread && !(section==='nookdocs'&&(id||query('documento'))) ? <NooklieDock active={activePath} colors={colors} navigate={navigate} /> : null}>{screen}</Chrome>
+      <Chrome dock={!reading && !thread && !(section==='nookdocs'&&(id||query('documento'))) ? <NooklieDock active={activePath} colors={colors} navigate={navigate} /> : null}>{screen}</Chrome>
       <NooklieDrawer open={drawer} close={()=>setDrawer(false)} navigate={navigate} colors={colors}
         name={name} username={session.user.username} staff={staff} avatar={session.user.avatar_url} active={activePath} logout={()=>{
           setDrawer(false);
