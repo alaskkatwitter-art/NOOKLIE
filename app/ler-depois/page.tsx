@@ -1,4 +1,6 @@
 'use client';
+import { UiText } from '@/components/Language';
+
 
 import Link from 'next/link';
 import { Bookmark, ArrowLeft } from 'lucide-react';
@@ -63,7 +65,7 @@ function SavedList({ tab }: { tab: Tab }) {
       })}
       {loading && <p role="status" className="py-4 text-sm opacity-70">Carregando itens salvos…</p>}
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-      {error && <button type="button" className="nook-choice" onClick={() => { setError(''); setLoading(true); setAttempt(value => value + 1); }}>Tentar novamente</button>}
+      {error && <button type="button" className="nook-choice" onClick={() => { setError(''); setLoading(true); setAttempt(value => value + 1); }}><UiText source="Tentar novamente" /></button>}
       {!items.length && !loading && !error && !hasMore && (
         <p className="rounded-2xl border border-dashed border-[var(--ui-border)] p-6 text-sm opacity-70">
           {tab === 'posts' ? 'Nenhuma publicação salva.' : 'Nenhuma resposta salva.'}

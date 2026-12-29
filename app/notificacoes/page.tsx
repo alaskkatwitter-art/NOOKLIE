@@ -1,4 +1,6 @@
 'use client';
+import { useTranslation } from '@/components/Language';
+
 import AccountBadge, { type AccountBadgeFlags } from '@/components/AccountBadge';
 import {contentMediaUrl} from '@/lib/security/content-media';
 
@@ -20,6 +22,7 @@ type NotificationItem = {
 };
 
 export default function NotificationsPage() {
+  const t = useTranslation();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [needsLogin, setNeedsLogin] = useState(false);
@@ -110,7 +113,7 @@ export default function NotificationsPage() {
       <header className="workspace-hero notification-workspace-header">
         <div>
           <Bell size={26} className="text-ui-accent" aria-hidden="true" />
-          <h1>Notificações</h1>
+          <h1>{t("Notificações")}</h1>
         </div>
         <div className="notification-header-actions">
           {!initialLoading && !needsLogin && <details className="notification-settings">
@@ -118,8 +121,8 @@ export default function NotificationsPage() {
               <Settings2 size={19} aria-hidden="true" />
             </summary>
             <div>
-              <Link href="/configuracoes#notificacoes"><BellRing size={17} aria-hidden="true" /> Configurar alertas</Link>
-              <Link href={reprimandPath}>Minhas repreensões <ArrowUpRight size={16} aria-hidden="true" /></Link>
+              <Link href="/configuracoes#notificacoes"><BellRing size={17} aria-hidden="true" /> {t("Configurar alertas")}</Link>
+              <Link href={reprimandPath}>{t("Minhas repreensões")} <ArrowUpRight size={16} aria-hidden="true" /></Link>
             </div>
           </details>}
         </div>
@@ -136,7 +139,7 @@ export default function NotificationsPage() {
         </nav>
       </div>}
     {initialLoading && <div className="mt-5 divide-y divide-white/10">
-      <span role="status" className="sr-only">Carregando suas notificações…</span>
+      <span role="status" className="sr-only">{t("Carregando suas notificações…")}</span>
       {[1, 2, 3].map(item => <div key={item} aria-hidden="true" className="flex gap-3 py-5">
         <div className="bg-ui-accent/10 size-11 shrink-0 rounded-full" />
         <div className="w-full space-y-3">
@@ -146,10 +149,10 @@ export default function NotificationsPage() {
         </div>
       </div>)}
     </div>}
-    {error && <div role="alert" className="mt-6 rounded-2xl border border-rose-300/25 bg-rose-300/5 p-5"><p className="text-sm leading-7 text-rose-100">{error}</p><button type="button" onClick={() => void loadNotifications()} disabled={loading} className="mt-3 min-h-11 text-sm text-ui-accent underline disabled:opacity-40">Tentar novamente</button></div>}
+    {error && <div role="alert" className="mt-6 rounded-2xl border border-rose-300/25 bg-rose-300/5 p-5"><p className="text-sm leading-7 text-rose-100">{error}</p><button type="button" onClick={() => void loadNotifications()} disabled={loading} className="mt-3 min-h-11 text-sm text-ui-accent underline disabled:opacity-40">{t("Tentar novamente")}</button></div>}
     <p role="status" className="sr-only">{message}</p>
     {dismissError && <p role="alert" className="mt-4 text-sm">{dismissError}</p>}
-    {!initialLoading && needsLogin && <section className="notification-empty"><BellRing className="mx-auto text-ui-accent" size={36}/><h2 className="mt-5 text-xl font-bold">Entre para ver suas notificações</h2><p className="mt-3 text-sm leading-7 text-white/60">As atualizações desta área são pessoais e ficam vinculadas à sua conta.</p><Link href="/login" className="discovery-secondary mt-6">Entrar na minha conta</Link></section>}
+    {!initialLoading && needsLogin && <section className="notification-empty"><BellRing className="mx-auto text-ui-accent" size={36}/><h2 className="mt-5 text-xl font-bold">{t("Entre para ver suas notificações")}</h2><p className="mt-3 text-sm leading-7 text-white/60">{t("As atualizações desta área são pessoais e ficam vinculadas à sua conta.")}</p><Link href="/login" className="discovery-secondary mt-6">{t("Entrar na minha conta")}</Link></section>}
     {!initialLoading && !needsLogin && !error && !pending.length && visible.length === 0 && <section className="notification-empty">
       <Bell className="mx-auto text-ui-accent" size={32} aria-hidden="true" />
       <h2 className="mt-4 text-xl font-bold">{section === 'messages' ? 'Nenhuma mensagem nova' : 'Você está em dia'}</h2>

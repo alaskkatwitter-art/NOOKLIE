@@ -1,4 +1,6 @@
 'use client';
+import { UiText } from '@/components/Language';
+
 
 import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import AccountBadge from '@/components/AccountBadge';
@@ -44,11 +46,11 @@ export default function OriginalsShelf() {
     <section ref={element} aria-label="Originais recentes" className="originals-shelf mb-10 rounded-3xl border border-ui-accent/20 bg-gradient-to-br from-[#301727] via-[#21131e] to-[#140e16] p-5 text-white sm:p-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-ui-accent">Obras da comunidade</p>
-          <h2 className="mt-2 text-2xl font-black sm:text-3xl">Originais recentes</h2>
-          <p className="mt-2 text-sm leading-6 text-white/70">Conheça livros, contos e outros universos que acabaram de estrear no Nooklie.</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-ui-accent"><UiText source="Obras da comunidade" /></p>
+          <h2 className="mt-2 text-2xl font-black sm:text-3xl"><UiText source="Originais recentes" /></h2>
+          <p className="mt-2 text-sm leading-6 text-white/70"><UiText source="Conheça livros, contos e outros universos que acabaram de estrear no Nooklie." /></p>
         </div>
-        <Link prefetch={false} href="/explorar?kind=original&sort=debut" className="discovery-secondary">Explorar originais</Link>
+        <Link prefetch={false} href="/explorar?kind=original&sort=debut" className="discovery-secondary"><UiText source="Explorar originais" /></Link>
       </div>
       {stories?.length ? (
         <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">

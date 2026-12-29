@@ -1,3 +1,4 @@
+import { UiText } from "@/components/Language";
 import Link from 'next/link';
 import { ArrowUpRight, Compass, Feather, Flame, Heart, Music2, Search, Sparkles, Theater, WandSparkles, Zap } from 'lucide-react';
 
@@ -29,7 +30,7 @@ export function DiscoveryCategory({ title, href, index, description }: {
     <Link href={href} className="discovery-category" data-tone={index % 2 === 0 ? 'light' : undefined}>
       <span className="discovery-category-icon"><Icon size={19} aria-hidden="true" /></span>
       <span className="min-w-0">
-        <span className="block font-semibold">{title}</span>
+        <span className="block font-semibold">{href.startsWith("/explorar?genre=") ? <UiText source={title} /> : title}</span>
         {description && <span className="mt-1 block text-sm leading-5 text-white/65">{description}</span>}
       </span>
       <ArrowUpRight className="discovery-category-arrow" size={16} aria-hidden="true" />

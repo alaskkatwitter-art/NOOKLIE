@@ -1,4 +1,6 @@
 'use client';
+import { UiText } from '@/components/Language';
+
 import CreateLinks from '@/components/CreateLinks';
 
 
@@ -369,7 +371,7 @@ function StoryCard({
                 href={`/historia/${story.id}`}
                 className="inline-flex items-center gap-2 rounded-full bg-ui-action px-4 py-2.5 text-xs font-black text-ui-on-action transition hover:brightness-110"
               >
-                Ver história
+                <UiText source="Ver história" />
                 <ChevronRightIcon />
               </Link>
 
@@ -700,7 +702,7 @@ export default function MinhasHistoriasPage() {
               </p>
 
               <h1 className="mt-1 truncate text-xl font-black tracking-tight text-white sm:text-2xl">
-                Minhas histórias
+                <UiText source="Minhas histórias" />
               </h1>
             </div>
           </div>
@@ -764,7 +766,7 @@ export default function MinhasHistoriasPage() {
         <div className="mb-7 grid grid-cols-3 gap-3">
           <div className="rounded-[22px] border border-white/[0.07] bg-white/[0.025] p-4 sm:p-5">
             <p className="text-[9px] font-black uppercase tracking-[0.18em] text-white/25">
-              Histórias
+              <UiText source="Histórias" />
             </p>
 
             <p className="mt-2 text-2xl font-black text-white">
@@ -809,7 +811,7 @@ export default function MinhasHistoriasPage() {
                 }
                 className="mt-2 text-xs font-bold text-red-300 underline underline-offset-2"
               >
-                Tentar novamente
+                <UiText source="Tentar novamente" />
               </button>
             )}
           </div>

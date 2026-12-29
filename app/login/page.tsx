@@ -1,4 +1,6 @@
 "use client";
+import { useTranslation, LanguagePicker } from '@/components/Language';
+
 
 
 import { NooklieCloud } from "@/components/NooklieCloud";
@@ -11,6 +13,7 @@ import PersonalReprimands from "@/components/PersonalReprimands";
 import { reprimandPath, type PersonalReprimand } from "@/lib/moderation/reprimands";
 
 export default function LoginPage() {
+  const t = useTranslation();
   const router = useRouter();
   const [invitedBy, setInvitedBy] = useState("");
   const [roomDestination, setRoomDestination] = useState<string | null>(null);
@@ -50,7 +53,7 @@ export default function LoginPage() {
     setError("");
 
     if (password !== confirmPassword) {
-      setError("As senhas não coincidem.");
+      setError(t("As senhas não coincidem."));
       return;
     }
 
@@ -73,13 +76,13 @@ export default function LoginPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        setError(data.error || "Não foi possível criar a conta.");
+        setError(data.error || t("Não foi possível criar a conta."));
         return;
       }
 
       setRecoveryKey(data.recoveryKey);
     } catch {
-      setError("Não foi possível conectar ao Nooklie.");
+      setError(t("Não foi possível conectar ao Nooklie."));
     } finally {
       setLoading(false);
     }
@@ -110,7 +113,7 @@ export default function LoginPage() {
       if (!response.ok) {
         if (data.requiresAuthenticator) setAuthenticatorRequired(true);
         if (Array.isArray(data.reprimands)) setRestrictedCases(data.reprimands);
-        setError(data.error || "Username ou senha incorretos.");
+        setError(data.error || t("Username ou senha incorretos."));
         return;
       }
 
@@ -118,7 +121,7 @@ export default function LoginPage() {
       const destination = invitedBy ? `/convite/${invitedBy}?boasvindas=1` : roomDestination ?? "/inicio";
       window.location.replace(returnToReprimands ? reprimandPath : destination);
     } catch {
-      setError("Não foi possível conectar ao Nooklie.");
+      setError(t("Não foi possível conectar ao Nooklie."));
     } finally {
       setLoading(false);
     }
@@ -146,7 +149,7 @@ export default function LoginPage() {
     const confirmNewPassword = formData.get("confirmNewPassword");
 
     if (newPassword !== confirmNewPassword) {
-      setError("As senhas não coincidem.");
+      setError(t("As senhas não coincidem."));
       return;
     }
 
@@ -169,7 +172,7 @@ export default function LoginPage() {
 
       if (!response.ok) {
         setError(
-          data.error || "Não foi possível recuperar sua conta."
+          data.error || t("Não foi possível recuperar sua conta.")
         );
         return;
       }
@@ -179,7 +182,7 @@ export default function LoginPage() {
       setRecoveryKey(data.recoveryKey);
       setRecoveryKeyWasRotated(true);
     } catch {
-      setError("Não foi possível conectar ao Nooklie.");
+      setError(t("Não foi possível conectar ao Nooklie."));
     } finally {
       setLoading(false);
     }
@@ -189,23 +192,24 @@ export default function LoginPage() {
     const returnToLogin = Boolean(recoveryKeyWasRotated || invitedBy || roomDestination);
     return (
       <main className="min-h-screen bg-[#100b12] px-5 py-10 text-white">
+        <div className="mx-auto flex max-w-md justify-end"><LanguagePicker /></div>
         <div className="mx-auto flex min-h-[90vh] max-w-md items-center justify-center">
           <section className="w-full rounded-3xl border border-white/10 bg-[#191219] p-7 shadow-2xl">
             <div className="mb-8 text-center">
               <CloudLogo />
 
               <h1 className="mt-4 text-2xl font-black">
-                {recoveryKeyWasRotated ? "Sua chave foi renovada" : "Sua conta foi criada"}
+                {recoveryKeyWasRotated ? t("Sua chave foi renovada") : t("Sua conta foi criada")}
               </h1>
 
               <p className="mt-2 text-sm leading-6 text-white/45">
-                {recoveryKeyWasRotated ? "Guarde esta nova chave; a anterior não funciona mais." : "Antes de continuar, guarde sua chave de recuperação."}
+                {recoveryKeyWasRotated ? t("Guarde esta nova chave; a anterior não funciona mais.") : t("Antes de continuar, guarde sua chave de recuperação.")}
               </p>
             </div>
 
             <div className="rounded-2xl border border-ui-accent/20 bg-[#100b12] p-5">
               <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ui-accent">
-                Chave de recuperação
+                {t("Chave de recuperação")}
               </p>
 
               <p className="break-all font-mono text-sm leading-6 text-white/80">
@@ -214,8 +218,7 @@ export default function LoginPage() {
             </div>
 
             <p className="mt-4 text-xs leading-5 text-white/35">
-              Essa chave é necessária caso você esqueça sua senha.
-              O Nooklie não envia essa chave por e-mail.
+              {t("Essa chave é necessária caso você esqueça sua senha. O Nooklie não envia essa chave por e-mail.")}
             </p>
 
             <button
@@ -230,7 +233,7 @@ export default function LoginPage() {
               }}
               className="mt-7 w-full rounded-full bg-ui-action px-6 py-3.5 font-bold text-ui-on-action transition hover:brightness-110"
             >
-              {returnToLogin ? "Ir para o login" : "Continuar para o Nooklie"}
+              {returnToLogin ? t("Ir para o login") : t("Continuar para o Nooklie")}
             </button>
           </section>
         </div>
@@ -240,6 +243,7 @@ export default function LoginPage() {
 
   return (
     <main className="min-h-screen bg-[#100b12] px-5 py-10 text-white">
+        <div className="mx-auto flex max-w-md justify-end"><LanguagePicker /></div>
       <div className="mx-auto flex min-h-[90vh] max-w-md items-center justify-center">
         <section className="w-full rounded-3xl border border-white/10 bg-[#191219] p-7 shadow-2xl">
           <div className="text-center">
@@ -258,18 +262,18 @@ export default function LoginPage() {
 
             <h1 className="mt-8 text-2xl font-black">
               {mode === "signup"
-                ? "Crie sua conta"
+                ? t("Crie sua conta")
                 : mode === "login"
-                  ? "Bem-vindo de volta"
-                  : "Recupere sua conta"}
+                  ? t("Bem-vindo de volta")
+                  : t("Recupere sua conta")}
             </h1>
 
             <p className="mt-2 text-sm text-white/40">
               {mode === "signup"
-                ? "Entre no Nooklie usando apenas um username e uma senha."
+                ? t("Entre no Nooklie usando apenas um username e uma senha.")
                 : mode === "login"
-                  ? "Entre na sua conta do Nooklie."
-                  : "Use sua chave de recuperação para criar uma nova senha."}
+                  ? t("Entre na sua conta do Nooklie.")
+                  : t("Use sua chave de recuperação para criar uma nova senha.")}
             </p>
           </div>
 
@@ -286,7 +290,7 @@ export default function LoginPage() {
                   : "text-white/45"
               }`}
             >
-              Criar conta
+              {t("Criar conta")}
             </button>
 
             <button
@@ -301,7 +305,7 @@ export default function LoginPage() {
                   : "text-white/45"
               }`}
             >
-              Entrar
+              {t("Entrar")}
             </button>
 
             <button
@@ -316,7 +320,7 @@ export default function LoginPage() {
                   : "text-white/45"
               }`}
             >
-              Recuperar
+              {t("Recuperar")}
             </button>
           </div>
 
@@ -332,7 +336,7 @@ export default function LoginPage() {
           >
             <div>
               <label className="mb-2 block text-sm font-semibold">
-                Username
+                {t("Username")}
               </label>
 
               <input
@@ -341,7 +345,7 @@ export default function LoginPage() {
                   setUsername(event.target.value);
                   setRestrictedCases([]);
                 }}
-                placeholder="seu_username"
+                placeholder={t("seu_username")}
                 autoComplete="username"
                 maxLength={30}
                 required
@@ -350,7 +354,7 @@ export default function LoginPage() {
 
               {mode === "signup" && (
                 <p className="mt-2 text-xs text-white/30">
-                  3–30 caracteres. Use apenas letras, números e _.
+                  {t("3–30 caracteres. Use apenas letras, números e _.")}
                 </p>
               )}
             </div>
@@ -359,7 +363,7 @@ export default function LoginPage() {
               username.trim().toLowerCase() === "nooklie" && (
                 <div>
                   <label className="mb-2 block text-sm font-semibold">
-                    Código da conta oficial
+                    {t("Código da conta oficial")}
                   </label>
                   <input
                     type="password"
@@ -370,7 +374,7 @@ export default function LoginPage() {
                     className="w-full rounded-2xl border border-ui-accent/30 bg-[#100b12] px-4 py-3.5 text-sm outline-none transition placeholder:text-white/25 focus:border-ui-accent/60"
                   />
                   <p className="mt-2 text-xs leading-5 text-white/40">
-                    Esse código de uso único confirma que você está criando a conta oficial do Nooklie.
+                    {t("Esse código de uso único confirma que você está criando a conta oficial do Nooklie.")}
                   </p>
                 </div>
               )}
@@ -378,7 +382,7 @@ export default function LoginPage() {
             {mode !== "recover" && (
               <div>
                 <label className="mb-2 block text-sm font-semibold">
-                  Senha
+                  {t("Senha")}
                 </label>
 
                 <input
@@ -390,7 +394,7 @@ export default function LoginPage() {
                     setAuthenticatorCode("");
                     setRestrictedCases([]);
                   }}
-                  placeholder="Sua senha"
+                  placeholder={t("Sua senha")}
                   autoComplete={
                     mode === "signup"
                       ? "new-password"
@@ -403,7 +407,7 @@ export default function LoginPage() {
 
                 {mode === "signup" && (
                   <p className="mt-2 text-xs text-white/30">
-                    A senha precisa ter pelo menos 8 caracteres.
+                    {t("A senha precisa ter pelo menos 8 caracteres.")}
                   </p>
                 )}
               </div>
@@ -411,7 +415,7 @@ export default function LoginPage() {
 
             {mode === "login" && authenticatorRequired && (
               <label className="grid gap-2 text-sm font-semibold">
-                Código do autenticador
+                {t("Código do autenticador")}
                 <input
                   className="rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3.5"
                   value={authenticatorCode}
@@ -428,7 +432,7 @@ export default function LoginPage() {
             {mode === "signup" && (
               <div>
                 <label className="mb-2 block text-sm font-semibold">
-                  Confirmar senha
+                  {t("Confirmar senha")}
                 </label>
 
                 <input
@@ -437,7 +441,7 @@ export default function LoginPage() {
                   onChange={(event) =>
                     setConfirmPassword(event.target.value)
                   }
-                  placeholder="Digite a senha novamente"
+                  placeholder={t("Digite a senha novamente")}
                   autoComplete="new-password"
                   required
                   className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3.5 text-sm outline-none transition placeholder:text-white/25 focus:border-ui-accent/50"
@@ -449,31 +453,31 @@ export default function LoginPage() {
               <>
                 <div>
                   <label className="mb-2 block text-sm font-semibold">
-                    Chave de recuperação
+                    {t("Chave de recuperação")}
                   </label>
 
                   <input
                     name="recoveryKey"
                     type="text"
-                    placeholder="Cole sua chave de recuperação"
+                    placeholder={t("Cole sua chave de recuperação")}
                     required
                     className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3.5 text-sm outline-none transition placeholder:text-white/25 focus:border-ui-accent/50"
                   />
 
                   <p className="mt-2 text-xs leading-5 text-white/30">
-                    Use a chave que recebeu quando criou sua conta.
+                    {t("Use a chave que recebeu quando criou sua conta.")}
                   </p>
                 </div>
 
                 <div>
                   <label className="mb-2 block text-sm font-semibold">
-                    Nova senha
+                    {t("Nova senha")}
                   </label>
 
                   <input
                     name="newPassword"
                     type="password"
-                    placeholder="Sua nova senha"
+                    placeholder={t("Sua nova senha")}
                     minLength={8}
                     required
                     className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3.5 text-sm outline-none transition placeholder:text-white/25 focus:border-ui-accent/50"
@@ -482,13 +486,13 @@ export default function LoginPage() {
 
                 <div>
                   <label className="mb-2 block text-sm font-semibold">
-                    Confirmar nova senha
+                    {t("Confirmar nova senha")}
                   </label>
 
                   <input
                     name="confirmNewPassword"
                     type="password"
-                    placeholder="Digite a nova senha novamente"
+                    placeholder={t("Digite a nova senha novamente")}
                     minLength={8}
                     required
                     className="w-full rounded-2xl border border-white/10 bg-[#100b12] px-4 py-3.5 text-sm outline-none transition placeholder:text-white/25 focus:border-ui-accent/50"
@@ -509,23 +513,23 @@ export default function LoginPage() {
               className="w-full rounded-full bg-ui-action px-6 py-3.5 font-bold text-ui-on-action transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading
-                ? "Aguarde..."
+                ? t("Aguarde...")
                 : mode === "signup"
-                  ? "Criar minha conta"
+                  ? t("Criar minha conta")
                   : mode === "login"
-                    ? "Entrar"
-                    : "Alterar minha senha"}
+                    ? t("Entrar")
+                    : t("Alterar minha senha")}
             </button>
           </form>
-          {mode === "login" && restrictedCases.length > 0 && <section className="mt-6" aria-label="Medidas da moderação">
+          {mode === "login" && restrictedCases.length > 0 && <section className="mt-6" aria-label={t("Medidas da moderação")}>
             <PersonalReprimands cases={restrictedCases} onAppeal={appealRestriction} />
           </section>}
 
           <div className="mt-7 border-t border-white/5 pt-5 text-center">
             <p className="text-xs leading-5 text-white/25">
-              Seu cadastro utiliza username e senha. Não pedimos e-mail, nome real ou telefone.
+              {t("Seu cadastro utiliza username e senha. Não pedimos e-mail, nome real ou telefone.")}
             </p>
-            <Link href="/politicas" className="mt-2 inline-block min-h-11 rounded-lg px-3 py-3 text-sm text-ui-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ui-accent">Políticas do Nooklie</Link>
+            <Link href="/politicas" className="mt-2 inline-block min-h-11 rounded-lg px-3 py-3 text-sm text-ui-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ui-accent">{t("Políticas do Nooklie")}</Link>
           </div>
         </section>
       </div>

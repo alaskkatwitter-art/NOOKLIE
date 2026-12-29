@@ -1,4 +1,6 @@
 'use client';
+import { useTranslation } from '@/components/Language';
+
 import { nookCareFetch } from '@/lib/nookcare/client';
 
 import ReportContentButton from '@/components/ReportContentButton';
@@ -801,6 +803,7 @@ function StoryViewer({
   onSelect: (story: UserStory) => void;
   onClose: () => void;
 }) {
+  const t = useTranslation();
   const groups = useMemo(() => {
     const byAuthor = new Map<string, UserStory[]>();
     for (const item of stories) {
@@ -1044,7 +1047,7 @@ function StoryViewer({
 
         <button type="button" onClick={togglePause}
           className="absolute right-4 top-8 z-30 rounded-full bg-black/55 px-3 py-2 text-xs text-white">
-          {paused ? 'Continuar' : 'Pausar'}
+          {paused ? t('Continuar') : 'Pausar'}
         </button>
         {currentStory.media_type === 'video' && <button type="button"
           className="absolute right-4 top-[4.75rem] z-30 rounded-full bg-black/55 px-3 py-2 text-xs"
@@ -1070,7 +1073,7 @@ function StoryViewer({
             <input aria-label="Responder ao Story" placeholder="Responder pelo chat…" value={reply} maxLength={1000}
               onFocus={() => setInteracting(true)} onChange={event => setReply(event.target.value)}
               className="min-w-0 flex-1 rounded-lg px-2 text-white" />
-            <button className="px-2 font-semibold text-ui-accent" disabled={busy || !reply.trim()}>Enviar</button>
+            <button className="px-2 font-semibold text-ui-accent" disabled={busy || !reply.trim()}>{t("Enviar")}</button>
           </form>}
           {feedback && <p role="status" className="rounded-lg bg-black/85 p-2">{feedback}</p>}
         </div>
@@ -1289,6 +1292,7 @@ function CommentItem({ comment, children, replyCount, canManage, onReply, onChan
   onRemoved: () => void;
   canManage: boolean;
 }) {
+  const t = useTranslation();
   const [pending, setPending] = useState(false);
   const [animateSave, setAnimateSave] = useState(false);
   const [animateLike, setAnimateLike] = useState(false);
@@ -1436,13 +1440,13 @@ function CommentItem({ comment, children, replyCount, canManage, onReply, onChan
                 onChange={event => setDraft(event.target.value)} />
             </label>
             <div className="flex flex-wrap gap-2">
-              <button type="submit" className="editorial-action" data-primary disabled={pending || (!draft.trim() && !comment.image_url)}>Salvar</button>
-              <button type="button" className="editorial-action" disabled={pending} onClick={() => setDraft(null)}>Cancelar</button>
+              <button type="submit" className="editorial-action" data-primary disabled={pending || (!draft.trim() && !comment.image_url)}>{t("Salvar")}</button>
+              <button type="button" className="editorial-action" disabled={pending} onClick={() => setDraft(null)}>{t("Cancelar")}</button>
             </div>
           </form>}
         {comment.image_url && <div className="mt-3"><ProgressivePostImage key={comment.image_url} url={comment.image_url} alt="Imagem anexada à resposta" /></div>}
         <div className="feed-reply-actions">
-          <button type="button" aria-label="Responder" onClick={() => onReply(comment)}>
+          <button type="button" aria-label={t("Responder")} onClick={() => onReply(comment)}>
             <CommentIcon />{replyCount > 0 && <span>{replyCount}</span>}
           </button>
           <a aria-label="Nooklar resposta" href={`/feed?quotePost=${comment.post_id}&quoteReply=${comment.id}`}>
@@ -1485,6 +1489,7 @@ const FeedPost = memo(function FeedPost({
     changes: Partial<Post>
   ) => void;
 }) {
+  const t = useTranslation();
   const [
     commentsOpen,
     setCommentsOpen,
@@ -1924,7 +1929,7 @@ const FeedPost = memo(function FeedPost({
                 ) : (
                   <a
                     href={'/feed?post=' + encodeURIComponent(post.id)}
-                    aria-label="Abrir publicação"
+                    aria-label={t("Abrir publicação")}
                     onClick={(event) => {
                       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                       event.preventDefault();
@@ -2029,11 +2034,11 @@ const FeedPost = memo(function FeedPost({
 
       {commentsOpen && (
         <section className="feed-comments" ref={commentSection}>
-          <h2 className="feed-comments-title">Comentários</h2>
+          <h2 className="feed-comments-title">{t("Comentários")}</h2>
           {replyingTo && (
             <div className="feed-comment-replying">
               <span className="text-sm text-[var(--ui-muted)]">
-                Respondendo a{' '}
+                {t("Respondendo a")}{' '}
                 <strong className="text-ui-accent">
                   @{
                     replyingTo.author?.username ||
@@ -2092,9 +2097,9 @@ const FeedPost = memo(function FeedPost({
             </div>
 
           <div className="feed-comment-toolbar">
-            <label className="feed-comment-icon" title="Anexar imagem">
+            <label className="feed-comment-icon" title={t("Anexar imagem")}>
               <ImagePlus size={20} aria-hidden="true" />
-              <span className="sr-only">Anexar imagem</span>
+              <span className="sr-only">{t("Anexar imagem")}</span>
               <input type="file" className="sr-only" accept={feedImageTypes.join(',')} disabled={sendingComment} onChange={event => {
                 const image = event.target.files?.[0];
                 if (image && (!feedImageTypes.includes(image.type) || image.size > maxFeedUploadBytes)) {
@@ -2123,11 +2128,11 @@ const FeedPost = memo(function FeedPost({
           </div>
           {commentsLoading ? (
             <div role="status" className="feed-comment-state">
-              Carregando comentários…
+              {t("Carregando comentários…")}
             </div>
           ) : mainComments.length ===
             0 ? (
-            <p className="feed-comment-state">Ainda não há comentários.</p>
+            <p className="feed-comment-state">{t("Ainda não há comentários.")}</p>
           ) : (
             <div className="feed-comment-thread">
               {mainComments.map(comment => renderComment(comment))}
@@ -2154,6 +2159,7 @@ function SideMenu({
   onClose: () => void;
   onOpenCalendar: () => void;
 }) {
+  const t = useTranslation();
   return (
     <aside
       className={`fixed left-0 top-0 z-[90] hidden h-screen overflow-hidden border-r border-white/[0.08] bg-[#100c11]/98 shadow-[20px_0_80px_rgba(0,0,0,0.45)] backdrop-blur-2xl transition-all duration-300 lg:flex ${
@@ -2181,7 +2187,7 @@ function SideMenu({
               </p>
 
               <p className="mt-0.5 text-xs text-white/40">
-                Entre escritores
+                {t("Entre escritores")}
               </p>
             </div>
           </Link>
@@ -2190,7 +2196,7 @@ function SideMenu({
             type="button"
             onClick={onClose}
             className="flex h-9 w-9 items-center justify-center rounded-full text-white/30 transition hover:bg-white/[0.05] hover:text-white"
-            aria-label="Fechar menu"
+            aria-label={t("Fechar menu")}
           >
             <CloseIcon />
           </button>
@@ -2220,7 +2226,7 @@ function SideMenu({
 
         <nav className="flex-1 overflow-y-auto px-3 py-5">
           <p className="px-4 pb-2 text-[9px] font-black uppercase tracking-[0.2em] text-white/20">
-            Navegação
+            {t("Navegação")}
           </p>
 
           <div className="space-y-1">
@@ -2229,7 +2235,7 @@ function SideMenu({
               className="flex items-center gap-3 rounded-2xl bg-ui-accent/[0.08] px-4 py-3.5 text-sm font-bold text-ui-accent"
             >
               <HomeIcon />
-              Início
+              {t("Início")}
             </Link>
 
             <Link
@@ -2237,7 +2243,7 @@ function SideMenu({
               className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-ui-accent/[0.07] hover:text-ui-accent"
             >
               <BookIcon />
-              Minhas histórias
+              {t("Minhas histórias")}
             </Link>
 
             <Link
@@ -2245,7 +2251,7 @@ function SideMenu({
               className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-ui-accent/[0.07] hover:text-ui-accent"
             >
               <LibraryIcon />
-              Minha biblioteca
+              {t("Minha biblioteca")}
             </Link>
 
             <Link
@@ -2253,7 +2259,7 @@ function SideMenu({
               className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-ui-accent/[0.07] hover:text-ui-accent"
             >
               <BookmarkMenuIcon />
-              Minhas listas de leitura
+              {t("Minhas listas de leitura")}
             </Link>
 
             <button
@@ -2262,7 +2268,7 @@ function SideMenu({
               className="flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-sm font-semibold text-white/60 transition hover:bg-ui-accent/[0.07] hover:text-ui-accent"
             >
               <CalendarIcon />
-              Próximas atualizações
+              {t("Próximas atualizações")}
             </button>
 
             <Link
@@ -2270,7 +2276,7 @@ function SideMenu({
               className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-ui-accent/[0.07] hover:text-ui-accent"
             >
               <UsersIcon />
-              Meus fandoms
+              {t("Meus fandoms")}
             </Link>
 
             <Link
@@ -2278,7 +2284,7 @@ function SideMenu({
               className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-ui-accent/[0.07] hover:text-ui-accent"
             >
               <BookmarkMenuIcon />
-              Ler depois
+              {t("Ler depois")}
             </Link>
 
             <Link
@@ -2286,7 +2292,7 @@ function SideMenu({
               className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-ui-accent/[0.07] hover:text-ui-accent"
             >
               <MessageIcon />
-              Chat
+              {t("Chat")}
             </Link>
 
             <Link
@@ -2294,7 +2300,7 @@ function SideMenu({
               className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-ui-accent/[0.07] hover:text-ui-accent"
             >
               <UsersIcon />
-              Clubes de fic
+              {t("Clubes de fic")}
             </Link>
 
             <Link
@@ -2302,7 +2308,7 @@ function SideMenu({
               className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/60 transition hover:bg-ui-accent/[0.07] hover:text-ui-accent"
             >
               <SettingsIcon />
-              Configurações
+              {t("Configurações")}
             </Link>
           </div>
         </nav>
@@ -2313,7 +2319,7 @@ function SideMenu({
             className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/35 transition hover:bg-red-400/[0.05] hover:text-red-300"
           >
             <LogoutIcon />
-            Sair
+            {t("Sair")}
           </Link>
         </div>
       </div>
@@ -2336,6 +2342,7 @@ function MobileDrawer({
   currentUser: CurrentUser | null;
   onOpenCalendar: () => void;
 }) {
+  const t = useTranslation();
   if (!open) {
     return null;
   }
@@ -2346,7 +2353,7 @@ function MobileDrawer({
         type="button"
         onClick={onClose}
         className="fixed inset-0 z-[80] bg-black/65 backdrop-blur-[2px] lg:hidden"
-        aria-label="Fechar menu"
+        aria-label={t("Fechar menu")}
       />
 
       <aside className="fixed left-0 top-0 z-[90] flex h-screen w-[84%] max-w-[360px] flex-col overflow-hidden rounded-r-[30px] border-r border-white/[0.08] bg-[#100c11] shadow-[20px_0_80px_rgba(0,0,0,0.45)] lg:hidden">
@@ -2367,7 +2374,7 @@ function MobileDrawer({
                 </p>
 
                 <p className="mt-0.5 text-xs font-semibold text-white/45">
-                  Entre escritores
+                  {t("Entre escritores")}
                 </p>
               </div>
             </Link>
@@ -2413,7 +2420,7 @@ function MobileDrawer({
               className="flex items-center gap-3 rounded-2xl bg-ui-accent/[0.08] px-4 py-3.5 text-sm font-bold text-ui-accent"
             >
               <HomeIcon />
-              Início
+              {t("Início")}
             </Link>
 
             <Link
@@ -2422,7 +2429,7 @@ function MobileDrawer({
               className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/65"
             >
               <BookIcon />
-              Minhas histórias
+              {t("Minhas histórias")}
             </Link>
 
             <Link
@@ -2431,7 +2438,7 @@ function MobileDrawer({
               className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/65"
             >
               <LibraryIcon />
-              Minha biblioteca
+              {t("Minha biblioteca")}
             </Link>
 
             <Link
@@ -2440,7 +2447,7 @@ function MobileDrawer({
               className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/65"
             >
               <BookmarkMenuIcon />
-              Minhas listas de leitura
+              {t("Minhas listas de leitura")}
             </Link>
 
             <button
@@ -2452,7 +2459,7 @@ function MobileDrawer({
               className="flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-sm font-semibold text-white/65"
             >
               <CalendarIcon />
-              Próximas atualizações
+              {t("Próximas atualizações")}
             </button>
 
             <Link
@@ -2461,7 +2468,7 @@ function MobileDrawer({
               className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/65"
             >
               <UsersIcon />
-              Meus fandoms
+              {t("Meus fandoms")}
             </Link>
 
             <Link
@@ -2470,7 +2477,7 @@ function MobileDrawer({
               className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/65"
             >
               <BookmarkMenuIcon />
-              Ler depois
+              {t("Ler depois")}
             </Link>
 
             <Link
@@ -2479,7 +2486,7 @@ function MobileDrawer({
               className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/65"
             >
               <MessageIcon />
-              Chat
+              {t("Chat")}
             </Link>
 
             <Link
@@ -2488,7 +2495,7 @@ function MobileDrawer({
               className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/65"
             >
               <UsersIcon />
-              Clubes de fic
+              {t("Clubes de fic")}
             </Link>
 
             <Link
@@ -2497,7 +2504,7 @@ function MobileDrawer({
               className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/65"
             >
               <SettingsIcon />
-              Configurações
+              {t("Configurações")}
             </Link>
           </div>
         </nav>
@@ -2509,7 +2516,7 @@ function MobileDrawer({
             className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-white/40 hover:text-red-300"
           >
             <LogoutIcon />
-            Sair
+            {t("Sair")}
           </Link>
         </div>
       </aside>
@@ -2544,6 +2551,7 @@ function FeedSearchModal({
   onFollow: (user: FeedSearchUser) => void;
   onClose: () => void;
 }) {
+  const t = useTranslation();
   useEffect(() => {
     if (!open) {
       return;
@@ -2597,11 +2605,11 @@ function FeedSearchModal({
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.22em] text-ui-accent">
-                Encontrar pessoas
+                {t("Encontrar pessoas")}
               </p>
 
               <h2 className="mt-1 text-xl font-black text-white">
-                Quem você quer encontrar?
+                {t("Quem você quer encontrar?")}
               </h2>
             </div>
 
@@ -2645,13 +2653,13 @@ function FeedSearchModal({
                 }
                 className="text-xs font-bold text-white/30 transition hover:text-white"
               >
-                Limpar
+                {t("Limpar")}
               </button>
             )}
           </div>
           <form action="/feed" className="mt-3 flex gap-2">
             <input name="tag" aria-label="Buscar hashtag no feed" maxLength={65} placeholder="# Buscar hashtag" className="nook-input min-w-0 flex-1" />
-            <button className="discovery-secondary">Buscar hashtag</button>
+            <button className="discovery-secondary">{t("Buscar hashtag")}</button>
           </form>
         </div>
 
@@ -2664,13 +2672,11 @@ function FeedSearchModal({
                 </div>
 
                 <p className="mt-4 text-sm font-bold text-white/55">
-                  Pesquise por alguém
+                  {t("Pesquise por alguém")}
                 </p>
 
                 <p className="mt-1 text-xs leading-5 text-white/25">
-                  Digite um nome ou
-                  @username para
-                  encontrar escritores.
+                  {t("Digite um nome ou @username para encontrar escritores.")}
                 </p>
               </div>
             </div>
@@ -2702,12 +2708,11 @@ function FeedSearchModal({
                 </div>
 
                 <p className="mt-4 text-sm font-bold text-white/55">
-                  Nenhuma pessoa encontrada.
+                  {t("Nenhuma pessoa encontrada.")}
                 </p>
 
                 <p className="mt-1 text-xs leading-5 text-white/25">
-                  Tente outro nome ou
-                  username.
+                  {t("Tente outro nome ou username.")}
                 </p>
               </div>
             </div>
@@ -2769,7 +2774,7 @@ function FeedSearchModal({
 
                     {isCurrentUser ? (
                       <span className="shrink-0 rounded-full border border-white/[0.08] bg-white/[0.035] px-3.5 py-2 text-[10px] font-bold text-white/30">
-                        Você
+                        {t("Você")}
                       </span>
                     ) : (
                       <button
@@ -2787,8 +2792,8 @@ function FeedSearchModal({
                         {isLoading
                           ? '...'
                           : isFollowing
-                            ? 'Seguindo'
-                            : 'Seguir'}
+                            ? t('Seguindo')
+                            : t('Seguir')}
                       </button>
                     )}
                   </div>
@@ -2845,6 +2850,7 @@ function HiddenFeed() {
 }
 
 function FeedShell() {
+  const t = useTranslation();
   const router = useRouter();
   const detailDialog = useRef<HTMLDialogElement>(null);
   const detailFromNotification = useRef(false);
@@ -3513,7 +3519,7 @@ function FeedShell() {
         {refreshing ? 'Atualizando…' : pullStage === 2 ? 'Solte para atualizar' : 'Puxe para atualizar'}
       </div>}
       <button type="button" className="feed-keyboard-refresh editorial-action" disabled={!canRefresh}
-        onClick={() => void loadFeed(true)}>Atualizar feed</button>
+        onClick={() => void loadFeed(true)}>{t("Atualizar feed")}</button>
 
       {activeStory && <StoryViewer
         key={activeStory.id}
@@ -3558,21 +3564,21 @@ function FeedShell() {
       <div className="feed-workspace">
         <header className="workspace-hero feed-workspace-header" aria-labelledby="feed-title">
           <div className="editorial-feed-title">
-            <h1 id="feed-title">Feed</h1>
+            <h1 id="feed-title">{t("Feed")}</h1>
             <NooklieCloud className="editorial-feed-cloud" outlined />
             {currentUser && (
               <button type="button" className="editorial-action" data-primary onClick={() => setComposerOpen(true)}>
-                <Plus size={19} aria-hidden="true" /> Criar publicação
+                <Plus size={19} aria-hidden="true" /> {t("Criar publicação")}
               </button>
             )}
           </div>
         </header>
         <aside className="feed-workspace-aside">
           <button type="button" className="feed-search-trigger" onClick={() => setSearchOpen(true)}>
-            <Search size={18} aria-hidden="true" /> Buscar no feed
+            <Search size={18} aria-hidden="true" /> {t("Buscar no feed")}
           </button>
           <nav className="editorial-shortcuts" aria-label="Atalhos do feed">
-            <EditorialShortcut href="/calendario" icon={CalendarDays}>Calendário</EditorialShortcut>
+            <EditorialShortcut href="/calendario" icon={CalendarDays}>{t("Calendário")}</EditorialShortcut>
             <EditorialShortcut href="/nookview" icon={Sparkles}>Nookview</EditorialShortcut>
           </nav>
         </aside>
@@ -3583,9 +3589,9 @@ function FeedShell() {
           onOpen={setActiveStory}
           onCreateStory={() => setStoryComposerOpen(true)}
         />
-        <nav className="feed-timeline-tabs" aria-label="Explorar publicações"><button type="button" aria-pressed={!activeClub && feedScope === 'all'} onClick={() => switchFeedScope('all')}>Feed</button><button type="button" aria-pressed={!activeClub && feedScope === 'following'} onClick={() => switchFeedScope('following')}>Seguindo</button>
+        <nav className="feed-timeline-tabs" aria-label="Explorar publicações"><button type="button" aria-pressed={!activeClub && feedScope === 'all'} onClick={() => switchFeedScope('all')}>{t("Feed")}</button><button type="button" aria-pressed={!activeClub && feedScope === 'following'} onClick={() => switchFeedScope('following')}>{t("Seguindo")}</button>
           {pinnedClubs.map(club => <a key={club.id} href={`/feed?clube=${club.id}`} aria-current={activeClub===club.id ? 'page' : undefined}>{club.name}</a>)}
-          <Link prefetch={false} href="/clubes">Clubes</Link></nav>
+          <Link prefetch={false} href="/clubes">{t("Clubes")}</Link></nav>
         {activeTag && <Link href="/feed" className="my-3 inline-flex rounded-full border border-ui-accent/30 px-3 py-2 text-sm text-ui-accent">#{activeTag} · Limpar filtro</Link>}
           <div>
 
@@ -3604,17 +3610,17 @@ function FeedShell() {
                 }
                 className="mt-2 text-xs font-bold text-red-300 underline underline-offset-2"
               >
-                Tentar novamente
+                {t("Tentar novamente")}
               </button>
             </div>
           )}
 
           {/* MURAL */}
 
-          <h2 className="sr-only">Publicações da comunidade</h2>
+          <h2 className="sr-only">{t("Publicações da comunidade")}</h2>
           {loading ? (
             <div className="w-full space-y-5">
-              <span className="sr-only" role="status">Carregando publicações…</span>
+              <span className="sr-only" role="status">{t("Carregando publicações…")}</span>
               {[1, 2, 3].map(item => <article key={item} aria-hidden="true" className="feed-post">
                 <div className="feed-post-content">
                   <div className="flex items-center gap-3">
@@ -3634,7 +3640,7 @@ function FeedShell() {
               </article>)}
             </div>
           ) : visiblePosts.length === 0 && posts.length > 0 ? (
-            <p role="status" className="my-5 text-sm text-[var(--ui-muted)]">As publicações carregadas contêm palavras silenciadas.</p>
+            <p role="status" className="my-5 text-sm text-[var(--ui-muted)]">{t("As publicações carregadas contêm palavras silenciadas.")}</p>
           ) : posts.length === 0 ? (
             <div className="flex min-h-[45vh] items-center justify-center rounded-[26px] border border-white/[0.06] bg-white/[0.015]">
               <div className="max-w-md px-6 text-center">
@@ -3643,7 +3649,7 @@ function FeedShell() {
                 </div>
 
                 <h2 className="mt-6 text-xl font-black text-white">
-                  O Mural está quieto.
+                  {t("O Mural está quieto.")}
                 </h2>
 
                 <p className="mt-2 text-sm leading-6 text-white/35">
@@ -3664,7 +3670,7 @@ function FeedShell() {
               onClick={() => void loadFeed(false, feedCursor)}
               className="mt-5 min-h-11 w-full rounded-full border border-ui-accent/20 px-4 font-semibold text-ui-accent disabled:opacity-50"
             >
-              {loadingOlder ? 'Carregando publicações…' : 'Carregar mais publicações'}
+              {loadingOlder ? t('Carregando publicações…') : 'Carregar mais publicações'}
             </button>
           )}
         </div>
@@ -3676,7 +3682,7 @@ function FeedShell() {
           NOVA PUBLICAÇÃO
       ===================================================== */}
 
-      <Suspense fallback={<p role="status" className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[var(--ui-surface)] px-4 py-2 text-sm shadow-lg">Abrindo editor…</p>}>
+      <Suspense fallback={<p role="status" className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[var(--ui-surface)] px-4 py-2 text-sm shadow-lg">{t("Abrindo editor…")}</p>}>
         {composerOpen && (
           <NookPostComposer
             key={quoteBody || 'feed-composer'}
@@ -3721,10 +3727,10 @@ function FeedShell() {
       }}>
         <button type="button" className="nook-sheet-handle" aria-label="Fechar publicação" onClick={() => detailDialog.current?.close()} />
         <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-white/10 bg-[#1b121c] p-3">
-          <button type="button" onClick={() => detailDialog.current?.close()} className="workspace-icon-action" aria-label="Voltar"><ArrowLeft size={20} aria-hidden="true" /></button>
-          <h2 id="feed-detail-title" className="font-bold">Publicação</h2>
+          <button type="button" onClick={() => detailDialog.current?.close()} className="workspace-icon-action" aria-label={t("Voltar")}><ArrowLeft size={20} aria-hidden="true" /></button>
+          <h2 id="feed-detail-title" className="font-bold">{t("Publicação")}</h2>
         </header>
-        {detailLoading&&<p role="status">Carregando publicação…</p>}{detailError&&<p role="alert">{detailError}</p>}{detailPost&&<FeedPost key={detailPost.id} expanded post={detailPost} viewerId={currentUser?.id} onPostUpdated={(id,changes)=>{setDetailPost(old=>old?{...old,...changes}:old);updatePost(id,changes);}}/>}
+        {detailLoading&&<p role="status">{t("Carregando publicação…")}</p>}{detailError&&<p role="alert">{detailError}</p>}{detailPost&&<FeedPost key={detailPost.id} expanded post={detailPost} viewerId={currentUser?.id} onPostUpdated={(id,changes)=>{setDetailPost(old=>old?{...old,...changes}:old);updatePost(id,changes);}}/>}
       </dialog>
     </main>
   );

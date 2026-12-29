@@ -1,4 +1,6 @@
 'use client';
+import { useTranslation } from '@/components/Language';
+
 import { HeartHandshake } from 'lucide-react';
 import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import ReadingListImage from '@/components/ReadingListImage';
@@ -243,6 +245,7 @@ function StoryCard({
   story: Story;
   onOpen: () => void;
 }) {
+  const t = useTranslation();
   const fandom =
     getFandom(story);
 
@@ -269,7 +272,7 @@ function StoryCard({
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-3xl text-white/20">
-              Livro
+              {t("Livro")}
             </div>
           )}
           <ChristmasStoryBadge storyId={story.id} badges={story.badges} />
@@ -305,7 +308,7 @@ function StoryCard({
             {story.rating && (
               <p>
                 <span className="profile-themed-text font-bold text-white/60">
-                  Classificação:
+                  {t("Classificação:")}
                 </span>{' '}
                 {story.rating}
               </p>
@@ -313,7 +316,7 @@ function StoryCard({
 
             <p>
               <span className="profile-themed-text font-bold text-white/60">
-                Atualizada:
+                {t("Atualizada:")}
               </span>{' '}
               {formatDate(
                 story.updated_at ||
@@ -368,6 +371,7 @@ function EmptyState({
 }
 
 export default function PublicProfilePage() {
+  const t = useTranslation();
   const params =
     useParams();
 
@@ -857,7 +861,7 @@ export default function PublicProfilePage() {
       <main className="flex min-h-screen items-center justify-center bg-[#0d0a0d] px-5 text-white">
         <div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#151015] p-8 text-center">
           <div className="text-5xl">
-            Livro
+            {t("Livro")}
           </div>
 
           <h1 className="mt-5 text-2xl font-black">
@@ -871,7 +875,7 @@ export default function PublicProfilePage() {
           {retryable && <button type="button" className="editorial-action mt-4" onClick={() => {
             setLoading(true);
             setRevision(value => value + 1);
-          }}>Tentar novamente</button>}
+          }}>{t("Tentar novamente")}</button>}
         </div>
       </main>
     );
@@ -943,7 +947,7 @@ export default function PublicProfilePage() {
                       : 'profile-themed-action profile-follow-primary'
                   }`}
                 >
-                  {isFollowing ? 'Seguindo' : requested ? 'Solicitado' : followsYou ? 'Seguir de volta' : 'Seguir'}
+                  {isFollowing ? t('Já segue') : requested ? t('Solicitado') : followsYou ? t('Seguir de volta') : t('Seguir')}
                 </button></div>
               )}
 
@@ -957,7 +961,7 @@ export default function PublicProfilePage() {
                   }
                   className="mb-2 rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/10"
                 >
-                  Editar perfil
+                  {t("Editar perfil")}
                 </button>
               )}
             </div>
@@ -972,7 +976,7 @@ export default function PublicProfilePage() {
 
                 <AccountBadge account={user} size="normal" />
                 {user.donation_supporter && <span className="inline-flex items-center gap-1 rounded-full border border-current px-2 py-1 text-xs font-semibold text-ui-accent">
-                  <HeartHandshake size={14} aria-hidden="true" /> Apoiador do Nooklie
+                  <HeartHandshake size={14} aria-hidden="true" /> {t("Apoiador do Nooklie")}
                 </span>}
                 {!user.staff_group && !!user.staff_badges?.length && (
                   <span title="Integrante oficial da equipe" aria-label="Integrante oficial da equipe" className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-ui-action text-xs font-black text-ui-on-action">✦</span>
@@ -984,7 +988,7 @@ export default function PublicProfilePage() {
                 {user.pronouns && <span className="ml-2 break-words font-normal">{user.pronouns}</span>}
               </p>
               {user.official_team_profile && (
-                <p className="mt-1 text-xs font-bold text-ui-accent">Equipe oficial do Nooklie</p>
+                <p className="mt-1 text-xs font-bold text-ui-accent">{t("Equipe oficial do Nooklie")}</p>
               )}
               {!restricted && user.bio && <p className="profile-themed-text mt-2 whitespace-pre-wrap break-words text-sm leading-6">{user.bio}</p>}
               {followError && <p role="alert" className="profile-themed-text mt-2 text-sm">{followError}</p>}
@@ -1010,9 +1014,9 @@ export default function PublicProfilePage() {
           </div>
         </section>
         {restricted && <div className="mt-6 space-y-3 rounded-3xl border border-ui-accent/20 bg-ui-accent/5 p-6 text-sm text-white/70">
-          <p role="status">O conteúdo deste perfil está restrito.</p>
+          <p role="status">{t("O conteúdo deste perfil está restrito.")}</p>
           <Link className="discovery-secondary" href={'/perfil/' + encodeURIComponent(user.username) + '/acoes?acao=block&id=' + encodeURIComponent(user.id)}>
-            Gerenciar bloqueio
+            {t("Gerenciar bloqueio")}
           </Link>
         </div>}
         {!restricted && <>
@@ -1054,7 +1058,7 @@ export default function PublicProfilePage() {
                     }`}
                   >
                     {tab === 'nook' ? <FileText size={21}/> : tab === 'stories' ? <BookOpen size={21}/> : tab === 'lists' ? <Layers size={21}/> : tab === 'reposts' ? <Repeat2 size={21}/> : <Info size={21}/>}
-                    <span>{labels[tab]}</span>
+                    <span>{t(labels[tab])}</span>
                   </button>
                 );
               }
@@ -1069,7 +1073,7 @@ export default function PublicProfilePage() {
             {activeTab === 'stories' && (<section className="profile-tab-panel w-full shrink-0 px-0.5">
               <div className="mx-auto mb-5 flex w-full max-w-2xl flex-wrap gap-2" role="group" aria-label="Filtrar obras no perfil">
                 {([['', 'Todas'], ['original', 'Originais'], ['fanfic', 'Fanfics'], ['badges', 'Histórias com selos']] as const).map(([kind, label]) => (
-                  <button type="button" key={kind} aria-pressed={storyFilter === kind} onClick={() => setStoryFilter(kind)} className="min-h-11 rounded-full border border-ui-accent/20 px-4 text-sm font-semibold text-ui-accent aria-pressed:bg-ui-action aria-pressed:text-ui-on-action">{label}</button>
+                  <button type="button" key={kind} aria-pressed={storyFilter === kind} onClick={() => setStoryFilter(kind)} className="min-h-11 rounded-full border border-ui-accent/20 px-4 text-sm font-semibold text-ui-accent aria-pressed:bg-ui-action aria-pressed:text-ui-on-action">{t(label)}</button>
                 ))}
               </div>
               {pinError && <p role="alert" className="mx-auto mb-4 max-w-2xl text-sm text-rose-200">{pinError}</p>}
@@ -1085,7 +1089,7 @@ export default function PublicProfilePage() {
                     (a, b) => Number(b.id === user.pinned_story_id) - Number(a.id === user.pinned_story_id)
                   ).map(story => (
                     <div key={story.id}>
-                      {story.id === user.pinned_story_id && <p className="mb-2 text-sm font-semibold text-ui-accent">Obra em destaque</p>}
+                      {story.id === user.pinned_story_id && <p className="mb-2 text-sm font-semibold text-ui-accent">{t("Obra em destaque")}</p>}
                       <StoryCard
                         key={
                           story.id
@@ -1108,7 +1112,7 @@ export default function PublicProfilePage() {
 
             {/* MURAL */}
 
-            <section hidden={activeTab !== 'nook'} className="profile-wall profile-tab-panel w-full shrink-0 px-0.5" aria-label="Mural">
+            <section hidden={activeTab !== 'nook'} className="profile-wall profile-tab-panel w-full shrink-0 px-0.5" aria-label={t("Mural")}>
               {isSelf && (
                 <button type="button" className="profile-wall-compose" onClick={() => setComposerOpen(true)}>
                   <span className="profile-wall-compose-avatar" aria-hidden="true">
@@ -1116,20 +1120,20 @@ export default function PublicProfilePage() {
                       ? <img src={contentMediaUrl(user.avatar_url)} alt="" />
                       : getDisplayName(user).charAt(0).toUpperCase()}
                   </span>
-                  <span>Publique alguma coisa no seu mural…</span>
+                  <span>{t("Publique alguma coisa no seu mural…")}</span>
                 </button>
               )}
               {canWriteWall && <form className="profile-themed-surface mx-auto mb-4 max-w-2xl space-y-3 rounded-3xl border border-white/10 p-4"
                 onSubmit={event => { event.preventDefault(); void updateWall({ type: 'publish' }); }}>
                 <label htmlFor="visitor-wall-message" className="profile-themed-text block text-sm font-bold">
-                  Escrever no mural de {getDisplayName(user)}
+                  {t("Escrever no mural de")} {getDisplayName(user)}
                 </label>
                 <textarea id="visitor-wall-message" rows={2} maxLength={wallMessageLimit} value={wallDraft}
                   disabled={wallBusy} onChange={event => setWallDraft(event.target.value)}
                   className="w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white"
                   placeholder="Deixe uma mensagem…" required />
                 <button type="submit" disabled={wallBusy || !wallDraft.trim()} className="library-filter min-h-11 disabled:opacity-50">
-                  Publicar mensagem
+                  {t("Publicar mensagem")}
                 </button>
               </form>}
               {wallError && <p role="alert" className="mx-auto mb-4 max-w-2xl text-sm text-ui-accent">{wallError}</p>}
@@ -1273,7 +1277,7 @@ export default function PublicProfilePage() {
                           </div>}
                           <div data-mural-actions>
                             {!post.visitor && <Link href={detailHref} className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-ui-accent">
-                              Abrir publicação
+                              {t("Abrir publicação")}
                             </Link>}
                           <MuralActions postId={post.id} visitor={post.visitor} initiallyOpen={highlightedMessage === post.id} />
                           </div>
@@ -1289,7 +1293,7 @@ export default function PublicProfilePage() {
                   window.history.replaceState({ ...window.history.state, nookWallCount: count }, '');
                   setVisiblePostCount(count);
                 }}>
-                  Mostrar mais publicações
+                  {t("Mostrar mais publicações")}
                 </button>
               )}
             </section>
@@ -1297,7 +1301,7 @@ export default function PublicProfilePage() {
             {/* LISTAS */}
 
             {activeTab === 'lists' && (<section className="profile-tab-panel w-full shrink-0 px-0.5">
-              {isSelf && <Link href="/listas-de-leitura" className="mb-4 inline-flex min-h-11 items-center gap-2 px-2 text-sm font-semibold text-ui-accent">Organizar minhas listas</Link>}
+              {isSelf && <Link href="/listas-de-leitura" className="mb-4 inline-flex min-h-11 items-center gap-2 px-2 text-sm font-semibold text-ui-accent">{t("Organizar minhas listas")}</Link>}
               {readingLists.length ===
               0 ? (
                 <EmptyState
@@ -1311,12 +1315,12 @@ export default function PublicProfilePage() {
                     <summary className="cursor-pointer list-none p-3 [&::-webkit-details-marker]:hidden">
                       <ReadingListImage src={list.image_url} className="mb-3 w-full !rounded-none" />
                       <h2 className="break-words font-bold">{list.name}</h2>
-                      <p className="mt-1 text-sm text-ui-accent">{list.items.filter(item => item.story).length} obras · <span className="group-open:hidden">Abrir lista</span><span className="hidden group-open:inline">Fechar lista</span></p>
+                      <p className="mt-1 text-sm text-ui-accent">{list.items.filter(item => item.story).length} obras · <span className="group-open:hidden">{t("Abrir lista")}</span><span className="hidden group-open:inline">{t("Fechar lista")}</span></p>
                     </summary>
                     <div className="border-t border-white/10 p-3">
                       {list.description && <p className="mb-3 text-sm text-white/65">{list.description}</p>}
-                      {isSelf && <Link href={'/listas-de-leitura/' + list.id} className="mb-3 inline-flex min-h-11 items-center text-sm text-ui-accent">Editar lista</Link>}
-                      {!list.items.some(item => item.story) && <p className="text-sm text-white/60">Esta lista ainda está vazia.</p>}
+                      {isSelf && <Link href={'/listas-de-leitura/' + list.id} className="mb-3 inline-flex min-h-11 items-center text-sm text-ui-accent">{t("Editar lista")}</Link>}
+                      {!list.items.some(item => item.story) && <p className="text-sm text-white/60">{t("Esta lista ainda está vazia.")}</p>}
                       {list.items.map(item => item.story && <Link key={item.id} href={'/historia/' + item.story.id} className="flex min-w-0 gap-2 border-t border-white/10 py-3">
                         {item.story.cover_url && <div data-cover-orientation={item.story.cover_orientation} className="relative h-16 w-11 shrink-0">
                           <img src={contentMediaUrl(item.story.cover_url)} alt="" loading="lazy" className="h-full w-full object-contain" />
@@ -1331,7 +1335,7 @@ export default function PublicProfilePage() {
             </section>)}
 
             {activeTab === 'reposts' && <section className="profile-tab-panel w-full shrink-0 px-0.5"><Republicados profileId={user.id} own={isSelf} /></section>}
-            <section hidden={activeTab !== 'about'} className="profile-tab-panel w-full shrink-0 px-0.5"><div className="profile-about profile-themed-surface"><h2>Sobre {getDisplayName(user)}</h2><p>{user.bio || 'Este usuário ainda não adicionou uma bio.'}</p>{user.staff_badges?.map((badge, index) => <p key={index}><strong>{badge.title}</strong> · {badge.description}</p>)}</div></section>
+            <section hidden={activeTab !== 'about'} className="profile-tab-panel w-full shrink-0 px-0.5"><div className="profile-about profile-themed-surface"><h2>{t("Sobre")} {getDisplayName(user)}</h2><p>{user.bio || 'Este usuário ainda não adicionou uma bio.'}</p>{user.staff_badges?.map((badge, index) => <p key={index}><strong>{badge.title}</strong> · {badge.description}</p>)}</div></section>
           </div>
         </div>
         </>}

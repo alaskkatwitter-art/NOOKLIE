@@ -1,4 +1,6 @@
 'use client';
+import { useTranslation } from '@/components/Language';
+
 
 import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
 import Link from 'next/link';
@@ -27,6 +29,7 @@ type Showcase = {
 };
 
 export default function PublicShowcase() {
+  const t = useTranslation();
   const [shelf, setShelf] = useState<Showcase>();
   const [failed, setFailed] = useState(false);
   const strip = useRef<HTMLUListElement>(null);
@@ -64,8 +67,8 @@ export default function PublicShowcase() {
     <>
       <section aria-labelledby="public-stories-title" className="editorial-shelf">
         <div className="editorial-shelf-heading">
-          <h2 id="public-stories-title">Histórias da comunidade</h2>
-          <Link href="/explorar" className="editorial-text-link">Ver todas <ArrowUpRight size={16} aria-hidden="true" /></Link>
+          <h2 id="public-stories-title">{t("Histórias da comunidade")}</h2>
+          <Link href="/explorar" className="editorial-text-link">{t("Ver todas")} <ArrowUpRight size={16} aria-hidden="true" /></Link>
         </div>
         {selectedStory && shelf ? (
           <>
@@ -83,28 +86,28 @@ export default function PublicShowcase() {
               ))}
             </ul>
             <div className="editorial-shelf-toolbar">
-              {storyCount > 1 && <button type="button" aria-label="História anterior" aria-controls="public-story-detail" className="public-shelf-button" disabled={selectedIndex === 0} onClick={() => selectStory(selectedIndex - 1)}><ArrowLeft size={19} aria-hidden="true" /></button>}
+              {storyCount > 1 && <button type="button" aria-label={t("História anterior")} aria-controls="public-story-detail" className="public-shelf-button" disabled={selectedIndex === 0} onClick={() => selectStory(selectedIndex - 1)}><ArrowLeft size={19} aria-hidden="true" /></button>}
               <div id="public-story-detail" className="editorial-shelf-detail">
                 <div aria-live="polite" aria-atomic="true">
                   <p className="editorial-story-kind">{selectedStory.story_kind === 'original' ? 'Original' : selectedStory.fandom || 'Fanfic'}</p>
                   <h3>{selectedStory.title}</h3>
                   <p className="editorial-story-author">{selectedStory.display_name || `@${selectedStory.username}`}</p>
                 </div>
-                <Link href={`/historia/${selectedStory.id}`} className="editorial-text-link" aria-label={`Ver história: ${selectedStory.title}`}>Ver história <ArrowUpRight size={16} aria-hidden="true" /></Link>
+                <Link href={`/historia/${selectedStory.id}`} className="editorial-text-link" aria-label={`${t("Ver história")}: ${selectedStory.title}`}>{t("Ver história")} <ArrowUpRight size={16} aria-hidden="true" /></Link>
               </div>
-              {storyCount > 1 && <button type="button" aria-label="Próxima história" aria-controls="public-story-detail" className="public-shelf-button" disabled={selectedIndex === storyCount - 1} onClick={() => selectStory(selectedIndex + 1)}><ArrowRight size={19} aria-hidden="true" /></button>}
+              {storyCount > 1 && <button type="button" aria-label={t("Próxima história")} aria-controls="public-story-detail" className="public-shelf-button" disabled={selectedIndex === storyCount - 1} onClick={() => selectStory(selectedIndex + 1)}><ArrowRight size={19} aria-hidden="true" /></button>}
             </div>
           </>
         ) : (
           <p role="status" className="rounded-xl border border-white/10 px-4 py-5 text-sm text-white/70">
-            {failed ? 'A vitrine está indisponível no momento.' : shelf ? 'As histórias públicas vão aparecer aqui.' : 'Carregando histórias…'}
+            {failed ? t('A vitrine está indisponível no momento.') : shelf ? t('As histórias públicas vão aparecer aqui.') : t('Carregando histórias…')}
           </p>
         )}
       </section>
       {shelf && shelf.authors.length > 0 && (
         <section aria-labelledby="public-authors-title" className="editorial-discovery-section pb-10">
-          <h2 id="public-authors-title" className="flex items-center gap-2 text-2xl font-bold"><Feather size={22} className="text-ui-accent" aria-hidden="true" /> Autores do mês</h2>
-          <p className="mb-4 mt-1 text-sm text-white/65">Quem mais publicou capítulos de histórias públicas neste mês.</p>
+          <h2 id="public-authors-title" className="flex items-center gap-2 text-2xl font-bold"><Feather size={22} className="text-ui-accent" aria-hidden="true" /> {t("Autores do mês")}</h2>
+          <p className="mb-4 mt-1 text-sm text-white/65">{t("Quem mais publicou capítulos de histórias públicas neste mês.")}</p>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {shelf.authors.map(author => (
               <li key={author.username}>
@@ -114,7 +117,7 @@ export default function PublicShowcase() {
                   </span>
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-semibold">{author.display_name || `@${author.username}`}</span>
-                    <span className="block truncate text-xs text-white/65">{author.chapters} {author.chapters === 1 ? 'capítulo publicado' : 'capítulos publicados'}</span>
+                    <span className="block truncate text-xs text-white/65">{author.chapters} {author.chapters === 1 ? t('capítulo publicado') : t('capítulos publicados')}</span>
                   </span>
                 </Link>
               </li>

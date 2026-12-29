@@ -1,4 +1,6 @@
 'use client';
+import { UiText } from '@/components/Language';
+
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { fetchProfileResource } from '@/lib/profile/client-fetch';
@@ -19,6 +21,6 @@ export default function MyProfilePage() {
   return <main className="nook-page">
     <p role={error ? 'alert' : 'status'}>{error || 'Abrindo seu perfil…'}</p>
     {error && <button type="button" className="editorial-action mt-4"
-      onClick={() => { setError(''); setRevision(value => value + 1); }}>Tentar novamente</button>}
+      onClick={() => { setError(''); setRevision(value => value + 1); }}><UiText source="Tentar novamente" /></button>}
   </main>;
 }

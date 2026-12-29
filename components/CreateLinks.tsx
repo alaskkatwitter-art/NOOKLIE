@@ -1,9 +1,12 @@
+'use client';
+import { useTranslation } from '@/components/Language';
 import Link from 'next/link';
 import { BookOpen, MessagesSquare } from 'lucide-react';
 
 export default function CreateLinks() {
+  const t = useTranslation();
   return (
-    <nav aria-label="Criar uma obra" className="my-6 grid grid-cols-2 gap-3">
+    <nav aria-label={t("Criar uma obra")} className="my-6 grid grid-cols-2 gap-3">
       {[
         {
           href: '/criar-au',
@@ -25,9 +28,9 @@ export default function CreateLinks() {
         >
           <Icon aria-hidden size={24} className="mb-2 text-ui-accent" />
           <strong className="text-base font-extrabold sm:text-xl">
-            {title}
+            {t(title)}
           </strong>
-          <span className="text-sm leading-5 opacity-75">{hint}</span>
+          <span className="text-sm leading-5 opacity-75">{t(hint)}</span>
         </Link>
       ))}
     </nav>

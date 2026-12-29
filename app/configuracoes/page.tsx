@@ -1,4 +1,6 @@
 'use client';
+import { useTranslation, LanguagePicker } from '@/components/Language';
+
 
 import PasswordChange from './PasswordChange';
 import StaffAuthenticator from './StaffAuthenticator';
@@ -177,6 +179,7 @@ function Toggle({
 }
 
 export default function ConfiguracoesPage() {
+  const t = useTranslation();
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<UserProfile | null>(null);
 
@@ -269,15 +272,16 @@ export default function ConfiguracoesPage() {
         <section className="relative">
           <div className="mb-10">
             <h1 className="text-3xl font-black tracking-tight md:text-4xl">
-              Configurações
+              {t("Configurações")}
             </h1>
 
             <p className="mt-2 text-sm text-white/45">
-              Gerencie sua conta e personalize sua experiência no Nooklie.
+              {t("Gerencie sua conta e personalize sua experiência no Nooklie.")}
             </p>
           </div>
 
           <div className="space-y-5">
+            <LanguagePicker />
             {preferencesError&&<p role="alert"className="mb-4 text-sm text-rose-200">{preferencesError}</p>}
             <section className="overflow-hidden rounded-[2rem] border border-white/8 bg-white/[0.025]">
               <div className="flex items-center gap-3 border-b border-white/8 px-6 py-5">
@@ -286,9 +290,9 @@ export default function ConfiguracoesPage() {
                 </div>
 
                 <div>
-                  <h2 className="font-bold">Minha conta</h2>
+                  <h2 className="font-bold">{t("Minha conta")}</h2>
                   <p className="text-xs text-white/35">
-                    Informações básicas do seu perfil.
+                    {t("Informações básicas do seu perfil.")}
                   </p>
                 </div>
               </div>
@@ -330,7 +334,7 @@ export default function ConfiguracoesPage() {
                     className="sm:ml-auto"
                   >
                     <span className="flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-bold text-white/65 transition hover:bg-white/10 hover:text-white">
-                      Editar perfil
+                      {t("Editar perfil")}
                       <ChevronIcon />
                     </span>
                   </Link>
@@ -345,9 +349,9 @@ export default function ConfiguracoesPage() {
                 </div>
 
                 <div>
-                  <h2 id="notificacoes" className="scroll-mt-24 font-bold">Notificações</h2>
+                  <h2 id="notificacoes" className="scroll-mt-24 font-bold">{t("Notificações")}</h2>
                   <p className="text-xs text-white/35">
-                    Escolha o que você quer receber.
+                    {t("Escolha o que você quer receber.")}
                   </p>
                 </div>
               </div>
@@ -358,12 +362,11 @@ export default function ConfiguracoesPage() {
                 <div className="flex items-center justify-between gap-5 px-6 py-5">
                   <div>
                     <h3 className="text-sm font-semibold">
-                      Atualizações de histórias
+                      {t("Atualizações de histórias")}
                     </h3>
 
                     <p className="mt-1 text-xs leading-5 text-white/35">
-                      Saiba quando histórias que você acompanha recebem novos
-                      capítulos.
+                      {t("Saiba quando histórias que você acompanha recebem novos capítulos.")}
                     </p>
                   </div>
 
@@ -378,11 +381,11 @@ export default function ConfiguracoesPage() {
                 <div className="flex items-center justify-between gap-5 px-6 py-5">
                   <div>
                     <h3 className="text-sm font-semibold">
-                      Interações sociais
+                      {t("Interações sociais")}
                     </h3>
 
                     <p className="mt-1 text-xs leading-5 text-white/35">
-                      Receba avisos de curtidas, comentários e outras interações.
+                      {t("Receba avisos de curtidas, comentários e outras interações.")}
                     </p>
                   </div>
 
@@ -403,9 +406,9 @@ export default function ConfiguracoesPage() {
                 </div>
 
                 <div>
-                  <h2 className="font-bold">Aparência</h2>
+                  <h2 className="font-bold">{t("Aparência")}</h2>
                   <p className="text-xs text-white/35">
-                    Personalize a aparência da sua conta.
+                    {t("Personalize a aparência da sua conta.")}
                   </p>
                 </div>
               </div>
@@ -415,7 +418,7 @@ export default function ConfiguracoesPage() {
             </section>
 
             <section id="feed" className="scroll-mt-24 overflow-hidden rounded-[2rem] border border-white/8 bg-white/[0.025]">
-              <h2 className="border-b border-white/8 px-6 py-5 font-bold">Feed</h2>
+              <h2 className="border-b border-white/8 px-6 py-5 font-bold">{t("Feed")}</h2>
               <FeedPreference />
               {profile && <FeedMutedWordsPreference key={profile.id} userId={profile.id} />}
             </section>
@@ -427,9 +430,9 @@ export default function ConfiguracoesPage() {
                 </div>
 
                 <div>
-                  <h2 className="font-bold">Privacidade</h2>
+                  <h2 className="font-bold">{t("Privacidade")}</h2>
                   <p className="text-xs text-white/35">
-                    Controle a visibilidade do seu perfil.
+                    {t("Controle a visibilidade do seu perfil.")}
                   </p>
                 </div>
               </div>
@@ -438,11 +441,11 @@ export default function ConfiguracoesPage() {
                 <div className="flex items-center justify-between gap-5 px-6 py-5">
                   <div>
                     <h3 className="text-sm font-semibold">
-                      Perfil privado
+                      {t("Perfil privado")}
                     </h3>
 
                     <p className="mt-1 max-w-xl text-xs leading-5 text-white/35">
-                      Limita quem pode visualizar as informações do seu perfil.
+                      {t("Limita quem pode visualizar as informações do seu perfil.")}
                     </p>
                   </div>
 
@@ -458,10 +461,10 @@ export default function ConfiguracoesPage() {
 
             <section className="flex items-center justify-between gap-5 rounded-[2rem] border border-white/8 bg-white/[0.025] px-6 py-5">
               <div>
-                <h2 className="text-sm font-semibold">Reprodução automática de vídeos</h2>
-                <p className="mt-1 text-xs leading-5 text-white/50">Inicia os vídeos sem som quando aparecem na tela.</p>
+                <h2 className="text-sm font-semibold">{t("Reprodução automática de vídeos")}</h2>
+                <p className="mt-1 text-xs leading-5 text-white/50">{t("Inicia os vídeos sem som quando aparecem na tela.")}</p>
               </div>
-              <Toggle enabled={videoAutoplay} onChange={() => setVideoAutoplay(value => !value)} label="Reprodução automática de vídeos" />
+              <Toggle enabled={videoAutoplay} onChange={() => setVideoAutoplay(value => !value)} label={t("Reprodução automática de vídeos")} />
             </section>
 
             <section className="overflow-hidden rounded-[2rem] border border-white/8 bg-white/[0.025]">
@@ -475,8 +478,8 @@ export default function ConfiguracoesPage() {
                   {saving
                     ? 'Salvando...'
                     : saved
-                      ? 'Configurações salvas'
-                      : 'Salvar configurações'}
+                      ? t('Configurações salvas')
+                      : t('Salvar configurações')}
                 </button>
               </div>
             </section>
@@ -485,11 +488,11 @@ export default function ConfiguracoesPage() {
               <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h2 className="font-bold text-red-300">
-                    Sair da conta
+                    {t("Sair da conta")}
                   </h2>
 
                   <p className="mt-1 text-xs leading-5 text-white/35">
-                    Encerra sua sessão neste dispositivo.
+                    {t("Encerra sua sessão neste dispositivo.")}
                   </p>
                 </div>
 
@@ -499,12 +502,12 @@ export default function ConfiguracoesPage() {
                   className="flex items-center justify-center gap-2 rounded-full border border-red-400/20 bg-red-400/5 px-5 py-2.5 text-xs font-bold text-red-300 transition hover:bg-red-400/10"
                 >
                   <LogOutIcon />
-                  Sair
+                  {t("Sair")}
                 </button>
               </div>
             </section>
             <section id="idade-e-mood" className="scroll-mt-24 rounded-3xl border border-white/10 p-5">
-              <h2 className="font-bold">Idade e mood</h2>
+              <h2 className="font-bold">{t("Idade e mood")}</h2>
               <AccountPreferences />
             </section>
             <PasswordChange />

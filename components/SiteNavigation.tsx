@@ -1,4 +1,6 @@
 "use client";
+import { useTranslation, LanguagePicker } from '@/components/Language';
+
 
 import { SetVideoAutoplay } from '@/components/VideoAutoplayPreference';
 import { useFeedHidden } from '@/lib/social/feed-visibility';
@@ -41,11 +43,12 @@ import {
 import { notificationReturnParam, notificationsPath } from '@/lib/notifications/presentation';
 
 function NotificationsBackLink() {
+  const t = useTranslation();
   const search = useSearchParams();
   const pathname = usePathname();
   if (pathname === notificationsPath || search.get(notificationReturnParam) !== 'notificacoes') return null;
   return <Link prefetch={false} href={notificationsPath} className="inline-flex min-h-11 items-center gap-2 px-4 text-sm font-semibold text-ui-accent hover:underline">
-    <ArrowLeft size={16} aria-hidden="true" /> Voltar às notificações
+    <ArrowLeft size={16} aria-hidden="true" /> {t("Voltar às notificações")}
   </Link>;
 }
 
@@ -106,6 +109,7 @@ function DrawerGroup({ label, icon: Icon, items, onNavigate }: {
   onNavigate: () => void;
 }) {
   const pathname = usePathname();
+  const t = useTranslation();
   return (
     <details className="drawer-group">
       <summary>
@@ -117,7 +121,7 @@ function DrawerGroup({ label, icon: Icon, items, onNavigate }: {
         {items.map(([href, text, ItemIcon]) => (
           <li key={href}>
             <Link prefetch={false} href={href} onClick={onNavigate} aria-current={pathname === href ? "page" : undefined}>
-              <ItemIcon size={16} aria-hidden="true" />{text}
+              <ItemIcon size={16} aria-hidden="true" />{t(text)}
             </Link>
           </li>
         ))}
@@ -127,6 +131,7 @@ function DrawerGroup({ label, icon: Icon, items, onNavigate }: {
 }
 
 export default function SiteNavigation() {
+  const t = useTranslation();
   const feedHidden = useFeedHidden();
   const pathname = usePathname();
   const router = useRouter();
@@ -290,7 +295,7 @@ export default function SiteNavigation() {
       router.replace("/");
       router.refresh();
     } catch {
-      setError("Não foi possível sair. Tente novamente.");
+      setError(t("Não foi possível sair. Tente novamente."));
     } finally {
       setBusy(false);
     }
@@ -303,7 +308,7 @@ export default function SiteNavigation() {
             <button
               type="button"
               className="shell-icon"
-              aria-label="Abrir menu de navegação"
+              aria-label={t("Abrir menu de navegação")}
               onClick={() => {
                 const dialog = drawer.current;
                 if (!dialog) return;
@@ -319,7 +324,7 @@ export default function SiteNavigation() {
           </div>
           <Link prefetch={false}
             href={user ? "/inicio" : "/"}
-            aria-label="Nooklie — início"
+            aria-label={t("Nooklie — início")}
             className="site-shell-brand"
           >
             <HolidayLogo className="h-[34px] w-12 nooklie-brand-mark" />
@@ -329,7 +334,7 @@ export default function SiteNavigation() {
               href="/notificacoes"
               className="shell-icon relative"
               aria-label={
-                unread ? `Notificações: ${unread} não lidas` : "Notificações"
+                unread ? `${t("Notificações não lidas")}: ${unread}` : t("Notificações")
               }
             >
               <Bell size={21} />
@@ -342,7 +347,7 @@ export default function SiteNavigation() {
             {user ? (
               <details ref={profileMenu} className="relative">
                 <summary
-                  aria-label="Abrir menu do perfil"
+                  aria-label={t("Abrir menu do perfil")}
                   className="shell-avatar cursor-pointer list-none"
                 >
                   {user.avatar_url ? (
@@ -370,7 +375,7 @@ export default function SiteNavigation() {
                       key={href}
                       className="block rounded-xl px-3 py-3 text-sm hover:bg-white/10"
                     >
-                      {label}
+                      {t(label)}
                     </Link>
                   ))}
                   <button
@@ -379,7 +384,7 @@ export default function SiteNavigation() {
                     disabled={busy}
                     className="w-full rounded-xl px-3 py-3 text-left text-sm text-ui-accent hover:bg-white/10 disabled:opacity-50"
                   >
-                    {busy ? "Saindo…" : "Sair"}
+                    {busy ? t("Saindo…") : t("Sair")}
                   </button>
                   {error && (
                     <p role="alert" className="p-3 text-xs text-red-200">
@@ -393,27 +398,27 @@ export default function SiteNavigation() {
                 href="/login"
                 className="rounded-full bg-ui-action px-4 py-2.5 text-sm font-bold text-ui-on-action"
               >
-                Entrar
+                {t("Entrar")}
               </Link>
             )}
           </div>
         </div>
       </header>
       <Suspense fallback={null}><NotificationsBackLink /></Suspense>
-      {!pathname.startsWith("/editar-historia/") && !pathname.endsWith("/novo-capitulo") && <nav aria-label="Navegação principal" className="site-navigation">
+      {!pathname.startsWith("/editar-historia/") && !pathname.endsWith("/novo-capitulo") && <nav aria-label={t("Navegação principal")} className="site-navigation">
         {links.filter(([href]) => !feedHidden || href !== "/feed").map(([href, label, Icon]) => (
           <Link
             key={href} prefetch={false} data-motion-prefetch
             href={href}
-            aria-label={label}
+            aria-label={t(label)}
             aria-current={pathname === href || (href === "/chat" && pathname.startsWith("/chat/")) ? "page" : undefined}
           >
             <Icon size={22} aria-hidden="true" />
-            <span className="site-nav-label" aria-hidden="true">{label}</span>
+            <span className="site-nav-label" aria-hidden="true">{t(label)}</span>
           </Link>
         ))}
       </nav>}
-      {pathname.startsWith('/capitulo/') && <button type="button" className="nook-nav-reveal" aria-label="Mostrar navegação principal"
+      {pathname.startsWith('/capitulo/') && <button type="button" className="nook-nav-reveal" aria-label={t("Mostrar navegação principal")}
         onClick={() => document.dispatchEvent(new Event('nooklie:show-navigation'))}><Menu size={20} aria-hidden="true" /></button>}
       <dialog
         ref={drawer}
@@ -428,8 +433,8 @@ export default function SiteNavigation() {
       >
         <div className="drawer-heading">
           <HolidayLogo className="drawer-logo nooklie-brand-mark" />
-          <h2 id="site-menu-title">Menu</h2>
-          <button type="button" aria-label="Fechar menu" className="shell-icon"
+          <h2 id="site-menu-title">{t("Menu")}</h2>
+          <button type="button" aria-label={t("Fechar menu")} className="shell-icon"
             onClick={() => closeDrawer(drawer.current)}>
             <X size={20} aria-hidden="true" />
           </button>
@@ -442,28 +447,29 @@ export default function SiteNavigation() {
               : <UserRound size={23} aria-hidden="true" />}
           </span>
           <span className="drawer-account-text">
-            <strong>{user?.display_name || user?.username || "Entrar na conta"}<AccountBadge account={user} /></strong>
+            <strong>{user?.display_name || user?.username || t("Entrar na conta")}<AccountBadge account={user} /></strong>
             {user && <span>@{user.username}</span>}
           </span>
         </Link>
-        <nav aria-label="Mais áreas" className="drawer-links">
+        <div className="px-4"><LanguagePicker /></div>
+        <nav aria-label={t("Mais áreas")} className="drawer-links">
           <Link prefetch={false} href="/configuracoes" onClick={() => closeDrawer(drawer.current)}
             aria-current={pathname === "/configuracoes" ? "page" : undefined}>
-            <Settings size={19} aria-hidden="true" /> Configurações
+            <Settings size={19} aria-hidden="true" /> {t("Configurações")}
           </Link>
           <Link prefetch={false} href="/respostas-salvas" onClick={() => closeDrawer(drawer.current)}
             aria-current={pathname === "/respostas-salvas" ? "page" : undefined}>
-            <Bookmark size={19} aria-hidden="true" /> Respostas salvas
+            <Bookmark size={19} aria-hidden="true" /> {t("Respostas salvas")}
           </Link>
           {user && plansPilot && <Link prefetch={false} href="/planos" onClick={() => closeDrawer(drawer.current)}
             aria-current={pathname === "/planos" ? "page" : undefined}>
-            <Sparkles size={19} aria-hidden="true" /> Planos do Nooklie
+            <Sparkles size={19} aria-hidden="true" /> {t("Planos do Nooklie")}
           </Link>}
-          <DrawerGroup label="Escrita" icon={NotebookPen} items={writingLinks} onNavigate={() => closeDrawer(drawer.current)} />
-          <DrawerGroup label="Comunidade" icon={Users} items={communityLinks} onNavigate={() => closeDrawer(drawer.current)} />
-          <DrawerGroup label="Ferramentas Nooklie" icon={Sparkles} items={nooklieLinks} onNavigate={() => closeDrawer(drawer.current)} />
-          <DrawerGroup label="Ajuda" icon={HeartHandshake} items={helpLinks} onNavigate={() => closeDrawer(drawer.current)} />
-          {(teamWorkspace || staff || admin) && <DrawerGroup label="Equipe" icon={ShieldCheck}
+          <DrawerGroup label={t("Escrita")} icon={NotebookPen} items={writingLinks} onNavigate={() => closeDrawer(drawer.current)} />
+          <DrawerGroup label={t("Comunidade")} icon={Users} items={communityLinks} onNavigate={() => closeDrawer(drawer.current)} />
+          <DrawerGroup label={t("Ferramentas Nooklie")} icon={Sparkles} items={nooklieLinks} onNavigate={() => closeDrawer(drawer.current)} />
+          <DrawerGroup label={t("Ajuda")} icon={HeartHandshake} items={helpLinks} onNavigate={() => closeDrawer(drawer.current)} />
+          {(teamWorkspace || staff || admin) && <DrawerGroup label={t("Equipe")} icon={ShieldCheck}
             items={[
               ...(teamWorkspace ? [["/equipe/central", "Central da Equipe", Briefcase] as const] : []),
               ...(staff ? [["/moderacao", "Central de moderação", ShieldCheck] as const] : []),
@@ -472,7 +478,7 @@ export default function SiteNavigation() {
         </nav>
         {user && <div className="drawer-links drawer-bottom">
           <button type="button" disabled={busy} onClick={logout}>
-            <LogOut size={19} aria-hidden="true" /> {busy ? "Saindo…" : "Sair da conta"}
+            <LogOut size={19} aria-hidden="true" /> {busy ? t("Saindo…") : t("Sair da conta")}
           </button>
           {error && <p role="alert">{error}</p>}
         </div>}

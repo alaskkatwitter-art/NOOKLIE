@@ -1,4 +1,6 @@
 'use client';
+import { useTranslation } from '@/components/Language';
+
 import { SpotifyCard } from '@/components/SpotifyLink';
 import type { SpotifyLink } from '@/lib/spotify/link';
 import ChapterPolls, { type ChapterPoll } from '@/components/ChapterPolls';
@@ -93,6 +95,7 @@ type CommentGroup = {
 };
 
 export default function CapituloPage() {
+  const t = useTranslation();
   const params = useParams();
   const router = useRouter();
 
@@ -844,8 +847,7 @@ export default function CapituloPage() {
     if (!chapter?.body) {
       return (
         <p className="chapter-reader-muted">
-          Este capítulo ainda não possui
-          conteúdo.
+          {t("Este capítulo ainda não possui conteúdo.")}
         </p>
       );
     }
@@ -897,11 +899,11 @@ export default function CapituloPage() {
       <main data-scroll-pending className="min-h-screen bg-[#0d0d0d] text-white flex items-center justify-center">
         <div className="text-center">
           <p className="text-ui-accent">
-            Carregando capítulo...
+            {t("Carregando capítulo...")}
           </p>
 
           <p className="text-xs text-gray-600 mt-2">
-            Aguarde um instante.
+            {t("Aguarde um instante.")}
           </p>
         </div>
       </main>
@@ -1012,7 +1014,7 @@ export default function CapituloPage() {
 
           <div className="chapter-reader-toolbar" role="group" aria-label="Controles de leitura">
             <button type="button" className="chapter-reader-control" aria-haspopup="dialog" onClick={() => contentsDialog.current?.showModal()}>
-              <List size={17} aria-hidden="true" /> Sumário
+              <List size={17} aria-hidden="true" /> {t("Sumário")}
             </button>
             <button type="button" className="chapter-reader-control" aria-pressed={wideReading} onClick={() => {
               setWideReading(!wideReading);
@@ -1048,7 +1050,7 @@ export default function CapituloPage() {
         >
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm text-[var(--reader-muted)]">Significado</p>
+              <p className="text-sm text-[var(--reader-muted)]">{t("Significado")}</p>
               <h2 id="chapter-definition-title" className="mt-1 break-words text-xl font-semibold">{activeDefinition?.term}</h2>
             </div>
             <button
@@ -1074,7 +1076,7 @@ export default function CapituloPage() {
                   {sortedMedia.some(image => image.id === item.id) &&
                     <img src={contentMediaUrl(url)} alt={`Imagem ${index + 1} do capítulo`} className="mx-auto h-auto max-h-[600px] max-w-full rounded-xl object-contain" />}
                   <figcaption className="mt-2 text-center">
-                    <button className="discovery-secondary" type="button" onClick={() => commentOnImage(item)}>Comentar na imagem {index + 1}</button>
+                    <button className="discovery-secondary" type="button" onClick={() => commentOnImage(item)}>{t("Comentar na imagem")} {index + 1}</button>
                   </figcaption>
                 </figure>
               );
@@ -1086,7 +1088,7 @@ export default function CapituloPage() {
       <div className="chapter-reader-footer">
         {chapter.author_notes?.trim() && (
           <section aria-labelledby="chapter-author-notes" className="chapter-reader-author-notes">
-            <h2 id="chapter-author-notes">Notas do autor</h2>
+            <h2 id="chapter-author-notes">{t("Notas do autor")}</h2>
             <p>{chapter.author_notes}</p>
           </section>
         )}
@@ -1100,17 +1102,17 @@ export default function CapituloPage() {
             {previousChapter && (
               <Link href={`/capitulo/${previousChapter.id}`} className="chapter-reader-step">
                 <ChevronLeft size={20} aria-hidden="true" />
-                <span><small>Capítulo anterior</small>{previousChapter.title || chapterLabel(previousChapter)}</span>
+                <span><small>{t("Capítulo anterior")}</small>{previousChapter.title || chapterLabel(previousChapter)}</span>
               </Link>
             )}
             {nextChapter ? (
               <Link href={`/capitulo/${nextChapter.id}`} className="chapter-reader-step" data-next>
-                <span><small>Próximo capítulo</small>{nextChapter.title || chapterLabel(nextChapter)}</span>
+                <span><small>{t("Próximo capítulo")}</small>{nextChapter.title || chapterLabel(nextChapter)}</span>
                 <ChevronRight size={20} aria-hidden="true" />
               </Link>
             ) : nextBook && chapter.published && (
               <Link href={`/historia/${nextBook.id}`} className="chapter-reader-step" data-next>
-                <span><small>Próximo livro</small>{nextBook.title}</span>
+                <span><small>{t("Próximo livro")}</small>{nextBook.title}</span>
                 <ChevronRight size={20} aria-hidden="true" />
               </Link>
             )}
@@ -1254,7 +1256,7 @@ export default function CapituloPage() {
                     transition
                   "
                 >
-                  Figurinhas
+                  {t("Figurinhas")}
                 </button>
 
                 {showStickers && (
@@ -1285,7 +1287,7 @@ export default function CapituloPage() {
                             text-white
                           "
                         >
-                          Usadas recentemente
+                          {t("Usadas recentemente")}
                         </p>
 
                         <p
@@ -1295,8 +1297,7 @@ export default function CapituloPage() {
                             mt-1
                           "
                         >
-                          Escolha uma figurinha ou
-                          crie uma nova.
+                          {t("Escolha uma figurinha ou crie uma nova.")}
                         </p>
                       </div>
 
@@ -1338,13 +1339,11 @@ export default function CapituloPage() {
                         "
                       >
                         <p className="text-sm text-gray-500">
-                          Você ainda não tem
-                          figurinhas.
+                          {t("Você ainda não tem figurinhas.")}
                         </p>
 
                         <p className="text-xs text-gray-600 mt-1">
-                          Crie a primeira usando uma
-                          imagem da sua galeria.
+                          {t("Crie a primeira usando uma imagem da sua galeria.")}
                         </p>
                       </div>
                     ) : (
@@ -1430,7 +1429,7 @@ export default function CapituloPage() {
                     "
                   >
                     <p className="text-xs text-gray-500">
-                      Figurinha selecionada
+                      {t("Figurinha selecionada")}
                     </p>
 
                     <button
@@ -1445,7 +1444,7 @@ export default function CapituloPage() {
                         hover:text-white
                       "
                     >
-                      Remover
+                      {t("Remover")}
                     </button>
                   </div>
 
@@ -1454,7 +1453,7 @@ export default function CapituloPage() {
                       src={
                         contentMediaUrl(selectedSticker.image_url)
                       }
-                      alt="Figurinha selecionada"
+                      alt={t("Figurinha selecionada")}
                       className="
                         max-h-40
                         max-w-full
@@ -1489,7 +1488,7 @@ export default function CapituloPage() {
                     transition
                   "
                 >
-                  Cancelar
+                  {t("Cancelar")}
                 </button>
 
                 <button
@@ -1515,7 +1514,7 @@ export default function CapituloPage() {
                 >
                   {sendingComment
                     ? 'Publicando...'
-                    : 'Publicar'}
+                    : t('Publicar')}
                 </button>
               </div>
             </div>
@@ -1579,7 +1578,7 @@ export default function CapituloPage() {
                       mb-1
                     "
                   >
-                    Comentários do trecho
+                    {t("Comentários do trecho")}
                   </p>
 
                   <p className="text-sm text-white">
@@ -1695,8 +1694,8 @@ export default function CapituloPage() {
                         </div>
                       </div>
 
-                      {comment.parent_comment_id && <p className="mb-2 text-xs text-ui-accent">Em resposta a @{comments.find(parent => parent.id === comment.parent_comment_id)?.profiles?.username || 'um comentário'}</p>}
-                    <button type="button" className="mb-3 text-sm font-semibold text-ui-accent" onClick={() => { openGeneralComment(); setReplyingToComment(comment); setShowCommentBox(true); window.setTimeout(() => document.querySelector<HTMLTextAreaElement>('[data-comment-composer]')?.focus(), 0); }}>Responder</button>
+                      {comment.parent_comment_id && <p className="mb-2 text-xs text-ui-accent">{t("Em resposta a @")}{comments.find(parent => parent.id === comment.parent_comment_id)?.profiles?.username || 'um comentário'}</p>}
+                    <button type="button" className="mb-3 text-sm font-semibold text-ui-accent" onClick={() => { openGeneralComment(); setReplyingToComment(comment); setShowCommentBox(true); window.setTimeout(() => document.querySelector<HTMLTextAreaElement>('[data-comment-composer]')?.focus(), 0); }}>{t("Responder")}</button>
                     {comment.body.trim() && (
                         <p className="text-gray-300 leading-7">
                           {comment.body}
@@ -1743,11 +1742,11 @@ export default function CapituloPage() {
         >
           <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
             <h2 className="text-2xl font-bold">
-              Comentários · {comments.length}
+              {t("Comentários ·")} {comments.length}
             </h2>
 
             <label className="flex items-center gap-2 text-sm text-[var(--ui-muted)]">
-              Ordenar
+              {t("Ordenar")}
               <select className="discovery-secondary" value={commentOrder} onChange={event => setCommentOrder(event.target.value === 'oldest' ? 'oldest' : 'newest')}>
                 <option value="newest">Mais recentes</option>
                 <option value="oldest">Mais antigos</option>
@@ -1885,8 +1884,8 @@ export default function CapituloPage() {
                       </div>
                     </div>
 
-                    {comment.parent_comment_id && <p className="mb-2 text-xs text-ui-accent">Em resposta a @{comments.find(parent => parent.id === comment.parent_comment_id)?.profiles?.username || 'um comentário'}</p>}
-                    <button type="button" className="mb-3 text-sm font-semibold text-ui-accent" onClick={() => { openGeneralComment(); setReplyingToComment(comment); setShowCommentBox(true); window.setTimeout(() => document.querySelector<HTMLTextAreaElement>('[data-comment-composer]')?.focus(), 0); }}>Responder</button>
+                    {comment.parent_comment_id && <p className="mb-2 text-xs text-ui-accent">{t("Em resposta a @")}{comments.find(parent => parent.id === comment.parent_comment_id)?.profiles?.username || 'um comentário'}</p>}
+                    <button type="button" className="mb-3 text-sm font-semibold text-ui-accent" onClick={() => { openGeneralComment(); setReplyingToComment(comment); setShowCommentBox(true); window.setTimeout(() => document.querySelector<HTMLTextAreaElement>('[data-comment-composer]')?.focus(), 0); }}>{t("Responder")}</button>
                     {comment.body.trim() && (
                       <p className="text-gray-300 leading-7">
                         {comment.body}
@@ -1933,7 +1932,7 @@ export default function CapituloPage() {
         <div className="chapter-contents-panel">
           <header className="chapter-contents-header">
             <div>
-              <h2 id="chapter-contents-title" className="text-xl font-bold">Sumário</h2>
+              <h2 id="chapter-contents-title" className="text-xl font-bold">{t("Sumário")}</h2>
               {storyTitle && <p className="mt-1 break-words text-sm text-[var(--ui-muted)]">{storyTitle}</p>}
             </div>
             <button

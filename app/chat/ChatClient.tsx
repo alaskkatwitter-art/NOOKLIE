@@ -1,4 +1,6 @@
 "use client";
+import { useTranslation } from '@/components/Language';
+
 import { chatGroupLimit } from '@/lib/chat/group-limit';
 import MemberPicker, {type Person} from '@/components/MemberPicker';
 import GroupPhoto from '@/components/GroupPhoto';
@@ -101,6 +103,7 @@ function Avatar({
   );
 }
 export default function ChatClient() {
+  const t = useTranslation();
   const groupInfo = useRef<HTMLDialogElement>(null);
   const [groupSearch, setGroupSearch] = useState('');
   const [groupPeople,setGroupPeople]=useState<Person[]>([]);
@@ -605,8 +608,8 @@ export default function ChatClient() {
         >
           <div className="chat-list-heading">
             <div>
-              <p className="nook-eyebrow">Seu cantinho</p>
-              <h1>Mensagens</h1>
+              <p className="nook-eyebrow">{t("Seu cantinho")}</p>
+              <h1>{t("Mensagens")}</h1>
             </div>
             <button
               type="button"
@@ -681,7 +684,7 @@ export default function ChatClient() {
           <details className="chat-about">
             <summary>
               <Info size={14} />
-              Sobre o chat
+              {t("Sobre o chat")}
             </summary>
             <p>
               {chatSafetyNotice} As mensagens são protegidas no armazenamento;
@@ -708,7 +711,7 @@ export default function ChatClient() {
                 <Avatar peer={thread.peer} group={groupChat} groupPhoto={thread.avatar_path?`/api/chat/groups/${thread.id}/avatar?v=${encodeURIComponent(thread.avatar_path)}`:undefined} />
                 <div className="min-w-0 flex-1">
                   {groupChat ? (
-                    <button type="button" className="chat-info-trigger" aria-label="Informações do grupo" onClick={() => groupInfo.current?.showModal()}><h2>{peerName}</h2><span>Grupo · {members.filter(m => m.status === "accepted").length} participantes · informações</span></button>
+                    <button type="button" className="chat-info-trigger" aria-label={t("Informações do grupo")} onClick={() => groupInfo.current?.showModal()}><h2>{peerName}</h2><span>{t("Grupo ·")} {members.filter(m => m.status === "accepted").length} participantes · informações</span></button>
                   ) : (
                     <Link
                       className="truncate block font-bold text-sm"
@@ -717,7 +720,7 @@ export default function ChatClient() {
                       {peerName}{!groupChat && <AccountBadge account={thread?.peer} />}
                     </Link>
                   )}
-                  {!groupChat && <p className="text-[11px] text-white/60">Conversa privada</p>}
+                  {!groupChat && <p className="text-[11px] text-white/60">{t("Conversa privada")}</p>}
                 </div>
                 <details className="chat-options">
                   <summary
@@ -753,7 +756,7 @@ export default function ChatClient() {
                         onClick={() => void action("leave")}
                       >
                         <Users size={16} />
-                        Sair do grupo
+                        {t("Sair do grupo")}
                       </button>
                     ) : (
                       <button
@@ -779,15 +782,14 @@ export default function ChatClient() {
                       }}
                     >
                       <Flag size={16} />
-                      Denunciar conversa
+                      {t("Denunciar conversa")}
                     </button>
                   </div>
                 </details>
               </header>
               {thread.blocked ? (
                 <p className="p-6 nook-muted">
-                  Esta conversa está bloqueada. Mensagens e anexos ficam
-                  indisponíveis enquanto houver um bloqueio.
+                  {t("Esta conversa está bloqueada. Mensagens e anexos ficam indisponíveis enquanto houver um bloqueio.")}
                 </p>
               ) : (
                 <>
@@ -801,8 +803,7 @@ export default function ChatClient() {
                               : "Quer conversar com esta pessoa?"}
                           </h3>
                           <p>
-                            Você escolhe se quer participar. Mensagens e anexos
-                            ficam disponíveis depois da aceitação.
+                            {t("Você escolhe se quer participar. Mensagens e anexos ficam disponíveis depois da aceitação.")}
                           </p>
                           <div className="flex flex-wrap gap-2 mt-3">
                             <button
@@ -819,7 +820,7 @@ export default function ChatClient() {
                               onClick={() => void action("deny")}
                               className="discovery-secondary"
                             >
-                              Recusar
+                              {t("Recusar")}
                             </button>
                             {thread.status === "accepted" &&
                               !thread.blocked && (
@@ -836,8 +837,7 @@ export default function ChatClient() {
                         </>
                       ) : (
                         <p>
-                          Seu convite foi enviado. Aguarde a outra pessoa
-                          aceitar para começar a conversa.
+                          {t("Seu convite foi enviado. Aguarde a outra pessoa aceitar para começar a conversa.")}
                         </p>
                       )}
                     </div>
@@ -858,7 +858,7 @@ export default function ChatClient() {
                         disabled={busy}
                         className="discovery-secondary mx-auto block"
                       >
-                        Mensagens anteriores
+                        {t("Mensagens anteriores")}
                       </button>
                     )}
                     {messages.map((m) => {
@@ -933,7 +933,7 @@ export default function ChatClient() {
                             )}
                             {m.reply_to && (
                               <blockquote>
-                                {quoted?.revoked_at ? "Mensagem apagada" : quoted?.body?.slice(0, 120) || "Mensagem anterior ou anexo"}
+                                {quoted?.revoked_at ? t("Mensagem apagada") : quoted?.body?.slice(0, 120) || "Mensagem anterior ou anexo"}
                               </blockquote>
                             )}
                             {m.media_url &&
@@ -966,7 +966,7 @@ export default function ChatClient() {
                               ) : (
                                 <ChatAudio src={m.media_url} />
                               ))}
-                            {m.revoked_at && <p className="chat-message-text opacity-70 italic">Mensagem apagada</p>}
+                            {m.revoked_at && <p className="chat-message-text opacity-70 italic">{t("Mensagem apagada")}</p>}
                             {m.body && (
                               <CommunityChatCard key={m.body} text={m.body} incoming={!mine && !groupChat} />
                             )}
@@ -991,7 +991,7 @@ export default function ChatClient() {
                                   ? " · Lida"
                                   : ""}
                               </time>
-                              {m.edited_at && !m.revoked_at && <span>· Editada</span>}
+                              {m.edited_at && !m.revoked_at && <span>{t("· Editada")}</span>}
                               {!m.revoked_at && <details className="chat-message-menu">
                                 <summary aria-label="Opções da mensagem">
                                   <MoreHorizontal size={15} />
@@ -1002,11 +1002,11 @@ export default function ChatClient() {
                                     setEditing(m);
                                     setEditText(m.body);
                                     editDialog.current?.showModal();
-                                  }}><Pencil size={15} /> Editar mensagem</button>}
+                                  }}><Pencil size={15} /> {t("Editar mensagem")}</button>}
                                   {canChange && <button type="button" disabled={busy} onClick={(event) => {
                                     event.currentTarget.closest('details')?.removeAttribute('open');
                                     void changeMessage(m, true);
-                                  }}><Trash2 size={15} /> Apagar para todos</button>}
+                                  }}><Trash2 size={15} /> {t("Apagar para todos")}</button>}
                                   {canReact && <button type="button" onClick={event => {
                                     event.currentTarget.closest('details')?.removeAttribute('open');
                                     setReactionMenu(m.id);
@@ -1021,7 +1021,7 @@ export default function ChatClient() {
                                     }}
                                   >
                                     <Reply size={15} />
-                                    Responder
+                                    {t("Responder")}
                                   </button>}
                                   <button
                                     type="button"
@@ -1034,7 +1034,7 @@ export default function ChatClient() {
                                     }}
                                   >
                                     <Flag size={15} />
-                                    Denunciar
+                                    {t("Denunciar")}
                                   </button>
                                 </div>
                               </details>}
@@ -1169,7 +1169,7 @@ export default function ChatClient() {
                               <ImageIcon size={21} />
                             </button>
                             <label className="sr-only" htmlFor="chat-message">
-                              Mensagem
+                              {t("Mensagem")}
                             </label>
                             <textarea
                               id="chat-message"
@@ -1270,18 +1270,18 @@ export default function ChatClient() {
             </>
           ) : selected ? (
             <div className="chat-empty">
-              <p className="nook-muted">Carregando conversa…</p>
+              <p className="nook-muted">{t("Carregando conversa…")}</p>
             </div>
           ) : (
             <div className="chat-empty">
               <span className="chat-empty-icon">
                 <MessageCircle size={34} />
               </span>
-              <h2>Conversas que aproximam</h2>
+              <h2>{t("Conversas que aproximam")}</h2>
               <p>
-                Escolha uma conversa para começar
+                {t("Escolha uma conversa para começar")}
                 <br />
-                ou reúna suas pessoas em um grupo.
+                {t("ou reúna suas pessoas em um grupo.")}
               </p>
               <button
                 type="button"
@@ -1289,7 +1289,7 @@ export default function ChatClient() {
                 onClick={() => group.current?.showModal()}
               >
                 <Users size={17} />
-                Criar grupo
+                {t("Criar grupo")}
               </button>
             </div>
           )}
@@ -1307,16 +1307,16 @@ export default function ChatClient() {
       </div>
       <dialog ref={groupInfo} className="nook-dialog chat-group-info" aria-labelledby="group-info-title" onClose={() => setGroupSearch('')}>
         {groupChat && thread && <>
-          <header className="chat-group-top"><button type="button" className="shell-icon" aria-label="Voltar à conversa" onClick={() => groupInfo.current?.close()}><ArrowLeft size={22}/></button><span>Informações do grupo</span></header>
+          <header className="chat-group-top"><button type="button" className="shell-icon" aria-label="Voltar à conversa" onClick={() => groupInfo.current?.close()}><ArrowLeft size={22}/></button><span>{t("Informações do grupo")}</span></header>
           <div className="chat-group-hero">
             <Avatar group groupPhoto={thread.avatar_path ? `/api/chat/groups/${thread.id}/avatar?v=${encodeURIComponent(thread.avatar_path)}` : undefined}/>
             <h2 id="group-info-title">{peerName}</h2>
-            <p>Grupo · {members.filter(m => m.status === 'accepted').length} participantes</p>
+            <p>{t("Grupo ·")} {members.filter(m => m.status === 'accepted').length} participantes</p>
           </div>
           <label className="chat-group-search"><Search size={20}/><input aria-label="Buscar nas mensagens carregadas" placeholder="Buscar nesta conversa" value={groupSearch} onChange={e => setGroupSearch(e.target.value)}/></label>
-          {groupSearch.trim() && <div className="chat-group-results"><p className="nook-muted">Resultados nas mensagens carregadas</p>{messages.filter(m => m.body.toLocaleLowerCase('pt-BR').includes(groupSearch.trim().toLocaleLowerCase('pt-BR'))).map(m => <p key={m.id}>{m.body}</p>)}{!messages.some(m => m.body.toLocaleLowerCase('pt-BR').includes(groupSearch.trim().toLocaleLowerCase('pt-BR'))) && <p>Nenhuma mensagem encontrada.</p>}</div>}
+          {groupSearch.trim() && <div className="chat-group-results"><p className="nook-muted">Resultados nas mensagens carregadas</p>{messages.filter(m => m.body.toLocaleLowerCase('pt-BR').includes(groupSearch.trim().toLocaleLowerCase('pt-BR'))).map(m => <p key={m.id}>{m.body}</p>)}{!messages.some(m => m.body.toLocaleLowerCase('pt-BR').includes(groupSearch.trim().toLocaleLowerCase('pt-BR'))) && <p>{t("Nenhuma mensagem encontrada.")}</p>}</div>}
           <div className="chat-group-sections">
-            <details><summary><ImageIcon size={22}/>Mídias e arquivos<ChevronRight size={20}/></summary><div className="chat-group-media">{messages.filter(m => m.media_url).map(m => <a key={m.id} href={m.media_url!} target="_blank" rel="noreferrer">{m.media_type?.startsWith('image/') ? <img src={m.media_url!} alt="Imagem compartilhada" loading="lazy"/> : 'Áudio compartilhado'}</a>)}{!messages.some(m => m.media_url) && <p>Nenhuma mídia nas mensagens carregadas.</p>}</div><p className="nook-muted">Mídias das mensagens carregadas nesta conversa.</p></details>
+            <details><summary><ImageIcon size={22}/>{t("Mídias e arquivos")}<ChevronRight size={20}/></summary><div className="chat-group-media">{messages.filter(m => m.media_url).map(m => <a key={m.id} href={m.media_url!} target="_blank" rel="noreferrer">{m.media_type?.startsWith('image/') ? <img src={m.media_url!} alt="Imagem compartilhada" loading="lazy"/> : 'Áudio compartilhado'}</a>)}{!messages.some(m => m.media_url) && <p>Nenhuma mídia nas mensagens carregadas.</p>}</div><p className="nook-muted">Mídias das mensagens carregadas nesta conversa.</p></details>
             <details><summary><LinkIcon size={22}/>Links<ChevronRight size={20}/></summary><div className="chat-group-links">{Array.from(new Set(messages.flatMap(m => m.body.match(/https?:\/\/[^\s<>]+/g) || []))).map(url => <a key={url} href={url} target="_blank" rel="noreferrer">{url}</a>)}{!messages.some(m => /https?:\/\//.test(m.body)) && <p>Nenhum link nas mensagens carregadas.</p>}</div></details>
           </div>
           <details className="chat-group-people"><summary><Users size={22}/>Participantes ({members.filter(m => m.status === 'accepted').length})<ChevronRight size={20}/></summary><div>{members.map(m => <Link key={m.profile_id} href={'/perfil/' + encodeURIComponent(m.profile?.username || '')} onClick={() => groupInfo.current?.close()}><Avatar peer={m.profile}/><span>{m.profile?.display_name || m.profile?.username}<AccountBadge account={m.profile}/><small>@{m.profile?.username}{m.status === 'pending' ? ' · convidado' : ''}</small></span></Link>)}</div></details>
@@ -1324,7 +1324,7 @@ export default function ChatClient() {
             <GroupInvites threadId={thread.id} remaining={chatGroupLimit-members.length} onInvited={() => void refresh()}/>
             <details><summary><Pencil size={20}/>Foto do grupo<ChevronRight size={20}/></summary><GroupPhoto threadId={thread.id} hasPhoto={!!thread.avatar_path} onSaved={() => void refresh()}/></details>
           </div>}
-          <button type="button" className="chat-group-leave" disabled={busy} onClick={() => {groupInfo.current?.close(); void action('leave');}}>Sair do grupo</button>
+          <button type="button" className="chat-group-leave" disabled={busy} onClick={() => {groupInfo.current?.close(); void action('leave');}}>{t("Sair do grupo")}</button>
         </>}
       </dialog>
       <dialog ref={group} className="nook-dialog">
@@ -1363,7 +1363,7 @@ export default function ChatClient() {
             <button
               type="button"
               className="shell-icon"
-              aria-label="Fechar"
+              aria-label={t("Fechar")}
               onClick={() => group.current?.close()}
             >
               <X size={20} />
@@ -1395,17 +1395,17 @@ export default function ChatClient() {
           </button>
         </form>
       </dialog>
-      <dialog ref={editDialog} className="nook-dialog" aria-label="Editar mensagem">
+      <dialog ref={editDialog} className="nook-dialog" aria-label={t("Editar mensagem")}>
         <form className="space-y-4 p-4" onSubmit={event => {
           event.preventDefault();
           if (editing) void changeMessage(editing, false);
         }}>
-          <label className="block font-semibold" htmlFor="chat-edit-body">Editar mensagem</label>
+          <label className="block font-semibold" htmlFor="chat-edit-body">{t("Editar mensagem")}</label>
           <textarea id="chat-edit-body" className="w-full rounded-lg border border-white/25 bg-transparent p-3"
             rows={4} maxLength={4000} value={editText} onChange={event => setEditText(event.target.value)} />
           <div className="flex justify-end gap-3">
-            <button type="button" className="discovery-secondary" onClick={() => editDialog.current?.close()}>Cancelar</button>
-            <button type="submit" className="discovery-primary" disabled={busy || !editText.trim()}>Salvar</button>
+            <button type="button" className="discovery-secondary" onClick={() => editDialog.current?.close()}>{t("Cancelar")}</button>
+            <button type="submit" className="discovery-primary" disabled={busy || !editText.trim()}>{t("Salvar")}</button>
           </div>
         </form>
       </dialog>
@@ -1445,7 +1445,7 @@ export default function ChatClient() {
             <button
               type="button"
               className="shell-icon"
-              aria-label="Fechar"
+              aria-label={t("Fechar")}
               onClick={() => report.current?.close()}
             >
               <X size={20} />

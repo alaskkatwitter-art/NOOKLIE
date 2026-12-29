@@ -1,4 +1,6 @@
 'use client';
+import { UiText } from '@/components/Language';
+
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -21,7 +23,7 @@ export default function LiteraryEventHighlight() {
     className="mb-5 flex items-center gap-3 rounded-lg border border-ui-accent/30 bg-ui-accent/10 px-4 py-3 text-sm hover:border-ui-accent">
     <CalendarDays size={20} className="shrink-0" aria-hidden="true" />
     <span className="min-w-0 grow">
-      <span className="block text-xs">Eventos literários</span>
+      <span className="block text-xs"><UiText source="Eventos literários" /></span>
       <strong className="block break-words">{event?.title ?? 'Ver eventos'}</strong>
     </span>
     <ChevronRight size={18} className="shrink-0" aria-hidden="true" />

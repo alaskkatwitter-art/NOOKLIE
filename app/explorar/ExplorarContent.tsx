@@ -1,4 +1,6 @@
 'use client';
+import { useTranslation } from '@/components/Language';
+
 
 
 import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
@@ -57,6 +59,7 @@ type CurrentUser = {
 };
 
 export default function ExplorarContent() {
+  const t = useTranslation();
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
@@ -393,7 +396,7 @@ export default function ExplorarContent() {
       <div className="relative mx-auto max-w-7xl px-5">
         <section className="workspace-hero explore-hero" aria-labelledby="explore-title">
           <NooklieCloud className="explore-hero-cloud" outlined />
-          <h1 id="explore-title">Encontre sua próxima <em>história.</em></h1>
+          <h1 id="explore-title">{t("Encontre sua próxima")} <em>{t("história.")}</em></h1>
           <div className="workspace-search">
             <SearchIcon />
 
@@ -402,8 +405,8 @@ export default function ExplorarContent() {
               onChange={(event) =>
                 updateSearch(event.target.value)
               }
-              aria-label="Pesquisar histórias ou autores"
-              placeholder="Histórias ou autores"
+              aria-label={t("Pesquisar histórias ou autores")}
+              placeholder={t("Histórias ou autores")}
               className="ml-3 w-full bg-transparent text-sm outline-none placeholder:text-white/30"
             />
 
@@ -414,8 +417,8 @@ export default function ExplorarContent() {
           <nav aria-label="Mais formas de explorar" className="explore-quick-links">
             <Link href="/explorar?includeTag=nookau">AUs</Link>
             <Link href="/fandoms">Fandoms</Link>
-            <Link href="/noticias">Jornal Nooklie</Link>
-            <Link href="/labs/historias-escondidas" prefetch={false}>Histórias Escondidas</Link>
+            <Link href="/noticias">{t("Jornal Nooklie")}</Link>
+            <Link href="/labs/historias-escondidas" prefetch={false}>{t("Histórias Escondidas")}</Link>
           </nav>
         </section>
 
@@ -446,11 +449,11 @@ export default function ExplorarContent() {
             ) : !hasSearchResults ? (
               <div className="rounded-2xl border border-white/10 bg-white/[0.025] p-8 text-center">
                 <p className="text-lg font-bold">
-                  Nenhum resultado encontrado.
+                  {t("Nenhum resultado encontrado.")}
                 </p>
 
                 <p className="mt-2 text-sm text-white/40">
-                  Tente pesquisar outro username ou título de história.
+                  {t("Tente pesquisar outro username ou título de história.")}
                 </p>
               </div>
             ) : (
@@ -459,7 +462,7 @@ export default function ExplorarContent() {
                   <div>
                     <div className="mb-4 flex items-center justify-between">
                       <h3 className="text-xl font-bold">
-                        Usuários
+                        {t("Usuários")}
                       </h3>
 
                       <span className="text-xs text-white/30">
@@ -531,10 +534,10 @@ export default function ExplorarContent() {
                                   }`}
                                 >
                                   {followLoading[user.id]
-                                    ? 'Aguarde...'
+                                    ? t('Aguarde...')
                                     : user.is_following
-                                    ? 'Seguindo'
-                                    : 'Seguir'}
+                                    ? t('Já segue')
+                                    : t('Seguir')}
                                 </button>
                               )}
 
@@ -543,7 +546,7 @@ export default function ExplorarContent() {
                                 href="/login"
                                 className="mt-4 flex w-full items-center justify-center rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-bold text-white/50 transition hover:border-ui-accent/30 hover:bg-ui-accent/10 hover:text-ui-accent"
                               >
-                                Entrar para seguir
+                                {t("Entrar para seguir")}
                               </Link>
                             )}
                           </div>
@@ -557,7 +560,7 @@ export default function ExplorarContent() {
                   <div>
                     <div className="mb-4 flex items-center justify-between">
                       <h3 className="text-xl font-bold">
-                        Histórias
+                        {t("Histórias")}
                       </h3>
 
                       <span className="text-xs text-white/30">
@@ -611,7 +614,7 @@ export default function ExplorarContent() {
                                 {story.author && (
                                   <div className="mt-2 flex items-center gap-1.5 text-sm text-white/40">
                                     <span>
-                                      por
+                                      {t("por")}
                                     </span>
 
                                     <Link
@@ -683,7 +686,7 @@ export default function ExplorarContent() {
                                         ]
                                           ? '...'
                                           : story.is_saved
-                                          ? 'Na biblioteca'
+                                          ? t('Na biblioteca')
                                           : 'Adicionar à biblioteca'}
                                       </button>
                                     ) : (
@@ -691,7 +694,7 @@ export default function ExplorarContent() {
                                         href="/login"
                                         className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-white/45 transition hover:border-ui-accent/30 hover:bg-ui-accent/10 hover:text-ui-accent"
                                       >
-                                        Entrar para salvar
+                                        {t("Entrar para salvar")}
                                       </Link>
                                     )}
                                   </div>
@@ -710,11 +713,11 @@ export default function ExplorarContent() {
             {(currentPage > 1 || results.has_more) && (
               <nav aria-label="Paginação das histórias" className="mt-7 flex items-center justify-center gap-3">
                 <button type="button" onClick={() => changePage(currentPage - 1)} disabled={currentPage <= 1} className="rounded-full border border-white/10 px-4 py-2 text-sm font-semibold text-white/65 transition hover:border-ui-accent/40 disabled:cursor-not-allowed disabled:opacity-30">
-                  Anterior
+                  {t("Anterior")}
                 </button>
-                <span className="text-xs text-white/40">Página {currentPage}</span>
+                <span className="text-xs text-white/40">{t("Página")} {currentPage}</span>
                 <button type="button" onClick={() => changePage(currentPage + 1)} disabled={!results.has_more} className="rounded-full border border-white/10 px-4 py-2 text-sm font-semibold text-white/65 transition hover:border-ui-accent/40 disabled:cursor-not-allowed disabled:opacity-30">
-                  Próxima
+                  {t("Próxima")}
                 </button>
               </nav>
             )}
@@ -730,12 +733,11 @@ export default function ExplorarContent() {
               </p>
 
               <h2 className="mt-3 text-3xl font-black md:text-4xl">
-                Descubra algo novo.
+                {t("Descubra algo novo.")}
               </h2>
 
               <p className="mt-4 leading-7 text-white/50">
-                Explore diferentes fandoms e gêneros para encontrar
-                histórias que combinam com você.
+                {t("Explore diferentes fandoms e gêneros para encontrar histórias que combinam com você.")}
               </p>
             </div>
 
@@ -744,14 +746,14 @@ export default function ExplorarContent() {
                 href="/explorar"
                 className="shrink-0 rounded-full border border-white/10 bg-white/5 px-7 py-3.5 font-bold transition hover:border-ui-accent/30 hover:bg-ui-accent/10 hover:text-ui-accent"
               >
-                Limpar filtros
+                {t("Limpar filtros")}
               </Link>
             ) : (
               <Link
                 href="/fandoms"
                 className="shrink-0 rounded-full bg-gradient-to-r from-ui-action to-ui-action-end px-7 py-3.5 font-bold text-ui-on-action transition duration-300 hover:-translate-y-0.5 hover:brightness-110"
               >
-                Ver fandoms
+                {t("Ver fandoms")}
               </Link>
             )}
           </div>
@@ -765,26 +767,26 @@ export default function ExplorarContent() {
               href="/"
               className="transition hover:text-ui-accent"
             >
-              Sobre
+              {t("Sobre")}
             </Link>
 
             <Link
               href="/"
               className="transition hover:text-ui-accent"
             >
-              Termos
+              {t("Termos")}
             </Link>
 
             <Link
               href="/"
               className="transition hover:text-ui-accent"
             >
-              Privacidade
+              {t("Privacidade")}
             </Link>
           </div>
 
           <p className="text-white/25">
-            De escritor para escritor.
+            {t("De escritor para escritor.")}
           </p>
 
           <p className="text-xs text-white/20">
@@ -843,6 +845,7 @@ function CategoryCard({
   active: boolean;
   onClick: () => void;
 }) {
+  const t = useTranslation();
   const gradients = [
     'from-[#5a2345] to-[#21121d]',
     'from-[#46284f] to-[#171018]',
@@ -878,7 +881,7 @@ function CategoryCard({
         <span className="mt-4 inline-block text-xs text-white/30 transition group-hover:text-white/50">
           {active
             ? 'Selecionado'
-            : 'Explorar'}
+            : t('Explorar')}
         </span>
       </div>
     </button>

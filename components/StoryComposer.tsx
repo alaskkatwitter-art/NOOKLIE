@@ -1,4 +1,6 @@
 'use client';
+import { UiText } from '@/components/Language';
+
 
 import { storyImageLimit, storyMoodLimit, storyVideoLimit, storyVideoTypes } from '@/lib/social/story-extras';
 import StoryMoodBubble from '@/components/StoryMoodBubble';
@@ -439,7 +441,7 @@ export default function StoryComposer({
               {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
               <div className="flex justify-end gap-2">
                 <button type="button" className="rounded-xl px-4 py-3 text-sm font-bold" disabled={loading}
-                  onClick={() => { setError(''); setStep('select'); }}>Voltar</button>
+                  onClick={() => { setError(''); setStep('select'); }}><UiText source="Voltar" /></button>
                 <button className="rounded-xl bg-[#21151d] px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
                   disabled={!mood.trim() || loading}>{loading ? 'Publicando…' : 'Publicar mood'}</button>
               </div>

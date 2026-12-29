@@ -1,4 +1,6 @@
 'use client';
+import { useTranslation } from '@/components/Language';
+
 
 
 import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
@@ -166,6 +168,7 @@ function ChevronRightIcon() {
 ========================================================= */
 
 export default function BibliotecaPage() {
+  const t = useTranslation();
   const router = useRouter();
 
   const [currentUser, setCurrentUser] =
@@ -479,18 +482,18 @@ export default function BibliotecaPage() {
         <header className="workspace-hero library-workspace-header">
           <div>
             <LibraryBig size={28} className="text-ui-accent" aria-hidden="true" />
-            <h1>Minha biblioteca</h1>
+            <h1>{t("Minha biblioteca")}</h1>
           </div>
           <div className="library-workspace-actions">
             <Link href="/listas-de-leitura" className="editorial-action">
-              <List size={17} aria-hidden="true" /> Listas de leitura
+              <List size={17} aria-hidden="true" /> {t("Listas de leitura")}
             </Link>
             <a href="/leitura-offline.html" className="editorial-action">
-              <Download size={17} aria-hidden="true" /> Leitura offline
+              <Download size={17} aria-hidden="true" /> {t("Leitura offline")}
             </a>
             <button type="button" className="workspace-icon-action"
               onClick={() => loadLibrary(true)} disabled={loading || refreshing}
-              aria-label="Atualizar biblioteca" title="Atualizar biblioteca">
+              aria-label={t("Atualizar biblioteca")} title={t("Atualizar biblioteca")}>
               <span className={refreshing ? 'animate-spin' : undefined}><RefreshIcon /></span>
             </button>
           </div>
@@ -512,7 +515,7 @@ export default function BibliotecaPage() {
               }
               className="mt-2 text-xs font-bold text-red-300 underline underline-offset-2"
             >
-              Tentar novamente
+              {t("Tentar novamente")}
             </button>
 
           </div>
@@ -522,27 +525,27 @@ export default function BibliotecaPage() {
 
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-xl font-black text-white">Histórias salvas</h2>
+            <h2 className="text-xl font-black text-white">{t("Histórias salvas")}</h2>
             {!!items.length && <button className="library-filter mt-2" type="button" aria-pressed={editingLibrary}
-              onClick={() => setEditingLibrary(value => !value)}>{editingLibrary ? 'Concluir edição' : 'Editar biblioteca'}</button>}
+              onClick={() => setEditingLibrary(value => !value)}>{editingLibrary ? t('Concluir edição') : t('Editar biblioteca')}</button>}
           </div>
           <div className="library-view-options" role="group" aria-label="Visualização da biblioteca">
-            <button type="button" aria-pressed={view === 'grid'} onClick={() => changeView('grid')}><LayoutGrid size={16} aria-hidden="true" /> Grade</button>
-            <button type="button" aria-pressed={view === 'shelf'} onClick={() => changeView('shelf')}><LibraryBig size={16} aria-hidden="true" /> Estante</button>
-            <button type="button" aria-pressed={view === 'spines'} onClick={() => changeView('spines')}><BookOpen size={16} aria-hidden="true" /> Lombadas</button>
+            <button type="button" aria-pressed={view === 'grid'} onClick={() => changeView('grid')}><LayoutGrid size={16} aria-hidden="true" /> {t("Grade")}</button>
+            <button type="button" aria-pressed={view === 'shelf'} onClick={() => changeView('shelf')}><LibraryBig size={16} aria-hidden="true" /> {t("Estante")}</button>
+            <button type="button" aria-pressed={view === 'spines'} onClick={() => changeView('spines')}><BookOpen size={16} aria-hidden="true" /> {t("Lombadas")}</button>
           </div>
         </div>
         {!loading && items.length > 0 && (
           <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Filtrar histórias salvas">
             {(Object.keys(libraryFilters) as LibraryFilter[]).map(key => (
               <button type="button" key={key} aria-pressed={filter === key} disabled={key === 'favorites' && !readingDetailsAvailable} onClick={() => setFilter(key)} className="library-filter">
-                {libraryFilters[key]}
+                {t(libraryFilters[key])}
               </button>
             ))}
           </div>
         )}
         {!loading && items.length > 0 && !readingDetailsAvailable && (
-          <p role="status" className="mb-4 text-sm text-white/70">O progresso automático está temporariamente indisponível.</p>
+          <p role="status" className="mb-4 text-sm text-white/70">{t("O progresso automático está temporariamente indisponível.")}</p>
         )}
 
         {statusError && <p role="alert" className="mb-4 text-sm text-rose-300">{statusError}</p>}
@@ -595,20 +598,18 @@ export default function BibliotecaPage() {
               </div>
 
               <h2 className="mt-6 text-xl font-black text-white">
-                Sua biblioteca está vazia.
+                {t("Sua biblioteca está vazia.")}
               </h2>
 
               <p className="mt-2 text-sm leading-6 text-white/35">
-                Quando você adicionar
-                uma história à sua biblioteca,
-                ela aparecerá aqui.
+                {t("Quando você adicionar uma história à sua biblioteca, ela aparecerá aqui.")}
               </p>
 
               <Link
                 href="/explorar"
                 className="mt-6 inline-flex items-center gap-2 rounded-full bg-ui-action px-5 py-3 text-xs font-black text-ui-on-action transition hover:brightness-110"
               >
-                Explorar histórias
+                {t("Explorar histórias")}
                 <ChevronRightIcon />
               </Link>
 
@@ -618,7 +619,7 @@ export default function BibliotecaPage() {
 
         ) : visibleItems.length === 0 ? (
           <p role="status" className="rounded-2xl border border-white/10 bg-white/5 p-6 text-sm text-white/75">
-            {filter === 'favorites' ? 'Nenhuma obra salva tem um capítulo favoritado.' : 'Nenhuma história salva nesta categoria.'}
+            {filter === 'favorites' ? t('Nenhuma obra salva tem um capítulo favoritado.') : t('Nenhuma história salva nesta categoria.')}
           </p>
         ) : view === 'spines' ? (
           <ul className="library-shelves library-spines" aria-label="Lombadas das histórias salvas">
@@ -634,7 +635,7 @@ export default function BibliotecaPage() {
             })}
           </ul>
         ) : (
-          <ul className={view === 'shelf' ? 'library-shelves' : 'library-compact-grid'} aria-label="Histórias salvas">
+          <ul className={view === 'shelf' ? 'library-shelves' : 'library-compact-grid'} aria-label={t("Histórias salvas")}>
             {visibleItems.map(item => {
               const href = `/historia/${item.story_id}`;
               const status = item.reading_status ?? (readingDetailsAvailable ? inferredReadingStatus(item) : null);
@@ -657,16 +658,16 @@ export default function BibliotecaPage() {
                     disabled={savingStatus !== null}
                     onChange={event => void changeReadingStatus(item.story_id, event.target.value)}
                   >
-                    <option value="">{status && !item.reading_status ? readingStatuses[status] + ' (automático)' : 'Automático'}</option>
-                    {Object.entries(readingStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    <option value="">{status && !item.reading_status ? t(readingStatuses[status]) + t(' (automático)') : t('Automático')}</option>
+                    {Object.entries(readingStatuses).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
                   </select>
                   {editingLibrary && <button type="button" className="library-resume" disabled={savingStatus !== null}
                     aria-label={`Retirar ${item.story_title} da biblioteca`} onClick={() => void removeStory(item.story_id)}>
-                    Retirar da biblioteca
+                    {t("Retirar da biblioteca")}
                   </button>}
                   {item.chapter_id && status !== 'completed' && (
                     <Link href={`/capitulo/${item.chapter_id}`} className="library-resume">
-                      Continuar · {Math.round(item.progress_percent ?? 0)}%
+                      {t("Continuar ·")} {Math.round(item.progress_percent ?? 0)}%
                     </Link>
                   )}
                 </li>

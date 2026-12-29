@@ -1,4 +1,6 @@
 "use client";
+import { useTranslation } from '@/components/Language';
+
 import CreateLinks from '@/components/CreateLinks';
 
 
@@ -7,6 +9,7 @@ import Link from "next/link";
 import AuthStatus from "../../components/AuthStatus";
 
 export default function EscreverPage() {
+  const t = useTranslation();
   return (
     <main className="min-h-screen bg-[#100b12] text-white">
       <div className="mx-auto max-w-7xl px-4 py-7 md:py-12">
@@ -15,16 +18,15 @@ export default function EscreverPage() {
 
           <div className="relative max-w-3xl">
             <p className="text-xs font-semibold uppercase tracking-[0.25em] text-ui-accent">
-              Área de escrita
+              {t("Área de escrita")}
             </p>
 
             <h1 className="mt-4 text-3xl font-bold leading-tight md:text-5xl">
-              Transforme uma ideia em uma história.
+              {t("Transforme uma ideia em uma história.")}
             </h1>
 
             <p className="mt-6 max-w-2xl text-base leading-7 text-white/50 md:text-lg">
-              Publique uma obra original ou fanfic, organize capítulos e
-              publique suas histórias no Nooklie.
+              {t("Publique uma obra original ou fanfic, organize capítulos e publique suas histórias no Nooklie.")}
             </p>
 
             <CreateLinks />
@@ -33,7 +35,7 @@ export default function EscreverPage() {
                 href="/minhas-historias"
                 className="rounded-full border border-white/10 bg-white/5 px-7 py-3.5 text-center font-bold text-white/70 transition hover:border-ui-accent/30 hover:bg-ui-accent/10 hover:text-white"
               >
-                Minhas histórias
+                {t("Minhas histórias")}
               </Link>
             </div>
           </div>
@@ -42,30 +44,30 @@ export default function EscreverPage() {
         <section className="mt-12 grid gap-4 md:grid-cols-3">
           <WritingCard
             number="01"
-            title="Crie sua obra"
-            description="Comece com título, descrição, capa, classificação e informações da história."
+            title={t("Crie sua obra")}
+            description={t("Comece com título, descrição, capa, classificação e informações da história.")}
           />
 
           <WritingCard
             number="02"
-            title="Escreva capítulos"
-            description="Use o editor do Nooklie para escrever e organizar seus capítulos."
+            title={t("Escreva capítulos")}
+            description={t("Use o editor do Nooklie para escrever e organizar seus capítulos.")}
           />
 
           <WritingCard
             number="03"
-            title="Publique"
-            description="Quando estiver pronta, publique sua história para que leitores possam encontrá-la."
+            title={t("Publique")}
+            description={t("Quando estiver pronta, publique sua história para que leitores possam encontrá-la.")}
           />
         </section>
 
         <section className="mt-12 rounded-[2rem] border border-white/10 bg-[#171018] p-8 md:p-10">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ui-accent">
-            Seu espaço
+            {t("Seu espaço")}
           </p>
 
           <h2 className="mt-3 text-2xl font-black">
-            Escreva do seu jeito.
+            {t("Escreva do seu jeito.")}
           </h2>
 
           <p className="mt-3 max-w-2xl leading-7 text-white/40">
@@ -79,7 +81,7 @@ export default function EscreverPage() {
       <footer className="border-t border-white/10 bg-[#0b080d]">
         <div className="mx-auto max-w-7xl px-5 py-10 text-center">
           <p className="text-sm text-white/30">
-            De escritor para escritor.
+            {t("De escritor para escritor.")}
           </p>
 
           <p className="mt-2 text-xs text-white/15">

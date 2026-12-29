@@ -1,4 +1,6 @@
 "use client";
+import { useTranslation } from '@/components/Language';
+
 import ReportContentButton from '@/components/ReportContentButton';
 import { StoryQuestionBoxes } from '@/app/entre-nooks/QuestionBoxes';
 import ChristmasStoryBadge from '@/components/ChristmasStoryBadge';
@@ -82,6 +84,7 @@ type Story = {
 const formatCount = new Intl.NumberFormat('pt-BR');
 
 export default function HistoriaPage() {
+  const t = useTranslation();
   const params = useParams();
   const router = useRouter();
 
@@ -216,7 +219,7 @@ export default function HistoriaPage() {
             <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-2 border-ui-accent/20 border-t-pink-400" />
 
             <p className="text-sm text-white/50">
-              Carregando história...
+              {t("Carregando história...")}
             </p>
           </div>
         </div>
@@ -234,7 +237,7 @@ export default function HistoriaPage() {
             </div>
 
             <h1 className="mb-2 text-2xl font-semibold">
-              História não encontrada
+              {t("História não encontrada")}
             </h1>
 
             <p className="mb-6 text-sm text-white/50">
@@ -280,7 +283,7 @@ export default function HistoriaPage() {
               ) : (
                 <div className="flex flex-col items-center gap-2 p-2 text-center text-xs text-ui-accent/75">
                   <BookOpen size={24} aria-hidden="true" />
-                  <span>Sem capa</span>
+                  <span>{t("Sem capa")}</span>
                 </div>
               )}
               <ChristmasStoryBadge storyId={story.id} badges={story.badges} />
@@ -303,7 +306,7 @@ export default function HistoriaPage() {
                   </span>
                 )}
                 <div className="min-w-0">
-                  <p className="text-xs text-white/65">Escrito por</p>
+                  <p className="text-xs text-white/65">{t("Escrito por")}</p>
                   <p className="wrap-anywhere text-sm font-semibold">
                     {story.author.display_name || story.author.username}<AccountBadge account={story.author} />
                   </p>
@@ -323,7 +326,7 @@ export default function HistoriaPage() {
                 </h1>
               </div>
               {!!story.coauthors?.length && <p className="mt-2 flex flex-wrap items-baseline gap-x-2 text-sm text-white/75">
-                <span>Em coautoria com</span>
+                <span>{t("Em coautoria com")}</span>
                 {story.coauthors.map(person => <Link key={person.id} href={`/perfil/${encodeURIComponent(person.username)}`}
                   className="text-ui-accent underline">{person.display_name || '@' + person.username}</Link>)}
               </p>}
@@ -341,28 +344,28 @@ export default function HistoriaPage() {
               {story.views_count != null && story.readers_count != null && (
                 <section aria-label="Estatísticas da história" className="mt-4">
                   <dl className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-ui-accent/80 sm:text-sm">
-                    <div><dt>Visitas registradas</dt><dd className="font-bold text-white">{formatCount.format(story.views_count)}</dd></div>
-                    <div><dt>Leitores únicos</dt><dd className="font-bold text-white">{formatCount.format(story.readers_count)}</dd></div>
-                    <div><dt>Palavras publicadas</dt><dd className="font-bold text-white">{formatCount.format(words)}</dd></div>
+                    <div><dt>{t("Visitas registradas")}</dt><dd className="font-bold text-white">{formatCount.format(story.views_count)}</dd></div>
+                    <div><dt>{t("Leitores únicos")}</dt><dd className="font-bold text-white">{formatCount.format(story.readers_count)}</dd></div>
+                    <div><dt>{t("Palavras publicadas")}</dt><dd className="font-bold text-white">{formatCount.format(words)}</dd></div>
                   </dl>
-                  <p className="mt-2 text-xs text-white/55">Uma visita por conta e por dia. Leitores são contas com leitura registrada.</p>
+                  <p className="mt-2 text-xs text-white/55">{t("Uma visita por conta e por dia. Leitores são contas com leitura registrada.")}</p>
                 </section>
               )}
             </div>
 
             <div className="story-summary-body col-span-2 row-start-3 min-w-0 border-t border-white/10 pt-4 lg:mt-6 lg:pt-5">
               <section aria-labelledby="sinopse-obra">
-                <h2 id="sinopse-obra" className="mb-2 text-lg font-semibold text-[var(--ui-text)]">Sinopse</h2>
+                <h2 id="sinopse-obra" className="mb-2 text-lg font-semibold text-[var(--ui-text)]">{t("Sinopse")}</h2>
                 {story.description?.trim() ? (
                   <StorySynopsis key={story.id} text={story.description} />
                 ) : (
-                  <p className="text-sm text-white/70">Esta obra ainda não tem sinopse.</p>
+                  <p className="text-sm text-white/70">{t("Esta obra ainda não tem sinopse.")}</p>
                 )}
               </section>
 
               <SpotifyCard value={story.spotify_link} label="Trilha da história" />
 
-              <Link href={`/nookview?story=${encodeURIComponent(story.id)}`} className="mt-4 inline-flex min-h-11 items-center border border-ui-accent/30 px-4 text-sm font-bold text-ui-accent">Avaliar e resenhar no Nookview</Link>
+              <Link href={`/nookview?story=${encodeURIComponent(story.id)}`} className="mt-4 inline-flex min-h-11 items-center border border-ui-accent/30 px-4 text-sm font-bold text-ui-accent">{t("Avaliar e resenhar no Nookview")}</Link>
               {story.allows_download && publishedChapters.length > 0 && <BookDownloads id={story.id} />}
 
               {!!story.tags?.length && (
@@ -377,7 +380,7 @@ export default function HistoriaPage() {
 
               {(story.has_content_warnings || story.content_warnings) && (
                 <section aria-labelledby="avisos-obra" className="story-content-warnings mt-5 rounded-xl border p-3 text-sm">
-                  <h2 id="avisos-obra" className="font-semibold">Avisos de conteúdo e gatilhos</h2>
+                  <h2 id="avisos-obra" className="font-semibold">{t("Avisos de conteúdo e gatilhos")}</h2>
                   <p className="mt-2 wrap-anywhere whitespace-pre-wrap">{story.content_warnings || 'O autor sinalizou temas sensíveis sem detalhar os avisos.'}</p>
                 </section>
               )}
@@ -395,14 +398,14 @@ export default function HistoriaPage() {
                     className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-ui-action px-5 py-3 text-center text-sm font-bold text-ui-on-action transition hover:bg-ui-action-end sm:flex-none"
                   >
                     <BookOpen size={18} aria-hidden="true" />
-                    {savedChapter ? 'Continuar leitura' : 'Começar a ler'}
+                    {savedChapter ? t('Continuar leitura') : t('Começar a ler')}
                   </Link>
                   <button type="button" className="discovery-secondary" aria-pressed={story.liked}
                     disabled={likePending} onClick={() => void toggleStoryLike(story.id)}>
                     <NooklieCloud size={18} /> {story.liked ? 'Curtida' : 'Curtir história'} · {formatCount.format(story.likes)}
                   </button>
                   {preview && <button type="button" className="discovery-secondary" aria-expanded={showPreview}
-                    onClick={() => setShowPreview(value => !value)}>{showPreview ? 'Fechar prévia' : 'Ler prévia'}</button>}
+                    onClick={() => setShowPreview(value => !value)}>{showPreview ? t('Fechar prévia') : t('Ler prévia')}</button>}
                   <StoryReadingActions storyId={story.id} />
                   <ShareStory storyId={story.id} />
                   {currentUserId && story.story_kind !== 'original' && <StoryConnections key={story.id} mode="gift" storyId={story.id} />}
@@ -416,7 +419,7 @@ export default function HistoriaPage() {
                   <OfflineStoryButton key={story.id} id={story.id} />
                 ) : (
                   <p className="mt-3 text-sm text-white/70">
-                    A leitura offline fica disponível quando a pessoa autora permite o download da obra.
+                    {t("A leitura offline fica disponível quando a pessoa autora permite o download da obra.")}
                   </p>
                 )
               )}
@@ -424,10 +427,10 @@ export default function HistoriaPage() {
               {isOwner && (
                 <div className="mt-4 flex flex-wrap gap-2">
                   <Link href={`/editar-historia/${story.id}`} className="rounded-xl border border-ui-accent/25 bg-ui-accent/10 px-4 py-2.5 text-sm font-medium text-ui-accent hover:bg-ui-accent/20">
-                    Editar obra
+                    {t("Editar obra")}
                   </Link>
                   <Link href={`/historia/${story.id}/novo-capitulo`} className="rounded-xl border border-white/15 px-4 py-2.5 text-sm font-medium text-white/80 hover:bg-white/10">
-                    Novo capítulo
+                    {t("Novo capítulo")}
                   </Link>
                 </div>
               )}
@@ -440,11 +443,11 @@ export default function HistoriaPage() {
           <div className="mb-6 flex items-end justify-between gap-4">
             <div>
               <p className="mb-1 text-xs font-medium uppercase tracking-[0.2em] text-ui-accent/60">
-                Sumário
+                {t("Sumário")}
               </p>
 
               <h2 id="sumario-obra" className="text-2xl font-semibold">
-                Capítulos
+                {t("Capítulos")}
               </h2>
             </div>
 
@@ -460,11 +463,11 @@ export default function HistoriaPage() {
               </div>
 
               <h3 className="mb-2 font-medium text-white/70">
-                Ainda não existem capítulos
+                {t("Ainda não existem capítulos")}
               </h3>
 
               <p className="text-sm text-white/30">
-                Essa história ainda não possui capítulos publicados.
+                {t("Essa história ainda não possui capítulos publicados.")}
               </p>
 
               {isOwner && (
@@ -477,7 +480,7 @@ export default function HistoriaPage() {
                   }
                   className="mt-5 rounded-xl bg-ui-action px-5 py-3 text-sm font-medium text-ui-on-action transition hover:bg-ui-action-end"
                 >
-                  Criar primeiro capítulo
+                  {t("Criar primeiro capítulo")}
                 </button>
               )}
             </div>
@@ -518,7 +521,7 @@ export default function HistoriaPage() {
                   </span>
                 </button>
                 {isOwner && <Link href={`/editar-historia/${story.id}?chapter=${chapter.id}`}
-                  className="ml-5 inline-flex min-h-11 items-center text-sm font-semibold text-ui-accent">Editar capítulo</Link>}
+                  className="ml-5 inline-flex min-h-11 items-center text-sm font-semibold text-ui-accent">{t("Editar capítulo")}</Link>}
                 </div>
               ))}
             </div>
@@ -526,7 +529,7 @@ export default function HistoriaPage() {
         </section>
         {!!story.series_books?.length && (
           <section aria-label="Ordem de leitura da série" className="mt-8 rounded-2xl border border-ui-accent/20 bg-gradient-to-br from-[#321729] to-[#171018] p-5">
-            <p className="text-xs font-bold uppercase tracking-widest text-ui-accent">Ordem de leitura</p>
+            <p className="text-xs font-bold uppercase tracking-widest text-ui-accent">{t("Ordem de leitura")}</p>
             <h2 className="mt-2 text-xl font-bold">{story.series_name}</h2>
             <ol className="mt-4 space-y-2">
               {story.series_books.map(book => <li key={book.id}>{book.id === story.id ? (
@@ -538,11 +541,11 @@ export default function HistoriaPage() {
           </section>
         )}
         <section aria-label="Informações da obra" className="mt-8 space-y-2 rounded-2xl border border-white/10 bg-white/[0.025] p-4 text-sm leading-6 text-white/75">
-          {story.story_kind && <p><strong>Tipo de obra</strong> · {storyKinds[story.story_kind]}{story.story_format && ` · ${storyFormats[story.story_format]}`}</p>}
-          {story.feedback_preference && <p><strong>Críticas e resenhas</strong> · {story.feedback_preference === 'welcome' ? 'A autoria aceita críticas e resenhas.' : 'A autoria prefere não receber críticas e resenhas.'}</p>}
+          {story.story_kind && <p><strong>{t("Tipo de obra")}</strong> · {storyKinds[story.story_kind]}{story.story_format && ` · ${storyFormats[story.story_format]}`}</p>}
+          {story.feedback_preference && <p><strong>{t("Críticas e resenhas")}</strong> · {story.feedback_preference === 'welcome' ? 'A autoria aceita críticas e resenhas.' : 'A autoria prefere não receber críticas e resenhas.'}</p>}
           {story.fandom && <p><strong>Fandom</strong> · {story.fandom.split(',').map(name => name.trim()).filter(Boolean).join(', ')}</p>}
-          {story.work_has_ai && <p className="text-ui-accent">Esta obra tem IA</p>}
-          {story.cover_has_ai && <p className="text-ui-accent">Esta capa tem IA</p>}
+          {story.work_has_ai && <p className="text-ui-accent">{t("Esta obra tem IA")}</p>}
+          {story.cover_has_ai && <p className="text-ui-accent">{t("Esta capa tem IA")}</p>}
           <p>{story.accepts_translation ? 'O autor aceita propostas de tradução. Solicite autorização antes de publicar.' : 'Traduções não autorizadas. Consulte o autor antes de traduzir.'}</p>
         </section>
       </section>
