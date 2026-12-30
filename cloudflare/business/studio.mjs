@@ -23,7 +23,8 @@ function asset(x){
  return images===1
 }
 function valid(d){
- return d&&Object.keys(d).every(k=>['paper','frame','items','assets','papers'].includes(k))&&
+ return d&&Object.keys(d).every(k=>['paper','frame','items','assets','papers','retro'].includes(k))&&
+ (!Object.hasOwn(d,'retro')||typeof d.retro==='boolean')&&
  (!Object.hasOwn(d,'papers')||(Array.isArray(d.papers)&&d.papers.length===8&&d.papers.every(x=>between(x,0,5))))&&
  between(d.paper,0,5)&&between(d.frame,0,5)&&
  Array.isArray(d.assets)&&d.assets.length<=8&&d.assets.every(asset)&&

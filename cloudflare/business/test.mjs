@@ -62,3 +62,6 @@ for(const bad of [{papers:[0]},{items:[[1,0,0,25,0,100,0,1,8,0]]},{items:[[1,0,0
 assert.equal((await save({...draft,revision:3,active:book})).status,200)
 assert.deepEqual(await read('b'),book)
 console.log('NookStudio • seções, bordas e compatibilidade OK')
+assert.equal((await save({...draft,revision:4,active:{...book,retro:'false'}})).status,400)
+assert.equal((await save({...draft,revision:4,active:{...book,retro:true}})).status,200)
+assert.deepEqual(await read('b'),{...book,retro:true})

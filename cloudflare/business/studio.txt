@@ -59,6 +59,118 @@ function decorate(box,avatar,d){
  texture(box,d.paper)
  avatar.style.outline=frame[d.frame]
 }
+// Windows-style frame around the existing React profile. Gallery only reads rendered wall media.
+const titleBar='<div class="exe-title"><strong>Nooklie.exe</strong><span aria-hidden="true"> <i>_</i><i>□</i><i>×</i></span></div>'
+const chromeCSS=`
+.exe-title{display:flex;align-items:center;justify-content:space-between;padding:4px 5px 4px 9px;background:#161960;color:white;font:bold 17px/1.4 "Courier New",monospace;letter-spacing:.4px}
+.exe-title span{display:flex;gap:3px}
+.exe-title i{font:bold 19px/19px Arial;text-align:center;display:block;width:23px;height:22px;color:black;background:#c5c5c5;border:2px outset #eee;box-sizing:border-box}
+`
+function desktop(inner,header,withCover){
+ const style=document.createElement('style')
+ style.textContent=chromeCSS+`
+ [data-nook-exe],.exe-photo{--raised:inset 2px 2px white,inset -2px -2px #181818,inset -3px -3px #797979;--sunken:inset 2px 2px #222,inset -2px -2px white,inset 3px 3px gray;--profile-theme-text:#141414;--profile-theme-accent:#191d6b;--profile-theme-surface:#c4c4c4;--profile-theme-border:#777;--profile-theme-font:Tahoma,Arial,sans-serif;font:15px/1.4 Tahoma,Arial,sans-serif;color:#111;background:#c4c4c4;padding:5px;box-sizing:border-box;box-shadow:var(--raised)}
+ .profile-reference [data-nook-exe]{width:100%;max-width:760px;margin:auto;padding:5px;--profile-gutter:0px}
+ [data-nook-exe] .profile-header-avatar>div:not(:has(img)){color:white}
+ [data-nook-exe] .profile-header-row--visitor>div:not(.profile-header-avatar)>button{color:#111!important;background:#c4c4c4!important;box-shadow:var(--raised);border-radius:0!important}
+ [data-nook-exe] .profile-wall [data-mural-actions]>a{color:#191d6b!important}
+ [data-nook-exe] .profile-reference-header,[data-nook-exe] .profile-header-details,[data-nook-exe] .profile-reference-tabs{background:#c4c4c4!important;color:#111!important;border-radius:0!important;box-shadow:none!important;border:0!important}
+ [data-nook-exe] .profile-reference-header::before,[data-nook-exe] .profile-reference-header::after,[data-nook-exe] .profile-reference-tabs button::after{display:none!important}
+ [data-nook-exe] .profile-reference-header>.profile-banner{height:clamp(120px,29vw,230px)!important;margin:0!important;box-shadow:var(--sunken)}
+ [data-nook-exe="compact"] .profile-reference-header>.profile-banner{display:none!important}
+ [data-nook-exe] .profile-header-details{padding:14px 9px 8px!important;gap:10px;grid-template-columns:minmax(88px,26%) minmax(0,1fr)}
+ [data-nook-exe] [data-avatar-position=right] .profile-header-details{grid-template-columns:minmax(0,1fr) minmax(88px,26%)}
+ [data-nook-exe] .profile-header-row--visitor{margin:0!important;min-width:0}
+ [data-nook-exe] .profile-header-avatar>*{border:2px solid white!important;box-shadow:none!important;border-radius:50%!important}
+ [data-nook-exe] .profile-identity :is(h1,p),[data-nook-exe] .profile-stat-strip :is(span,strong),[data-nook-exe] .profile-username span{color:#111!important;text-shadow:none!important;font-family:Tahoma,Arial,sans-serif!important}
+ [data-nook-exe] .profile-identity h1,[data-nook-exe] .profile-stat-strip strong{font:bold 21px/1.2 "Courier New",monospace!important}
+ [data-nook-exe] .profile-username{margin-top:3px}
+ [data-nook-exe] .profile-stat-strip{margin:0!important;background:transparent!important}
+ [data-nook-exe] .profile-stat-strip span{font-size:clamp(10px,2.8vw,14px);overflow-wrap:anywhere}
+ [data-nook-exe] :is(.profile-reference-tabs button,.profile-follow-button,.profile-header-row--visitor>button,.exe-control,.profile-wall-compose),.exe-photo button{background:#c4c4c4!important;color:#111!important;box-shadow:var(--raised)!important;border-radius:0!important;border:0!important;min-height:37px;padding:6px;cursor:pointer;font-family:Tahoma,Arial,sans-serif!important}
+ [data-nook-exe] :is(.profile-reference-tabs button[aria-pressed=true],.exe-control:active,.profile-follow-button:active),.exe-photo button:active{box-shadow:var(--sunken)!important;background:repeating-conic-gradient(#ddd 0 25%,#eee 0 50%) 0/4px 4px!important}
+ [data-nook-exe] .profile-reference-tabs{padding:7px 2px 3px;border-top:2px groove white!important}
+ [data-nook-exe] .profile-reference-tabs button{padding:6px 0;overflow:hidden;min-width:0;gap:2px}
+ [data-nook-exe] .profile-reference-tabs button span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(10px,2.4vw,13px)}
+ [data-nook-exe] .profile-wall article.profile-themed-surface{color:#181818!important;border-radius:0!important;background:#eee!important;box-shadow:var(--sunken)!important}
+ [data-nook-exe] .profile-wall article.profile-themed-surface>div:first-child>p.profile-themed-text,[data-nook-exe] .profile-wall article.profile-themed-surface .truncate.profile-themed-text{color:#111!important}
+ [data-nook-exe] .profile-wall article img.nook-post-image{border-radius:0}
+ [data-nook-exe] .exe-menu{display:flex;flex-wrap:wrap;padding:4px;border-bottom:3px groove #eee}
+ [data-nook-exe] .exe-menu button{background:none;color:#111;font:14px Tahoma,Arial,sans-serif;padding:7px 9px;cursor:pointer}
+ [data-nook-exe] .exe-menu button:first-letter{text-decoration:underline}
+ [data-nook-exe] .exe-menu button:hover{background:#161960;color:white}
+ [data-nook-exe] .exe-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:#fafafa;padding:6px;box-shadow:var(--sunken);margin:8px 0}
+ [data-nook-exe] .exe-grid button{cursor:zoom-in;aspect-ratio:1;overflow:hidden;background:#191d6b;border-radius:0;padding:0}
+ [data-nook-exe] .exe-grid img{width:100%;height:100%;object-fit:cover}
+ .exe-photo{margin:auto;width:min(94vw,590px);max-height:92dvh;overflow:auto;border:0;border-radius:0}
+ .exe-photo::backdrop{background:#05082aaf}
+ .exe-photo>img{width:100%;max-height:60dvh;object-fit:contain;background:#11152e;border:4px inset #eee;box-sizing:border-box}
+ .exe-photo footer{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:7px 2px}
+ .exe-photo button{padding:7px 12px}
+ .exe-photo p{padding:6px;white-space:pre-wrap;overflow-wrap:anywhere}
+ `
+ const bar=document.createElement('div')
+ bar.innerHTML=titleBar+'<div class="exe-menu"></div>'
+ const menu=bar.lastElementChild
+ const action=(label,fn,parent=menu)=>{
+  const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;parent.append(b);return b
+ }
+ inner.dataset.nookExe=withCover?'cover':'compact'
+ document.head.append(style);header.before(bar)
+ const cover=action(withCover?'Ocultar capa':'Ver capa',()=>{
+  const open=inner.dataset.nookExe==='compact'
+  inner.dataset.nookExe=open?'cover':'compact'
+  cover.textContent=open?'Ocultar capa':'Ver capa'
+ })
+ const buttons=()=>inner.querySelectorAll('.profile-reference-tabs button')
+ for(const [label,n] of [['Obras',0],['Mural',1],['Listas',2],['Sobre',4]]){
+  if(buttons()[n])action(label,()=>{buttons()[n]?.click();inner.querySelector('.profile-reference-tabs')?.scrollIntoView({block:'center'})})
+ }
+ const wall=inner.querySelector('.profile-wall')
+ const grid=document.createElement('div');grid.className='exe-grid'
+ const dialog=document.createElement('dialog');dialog.className='exe-photo';dialog.setAttribute('aria-label','Fotos do mural')
+ dialog.innerHTML=titleBar+'<footer></footer><img alt="Foto do mural"><p></p>'
+ const controls=dialog.querySelector('footer'),picture=dialog.querySelector('img')
+ let photos=[],at=0
+ const view=n=>{
+  if(!photos.length)return
+  at=(n+photos.length)%photos.length
+  const img=photos[at],post=img.closest('article')
+  picture.src=img.currentSrc||img.src
+  dialog.querySelector('strong').textContent='Nooklie.exe · '+(at+1)+'/'+photos.length
+  dialog.querySelector('p').textContent=post.querySelector('p.whitespace-pre-wrap')?.textContent||''
+  prev.hidden=next.hidden=photos.length<2
+  if(!dialog.open)dialog.showModal()
+ }
+ const prev=action('Anterior',()=>view(at-1),controls),next=action('Próxima',()=>view(at+1),controls)
+ action('Ver publicação',()=>{
+  dialog.close()
+  const post=photos[at]?.closest('article')
+  const link=post?.querySelector('[data-mural-actions] a[href*="post="]')
+  if(link)link.click()
+  else post?.scrollIntoView({block:'center'})
+ },controls)
+ action('Fechar',()=>dialog.close(),controls)
+ dialog.onkeydown=e=>{if(e.key==='ArrowLeft')view(at-1);if(e.key==='ArrowRight')view(at+1)}
+ document.body.append(dialog)
+ function sync(){
+  if(!wall)return
+  const list=[...wall.querySelectorAll('article img.nook-post-image,article img[class*="max-h-[340px]"]')].filter(i=>i.src).slice(0,12)
+  if(list.length===photos.length&&list.every((img,i)=>img===photos[i]&&img.src===grid.children[i]?.firstChild?.src))return
+  if(dialog.open)dialog.close()
+  photos=list;grid.replaceChildren()
+  if(!photos.length){grid.remove();return}
+  photos.forEach((img,n)=>{
+   const b=action('',()=>view(n),grid);b.setAttribute('aria-label','Ampliar foto '+(n+1))
+   const thumb=new Image();thumb.alt='';thumb.loading='lazy';thumb.src=img.src;b.append(thumb)
+  })
+  if(!grid.isConnected)wall.prepend(grid)
+ }
+ const watch=new MutationObserver(sync)
+ if(wall){sync();watch.observe(wall,{childList:true,subtree:true,attributes:true,attributeFilter:['src']})}
+ return ()=>{watch.disconnect();dialog.close();dialog.remove();grid.remove();bar.remove();style.remove();delete inner.dataset.nookExe}
+}
+
 let current,viewer,reset=()=>{}
 async function show(header,name){
  reset();current=header;viewer=name
@@ -133,9 +245,12 @@ async function show(header,name){
  const changes=new MutationObserver(tabs)
  changes.observe(inner,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-pressed','hidden']})
  const toggle=document.createElement('button')
- toggle.type='button';toggle.style='display:block;margin:6px auto;padding:7px 12px;font:inherit;font-size:12px;color:inherit;opacity:.84'
+ toggle.className='exe-control';toggle.type='button';toggle.style='display:block;margin:6px auto;padding:7px 12px;font:inherit;font-size:12px;color:inherit;opacity:.84'
  const old=[details.style.backgroundImage,details.style.backgroundSize,avatar.style.outline,details.style.backgroundPosition]
+ let detach
  function render(off){
+  detach?.();detach=null
+  if(!off&&d.retro)detach=desktop(inner,header,layers.has(0))
   visible=!off
   for(const z of [0,1,7]){
    const layer=layers.get(z)
@@ -174,8 +289,17 @@ function editor(tabs){
  .tray{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}.tray button{padding:3px;min-width:0}.tray span{display:block;width:100%;max-width:48px;margin:auto}
  label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:7px}input{accent-color:#ffabd3;width:62%;min-height:27px}
  [role=status]{color:#ffd6e8}fieldset{border:0;padding:0;margin:0;min-width:0}select{max-width:63%}
+ ${chromeCSS}
+ #exe{display:block;width:100%;padding:4px;background:#c4c4c4;border:3px outset white;border-radius:0;color:#111;text-align:left}
+ #exe[aria-pressed=true]{outline:3px solid #ff9aca}
+ .sample,.demo{display:flex;gap:12px;align-items:center;padding:6px;font:13px Tahoma,Arial,sans-serif;border-bottom:2px groove white}
+ .demo i{background:#171964;color:white;border-radius:50%;padding:9px 14px;font:22px Georgia}.demo b{flex:1;border:2px outset white;text-align:center}
+ .card.retro{border:3px outset white;border-radius:0;background:#c4c4c4;color:#111;font-family:monospace}
+ .card.retro:before{content:"Nooklie.exe";display:block;background:#161960;color:white;font:bold 16px monospace;padding:5px}
  </style><details><summary>NookStudio <small>Monte uma colagem para seu perfil</small></summary>
  <section><fieldset disabled>
+ <button type="button" id="exe" aria-pressed="false">${titleBar}<span class="sample">Arquivo　 Obras　 Mural　 Sobre</span><span class="demo"><i>✦</i><b>Seu perfil<br>＋ Seguir</b></span></button>
+ <small id="exeMsg"></small><br>
  <strong>Modelos de colagem</strong><div id="models" class="row"></div>
  <small>O modelo substitui a montagem no editor. Use Desfazer para voltar.</small>
  <label>Decorar<select id="zone"></select></label>
@@ -199,6 +323,7 @@ function editor(tabs){
  </fieldset><p role="status">Carregando…</p></section></details>`
  const $=s=>root.querySelector(s),canvas=$('.canvas'),msg=$('[role=status]'),fields=$('fieldset'),select=root.querySelectorAll('select:not(#zone):not(#cut):not(#destination)'),slot=select[2]
  let data,d,index=-1,history=[],zone=0
+ $('#exe').onclick=()=>change(()=>{d.retro=!d.retro})
  const zoneMenu=$('#zone')
  zones.forEach(name=>zoneMenu.add(new Option(name)))
  const dest=$('#destination')
@@ -213,7 +338,7 @@ function editor(tabs){
   const button=document.createElement('button')
   button.type='button';button.textContent=name
   button.onclick=()=>change(()=>{
-   d={...blank(),paper:pattern,frame:rim,items:items.map(i=>stock(...i)),papers:Array(8).fill(pattern)}
+   d={...blank(),retro:!!d.retro,paper:pattern,frame:rim,items:items.map(i=>stock(...i)),papers:Array(8).fill(pattern)}
    d.papers[0]=0;d.papers[7]=0;zone=0;index=-1
   })
   $('#models').append(button)
@@ -233,6 +358,9 @@ function editor(tabs){
   root.querySelectorAll('input[type=range]').forEach((el,k)=>el.value=chosen()?.[k+3]??0)
  }
  function draw(){
+  $('#exe').setAttribute('aria-pressed',String(!!d.retro))
+  $('.card').classList.toggle('retro',!!d.retro)
+  $('#exeMsg').textContent=d.retro?'Nooklie.exe selecionado. Use Aplicar ao perfil para publicar ou toque no tema para desmarcar.':'Toque em Nooklie.exe para usar a janela retrô e a galeria do mural. Sua colagem será mantida.'
   canvas.replaceChildren()
   dest.selectedIndex=zone
   $('#photos').replaceChildren()
