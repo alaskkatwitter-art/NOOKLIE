@@ -102,3 +102,9 @@ assert.deepEqual(await read('x'),colored)
 assert.equal((await (await get('b','/studio')).json()).slots[0].fontColor,'#162466')
 assert.equal((await save({...draft,revision:10,active:sticker})).status,200)
 assert.equal((await read('x')).fontColor,undefined)
+const wallSize=(width,zone=8)=>({...sticker,items:[[12,50,50,width,0,100,0,0,zone,0,1]]})
+for(const active of [wallSize(101),wallSize(100,1),wallSize(4)]){
+ assert.equal((await save({...draft,revision:11,active})).status,400)
+}
+assert.equal((await save({...draft,revision:11,active:wallSize(100)})).status,200)
+assert.deepEqual(await read('x'),wallSize(100))

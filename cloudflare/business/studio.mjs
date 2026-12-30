@@ -30,8 +30,8 @@ function valid(d){
  (!Object.hasOwn(d,'papers')||(Array.isArray(d.papers)&&between(d.papers.length,8,9)&&d.papers.every(x=>between(x,0,5))))&&
  between(d.paper,0,5)&&between(d.frame,0,5)&&
  Array.isArray(d.assets)&&d.assets.length<=8&&d.assets.every(asset)&&
- Array.isArray(d.items)&&d.items.length<=20&&d.items.every(i=>Array.isArray(i)&&between(i.length,8,10)&&
- i.every((v,k)=>between(v,...[[0,11+d.assets.length],[0,100],[0,100],[5,45],[-180,180],[10,100],[0,1],[0,1],[0,8],[0,3]][k])))
+ Array.isArray(d.items)&&d.items.length<=20&&d.items.every(i=>Array.isArray(i)&&between(i.length,8,11)&&
+ i.every((v,k)=>between(v,...[[0,11+d.assets.length],[0,100],[0,100],[5,i[8]===8&&i[10]===1?100:45],[-180,180],[10,100],[0,1],[0,1],[0,8],[0,3],[1,1]][k])))
 }
 export async function handleStudio(req,db,token,url,json,send,script){
  if(url.pathname==='/nookbusiness/studio.js')return send(script,'application/javascript')

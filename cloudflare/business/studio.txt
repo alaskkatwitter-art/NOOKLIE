@@ -18,8 +18,10 @@ function icon(n,d){
  node.append(img)
  return node
 }
-function layout(node,[,x,y,w,r,a,flip,shadow,z=0,cut=0]){
- Object.assign(node.style,{position:'absolute',display:'block',left:x+'%',top:y+'%',width:w+'%',maxWidth:z?'min(92px, 24%)':'180px',aspectRatio:'1',transform:`translate(-50%,-50%) rotate(${r}deg) scaleX(${flip?-1:1})`,opacity:a/100,filter:shadow?'drop-shadow(1px 3px 3px #26102544)':''})
+function layout(node,[,x,y,w,r,a,flip,shadow,z=0,cut=0,fullRange=0]){
+ // Older wall stickers keep their original cap until resized.
+ const wall=z===8&&fullRange
+ Object.assign(node.style,{position:'absolute',display:'block',left:x+'%',top:y+'%',width:w+'%',maxWidth:wall?'100%':z?'min(92px, 24%)':'180px',aspectRatio:'1',maxHeight:wall&&!cut?'100%':'',transform:`translate(-50%,-50%) rotate(${r}deg) scaleX(${flip?-1:1})`,opacity:a/100,filter:shadow?'drop-shadow(1px 3px 3px #26102544)':''})
 }
 function finish(node,item){
  const img=node.querySelector('img'),cut=item[9]
@@ -466,6 +468,7 @@ function editor(tabs){
  dest.onchange=()=>change(()=>{
   if(chosen().length===8)chosen().push(0,0)
   zone=dest.selectedIndex;chosen()[8]=zone
+  if(zone!==8){chosen()[3]=Math.min(45,chosen()[3]);if(chosen().length>10)chosen().pop()}
   if(zone===7)chosen()[1]=chosen()[1]<50?17:83
  })
  zoneMenu.onchange=()=>{zone=zoneMenu.selectedIndex;index=-1;draw()}
@@ -482,7 +485,14 @@ function editor(tabs){
  const remember=()=>{history.push([structuredClone(d),index,zone]);if(history.length>20)history.shift()}
  const change=fn=>{remember();fn();draw()}
  const clamp=(n,a,b)=>Math.min(b,Math.max(a,Math.round(n)))
+ const maxSize=()=>zone===8?100:45
+ function resizeSticker(value){
+  const item=chosen()
+  item[3]=clamp(value,5,maxSize())
+  if(zone===8){item[9]??=0;item[10]=1}
+ }
  function sync(){
+  $('input[type=range]').max=maxSize()
   $('#coords').textContent=chosen()?'X '+chosen()[1]+'% · Y '+chosen()[2]+'%':''
   if(zone===8)$('#second').replaceChildren(band(d))
   root.querySelectorAll('input[type=range]').forEach((el,k)=>el.value=chosen()?.[k+3]??0)
@@ -553,7 +563,7 @@ function editor(tabs){
  }
  root.querySelectorAll('input[type=range]').forEach((el,k)=>{
   el.onpointerdown=remember;el.onkeydown=remember
-  el.oninput=()=>{chosen()[k+3]=+el.value;layout(canvas.querySelector('[data-index="'+index+'"]'),chosen());sync()}
+  el.oninput=()=>{if(k===0)resizeSticker(+el.value);else chosen()[k+3]=+el.value;layout(canvas.querySelector('[data-index="'+index+'"]'),chosen());sync()}
  })
  select[0].onchange=()=>change(()=>setPaper(select[0].selectedIndex))
  select[1].onchange=()=>change(()=>d.frame=select[1].selectedIndex)
@@ -577,7 +587,7 @@ function editor(tabs){
   if(!points.has(e.pointerId)||!chosen())return
   points.set(e.pointerId,e)
   const [[x,y,l,r],old]=start,[u,v,m,t]=gesture(),i=chosen()
-  if(l){i[3]=clamp(old[3]*m/l,5,45);i[4]=Math.round(((old[4]+(t-r)*180/Math.PI+540)%360)-180)}
+  if(l){resizeSticker(old[3]*m/l);i[4]=Math.round(((old[4]+(t-r)*180/Math.PI+540)%360)-180)}
   else{i[1]=clamp(old[1]+100*(u-x)/canvas.clientWidth,0,100);i[2]=clamp(old[2]+100*(v-y)/canvas.clientHeight,0,100)}
   layout(canvas.querySelector('[data-index="'+index+'"]'),i);sync()
  }
