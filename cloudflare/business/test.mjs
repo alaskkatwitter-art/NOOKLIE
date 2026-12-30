@@ -93,3 +93,12 @@ assert.deepEqual(await read('x'),sticker)
 assert.equal(await read('a'),null)
 assert.equal((await save({...draft,revision:8,mode:'clear'})).status,200)
 assert.equal(await read('x'),null)
+const colored={...sticker,fontColor:'#162466'}
+for(const fontColor of ['red','#ffeeff;display:none',false,'#000',null]){
+ assert.equal((await save({...draft,revision:9,active:{...colored,fontColor}})).status,400)
+}
+assert.equal((await save({...draft,revision:9,active:colored,slots:[colored,null,null]})).status,200)
+assert.deepEqual(await read('x'),colored)
+assert.equal((await (await get('b','/studio')).json()).slots[0].fontColor,'#162466')
+assert.equal((await save({...draft,revision:10,active:sticker})).status,200)
+assert.equal((await read('x')).fontColor,undefined)
