@@ -1,5 +1,5 @@
 import studio from './studio.txt'
-import {handleStudio} from './studio.mjs'
+import {handleStudio,studioOwner} from './studio.mjs'
 import boot from './boot.txt'
 import {js,css} from './assets.mjs'
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'"}
@@ -12,11 +12,10 @@ export default {async fetch(request,{DB}){
  if(url.hostname!=='nooklie.app')return missing()
  if(request.method==='GET'){
  if(path==='/site.js')return send(boot,'application/javascript')
- if(path==='/studio.js')return send(studio,'application/javascript')
  if(path==='/profile')return json(null)
  if(path.startsWith('/temas/'))return send('','text/plain',410)
  }
- if(path==='/studio')return handleStudio(request,DB,token,url,json,send)
+ if(path==='/studio'||(path==='/studio.js'&&request.method==='GET'))return handleStudio(request,DB,token,url,json,send,studio)
  const outside=()=>path==='/access'&&request.method==='GET'?json(null):missing()
  if(!token)return outside()
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),x=>x.toString(16).padStart(2,'0')).join('')
@@ -49,7 +48,7 @@ export default {async fetch(request,{DB}){
    return row?json(row):send('Arquivo cheio','text/plain',409)
  }
  if(request.method!=='GET')return missing()
- if(path==='/access')return json({id:user.id,...await DB.prepare("SELECT '' AS app_theme,'' AS profile_theme FROM nookbusiness_settings WHERE user_id=?").bind(user.id).first()})
+ if(path==='/access')return json({id:user.id,studio:user.profile===studioOwner,...await DB.prepare("SELECT '' AS app_theme,'' AS profile_theme FROM nookbusiness_settings WHERE user_id=?").bind(user.id).first()})
  if(path==='/prefs')return json(await DB.prepare('SELECT radar,notes,alerts FROM nookbusiness_settings WHERE user_id=?').bind(user.id).first()||{})
  if(path==='/highlights')return json((await DB.prepare('SELECT id,quote,chapter_id FROM chapter_highlights WHERE profile_id=? ORDER BY rowid DESC LIMIT 500').bind(user.profile).all()).results)
  if(path==='/app.js'||path==='/app.css'){
@@ -67,7 +66,7 @@ export default {async fetch(request,{DB}){
  }
  if(path!==''&&path!=='/')return missing()
  return send(`<!doctype html><html lang="pt-BR"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>NookBusiness · Nooklie</title><style>body{background:#15111c;color:#fff4fa;font:16px/1.55 system-ui;margin:auto;padding:32px 18px;max-width:620px}a{display:block;background:#28212f;border-radius:14px;padding:16px;margin:10px 0;color:#ffcfdf;text-decoration:none}small{color:#efd09b}</style><small>EQUIPE OFICIAL · PLANO ATIVO</small><h1>NookBusiness</h1><p>Seus benefícios estão disponíveis nas respectivas páginas do Nooklie.</p>
- <a href="/configuracoes/perfil?aba=temas#meus-temas">Editar perfil · NookStudio</a>
+ <a href="/configuracoes/perfil?aba=temas#meus-temas">Editar perfil · ${user.profile===studioOwner?'NookStudio':'Temas'}</a>
  <a href="/configuracoes#temas-decorativos">Aparência · Cores</a>
  <a href="/minhas-historias">Minhas histórias · Relatório de leitura</a>
  <a href="/nookdocs">NookDocs · Versões, revisão e edição</a>

@@ -319,7 +319,7 @@ function editor(tabs){
  <label>Moldura<select><option>Sem moldura</option><option>Pérolas</option><option>Dourada</option><option>Azul</option><option>Marfim</option><option>Lavanda</option></select></label>
  <div class="row"><button id="publish" class="primary">Aplicar ao perfil</button><button id="clear">Retirar do perfil</button></div>
  <div class="row"><select aria-label="Rascunho"><option></option><option></option><option></option></select><button id="save">Guardar</button><button id="open">Abrir</button></div>
- <small>Guardar mantém a colagem privada. Aplicar atualiza a decoração visível aos visitantes.</small>
+ <small>Teste privado. Só você vê a decoração aplicada e os rascunhos.</small>
  </fieldset><p role="status">Carregando…</p></section></details>`
  const $=s=>root.querySelector(s),canvas=$('.canvas'),msg=$('[role=status]'),fields=$('fieldset'),select=root.querySelectorAll('select:not(#zone):not(#cut):not(#destination)'),slot=select[2]
  let data,d,index=-1,history=[],zone=0
@@ -360,7 +360,7 @@ function editor(tabs){
  function draw(){
   $('#exe').setAttribute('aria-pressed',String(!!d.retro))
   $('.card').classList.toggle('retro',!!d.retro)
-  $('#exeMsg').textContent=d.retro?'Nooklie.exe selecionado. Use Aplicar ao perfil para publicar ou toque no tema para desmarcar.':'Toque em Nooklie.exe para usar a janela retrô e a galeria do mural. Sua colagem será mantida.'
+  $('#exeMsg').textContent=d.retro?'Nooklie.exe selecionado. Use Aplicar ao perfil para testar ou toque no tema para desmarcar.':'Toque em Nooklie.exe para usar a janela retrô e a galeria do mural. Sua colagem será mantida.'
   canvas.replaceChildren()
   dest.selectedIndex=zone
   $('#photos').replaceChildren()
@@ -508,4 +508,9 @@ export function scan(){
  const header=q('.profile-reference-header')
  const name=Array.from(header?.querySelector('.profile-username')?.childNodes||[]).filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim().match(/^@([a-z0-9_]+)/i)?.[1]
  if(header!==current||name!==viewer)show(header,name)
+}
+
+export function dispose(){
+ reset();reset=()=>{};current=null;viewer=null
+ document.querySelectorAll('[data-studio]').forEach(el=>el.remove())
 }

@@ -1,3 +1,4 @@
+import {studioOwner} from './studio.mjs'
 import worker from '/tmp/business.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import fs from 'node:fs'
@@ -32,7 +33,16 @@ assert.equal(db.prepare("select app_theme from nookbusiness_settings where user_
 assert.equal(await (await get('x','/profile?name=bea')).text(),'null')
 db.exec("update team_memberships set status='removed';alter table profiles add column is_private integer default 0;create unique index profile_pk on profiles(id);create table follows(follower_id,following_id);create table chat_blocks(blocker_id,blocked_id)")
 db.exec(fs.readFileSync('studio.sql','utf8'))
-const save=(data,origin='https://nooklie.app')=>worker.fetch(new Request('https://nooklie.app/nookbusiness/studio',{method:'POST',headers:{Cookie:'toriland_session=b',Origin:origin,'X-Studio':'bb','Content-Length':'1500'},body:JSON.stringify(data)}),{DB})
+db.prepare("update profiles set id=? where user_id='b'").run(studioOwner)
+db.exec("update team_memberships set status='active'")
+assert.equal((await get('a','/studio.js')).status,403)
+assert.equal((await get('a','/studio')).status,403)
+assert.equal((await get('x','/studio.js')).status,401)
+assert.equal((await get('b','/studio.js')).status,200)
+assert.equal((await (await get('a','/access')).json()).studio,false)
+assert.equal((await (await get('b','/access')).json()).studio,true)
+assert.equal((await get('a','/studio',{revision:0})).status,403)
+const save=(data,origin='https://nooklie.app')=>worker.fetch(new Request('https://nooklie.app/nookbusiness/studio',{method:'POST',headers:{Cookie:'toriland_session=b',Origin:origin,'X-Studio':studioOwner,'Content-Length':'1500'},body:JSON.stringify(data)}),{DB})
 const d={items:[[1,50,30,20,15,90,0,1]],paper:1,frame:2,assets:[]}
 const draft={revision:0,slots:[d,null,null],active:null}
 const read=async id=>(await get(id,'/studio?name=bea')).json()
@@ -44,13 +54,13 @@ assert.equal((await save(draft)).status,200)
 assert.equal(await read('x'),null)
 assert.equal((await save(draft)).status,409)
 assert.equal((await save({...draft,revision:1,active:d})).status,200)
-assert.deepEqual(await read('x'),d)
-db.exec("update profiles set is_private=1 where id='bb'")
+assert.equal(await read('x'),null)
+db.exec("update profiles set is_private=1 where id='be272a49-1f7b-49ca-998f-d265029f4b34'")
 assert.equal(await read('x'),null)
 assert.deepEqual(await read('b'),d)
-db.exec("insert into follows values('aa','bb')")
-assert.deepEqual(await read('a'),d)
-db.exec("insert into chat_blocks values('bb','aa')")
+db.exec("insert into follows values('aa','be272a49-1f7b-49ca-998f-d265029f4b34')")
+assert.equal(await read('a'),null)
+db.exec("insert into chat_blocks values('be272a49-1f7b-49ca-998f-d265029f4b34','aa')")
 assert.equal(await read('a'),null)
 assert.equal((await save({...draft,revision:2})).status,200)
 assert.equal(await read('b'),null)

@@ -2,14 +2,14 @@
  if(window.__nbSite)return
  window.__nbSite=true
  const q=s=>document.querySelector(s),base='/nookbusiness/'
- let me,route='',loading,active=false,studio
+ let me,generation=0,route=null,loading,active=false,studio
  const wallStyle=document.createElement('style')
  wallStyle.textContent='@supports(content-visibility:auto){main.profile-reference .profile-wall article.profile-themed-surface:nth-of-type(n+4):not(:focus-within):not(:has([role=dialog],[aria-expanded=true],video)){content-visibility:auto;contain-intrinsic-block-size:auto 280px}}'
  document.head.append(wallStyle)
  let lastAccess=0,profileNode
  function loadStudio(){
   studio??=import('/nookbusiness/studio.js').catch(()=>{studio=null;return null})
-  studio.then(m=>m?.scan())
+  studio.then(m=>me?.studio&&m?.scan())
  }
  const pages={
  '/minhas-historias':['main header','report'], '/explorar':['.explore-hero','radar'],
@@ -30,13 +30,14 @@
   active=false
   const path=location.pathname.replace(/\/$/,'')
   profileNode=q('.profile-username')
-  if(studio||q('.profile-reference-header,.profile-editor-tabs'))loadStudio()
+
   if(route!==path){
    route=path
-   if(path==='/login'){generation++;me=null;document.querySelectorAll('[data-nb]').forEach(el=>el.remove())}
+   if(path==='/login'){generation++;me=null;studio?.then(m=>m?.dispose());document.querySelectorAll('[data-nb]').forEach(el=>el.remove())}
    if(path!=='/login'&&(me===undefined||pages[path]||path.startsWith('/configuracoes')||path==='/feed'&&(!me||Date.now()-lastAccess>60000)))refresh()
   }
   if(!me)return
+  if(me.studio&&(studio||q('.profile-reference-header,.profile-editor-tabs')))loadStudio()
   const tabs=q('.profile-editor-tabs')
   if(tabs&&location.hash==='#meus-temas'&&!tabs.dataset.nbOpened){
    tabs.dataset.nbOpened='yes'
@@ -52,6 +53,7 @@
   const user=await fetch(base+'access',{cache:'no-store'}).then(r=>r.json()).catch(()=>null)
   if(n!==generation)return
   if(me?.id!==user?.id)document.querySelectorAll('[data-nb],[data-nb-gallery]').forEach(el=>el.remove())
+  if(!user?.studio)studio?.then(m=>m?.dispose())
   lastAccess=Date.now();me=user;scan()
  }
  function schedule(records){
