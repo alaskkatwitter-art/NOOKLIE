@@ -24,13 +24,14 @@ function asset(x){
  return images===1
 }
 function valid(d){
- return d&&Object.keys(d).every(k=>['paper','frame','items','assets','papers','retro'].includes(k))&&
+ return d&&Object.keys(d).every(k=>['paper','frame','items','assets','papers','retro','readBio'].includes(k))&&
+ (!Object.hasOwn(d,'readBio')||typeof d.readBio==='boolean')&&
  (!Object.hasOwn(d,'retro')||typeof d.retro==='boolean')&&
- (!Object.hasOwn(d,'papers')||(Array.isArray(d.papers)&&d.papers.length===8&&d.papers.every(x=>between(x,0,5))))&&
+ (!Object.hasOwn(d,'papers')||(Array.isArray(d.papers)&&between(d.papers.length,8,9)&&d.papers.every(x=>between(x,0,5))))&&
  between(d.paper,0,5)&&between(d.frame,0,5)&&
  Array.isArray(d.assets)&&d.assets.length<=8&&d.assets.every(asset)&&
  Array.isArray(d.items)&&d.items.length<=20&&d.items.every(i=>Array.isArray(i)&&between(i.length,8,10)&&
- i.every((v,k)=>between(v,...[[0,11+d.assets.length],[0,100],[0,100],[5,45],[-180,180],[10,100],[0,1],[0,1],[0,7],[0,3]][k])))
+ i.every((v,k)=>between(v,...[[0,11+d.assets.length],[0,100],[0,100],[5,45],[-180,180],[10,100],[0,1],[0,1],[0,8],[0,3]][k])))
 }
 export async function handleStudio(req,db,token,url,json,send,script){
  const hash=token?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),x=>x.toString(16).padStart(2,'0')).join(''):''

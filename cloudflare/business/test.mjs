@@ -66,7 +66,7 @@ assert.equal((await save({...draft,revision:2})).status,200)
 assert.equal(await read('b'),null)
 console.log('Studio OK')
 const book={...d,frame:5,paper:4,papers:[0,4,1,2,3,4,5,0],items:[...d.items,[3,90,55,22,-12,95,0,1,7,0]]}
-for(const bad of [{papers:[0]},{items:[[1,0,0,25,0,100,0,1,8,0]]},{items:[[1,0,0,25,0,100,0,1,4,9]]}]){
+for(const bad of [{papers:[0]},{items:[[1,0,0,25,0,100,0,1,9,0]]},{items:[[1,0,0,25,0,100,0,1,4,9]]}]){
  assert.equal((await save({...draft,revision:3,active:{...book,...bad}})).status,400)
 }
 assert.equal((await save({...draft,revision:3,active:book})).status,200)
@@ -75,3 +75,9 @@ console.log('NookStudio • seções, bordas e compatibilidade OK')
 assert.equal((await save({...draft,revision:4,active:{...book,retro:'false'}})).status,400)
 assert.equal((await save({...draft,revision:4,active:{...book,retro:true}})).status,200)
 assert.deepEqual(await read('b'),{...book,retro:true})
+
+assert.equal((await save({...draft,revision:5,active:{...book,readBio:1}})).status,400)
+const sticker={...book,readBio:true,retro:true,papers:Array(9).fill(0),assets:["data:image/webp;base64,UklGRrQCAABXRUJQVlA4WAoAAAAwAAAAPwAAPwAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZBTFBIHwAAAAEPMP8REUJtI0nNm/57/Q68ATKyiP5PAFwXLfmfwPMAVlA4IJ4AAAAwBQCdASpAAEAAPnk2l0ekoqIhIg3YkA8JZgDMGQAOB0/VX4JQB/osbNIrKjcPb4MWQAD+7QX7U8zkPKA2acpc6/9dv3OdM/3979H9Df9QxIFbL3uM1Z8YUjZ3H350XCCR8AvLq+v/wIDscSCQSh5MREkGOcO87ylntZR/9XMhAv8Yx8b/o45M8u+i3S/Czfx2+1tv8/8f9f4kmAAAAA=="],items:[[12,80,59,22,0,100,0,1,8,0]]}
+assert.equal((await save({...draft,revision:5,active:sticker})).status,200)
+assert.deepEqual(await read('b'),sticker)
+assert.equal(await read('a'),null)

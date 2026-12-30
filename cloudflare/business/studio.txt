@@ -1,40 +1,21 @@
 const api='/nookbusiness/studio',q=s=>document.querySelector(s)
-const names=['Coração','Laço','Margarida','Lua','Brilho','Carta','Fita','Clipe','Borboleta','Nuvem','Livro','Foto']
-const art=[
-'<path fill="#ef95b4" d="M50 89Q-16 40 16 17Q35 5 50 28Q65 5 84 17Q116 40 50 89Z"/><path fill="none" stroke="white" stroke-dasharray="3 4" d="M50 80Q-6 39 21 23Q36 14 50 39Q64 14 79 23Q106 39 50 80Z"/>',
-'<path fill="#d67294" d="M49 46L21 91L36 86L41 96L51 52L68 94L72 82L86 85L55 43Z"/><path fill="#ffbeda" d="M50 43Q2 -10 5 39T50 48Q104 81 94 33T50 43Z"/><circle cx="50" cy="44" r="10" fill="#ec8fae"/>',
-Array.from({length:9},(_,i)=>`<ellipse fill="#fffaf0" cx="50" cy="24" rx="11" ry="20" transform="rotate(${i*40} 50 50)"/>`).join('')+'<circle cx="50" cy="50" r="16" fill="#ffcd62"/>',
-'<path fill="#ffe198" d="M68 7A45 45 0 1 0 94 65A39 39 0 0 1 68 7Z"/><path fill="#fff" d="M73 19L77 32L90 36L77 40L73 53L69 40L56 36L69 32Z"/>',
-'<path fill="#ffeaca" d="M42 6Q43 51 6 54Q43 57 42 97Q46 57 78 54Q46 51 42 6M78 4L82 18L97 22L82 26L78 40L74 26L59 22L74 18Z"/>',
-'<rect x="5" y="21" width="90" height="58" rx="6" fill="#fff6ef"/><path fill="#ffd4de" d="M6 23L50 61L94 23Z"/><circle fill="#d65c82" cx="50" cy="55" r="9"/>',
-'<path fill="#b1cff6" d="M4 31H96L91 41L96 51L91 61L96 69H4L9 59L4 49L9 39Z"/><path stroke="#fff" stroke-dasharray="4 6" d="M12 42H89M12 57H89"/>',
-'<path fill="none" stroke="#e5bf84" stroke-width="6" d="M71 33V70A22 22 0 0 1 27 70V23A15 15 0 0 1 57 23V69A8 8 0 0 1 41 69V30"/>',
-'<path fill="#bea6ef" d="M50 51Q-7 -20 7 36Q11 54 29 55Q4 62 22 80Q38 95 50 57Q62 95 78 80Q96 62 71 55Q89 54 93 36Q107 -20 50 51Z"/><path stroke="#624776" stroke-width="4" d="M50 65V42L41 30M50 42L59 30"/>',
-'<path fill="#fff" d="M24 77A20 20 0 0 1 21 37A27 27 0 0 1 73 38A20 20 0 0 1 76 77Z"/><path stroke="#91688b" fill="none" d="M32 52v3M68 52v3M44 59Q50 66 56 59"/>',
-'<path fill="#d18b89" d="M4 23H96V85H4Z"/><path fill="#fff0d7" d="M9 15Q29 11 50 23Q71 11 91 15V75Q71 71 50 82Q29 71 9 75Z"/><path stroke="#bf8f75" d="M50 23V82M16 32L42 36M16 43L42 47M58 36L84 32M58 47L84 43"/>',
-'<rect fill="#fff" x="10" y="4" width="80" height="92"/><path fill="#a1c9e9" d="M17 11H83V76H17Z"/><circle fill="#ffe49e" cx="62" cy="30" r="10"/><path fill="#84ad97" d="M17 76V53L36 34L62 65L75 54L83 65V76Z"/>'
-]
 const paper=['','repeating-linear-gradient(transparent 0 23px,#aaa3cc38 23px 24px)','radial-gradient(#bea5c655 1px,transparent 1.5px)','linear-gradient(#b28aae22 1px,transparent 1px),linear-gradient(90deg,#b28aae22 1px,transparent 1px)']
 const frame=['','3px dotted #ffe1ee','3px double #e7bb75','3px solid #b6caf9']
 paper.push('radial-gradient(#efbbcd55 1.4px,transparent 1.6px),radial-gradient(#efbbcd55 1.4px,transparent 1.6px)','repeating-linear-gradient(45deg,#d2b6ed20 0 5px,transparent 5px 12px)')
 frame.push('5px double #fff8e3','4px dashed #e2b6f5')
-const zones=['Capa','Abaixo da bio','Obras','Mural','Listas','Republicados','Sobre','Bordas laterais']
+const zones=['Capa','Abaixo da bio','Obras','Mural','Listas','Republicados','Sobre','Bordas laterais','Caixas do mural']
+// IDs below 12 belonged to the retired built-in illustrations.
+function clean(d){
+ if(d)d.items=d.items.filter(i=>i[0]>=12&&d.assets[i[0]-12])
+ return d
+}
 const area=i=>i[8]||0
-const stock=(n,x,y,size,angle,z)=>[n,x,y,size,angle,100,0,1,z,0]
-const models=[
- ['Caderno azul',1,1,[[6,19,12,25,-12,0],[0,74,48,26,8,0],[4,89,28,12,6,0],[7,9,48,26,12,7],[11,90,55,28,11,7],[2,47,50,26,8,1],[6,68,43,31,-6,2],[5,18,48,28,-12,3]]],
- ['Jardim',4,5,[[8,75,32,22,13,0],[2,13,23,20,-11,0],[2,25,37,10,7,0],[1,10,40,28,-20,7],[2,90,58,32,0,7],[1,50,48,34,0,1],[8,78,50,32,12,6]]],
- ['Luar',2,2,[[3,78,38,26,16,0],[4,58,23,11,0,0],[9,87,66,19,-8,0],[4,10,54,31,0,7],[3,90,50,30,15,7],[10,50,50,32,0,2],[4,65,50,20,0,2]]]
-]
 const blank=()=>({paper:0,frame:0,items:[],assets:[]})
 function icon(n,d){
  const node=document.createElement('span')
- if(n<12)node.innerHTML='<svg aria-hidden="true" viewBox="0 0 100 100" style="width:100%;height:100%;display:block" stroke="#71456844" stroke-width="1.8">'+art[n]+'</svg>'
- else{
-  const img=new Image()
+ const img=new Image()
   img.alt='';img.draggable=false;img.src=d.assets[n-12];img.style='display:block;width:100%;height:100%;object-fit:contain'
-  node.append(img)
- }
+ node.append(img)
  return node
 }
 function layout(node,[,x,y,w,r,a,flip,shadow,z=0,cut=0]){
@@ -60,6 +41,53 @@ function decorate(box,avatar,d){
  avatar.style.outline=frame[d.frame]
 }
 // Windows-style frame around the existing React profile. Gallery only reads rendered wall media.
+function band(d){
+ const box=document.createElement('div')
+ box.setAttribute('aria-hidden','true')
+ box.dataset.studioBand=''
+ box.style='position:relative;pointer-events:none;height:88px;overflow:hidden;isolation:isolate;grid-column:1/-1;flex:0 0 100%;width:100%;box-sizing:border-box'
+ texture(box,d.papers?.[8]||0)
+ for(const item of d.items.filter(i=>area(i)===8)){
+  const el=icon(item[0],d);layout(el,item);finish(el,item);box.append(el)
+ }
+ return box
+}
+function augment(inner,header,d){
+ const style=document.createElement('style')
+ if(d.readBio){
+  header.dataset.readBio=''
+  style.textContent=`
+  .profile-reference .profile-reference-header[data-read-bio] .profile-header-details{display:grid!important;grid-template-columns:clamp(72px,21vw,108px) minmax(0,1fr)!important;gap:12px!important;align-items:start!important;padding:14px 10px!important}
+  .profile-reference [data-read-bio][data-avatar-position=right] .profile-header-details{grid-template-columns:minmax(0,1fr) clamp(72px,21vw,108px)!important}
+  [data-read-bio] .profile-header-row--visitor{margin:0!important;min-width:0}
+  [data-read-bio] .profile-header-avatar>*{max-width:100%!important;height:auto!important;aspect-ratio:1}
+  [data-read-bio] .profile-identity{min-width:0;margin:0!important}
+  [data-read-bio] .profile-identity>p.whitespace-pre-wrap{white-space:pre-wrap!important;overflow-wrap:anywhere;line-height:1.55!important;font:16px/1.55 system-ui!important;text-align:left;padding:10px 12px!important;margin:8px 0 0!important;border-radius:10px;background:#211a26!important;color:#fff!important;text-shadow:none!important}
+  [data-nook-exe] [data-read-bio] .profile-identity>p.whitespace-pre-wrap{color:#111!important;background:#f7f7f7!important;border-radius:0;box-shadow:var(--sunken)}
+  `
+  header.append(style)
+ }
+ const wall=inner.querySelector('.profile-wall')
+ const watch=new MutationObserver(update)
+ const made=new Set()
+ function update(){
+  for(const el of made)if(!wall.contains(el)){el.remove();made.delete(el)}
+  for(const card of wall.querySelectorAll('article.profile-themed-surface,.profile-wall-compose,form.profile-themed-surface')){
+   if(card.querySelector(':scope > [data-studio-band]'))continue
+   const box=band(d)
+   if(card.matches('.profile-wall-compose')){
+    box.style.order='-1'
+    style.textContent+=' .profile-wall-compose:has(>[data-studio-band]){flex-wrap:wrap!important;height:auto!important;max-height:none!important}'
+    if(!style.isConnected)header.append(style)
+   }
+   card.prepend(box);made.add(box)
+  }
+ }
+ if(wall&&d.items.some(i=>area(i)===8)){
+  update();watch.observe(wall,{childList:true,subtree:true})
+ }
+ return ()=>{watch.disconnect();for(const el of made)el.remove();style.remove();delete header.dataset.readBio}
+}
 const titleBar='<div class="exe-title"><strong>Nooklie.exe</strong><span aria-hidden="true"> <i>_</i><i>□</i><i>×</i></span></div>'
 const chromeCSS=`
 .exe-title{display:flex;align-items:center;justify-content:space-between;padding:4px 5px 4px 9px;background:#161960;color:white;font:bold 17px/1.4 "Courier New",monospace;letter-spacing:.4px}
@@ -181,8 +209,9 @@ async function show(header,name){
  reset=()=>controller.abort()
  const d=await fetch(api+'?name='+encodeURIComponent(name),{signal:controller.signal}).then(r=>r.ok?r.json():null).catch(()=>null)
  if(!d||controller.signal.aborted)return
+ clean(d)
  const layers=new Map()
- for(let z=0;z<zones.length;z++){
+ for(let z=0;z<8;z++){
   const items=d.items.filter(i=>area(i)===z)
   if(!items.length&&(z===1||z===7||!d.papers?.[z]))continue
   const layer=document.createElement('div')
@@ -193,7 +222,7 @@ async function show(header,name){
   texture(layer,d.papers?.[z]||0)
   for(const item of items){
    const node=icon(item[0],d);layout(node,item);finish(node,item)
-   if(z&&z!==7)node.style.top=(12+item[2]*.76)+'%'
+
    layer.append(node)
   }
   layers.set(z,layer)
@@ -247,9 +276,9 @@ async function show(header,name){
  const toggle=document.createElement('button')
  toggle.className='exe-control';toggle.type='button';toggle.style='display:block;margin:6px auto;padding:7px 12px;font:inherit;font-size:12px;color:inherit;opacity:.84'
  const old=[details.style.backgroundImage,details.style.backgroundSize,avatar.style.outline,details.style.backgroundPosition]
- let detach
+ let detach,removeExtras
  function render(off){
-  detach?.();detach=null
+  detach?.();detach=null;removeExtras?.();removeExtras=off?null:augment(inner,header,d)
   if(!off&&d.retro)detach=desktop(inner,header,layers.has(0))
   visible=!off
   for(const z of [0,1,7]){
@@ -284,6 +313,24 @@ function editor(tabs){
  .row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:10px 0}
  .card{border-radius:14px;overflow:hidden;background:#2c2132;margin:auto}
  .canvas{position:relative;overflow:hidden;height:clamp(160px,40vw,260px);background:linear-gradient(120deg,#5c3c62,#b88292);touch-action:none;user-select:none}
+ .switch{justify-content:flex-start;cursor:pointer;padding:8px 0}.switch input{width:20px}
+ #posts{width:100%;margin-bottom:8px}
+ #hint{margin:8px 0;color:#ffd5ea}
+ .canvas{outline:2px solid #fb9fcb;outline-offset:-2px;isolation:isolate}
+ .canvas.grid:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to right,transparent 49.7%,#ffd9edaa 50%,transparent 50.3%),linear-gradient(transparent 49.5%,#ffd9edaa 50%,transparent 50.5%);border:1px dashed #fff8}
+ .card .pic{flex:none;width:clamp(56px,16vw,82px);height:auto;aspect-ratio:1}
+ .card .identity{align-items:flex-start;font-size:14px;overflow-wrap:anywhere}
+ .identity.right{flex-direction:row-reverse}.identity>div:last-child{min-width:0;flex:1}
+ #about{white-space:pre-wrap;line-height:1.45;max-height:170px;overflow:auto;margin-top:5px}
+ #about.read{font:16px/1.55 system-ui;background:#211a26;color:white;padding:10px;border-radius:10px}
+ .retro #about.read{background:#f7f7f7;color:#111;border-radius:0;box-shadow:inset 2px 2px #777}
+ .rest{overflow:hidden;position:relative}
+ .tabs{display:flex;flex-wrap:wrap;justify-content:space-around;padding:9px 2px;font-size:12px;border-block:1px solid #92819777}
+ .tabs strong{border-bottom:2px solid currentColor}
+ .mock{border:1px solid #90809688;margin:8px;border-radius:12px;overflow:hidden}
+ .mock p{padding:10px;margin:0}
+ .retro .mock{border:2px inset white;border-radius:0;background:#eee}
+ .tray img{max-height:55px}.tray button{max-height:60px;overflow:hidden}
  .canvas span{cursor:grab;touch-action:none}.canvas span *{pointer-events:none}
  .identity{padding:12px;display:flex;align-items:center;gap:12px}.pic{width:42px;height:42px;border-radius:50%;background:#936586 center/cover}
  .tray{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}.tray button{padding:3px;min-width:0}.tray span{display:block;width:100%;max-width:48px;margin:auto}
@@ -300,16 +347,19 @@ function editor(tabs){
  <section><fieldset disabled>
  <button type="button" id="exe" aria-pressed="false">${titleBar}<span class="sample">Arquivo　 Obras　 Mural　 Sobre</span><span class="demo"><i>✦</i><b>Seu perfil<br>＋ Seguir</b></span></button>
  <small id="exeMsg"></small><br>
- <strong>Modelos de colagem</strong><div id="models" class="row"></div>
- <small>O modelo substitui a montagem no editor. Use Desfazer para voltar.</small>
+ <label class="switch"><input id="bio" type="checkbox">Bio legível ao lado da foto</label>
+ <button id="posts">Decorar todas as caixas do mural</button>
  <label>Decorar<select id="zone"></select></label>
  <div class="row" id="layers"></div>
  <div class="row"><button id="mobile">Celular</button><button id="wide">Computador</button><button id="undo">Desfazer</button></div>
- <div class="card"><div class="canvas"></div><div class="identity"><div class="pic"></div><b>Seu perfil</b></div></div>
- <small>Toque num adesivo e arraste pela área escolhida. Use dois dedos para girar e ajustar o tamanho.</small>
+ <div class="row"><button id="guides" aria-pressed="true">Guias</button><button id="expand">Ampliar prévia</button><output id="coords"></output></div>
+ <small id="hint"></small>
+ <div class="card"><div id="cover" class="rest"></div><div class="identity"><div class="pic"></div><div><b>Seu perfil</b><div id="about"></div></div></div><div id="below"></div><div class="tabs"></div><div id="section"></div><div class="mock"><div id="first"></div><p>Minha publicação</p></div><div class="mock"><div id="second"></div><p>Mensagem no mural</p></div><div class="canvas grid"></div></div>
+ <small>Arraste o PNG na área rosa. Use dois dedos para girar e redimensionar ou ajuste as barras abaixo.</small>
  <div class="row"><button id="upload">+ Da galeria</button><input type="file" hidden accept="image/png,image/webp,image/jpeg"><span id="count"></span></div>
- <div class="tray"></div><div class="tray" id="photos"></div>
+ <div class="tray" id="photos"></div>
  <div id="tools" hidden>
+ <div class="row" id="nudge">Ajuste fino </div>
  <label id="crop">Recorte<select id="cut"><option>Original</option><option>Redondo</option><option>Polaroid</option><option>Coração</option></select></label>
  <label>Tamanho<input type="range" min="5" max="45"></label>
  <label>Rotação<input type="range" min="-180" max="180"></label>
@@ -322,7 +372,51 @@ function editor(tabs){
  <small>Teste privado. Só você vê a decoração aplicada e os rascunhos.</small>
  </fieldset><p role="status">Carregando…</p></section></details>`
  const $=s=>root.querySelector(s),canvas=$('.canvas'),msg=$('[role=status]'),fields=$('fieldset'),select=root.querySelectorAll('select:not(#zone):not(#cut):not(#destination)'),slot=select[2]
- let data,d,index=-1,history=[],zone=0
+ let data,d,index=-1,history=[],zone=0,wide=false
+ $('#guides').onclick=()=>$('#guides').setAttribute('aria-pressed',String(canvas.classList.toggle('grid')))
+ $('#expand').onclick=()=>{
+  const big=host.toggleAttribute('data-large')
+  host.style.cssText=big?'position:fixed;inset:0;z-index:2147483600;overflow:auto;background:#100b12;padding:8px 8px 90px;overscroll-behavior:contain':'min-width:0'
+  $('#expand').textContent=big?'Voltar à edição normal':'Ampliar prévia'
+  $('.card').scrollIntoView({block:'center'})
+ }
+ function context(){
+  const card=$('.card')
+  card.style.maxWidth=wide?'960px':'375px'
+  $('#wide').setAttribute('aria-pressed',String(wide))
+  $('#mobile').setAttribute('aria-pressed',String(!wide))
+  $('#about').classList.toggle('read',!!d.readBio)
+  $('#bio').checked=!!d.readBio
+  const tab=zone>=2&&zone<=6?zone:3
+  const group=zone===8?'first':zone===0?'cover':zone===1||zone===7?'below':'section'
+  $('#hint').textContent=zones[zone]+' · '+(zone===8?'O mesmo adesivo aparece em cada publicação e mensagem, acima do texto.':zone===7?'Escolha o lado e a altura. Em telas pequenas, os PNGs ficam abaixo da bio.':'Toque em + Da galeria para inserir seu PNG.')
+  $('.tabs').replaceChildren()
+  for(let z=2;z<=6;z++){
+   const el=document.createElement(z===tab?'strong':'span');el.textContent=zones[z];$('.tabs').append(el)
+  }
+  $('.mock p').textContent=tab===3?'Minha publicação':zones[tab]
+  $('#second').parentElement.hidden=tab!==3
+  for(const [id,z] of [['cover',0],['below',zone===7?7:1],['section',tab],['first',8],['second',8]]){
+   const box=$('#'+id)
+   const active=id===group
+   if(!active||canvas.parentElement!==box)box.replaceChildren()
+   box.hidden=!active&&((z===8&&tab!==3)||(!d.items.some(i=>area(i)===z)&&(z!==0||d.retro)))
+   if(box.hidden)continue
+   if(z===8&&!active){box.append(band(d));continue}
+   const el=active?canvas:document.createElement('div')
+   if(!active)el.className='rest'
+   el.style.background=z===0?(canvas.dataset.cover||'linear-gradient(120deg,#5c3c62,#b88292)'):'transparent'
+   el.style.height=z===0?(wide?'230px':d.retro?'120px':'200px'):z===8?'88px':'110px'
+   if(!active){
+    const bg=document.createElement('div');bg.style='position:absolute;inset:0';texture(bg,z===1?d.paper:d.papers?.[z]||0);el.append(bg)
+    for(const item of d.items.filter(i=>area(i)===z)){
+     const n=icon(item[0],d);layout(n,item);finish(n,item);el.append(n)
+    }
+   }
+   if(el.parentElement!==box)box.append(el)
+  }
+ }
+
  $('#exe').onclick=()=>change(()=>{d.retro=!d.retro})
  const zoneMenu=$('#zone')
  zones.forEach(name=>zoneMenu.add(new Option(name)))
@@ -334,15 +428,8 @@ function editor(tabs){
   if(zone===7)chosen()[1]=chosen()[1]<50?17:83
  })
  zoneMenu.onchange=()=>{zone=zoneMenu.selectedIndex;index=-1;draw()}
- for(const [name,pattern,rim,items] of models){
-  const button=document.createElement('button')
-  button.type='button';button.textContent=name
-  button.onclick=()=>change(()=>{
-   d={...blank(),retro:!!d.retro,paper:pattern,frame:rim,items:items.map(i=>stock(...i)),papers:Array(8).fill(pattern)}
-   d.papers[0]=0;d.papers[7]=0;zone=0;index=-1
-  })
-  $('#models').append(button)
- }
+ $('#bio').onchange=()=>change(()=>d.readBio=$('#bio').checked)
+ $('#posts').onclick=()=>{zone=8;index=-1;draw();canvas.scrollIntoView({block:'center'})}
  $('#cut').onchange=()=>change(()=>{chosen()[8]=zone;chosen()[9]=$('#cut').selectedIndex})
  const pattern=()=>zone===1?d.paper:d.papers?.[zone]||0
  function setPaper(n){
@@ -355,6 +442,8 @@ function editor(tabs){
  const change=fn=>{remember();fn();draw()}
  const clamp=(n,a,b)=>Math.min(b,Math.max(a,Math.round(n)))
  function sync(){
+  $('#coords').textContent=chosen()?'X '+chosen()[1]+'% · Y '+chosen()[2]+'%':''
+  if(zone===8)$('#second').replaceChildren(band(d))
   root.querySelectorAll('input[type=range]').forEach((el,k)=>el.value=chosen()?.[k+3]??0)
  }
  function draw(){
@@ -372,20 +461,16 @@ function editor(tabs){
   })
   zoneMenu.selectedIndex=zone
   zones.forEach((name,z)=>{const count=d.items.filter(i=>area(i)===z).length;zoneMenu.options[z].textContent=name+(count?' · '+count:'')})
-  canvas.style.background=zone?'#302439':canvas.dataset.cover||''
-  canvas.style.height=zone?'110px':$('.card').style.maxWidth==='100%'?'auto':'200px'
-  canvas.style.aspectRatio=zone?'auto':'2.5'
+  context()
   const paperLayer=document.createElement('div')
   paperLayer.style='position:absolute;inset:0;pointer-events:none';texture(paperLayer,pattern());canvas.append(paperLayer)
   $('#layers').replaceChildren()
-  $('.identity b').textContent=zone?zones[zone]:'Seu perfil'
-  if(zone===7)$('.identity b').textContent='Arraste para a esquerda ou a direita. Em telas largas, a altura define a posição na borda.'
   $('#crop').hidden=!chosen()||chosen()[0]<12
   $('#cut').selectedIndex=chosen()?.[9]||0
   d.items.forEach((item,i)=>{
    if(area(item)!==zone)return
    const button=document.createElement('button')
-   button.textContent=(i+1)+' · '+(names[item[0]]||'Foto '+(item[0]-11));button.type='button'
+   button.textContent=(i+1)+' · '+('PNG '+(item[0]-11));button.type='button'
    button.setAttribute('aria-pressed',String(index===i));button.onclick=()=>{index=i;draw()};$('#layers').append(button)
    const node=icon(item[0],d);layout(node,item);finish(node,item);node.dataset.index=i
    if(i===index)node.style.outline='1px dashed white'
@@ -403,9 +488,12 @@ function editor(tabs){
   if(d.items.length>=20)return msg.textContent='Limite de 20 adesivos.'
   change(()=>{if(src)d.assets.push(src);index=d.items.push([n,zone===7?17:50,45,22,0,100,0,1,zone,0])-1})
  }
- names.forEach((name,n)=>{
-  const b=document.createElement('button');b.type='button';b.title=name;b.setAttribute('aria-label',name);b.append(icon(n));b.onclick=()=>add(n);$('.tray').append(b)
- })
+ for(const [symbol,label,dx,dy] of [['←','esquerda',-1,0],['↑','cima',0,-1],['↓','baixo',0,1],['→','direita',1,0]]){
+  const b=document.createElement('button')
+  b.type='button';b.textContent=symbol;b.setAttribute('aria-label','Mover para '+label)
+  b.onclick=()=>change(()=>{const i=chosen();i[1]=clamp(i[1]+dx,0,100);i[2]=clamp(i[2]+dy,0,100)})
+  $('#nudge').append(b)
+ }
  const move=to=>{d.items.splice(to,0,d.items.splice(index,1)[0]);index=to}
  function compact(){
   const used=[...new Set(d.items.map(i=>i[0]).filter(n=>n>=12))]
@@ -452,8 +540,8 @@ function editor(tabs){
   layout(canvas.querySelector('[data-index="'+index+'"]'),i);sync()
  }
  canvas.onlostpointercapture=e=>{points.delete(e.pointerId);if(points.size&&chosen())begin();$('#undo').disabled=!history.length}
- $('#mobile').onclick=()=>{$('.card').style.maxWidth='355px';draw()}
- $('#wide').onclick=()=>{$('.card').style.maxWidth='100%';draw()}
+ $('#mobile').onclick=()=>{wide=false;draw()}
+ $('#wide').onclick=()=>{wide=true;draw()}
  const file=$('input[type=file]')
  $('#upload').onclick=()=>file.click()
  file.onchange=async()=>{
@@ -489,12 +577,20 @@ function editor(tabs){
  $('#save').onclick=()=>{if(!data.slots[slot.selectedIndex]||confirm('Substituir esse rascunho?'))persist('save')}
  $('#open').onclick=()=>change(()=>{d=structuredClone(data.slots[slot.selectedIndex]);zone=area(d.items[0]||[]);index=-1})
  $('details').ontoggle=async()=>{
+  if(!$('details').open&&host.hasAttribute('data-large'))$('#expand').click()
   if(!$('details').open||data)return
   try{
    const response=await fetch(api)
    if(!response.ok)throw Error()
-   data=await response.json();d=structuredClone(data.active||blank())
+   data=await response.json();clean(data.active);data.slots.forEach(clean);d=structuredClone(data.active||blank())
+   const user=await fetch('/api/auth/me',{cache:'no-store'}).then(r=>r.json()).then(v=>v.user).catch(()=>null)
+   $('.identity b').textContent=user?.display_name||user?.username||'Seu perfil'
+   $('#about').textContent=user?.bio||'Sua biografia aparece aqui.'
+   $('.identity').classList.toggle('right',user?.avatar_position==='right')
    const cover=q('.editor-cover img,.profile-theme-preview .profile-banner img'),avatar=q('.editor-avatar img')
+   const media=url=>typeof url==='string'&&/^\/(?!\/)[a-z0-9]/i.test(url)&&!/[\\"]/.test(url)?url:''
+   if(media(user?.cover_url))canvas.dataset.cover='center/cover url("'+user.cover_url+'")'
+   if(media(user?.avatar_url))$('.pic').style.backgroundImage='url("'+user.avatar_url+'")'
    if(cover)canvas.dataset.cover='center/cover url("'+cover.src+'")'
    if(avatar)$('.pic').style.backgroundImage='url("'+avatar.src+'")'
    fields.disabled=false;msg.textContent='';draw()
