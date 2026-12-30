@@ -187,6 +187,18 @@ const menuDestinations: Destination[] = [
   { label: 'Notificações', path: '/notificacoes', icon: 'notifications-outline' },
 ];
 
+const byPath = new Map(menuDestinations.map(link=>[link.path,link]));
+const destinations=(...paths:string[])=>paths.map(path=>byPath.get('/'+path)!);
+const highlights=destinations('inicio','biblioteca','nookdocs','noticias');
+type DrawerSection={label:string;icon:Icon;links:Destination[]};
+const sections:DrawerSection[]=[
+  {label:'Leitura e salvos',icon:'bookmarks-outline',links:destinations('explorar','listas-de-leitura','publicacoes-salvas','respostas-salvas','personagens')},
+  {label:'Escrita',icon:'pencil-outline',links:destinations('escrever','minhas-historias','leitura-beta','desafios','designers-e-servicos')},
+  {label:'Comunidade',icon:'people-outline',links:destinations('comunidade','feed','chat','conexoes','clubes','fandoms','entre-nooks','calendario')},
+  {label:'Mais do Nooklie',icon:'planet-outline',links:destinations('nookroom','nookview','labs','oportunidades','oportunidades/cargos')},
+  {label:'Ajuda e informações',icon:'help-circle-outline',links:destinations('ajuda','informacoes','ouvidoria','medidas-de-imagens','doacoes','sobre','politicas','termos','privacidade')},
+];
+
 function simplify(value: string) {
   return value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
@@ -202,7 +214,7 @@ export function NooklieDrawer({ open, close, navigate, name, username, avatar, a
   if(staff.moderation_allowed) staffLinks.push({label:'Central de Moderação',path:'/moderacao',icon:'shield-checkmark-outline'});
   if(staff.allowed) staffLinks.push({label:'Administração',path:'/admin',icon:'settings-outline'});
   if(staff.workspace_allowed) staffLinks.push({label:'Central da Equipe',path:'/equipe/central',icon:'briefcase-outline'});
-  const drawerGroups = staffLinks.length ? [...groups,{label:'Equipe',links:staffLinks}] : groups;
+  const drawerGroups:DrawerSection[] = staffLinks.length ? [...sections,{label:'Equipe',icon:'shield-checkmark-outline',links:staffLinks}] : sections;
   const results = term ? [...menuDestinations,...staffLinks].filter(destination => simplify(destination.label).includes(term)) : [];
   const closeDrawer = useRef(close);
   closeDrawer.current = ()=>{Keyboard.dismiss();close()};
@@ -222,7 +234,7 @@ export function NooklieDrawer({ open, close, navigate, name, username, avatar, a
       <View style={[styles.menuGlyph]}>
         <Ionicons name={link.icon} color={selected?colors.accent:colors.muted} size={21} />
       </View>
-      <Text style={{ flex: 1, color: colors.fg, fontSize: 15, fontWeight: selected ? '700' : '500' }}>{link.label}</Text>
+      <Text style={{ flex: 1, color: colors.fg, fontSize: 15, fontWeight: selected ? '700' : '500' }}>{link.path==='/comunidade'?'Ver comunidade':link.path==='/informacoes'?'Todas as informações':link.label}</Text>
       {selected&&<Ionicons name="checkmark" size={17} color={colors.accent} />}
     </Pressable>;
   }
@@ -257,18 +269,42 @@ export function NooklieDrawer({ open, close, navigate, name, username, avatar, a
           {term ? <View style={[styles.group, { borderColor: colors.border }]}>
             {results.length ? results.map(row) : <Text style={{ padding: 14, color: colors.muted }}>Nenhuma área encontrada.</Text>}
           </View> : <>
-            <View>{shortcuts.map(row)}</View>
-            <View style={[styles.group, { borderColor: colors.border }]}>
-              {drawerGroups.map(group => group.label ? (
-                <View key={group.label} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }}>
-                  <Pressable accessibilityRole="button" accessibilityState={{ expanded: expanded === group.label }} style={styles.row}
-                    onPress={() => setExpanded(expanded === group.label ? null : group.label ?? null)}>
-                    <Text style={{ flex: 1, color: colors.fg, fontWeight: '800' }}>{group.label}</Text>
-                    <Ionicons name={expanded === group.label ? 'chevron-up' : 'chevron-down'} size={16} color={colors.muted} />
+            <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+              {highlights.map(link=>{
+                const selected=isCurrent(active,link.path);
+                return <Pressable key={link.path} accessibilityRole="button" accessibilityState={{selected}}
+                  onPress={()=>navigate(link.path)} style={({pressed})=>({flexBasis:'46%',flexGrow:1,
+                    borderRadius:18,padding:13,minHeight:86,gap:7,justifyContent:'space-between',
+                    borderWidth:1,borderColor:selected?colors.accent:colors.border,
+                    backgroundColor:pressed||selected?colors.accent+'20':colors.surface})}>
+                  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+                    <Ionicons name={link.icon} size={25} color={colors.accent}/>
+                    <Ionicons name={selected?'checkmark-circle':'arrow-forward'} color={selected?colors.accent:colors.muted} size={15}/>
+                  </View>
+                  <Text style={{fontFamily:'nkoutfit',fontSize:16,color:colors.fg}}>{link.label}</Text>
+                </Pressable>
+              })}
+            </View>
+            <View style={{gap:3}}>
+              {drawerGroups.map(group=>{
+                const shown=expanded===group.label;
+                const current=group.links.some(link=>isCurrent(active,link.path));
+                return <View key={group.label} style={{borderRadius:16,backgroundColor:shown?colors.surface:'transparent'}}>
+                  <Pressable accessibilityRole="button" accessibilityState={{expanded:shown}}
+                    style={({pressed})=>[styles.row,{minHeight:51,opacity:pressed?.65:1}]}
+                    onPress={()=>setExpanded(shown?null:group.label)}>
+                    <View style={[styles.menuGlyph,{backgroundColor:colors.accent+'18'}]}>
+                      <Ionicons name={group.icon} size={19} color={colors.accent}/>
+                    </View>
+                    <Text style={{flex:1,fontFamily:'nkoutfit',fontSize:16,color:current?colors.accent:colors.fg}}>{group.label}</Text>
+                    <Ionicons name={shown?'chevron-up':'chevron-down'} size={16} color={colors.muted}/>
                   </Pressable>
-                  {expanded === group.label && <View style={{ paddingBottom: 6 }}>{group.links.map(row)}</View>}
+                  {shown && <View style={{paddingBottom:6,paddingLeft:8}}>{group.links.map(row)}</View>}
                 </View>
-              ) : <View key={group.links[0].path}>{group.links.map(row)}</View>)}
+              })}
+            </View>
+            <View style={{borderTopWidth:StyleSheet.hairlineWidth,borderColor:colors.border,paddingTop:6}}>
+              {destinations('notificacoes','configuracoes').map(row)}
             </View>
             <Pressable accessibilityRole="button" style={styles.row} onPress={logout}>
               <Ionicons name="log-out-outline" color={colors.accent} size={20} />

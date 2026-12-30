@@ -5,7 +5,6 @@ import {Editorial,Connections} from './NativeEditorial'
 import {Business} from './NativeBusiness'
 import {Labs,Room} from './NativeLabs'
 import {Care} from './NativeCare'
-import {isNewsArticle} from '../lib/news/articles'
 import type {Props} from './CommunityUI'
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, Keyboard, PanResponder, Pressable, StatusBar, Text, View, useColorScheme } from 'react-native';
@@ -282,7 +281,6 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   else if(activePath==='/admin/termo-de-nomeacao' && staff.allowed && staff.applications_view) screen=<Agreement {...props}/>;
   else if(Extra) screen=<Extra key={current} {...props} id={Extra===Editorial?section:id}/>;
   else if(section==='chat' && id==='convite' && third) screen=<Join key={current} {...props} id={decodePart(third)}/>;
-  else if(section==='noticias' && id && (id==='arquivo'||isNewsArticle(id))) screen=<Editorial key={current} {...props}/>;
   else if (activePath==='/feed') screen = post
     ? <NativePost key={current} id={post} colors={colors} navigate={navigate} openImage={setImage}/>
     : <NativeFeed key={current} colors={colors} navigate={navigate} account={session.user} mutedWords={mutedWords} club={query('clube')}

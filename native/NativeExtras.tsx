@@ -1,3 +1,7 @@
+import {LinearGradient} from 'expo-linear-gradient';
+import {newsArticles,newsArticleSlugs,isNewsArticle,articleHref} from '../lib/news/articles';
+import {articles} from './editorial-content';
+import {normalizeReaderText} from './NativeReaderDocuments';
 import {PublishedGuides} from './NativeReaderDocuments';
 import {Intro,Banner,panel,Heading} from './NativePanels';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -226,7 +230,7 @@ export function NativeReadingLists({colors,navigate,id,story}:{colors:Colors;nav
   </Page>;
 }
 
-type Article = {id:string; title:string; published_at?:string; summary?:string; description?:string; body?:string; body_html?:string; content?:string};
+type Article = {id:string; design_credit?:string; title:string; published_at?:string; summary?:string; description?:string; body?:string; body_html?:string; content?:string};
 type News = {articles:Article[]};
 export function plainText(value:string) {
   const doc=parseDocument(value);
@@ -238,28 +242,97 @@ export function plainText(value:string) {
   return extract(doc.children).trim();
 }
 
-export function NativeNews({colors,navigate,id,workspace}:{colors:Colors;navigate:Navigate;id?:string;workspace?:boolean}) {
-  const result=useResource<News>('/api/news/article?'+(id ? 'id='+encodeURIComponent(id) : 'list=1'));
-  return <Page colors={colors}>
-    <Label colors={colors} title>{id ? result.value?.articles[0]?.title || 'Matéria' : 'Jornal Nooklie'}</Label>
-    {!id && <Action colors={colors} label="Arquivo do Jornal" onPress={()=>navigate('/noticias/arquivo')}/>}
-    {!id && workspace && <Action colors={colors} label="Central da Equipe" icon="create-outline" onPress={()=>navigate('/equipe/central')}/>}
-    <Status colors={colors} busy={result.busy} error={result.error} retry={()=>void result.refresh()}
-      empty={!result.value?.articles.length ? 'Nenhuma matéria disponível.' : undefined}/>
-    {result.value?.articles.map(item=>id ? <React.Fragment key={item.id}>
-      {!!item.published_at && <Label colors={colors} muted>{dateOf(item.published_at)}</Label>}
-      <Action colors={colors} label="Compartilhar matéria" icon="share-social-outline" onPress={()=>void Share.share({
-        message:item.title+'\nhttps://nooklie.app/noticias/materia/'+encodeURIComponent(item.id),
-      }).catch(()=>{})}/>
-      <ArticleText colors={colors} body={item.body || (item.body_html ? plainText(item.body_html) :
-        item.content || item.summary || item.description || '')}/>
-      <NewsComments colors={colors} article={item.id}/>
-    </React.Fragment> :
-      <View key={item.id} style={panel(colors)}>
-        <Label colors={colors}>{item.title}</Label>
-        {!!(item.summary || item.description) && <Label colors={colors} muted>{item.summary || item.description}</Label>}
-        <Action colors={colors} label="Ler matéria" onPress={()=>navigate('/noticias/materia/'+item.id)}/>
-      </View>)}
+const editionDates:Record<string,string>={
+  'abertura-novidades-e-moderacao':'29 de novembro de 2026',
+  'atualizacao-6-novembro-2026':'6 de novembro de 2026',
+  'convites-e-vagas-moderacao':'20 de novembro de 2026',
+  'doacoes-e-novidades':'7 de novembro de 2026',
+  'grifos-coautoria-e-novidades':'30 de novembro de 2026',
+  'leitura-natal-e-apoio':'29 de novembro de 2026',
+  'mural-perfis-e-grupos':'29 de novembro de 2026',
+  'nooklie-de-volta':'14 de novembro de 2026',
+};
+function newsDate(item:Article) {
+  if(!item.published_at) return editionDates[item.id];
+  const date=new Date(item.published_at);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric',timeZone:'America/Sao_Paulo'});
+}
+const archive:Article[]=newsArticleSlugs.map(id=>({id,...newsArticles[id]}));
+
+export function NativeNews({colors:c,navigate,id,workspace}:{colors:Colors;navigate:Navigate;id?:string;workspace?:boolean}) {
+  const local=isNewsArticle(id);
+  const archived=id==='arquivo';
+  const result=useResource<News>(local || archived ? null : '/api/news/article?'+(id ? 'id='+encodeURIComponent(id) : 'list=1'));
+  const [search,setSearch]=useState('');
+  const term=normalizeReaderText(search);
+  const items=archived?archive:local?archive.filter(a=>a.id===id):result.value?.articles??[];
+  const back=<Action colors={c} icon="arrow-back" label="Voltar ao Jornal Nooklie" onPress={()=>navigate('/noticias')}/>;
+  const status=<Status colors={c} busy={result.busy} error={result.error} retry={()=>void result.refresh()}
+    empty={!items.length?'Nenhuma matéria disponível.':undefined}/>;
+  if(id && !archived) {
+    const item=items[0];
+    if(!item) return <Page colors={c}>{back}{status}</Page>;
+    const date=newsDate(item);
+    const body=local ? (articles[id]??[]).join('\n\n') : item.body || (item.body_html ? plainText(item.body_html) : item.content || '');
+    const sections=body.split(/(?=^## )/m);
+    const matches=term?sections.filter(section=>normalizeReaderText(section).includes(term)):sections;
+    return <Page colors={c}>
+      {back}
+      <View style={[panel(c),{padding:20,borderRadius:24,gap:16}]}>
+        <View style={{gap:6}}>
+          <Text style={{color:c.accent,fontWeight:'800'}}>Jornal Nooklie</Text>
+          <Text style={{color:c.muted}}>{date?date+' · ':''}Equipe Nooklie</Text>
+        </View>
+        <Text selectable accessibilityRole="header" style={{fontFamily:'nkoutfit',fontSize:30,lineHeight:37,color:c.fg}}>{item.title}</Text>
+        {!!(item.summary||item.description) && <Text selectable style={{fontFamily:'nkdmsans',fontSize:18,lineHeight:30,color:c.fg}}>{item.summary||item.description}</Text>}
+        {!!item.design_credit && <Label colors={c} muted>Arte por {item.design_credit}</Label>}
+        <View style={{height:1,backgroundColor:c.border}}/>
+        {sections.length>1 && <Field colors={c} accessibilityLabel="Buscar na matéria" placeholder="Buscar na matéria" value={search} onChangeText={setSearch}/>}
+        {!!term && <Action colors={c} icon="close-circle-outline" label={'Limpar busca ('+matches.length+')'} onPress={()=>setSearch('')}/>}
+        {!matches.length && <Label colors={c} muted>Nenhuma seção encontrada.</Label>}
+        {matches.map((section,index)=><ArticleText key={index} colors={c} body={section}/>)}
+      </View>
+      <Action colors={c} label="Compartilhar matéria" icon="share-social-outline" onPress={()=>void Share.share({
+        message:item.title+'\nhttps://nooklie.app'+articleHref(item.id),
+      }).catch(()=>Alert.alert('Não foi possível compartilhar a matéria.'))}/>
+      <NewsComments colors={c} article={item.id}/>
+    </Page>;
+  }
+  const visible=term?items.filter(item=>normalizeReaderText([item.title,item.summary,item.description,newsDate(item)].join(' ')).includes(term)):items;
+  return <Page colors={c}>
+    {archived && back}
+    <LinearGradient start={{x:0,y:0}} end={{x:1,y:1}} colors={c.dark?['#291522','#21131e','#171018']:[c.surface,c.bg]}
+      style={[panel(c),{borderRadius:30,padding:25,borderColor:c.accent+'35'}]}>
+      <Text style={{fontWeight:'800',color:c.accent,fontSize:12,letterSpacing:3}}>NOOKLIE</Text>
+      <Text accessibilityRole="header" style={{color:c.fg,fontFamily:'nkoutfit',fontSize:34,lineHeight:39}}>{archived?'Arquivo do Jornal':'Notícias e novidades.'}</Text>
+      {!archived && <Text style={{color:c.muted,fontFamily:'nkdmsans',fontSize:16,lineHeight:26}}>Acompanhe novidades da plataforma, atualizações e tudo o que está acontecendo dentro do Nooklie.</Text>}
+    </LinearGradient>
+    {!archived && <View style={[styles.wrap,{justifyContent:'space-between'}]}>
+      <Action colors={c} icon="archive-outline" label="Arquivo do Jornal" onPress={()=>navigate('/noticias/arquivo')}/>
+      {workspace && <Action colors={c} label="Central da Equipe" icon="create-outline" onPress={()=>navigate('/equipe/central')}/>}
+    </View>}
+    {archived && <Field colors={c} accessibilityLabel="Buscar edições" placeholder="Buscar edições" value={search} onChangeText={setSearch}/>}
+    {status}
+    {!!term && !visible.length && <Label colors={c} muted>Nenhuma edição encontrada.</Label>}
+    {visible.map(item=>{
+      const date=newsDate(item);
+      const edition=isNewsArticle(item.id);
+      const action=edition?'Ler a edição':'Ler a matéria';
+      const plain=edition && ['leitura-natal-e-apoio','originais','boas-vindas'].includes(item.id);
+      return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={action+' — '+item.title}
+        onPress={()=>navigate(articleHref(item.id))} style={({pressed})=>({opacity:pressed?.78:1})}>
+        <LinearGradient start={{x:0,y:0}} end={{x:1,y:1}} colors={plain?[c.surface,c.surface]:c.dark?['#4e203e','#291522','#171018']:[c.surface,c.bg]}
+          style={[panel(c),{borderRadius:24,padding:22,borderColor:plain?c.border:c.accent+'66'}]}>
+          {edition && <Text style={{color:c.accent,fontSize:13,fontWeight:'700'}}>Novidades da plataforma{date?' · '+date:''}</Text>}
+          <Text style={{color:c.fg,fontFamily:'nkoutfit',fontSize:27,lineHeight:33}}>{item.title}</Text>
+          {!!(item.summary||item.description) && <Text style={{color:c.dark?'#e0d5de':c.muted,fontFamily:'nkdmsans',fontSize:16,lineHeight:26}}>{item.summary||item.description}</Text>}
+          <View style={[styles.row,{minHeight:44}]}>
+            <Text style={{fontSize:16,fontWeight:'800',color:c.accent}}>{action}</Text>
+            <Ionicons name="arrow-forward" size={18} color={c.accent}/>
+          </View>
+        </LinearGradient>
+      </Pressable>
+    })}
   </Page>;
 }
 
