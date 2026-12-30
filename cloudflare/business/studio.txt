@@ -18,10 +18,55 @@ function icon(n,d){
  node.append(img)
  return node
 }
+// Measure each local asset once, even when it appears on many wall cards.
+const wallBounds=new Map()
+function fitWall(node,img){
+ const src=img.src
+ function apply(){
+  if(!img.naturalWidth||node.dataset.wall!=='yes')return
+  let bounds=wallBounds.get(src)
+  if(!bounds){
+   const w=img.naturalWidth,h=img.naturalHeight
+   if(w>384||h>384)return
+   const c=document.createElement('canvas');c.width=w;c.height=h
+   const ctx=c.getContext('2d')
+   if(!ctx)return
+   ctx.drawImage(img,0,0)
+   const pixels=ctx.getImageData(0,0,w,h).data
+   let l=w,t=h,r=-1,b=-1
+   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    if(pixels[4*(y*w+x)+3]<4)continue
+    l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y)
+   }
+   if(r<l)return
+   bounds={l,t,width:r-l+1,height:b-t+1}
+   if(wallBounds.size>=16)wallBounds.delete(wallBounds.keys().next().value)
+   wallBounds.set(src,bounds)
+  }
+  const {l,t,width,height}=bounds
+  // Keep ordinary small stickers proportional. At 100% the user explicitly
+  // chose the entire strip. Do not change the source used by other zones.
+  if(width<height*2&&node.style.width!=='100%'){
+   node.style.aspectRatio='1';node.style.overflow=''
+   img.style.cssText='display:block;width:100%;height:100%;object-fit:contain'
+   return
+  }
+  node.style.aspectRatio=width+' / '+height
+  node.style.overflow='hidden'
+  node.style.minHeight='2px'
+  Object.assign(img.style,{position:'absolute',left:-100*l/width+'%',top:-100*t/height+'%',width:100*img.naturalWidth/width+'%',height:100*img.naturalHeight/height+'%',maxWidth:'none',maxHeight:'none',objectFit:'fill'})
+ }
+ if(img.complete)apply()
+ else img.onload=apply
+}
 function layout(node,[,x,y,w,r,a,flip,shadow,z=0,cut=0,fullRange=0]){
  // Older wall stickers keep their original cap until resized.
  const wall=z===8&&fullRange
  Object.assign(node.style,{position:'absolute',display:'block',left:x+'%',top:y+'%',width:w+'%',maxWidth:wall?'100%':z?'min(92px, 24%)':'180px',aspectRatio:'1',maxHeight:wall&&!cut?'100%':'',transform:`translate(-50%,-50%) rotate(${r}deg) scaleX(${flip?-1:1})`,opacity:a/100,filter:shadow?'drop-shadow(1px 3px 3px #26102544)':''})
+ if(wall&&!cut){
+  node.dataset.wall='yes'
+  fitWall(node,node.querySelector('img'))
+ }
 }
 function finish(node,item){
  const img=node.querySelector('img'),cut=item[9]
@@ -377,6 +422,7 @@ function editor(tabs){
  <label>Área<select id="zone"></select></label>
  <div class="step">2 · Adicione uma imagem</div>
  <div class="row"><button class="primary" id="upload">+ Da galeria</button><input type="file" hidden accept="image/png,image/webp,image/jpeg"><span id="count"></span></div>
+ <small>PNG, JPEG ou WebP de até 6 MB por arquivo. Para barras do mural, sugerimos 1200 × 240 px, sem margens transparentes. Para adesivos, 512 × 512 px.</small>
  <div class="tray" id="photos"></div>
  <div class="step">3 · Ajuste na prévia</div>
  <div class="row"><button id="mobile">Celular</button><button id="wide">Computador</button><button id="undo">Desfazer</button></div>
@@ -430,7 +476,7 @@ function editor(tabs){
   $('#bio').checked=!!d.readBio
   const tab=zone>=2&&zone<=6?zone:3
   const group=zone===8?'first':zone===0?'cover':zone===1||zone===7?'below':'section'
-  $('#hint').textContent=zones[zone]+' · '+(zone===8?'O mesmo adesivo aparece em cada publicação e mensagem, acima do texto.':zone===7?'Escolha o lado e a altura. Em telas pequenas, os PNGs ficam abaixo da bio.':'Use uma imagem da galeria ou toque numa miniatura para reutilizá-la.')
+  $('#hint').textContent=zones[zone]+' · '+(zone===8?'Use Largura total para preencher o topo de todas as caixas. Imagens altas podem ficar achatadas.':zone===7?'Escolha o lado e a altura. Em telas pequenas, os PNGs ficam abaixo da bio.':'Use uma imagem da galeria ou toque numa miniatura para reutilizá-la.')
   $('.tabs').replaceChildren()
   for(let z=2;z<=6;z++){
    const el=document.createElement(z===tab?'strong':'span');el.textContent=zones[z];$('.tabs').append(el)
@@ -557,7 +603,7 @@ function editor(tabs){
    if(i===index)node.style.outline='1px dashed white'
    canvas.append(node)
   })
-  $('#count').textContent=d.items.length+' / 20'
+  $('#count').textContent=d.assets.length+'/8 imagens · '+d.items.length+'/20 adesivos'
   $('#tools').hidden=!chosen();$('#undo').disabled=!history.length
   select[0].selectedIndex=pattern();select[1].selectedIndex=d.frame
   data.slots.forEach((v,i)=>slot.options[i].textContent='Rascunho '+(i+1)+(v?'':' · vazio'))
@@ -635,8 +681,14 @@ function editor(tabs){
    const scale=Math.min(1,320/Math.max(image.width,image.height))
    c.width=Math.max(1,Math.round(image.width*scale));c.height=Math.max(1,Math.round(image.height*scale))
    c.getContext('2d').drawImage(image,0,0,c.width,c.height);image.close()
-   const src=c.toDataURL('image/webp',.78)
-   if(!src.startsWith('data:image/webp')||src.length>48000||d.assets.length>=8||JSON.stringify(d).length+src.length>113000)throw Error()
+   if(d.assets.length>=8)return msg.textContent='Limite de 8 imagens diferentes. Reutilize uma miniatura ou remova uma imagem.'
+   let src
+   for(const quality of [.78,.65,.5,.35]){
+    src=c.toDataURL('image/webp',quality)
+    if(src.length<=48000&&JSON.stringify(d).length+src.length<=113000)break
+   }
+   if(!src.startsWith('data:image/webp'))return msg.textContent='Este navegador não consegue converter a imagem para WebP. Tente em outro navegador.'
+   if(src.length>48000||JSON.stringify(d).length+src.length>113000)return msg.textContent='A colagem ficou pesada após a conversão. Recorte a imagem ou remova outra.'
    if(d.items.length>=20)return msg.textContent='Limite de 20 adesivos.'
    add(12+d.assets.length,src)
    canvas.scrollIntoView({block:'center'})
@@ -658,7 +710,7 @@ function editor(tabs){
  $('#publish').onclick=()=>persist('publish')
  $('#clear').onclick=()=>persist('clear')
  $('#save').onclick=()=>{if(!data.slots[slot.selectedIndex]||confirm('Substituir esse rascunho?'))persist('save')}
- $('#open').onclick=()=>change(()=>{d=structuredClone(data.slots[slot.selectedIndex]);zone=area(d.items[0]||[]);index=-1})
+ $('#open').onclick=()=>change(()=>{d=structuredClone(data.slots[slot.selectedIndex]);zone=area(d.items[0]||[]);index=d.items.length?0:-1})
  $('details').ontoggle=async()=>{
   if(!$('details').open&&host.hasAttribute('data-large'))$('#expand').click()
   if(!$('details').open||data)return
@@ -666,6 +718,7 @@ function editor(tabs){
    const response=await fetch(api)
    if(!response.ok)throw Error()
    data=await response.json();clean(data.active);data.slots.forEach(clean);d=structuredClone(data.active||blank())
+   if(d.items.length){index=d.items.findLastIndex(i=>area(i)===8);if(index<0)index=0;zone=area(chosen())}
    const user=await fetch('/api/auth/me',{cache:'no-store'}).then(r=>r.json()).then(v=>v.user).catch(()=>null)
    $('.identity b').textContent=user?.display_name||user?.username||'Seu perfil'
    $('#about').textContent=user?.bio||'Sua biografia aparece aqui.'
