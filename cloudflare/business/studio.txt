@@ -1,0 +1,234 @@
+const api='/nookbusiness/studio',q=s=>document.querySelector(s)
+const names=['Coração','Laço','Margarida','Lua','Brilho','Carta','Fita','Clipe','Borboleta','Nuvem','Livro','Foto']
+const art=[
+'<path fill="#ef95b4" d="M50 89Q-16 40 16 17Q35 5 50 28Q65 5 84 17Q116 40 50 89Z"/><path fill="none" stroke="white" stroke-dasharray="3 4" d="M50 80Q-6 39 21 23Q36 14 50 39Q64 14 79 23Q106 39 50 80Z"/>',
+'<path fill="#d67294" d="M49 46L21 91L36 86L41 96L51 52L68 94L72 82L86 85L55 43Z"/><path fill="#ffbeda" d="M50 43Q2 -10 5 39T50 48Q104 81 94 33T50 43Z"/><circle cx="50" cy="44" r="10" fill="#ec8fae"/>',
+Array.from({length:9},(_,i)=>`<ellipse fill="#fffaf0" cx="50" cy="24" rx="11" ry="20" transform="rotate(${i*40} 50 50)"/>`).join('')+'<circle cx="50" cy="50" r="16" fill="#ffcd62"/>',
+'<path fill="#ffe198" d="M68 7A45 45 0 1 0 94 65A39 39 0 0 1 68 7Z"/><path fill="#fff" d="M73 19L77 32L90 36L77 40L73 53L69 40L56 36L69 32Z"/>',
+'<path fill="#ffeaca" d="M42 6Q43 51 6 54Q43 57 42 97Q46 57 78 54Q46 51 42 6M78 4L82 18L97 22L82 26L78 40L74 26L59 22L74 18Z"/>',
+'<rect x="5" y="21" width="90" height="58" rx="6" fill="#fff6ef"/><path fill="#ffd4de" d="M6 23L50 61L94 23Z"/><circle fill="#d65c82" cx="50" cy="55" r="9"/>',
+'<path fill="#b1cff6" d="M4 31H96L91 41L96 51L91 61L96 69H4L9 59L4 49L9 39Z"/><path stroke="#fff" stroke-dasharray="4 6" d="M12 42H89M12 57H89"/>',
+'<path fill="none" stroke="#e5bf84" stroke-width="6" d="M71 33V70A22 22 0 0 1 27 70V23A15 15 0 0 1 57 23V69A8 8 0 0 1 41 69V30"/>',
+'<path fill="#bea6ef" d="M50 51Q-7 -20 7 36Q11 54 29 55Q4 62 22 80Q38 95 50 57Q62 95 78 80Q96 62 71 55Q89 54 93 36Q107 -20 50 51Z"/><path stroke="#624776" stroke-width="4" d="M50 65V42L41 30M50 42L59 30"/>',
+'<path fill="#fff" d="M24 77A20 20 0 0 1 21 37A27 27 0 0 1 73 38A20 20 0 0 1 76 77Z"/><path stroke="#91688b" fill="none" d="M32 52v3M68 52v3M44 59Q50 66 56 59"/>',
+'<path fill="#d18b89" d="M4 23H96V85H4Z"/><path fill="#fff0d7" d="M9 15Q29 11 50 23Q71 11 91 15V75Q71 71 50 82Q29 71 9 75Z"/><path stroke="#bf8f75" d="M50 23V82M16 32L42 36M16 43L42 47M58 36L84 32M58 47L84 43"/>',
+'<rect fill="#fff" x="10" y="4" width="80" height="92"/><path fill="#a1c9e9" d="M17 11H83V76H17Z"/><circle fill="#ffe49e" cx="62" cy="30" r="10"/><path fill="#84ad97" d="M17 76V53L36 34L62 65L75 54L83 65V76Z"/>'
+]
+const paper=['','repeating-linear-gradient(transparent 0 23px,#aaa3cc38 23px 24px)','radial-gradient(#bea5c655 1px,transparent 1.5px)','linear-gradient(#b28aae22 1px,transparent 1px),linear-gradient(90deg,#b28aae22 1px,transparent 1px)']
+const frame=['','3px dotted #ffe1ee','3px double #e7bb75','3px solid #b6caf9']
+const blank=()=>({paper:0,frame:0,items:[],assets:[]})
+function icon(n,d){
+ const node=document.createElement('span')
+ if(n<12)node.innerHTML='<svg aria-hidden="true" viewBox="0 0 100 100" style="width:100%;height:100%;display:block" stroke="#71456844" stroke-width="1.8">'+art[n]+'</svg>'
+ else{
+  const img=new Image()
+  img.alt='';img.draggable=false;img.src=d.assets[n-12];img.style='display:block;width:100%;height:100%;object-fit:contain'
+  node.append(img)
+ }
+ return node
+}
+function layout(node,[,x,y,w,r,a,flip,shadow]){
+ Object.assign(node.style,{position:'absolute',display:'block',left:x+'%',top:y+'%',width:w+'%',maxWidth:'180px',aspectRatio:'1',transform:`translate(-50%,-50%) rotate(${r}deg) scaleX(${flip?-1:1})`,opacity:a/100,filter:shadow?'drop-shadow(1px 3px 3px #26102544)':''})
+}
+function decorate(box,avatar,d){
+ box.style.backgroundImage=paper[d.paper];box.style.backgroundSize='18px 24px'
+ avatar.style.outline=frame[d.frame]
+}
+let current,viewer,reset=()=>{}
+async function show(header,name){
+ reset();current=header;viewer=name
+ if(!header||!name)return
+ const banner=header.querySelector('.profile-banner'),details=header.querySelector('.profile-header-details'),avatar=header.querySelector('.profile-header-avatar')
+ if(!banner||!details||!avatar){current=null;return}
+ const controller=new AbortController()
+ reset=()=>controller.abort()
+ const d=await fetch(api+'?name='+encodeURIComponent(name),{signal:controller.signal}).then(r=>r.ok?r.json():null).catch(()=>null)
+ if(!d||controller.signal.aborted)return
+ const layer=document.createElement('div')
+ layer.style='position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2'
+ for(const item of d.items){const node=icon(item[0],d);layout(node,item);layer.append(node)}
+ const toggle=document.createElement('button')
+ toggle.type='button';toggle.style='display:block;margin:6px auto;padding:7px 12px;font:inherit;font-size:12px;color:inherit;opacity:.84'
+ const old=[details.style.backgroundImage,details.style.backgroundSize,avatar.style.outline]
+ function render(off){
+  layer.style.display=off?'none':'block'
+  if(off)[details.style.backgroundImage,details.style.backgroundSize,avatar.style.outline]=old
+  else decorate(details,avatar,d)
+  toggle.textContent=off?'Mostrar decoração':'Ocultar decoração'
+ }
+ let off=false
+ try{off=localStorage.nookstudioOff==='1'}catch{}
+ toggle.onclick=()=>{render(off=!off);try{localStorage.nookstudioOff=off?'1':'0'}catch{}}
+ banner.append(layer);header.after(toggle);render(off)
+ reset=()=>{render(true);layer.remove();toggle.remove()}
+}
+function editor(tabs){
+ const host=document.createElement('div');host.style.minWidth='0';host.dataset.studio='';tabs.after(host)
+ const root=host.attachShadow({mode:'open'})
+ root.innerHTML=`<style>
+ :host{display:block;margin:14px 0;font:14px/1.45 system-ui;color:#fff5fb}
+ *{box-sizing:border-box}details{background:#1b1420;border:1px solid #59384f;border-radius:19px;overflow:hidden}
+ summary{cursor:pointer;padding:16px;background:linear-gradient(115deg,#402538,#221925);font-weight:700;font-size:17px}
+ small{display:block;font:13px/1.5 system-ui;color:#ddc6d7;margin-top:3px}
+ section{padding:12px}button,select{font:inherit;color:inherit;background:#332536;border:1px solid #614457;border-radius:12px;padding:8px 11px;min-height:40px;cursor:pointer}
+ button:hover,button:focus-visible,button[aria-pressed=true]{border-color:#ffabd3;background:#57344c}
+ button:disabled{opacity:.45}button.primary{background:#ffb5d8;color:#311325;font-weight:700}
+ .row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:10px 0}
+ .card{border-radius:14px;overflow:hidden;background:#2c2132;margin:auto}
+ .canvas{position:relative;overflow:hidden;height:clamp(160px,40vw,260px);background:linear-gradient(120deg,#5c3c62,#b88292);touch-action:none;user-select:none}
+ .canvas span{cursor:grab;touch-action:none}.canvas span *{pointer-events:none}
+ .identity{padding:12px;display:flex;align-items:center;gap:12px}.pic{width:42px;height:42px;border-radius:50%;background:#936586 center/cover}
+ .tray{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}.tray button{padding:3px;min-width:0}.tray span{display:block;width:100%;max-width:48px;margin:auto}
+ label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:7px}input{accent-color:#ffabd3;width:62%;min-height:27px}
+ [role=status]{color:#ffd6e8}fieldset{border:0;padding:0;margin:0;min-width:0}select{max-width:63%}
+ </style><details><summary>NookStudio <small>Monte uma colagem para seu perfil</small></summary>
+ <section><fieldset disabled>
+ <div class="row"><button id="mobile">Celular</button><button id="wide">Computador</button><button id="undo">Desfazer</button></div>
+ <div class="card"><div class="canvas"></div><div class="identity"><div class="pic"></div><b>Seu perfil</b></div></div>
+ <small>Toque num adesivo e arraste pela capa. Use dois dedos para girar e ajustar o tamanho.</small>
+ <div class="row"><button id="upload">+ Da galeria</button><input type="file" hidden accept="image/png,image/webp,image/jpeg"><span id="count"></span></div>
+ <div class="tray"></div>
+ <div id="tools" hidden>
+ <label>Tamanho<input type="range" min="5" max="45"></label>
+ <label>Rotação<input type="range" min="-180" max="180"></label>
+ <label>Opacidade<input type="range" min="10" max="100"></label>
+ <div class="row" id="actions"></div></div>
+ <label>Papel<select><option>Liso</option><option>Pautado</option><option>Poá</option><option>Quadriculado</option></select></label>
+ <label>Moldura<select><option>Sem moldura</option><option>Pérolas</option><option>Dourada</option><option>Azul</option></select></label>
+ <div class="row"><button id="publish" class="primary">Aplicar ao perfil</button><button id="clear">Retirar do perfil</button></div>
+ <div class="row"><select aria-label="Rascunho"><option></option><option></option><option></option></select><button id="save">Guardar</button><button id="open">Abrir</button></div>
+ <small>Guardar mantém a colagem privada. Aplicar atualiza a decoração visível aos visitantes.</small>
+ </fieldset><p role="status">Carregando…</p></section></details>`
+ const $=s=>root.querySelector(s),canvas=$('.canvas'),msg=$('[role=status]'),fields=$('fieldset'),select=root.querySelectorAll('select'),slot=select[2]
+ let data,d,index=-1,history=[]
+ const chosen=()=>d.items[index]
+ const remember=()=>{history.push([structuredClone(d),index]);if(history.length>20)history.shift()}
+ const change=fn=>{remember();fn();draw()}
+ const clamp=(n,a,b)=>Math.min(b,Math.max(a,Math.round(n)))
+ function sync(){
+  root.querySelectorAll('input[type=range]').forEach((el,k)=>el.value=chosen()?.[k+3]??0)
+ }
+ function draw(){
+  canvas.replaceChildren()
+  d.items.forEach((item,i)=>{
+   const node=icon(item[0],d);layout(node,item);node.dataset.index=i
+   if(i===index)node.style.outline='1px dashed white'
+   canvas.append(node)
+  })
+  $('#count').textContent=d.items.length+' / 20'
+  $('#tools').hidden=!chosen();$('#undo').disabled=!history.length
+  select[0].selectedIndex=d.paper;select[1].selectedIndex=d.frame
+  data.slots.forEach((v,i)=>slot.options[i].textContent='Rascunho '+(i+1)+(v?'':' · vazio'))
+  $('#open').disabled=!data.slots[slot.selectedIndex]
+  decorate($('.identity'),$('.pic'),d);sync()
+ }
+ slot.onchange=draw
+ function add(n,src){
+  if(d.items.length>=20)return msg.textContent='Limite de 20 adesivos.'
+  change(()=>{if(src)d.assets.push(src);index=d.items.push([n,50,45,22,0,100,0,1])-1})
+ }
+ names.forEach((name,n)=>{
+  const b=document.createElement('button');b.type='button';b.title=name;b.setAttribute('aria-label',name);b.append(icon(n));b.onclick=()=>add(n);$('.tray').append(b)
+ })
+ const move=to=>{d.items.splice(to,0,d.items.splice(index,1)[0]);index=to}
+ function compact(){
+  const used=[...new Set(d.items.map(i=>i[0]).filter(n=>n>=12))]
+  d.assets=used.map(n=>d.assets[n-12])
+  for(const i of d.items)if(i[0]>=12)i[0]=12+used.indexOf(i[0])
+ }
+ for(const [label,fn] of Object.entries({
+  Espelhar:()=>chosen()[6]^=1,Sombra:()=>chosen()[7]^=1,
+  Frente:()=>move(d.items.length-1),Atrás:()=>move(0),
+  Duplicar:()=>{if(d.items.length<20){const i=chosen().slice();i[1]=(i[1]+8)%100;index=d.items.push(i)-1}},
+  Excluir:()=>{d.items.splice(index,1);index=-1;compact()}
+ })){
+  const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>change(fn);$('#actions').append(b)
+ }
+ root.querySelectorAll('input[type=range]').forEach((el,k)=>{
+  el.onpointerdown=remember;el.onkeydown=remember
+  el.oninput=()=>{chosen()[k+3]=+el.value;layout(canvas.children[index],chosen());sync()}
+ })
+ select[0].onchange=()=>change(()=>d.paper=select[0].selectedIndex)
+ select[1].onchange=()=>change(()=>d.frame=select[1].selectedIndex)
+ $('#undo').onclick=()=>{if(history.length){[d,index]=history.pop();draw()}}
+ let points=new Map(),start
+ function gesture(){
+  const [a,b]=points.values()
+  return [a.clientX,a.clientY,b?Math.hypot(b.clientX-a.clientX,b.clientY-a.clientY):0,b?Math.atan2(b.clientY-a.clientY,b.clientX-a.clientX):0]
+ }
+ function begin(){start=[gesture(),chosen().slice()]}
+ canvas.onpointerdown=e=>{
+  if(fields.disabled||points.size>=2)return
+  if(!points.size){
+   index=Number(e.target.closest('[data-index]')?.dataset.index??-1)
+   draw();if(index<0)return
+   remember()
+  }
+  canvas.setPointerCapture(e.pointerId);points.set(e.pointerId,e);begin()
+ }
+ canvas.onpointermove=e=>{
+  if(!points.has(e.pointerId)||!chosen())return
+  points.set(e.pointerId,e)
+  const [[x,y,l,r],old]=start,[u,v,m,t]=gesture(),i=chosen()
+  if(l){i[3]=clamp(old[3]*m/l,5,45);i[4]=Math.round(((old[4]+(t-r)*180/Math.PI+540)%360)-180)}
+  else{i[1]=clamp(old[1]+100*(u-x)/canvas.clientWidth,0,100);i[2]=clamp(old[2]+100*(v-y)/canvas.clientHeight,0,100)}
+  layout(canvas.children[index],i);sync()
+ }
+ canvas.onlostpointercapture=e=>{points.delete(e.pointerId);if(points.size&&chosen())begin();$('#undo').disabled=!history.length}
+ $('#mobile').onclick=()=>{$('.card').style.maxWidth='355px';canvas.style.height='200px'}
+ $('#wide').onclick=()=>{$('.card').style.maxWidth='100%';canvas.style.height='auto';canvas.style.aspectRatio='2.5'}
+ const file=$('input[type=file]')
+ $('#upload').onclick=()=>file.click()
+ file.onchange=async()=>{
+  const f=file.files[0];file.value=''
+  if(!f)return
+  if(f.size>6000000||!/^image\/(png|jpeg|webp)$/.test(f.type))return msg.textContent='Escolha PNG, JPEG ou WebP de até 6 MB.'
+  fields.disabled=true
+  try{
+   const image=await createImageBitmap(f),c=document.createElement('canvas')
+   const scale=Math.min(1,320/Math.max(image.width,image.height))
+   c.width=Math.max(1,Math.round(image.width*scale));c.height=Math.max(1,Math.round(image.height*scale))
+   c.getContext('2d').drawImage(image,0,0,c.width,c.height);image.close()
+   const src=c.toDataURL('image/webp',.78)
+   if(!src.startsWith('data:image/webp')||src.length>48000||d.assets.length>=8||JSON.stringify(d).length+src.length>113000)throw Error()
+   add(12+d.assets.length,src)
+  }catch{msg.textContent='Imagem incompatível ou sem espaço. Experimente um recorte menor.'}
+  finally{fields.disabled=false}
+ }
+ async function persist(mode){
+  const next=structuredClone(data)
+  if(mode==='save')next.slots[slot.selectedIndex]=d
+  else next.active=mode==='clear'?null:d
+  fields.disabled=true;msg.textContent='Salvando…'
+  try{
+   const r=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json','X-Studio':data.owner},body:JSON.stringify(next)})
+   if(!r.ok)throw Error(r.status===409?'Outra aba alterou o perfil. Recarregue.':'Não foi possível salvar. Verifique sua sessão e tente novamente.')
+   next.revision=await r.json();data=structuredClone(next);draw()
+   msg.textContent=mode==='save'?'Rascunho guardado.':mode==='clear'?'Decoração retirada.':'Decoração aplicada ao perfil.'
+  }catch(e){msg.textContent=e.message}finally{fields.disabled=false}
+ }
+ $('#publish').onclick=()=>persist('publish')
+ $('#clear').onclick=()=>persist('clear')
+ $('#save').onclick=()=>{if(!data.slots[slot.selectedIndex]||confirm('Substituir esse rascunho?'))persist('save')}
+ $('#open').onclick=()=>change(()=>{d=structuredClone(data.slots[slot.selectedIndex]);index=-1})
+ $('details').ontoggle=async()=>{
+  if(!$('details').open||data)return
+  try{
+   const response=await fetch(api)
+   if(!response.ok)throw Error()
+   data=await response.json();d=structuredClone(data.active||blank())
+   const cover=q('.editor-cover img,.profile-theme-preview .profile-banner img'),avatar=q('.editor-avatar img')
+   if(cover)canvas.style.background='center/cover url("'+cover.src+'")'
+   if(avatar)$('.pic').style.backgroundImage='url("'+avatar.src+'")'
+   fields.disabled=false;msg.textContent='';draw()
+  }catch{msg.textContent='Não foi possível abrir. Feche e tente novamente.'}
+ }
+ if(location.hash==='#meus-temas')$('details').open=true
+}
+export function scan(){
+ const tabs=q('.profile-editor-tabs')
+ if(tabs&&!tabs.nextElementSibling?.hasAttribute('data-studio'))editor(tabs)
+ const header=q('.profile-reference-header')
+ const name=Array.from(header?.querySelector('.profile-username')?.childNodes||[]).filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim().match(/^@([a-z0-9_]+)/i)?.[1]
+ if(header!==current||name!==viewer)show(header,name)
+}

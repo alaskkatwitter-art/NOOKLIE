@@ -8,6 +8,7 @@ cat base.css ../../app/planos/plans.css > "$out/app.css"
 for type in js css; do
  echo "export const $type='$(gzip -n9c "$out/app.$type"|base64 -w0)'"
 done >"$out/assets.mjs"
+cp studio.txt studio.mjs "$out/"
 cp boot.txt "$out/"
 cp worker.mjs "$out/"
 esbuild "$out/worker.mjs" --bundle --format=esm --outfile=/tmp/business.mjs
