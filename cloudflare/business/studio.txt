@@ -359,8 +359,42 @@ function editor(tabs){
  .demo i{background:#171964;color:white;border-radius:50%;padding:9px 14px;font:22px Georgia}.demo b{flex:1;border:2px outset white;text-align:center}
  .card.retro{border:3px outset white;border-radius:0;background:#c4c4c4;color:var(--exe-ink,#111);font-family:monospace}
  .card.retro:before{content:"Nooklie.exe";display:block;background:#161960;color:white;font:bold 16px monospace;padding:5px}
- </style><details><summary>NookStudio <small>Monte uma colagem para seu perfil</small></summary>
+ .step{font-weight:750;font-size:16px;letter-spacing:-.02em;margin:18px 0 8px;color:#ffd1e8}.step:first-child{margin-top:0}
+ section details{margin:12px 0;background:#241a29;padding:0 10px 10px;border-radius:14px}
+ section summary{margin:0 -10px -10px;padding:13px;font-size:14px;background:#332536}
+ section details[open]>summary{margin-bottom:10px}
+ #quick button{flex:1 0 auto}#quick [aria-pressed=true]{color:#271322;background:#ffbadb;font-weight:700}
+ #hint{margin:8px 0 12px}#layers:empty{display:none}
+ .canvas{outline:2px solid #ff99cd;outline-offset:-2px}
+ #tools input[type=range]{flex:1;min-width:0;width:auto;min-height:42px}
+ #tools output{width:45px;text-align:right;font-variant-numeric:tabular-nums}
+ button{min-height:44px}#publish{flex:1}#feedback:not(:empty){position:sticky;bottom:72px;padding:12px;border-radius:12px;background:#472840;z-index:2}
+ [hidden]{display:none!important}
+ </style><details><summary>NookStudio <small>Personalize a capa, a bio e o mural</small></summary>
  <section><fieldset disabled>
+ <div class="step">1 · Onde quer decorar?</div>
+ <div class="row" id="quick"><button id="top">Capa</button><button id="under">Bio</button><button id="posts">Caixas do mural</button></div>
+ <label>Área<select id="zone"></select></label>
+ <div class="step">2 · Adicione uma imagem</div>
+ <div class="row"><button class="primary" id="upload">+ Da galeria</button><input type="file" hidden accept="image/png,image/webp,image/jpeg"><span id="count"></span></div>
+ <div class="tray" id="photos"></div>
+ <div class="step">3 · Ajuste na prévia</div>
+ <div class="row"><button id="mobile">Celular</button><button id="wide">Computador</button><button id="undo">Desfazer</button></div>
+ <div class="row"><button id="guides" aria-pressed="true">Guias</button><button id="expand">Ampliar prévia</button><output id="coords"></output></div>
+ <small id="hint"></small>
+ <div class="card"><div id="cover" class="rest"></div><div class="identity"><div class="pic"></div><div><b>Seu perfil</b><div id="about"></div></div></div><div id="below"></div><div class="tabs"></div><div id="section"></div><div class="mock"><div id="first"></div><p>Minha publicação</p></div><div class="mock"><div id="second"></div><p>Mensagem no mural</p></div><div class="canvas grid"></div></div>
+ <small>Arraste a imagem na área destacada. Use dois dedos ou as barras para ajustar.</small>
+ <div class="row" id="layers"></div>
+ <div id="tools" hidden>
+ <div class="row"><button id="center">Centralizar</button><button id="fit">Largura total</button><button id="straight">Endireitar</button></div>
+ <label>Tamanho<input type="range" min="5" max="45"><output></output></label>
+ <label>Rotação<input type="range" min="-180" max="180"><output></output></label>
+ <label>Opacidade<input type="range" min="10" max="100"><output></output></label>
+ <details><summary>Recorte, posição e camadas</summary>
+ <div class="row" id="nudge">Mover </div>
+ <label id="crop">Recorte<select id="cut"><option>Original</option><option>Redondo</option><option>Polaroid</option><option>Coração</option></select></label>
+ <div class="row" id="actions"></div><label>Transferir para<select id="destination"></select></label></details></div>
+ <details><summary>Tema, bio e moldura</summary>
  <button type="button" id="exe" aria-pressed="false">${titleBar}<span class="sample">Arquivo　 Obras　 Mural　 Sobre</span><span class="demo"><i>✦</i><b>Seu perfil<br>＋ Seguir</b></span></button>
  <small id="exeMsg"></small>
  <div id="inkPanel" hidden>
@@ -369,30 +403,16 @@ function editor(tabs){
  <small id="inkWarning" role="status"></small>
  </div>
  <label class="switch"><input id="bio" type="checkbox">Bio legível ao lado da foto</label>
- <button id="posts">Decorar todas as caixas do mural</button>
- <label>Decorar<select id="zone"></select></label>
- <div class="row" id="layers"></div>
- <div class="row"><button id="mobile">Celular</button><button id="wide">Computador</button><button id="undo">Desfazer</button></div>
- <div class="row"><button id="guides" aria-pressed="true">Guias</button><button id="expand">Ampliar prévia</button><output id="coords"></output></div>
- <small id="hint"></small>
- <div class="card"><div id="cover" class="rest"></div><div class="identity"><div class="pic"></div><div><b>Seu perfil</b><div id="about"></div></div></div><div id="below"></div><div class="tabs"></div><div id="section"></div><div class="mock"><div id="first"></div><p>Minha publicação</p></div><div class="mock"><div id="second"></div><p>Mensagem no mural</p></div><div class="canvas grid"></div></div>
- <small>Arraste o PNG na área rosa. Use dois dedos para girar e redimensionar ou ajuste as barras abaixo.</small>
- <div class="row"><button id="upload">+ Da galeria</button><input type="file" hidden accept="image/png,image/webp,image/jpeg"><span id="count"></span></div>
- <div class="tray" id="photos"></div>
- <div id="tools" hidden>
- <div class="row" id="nudge">Ajuste fino </div>
- <label id="crop">Recorte<select id="cut"><option>Original</option><option>Redondo</option><option>Polaroid</option><option>Coração</option></select></label>
- <label>Tamanho<input type="range" min="5" max="45"></label>
- <label>Rotação<input type="range" min="-180" max="180"></label>
- <label>Opacidade<input type="range" min="10" max="100"></label>
- <div class="row" id="actions"></div><label>Transferir para<select id="destination"></select></label></div>
+
  <label>Papel da área<select><option>Liso</option><option>Pautado</option><option>Poá</option><option>Quadriculado</option><option>Confete</option><option>Listras</option></select></label>
  <label>Moldura<select><option>Sem moldura</option><option>Pérolas</option><option>Dourada</option><option>Azul</option><option>Marfim</option><option>Lavanda</option></select></label>
+ </details>
+ <div class="step">4 · Finalize</div>
  <div class="row"><button id="publish" class="primary">Aplicar ao perfil</button><button id="clear">Retirar do perfil</button></div>
- <div class="row"><select aria-label="Rascunho"><option></option><option></option><option></option></select><button id="save">Guardar</button><button id="open">Abrir</button></div>
- <small>Aplicar ao perfil mostra a decoração a quem pode ver seu perfil. Guardar salva um rascunho privado.</small>
- </fieldset><p role="status">Carregando…</p></section></details>`
- const $=s=>root.querySelector(s),canvas=$('.canvas'),msg=$('[role=status]'),fields=$('fieldset'),select=root.querySelectorAll('select:not(#zone):not(#cut):not(#destination)'),slot=select[2]
+ <div class="row"><select aria-label="Rascunho"><option></option><option></option><option></option></select><button id="save">Salvar rascunho</button><button id="open">Abrir</button></div>
+ <small>Aplicar ao perfil mostra a decoração a quem pode ver seu perfil. Só você vê os rascunhos.</small>
+ </fieldset><p id="feedback" role="status">Carregando…</p></section></details>`
+ const $=s=>root.querySelector(s),canvas=$('.canvas'),msg=$('#feedback'),fields=$('fieldset'),select=root.querySelectorAll('select:not(#zone):not(#cut):not(#destination)'),slot=select[2]
  let data,d,index=-1,history=[],zone=0,wide=false
  $('#guides').onclick=()=>$('#guides').setAttribute('aria-pressed',String(canvas.classList.toggle('grid')))
  $('#expand').onclick=()=>{
@@ -410,7 +430,7 @@ function editor(tabs){
   $('#bio').checked=!!d.readBio
   const tab=zone>=2&&zone<=6?zone:3
   const group=zone===8?'first':zone===0?'cover':zone===1||zone===7?'below':'section'
-  $('#hint').textContent=zones[zone]+' · '+(zone===8?'O mesmo adesivo aparece em cada publicação e mensagem, acima do texto.':zone===7?'Escolha o lado e a altura. Em telas pequenas, os PNGs ficam abaixo da bio.':'Toque em + Da galeria para inserir seu PNG.')
+  $('#hint').textContent=zones[zone]+' · '+(zone===8?'O mesmo adesivo aparece em cada publicação e mensagem, acima do texto.':zone===7?'Escolha o lado e a altura. Em telas pequenas, os PNGs ficam abaixo da bio.':'Use uma imagem da galeria ou toque numa miniatura para reutilizá-la.')
   $('.tabs').replaceChildren()
   for(let z=2;z<=6;z++){
    const el=document.createElement(z===tab?'strong':'span');el.textContent=zones[z];$('.tabs').append(el)
@@ -471,9 +491,15 @@ function editor(tabs){
   if(zone!==8){chosen()[3]=Math.min(45,chosen()[3]);if(chosen().length>10)chosen().pop()}
   if(zone===7)chosen()[1]=chosen()[1]<50?17:83
  })
- zoneMenu.onchange=()=>{zone=zoneMenu.selectedIndex;index=-1;draw()}
+ zoneMenu.onchange=()=>{zone=zoneMenu.selectedIndex;index=d.items.findLastIndex(i=>area(i)===zone);draw()}
  $('#bio').onchange=()=>change(()=>d.readBio=$('#bio').checked)
- $('#posts').onclick=()=>{zone=8;index=-1;draw();canvas.scrollIntoView({block:'center'})}
+ const quick=[['#top',0],['#under',1],['#posts',8]]
+ for(const [id,z] of quick)$(id).onclick=()=>{zoneMenu.selectedIndex=z;zoneMenu.onchange()}
+ $('#center').onclick=()=>change(()=>{chosen()[1]=chosen()[2]=50})
+ $('#straight').onclick=()=>change(()=>{chosen()[4]=0})
+ $('#fit').onclick=()=>change(()=>{
+  const i=chosen();i[1]=i[2]=50;i[4]=i[9]=0;resizeSticker(100)
+ })
  $('#cut').onchange=()=>change(()=>{chosen()[8]=zone;chosen()[9]=$('#cut').selectedIndex})
  const pattern=()=>zone===1?d.paper:d.papers?.[zone]||0
  function setPaper(n){
@@ -482,7 +508,7 @@ function editor(tabs){
   d.papers[zone]=n
  }
  const chosen=()=>d.items[index]
- const remember=()=>{history.push([structuredClone(d),index,zone]);if(history.length>20)history.shift()}
+ const remember=()=>{msg.textContent='';history.push([structuredClone(d),index,zone]);if(history.length>20)history.shift()}
  const change=fn=>{remember();fn();draw()}
  const clamp=(n,a,b)=>Math.min(b,Math.max(a,Math.round(n)))
  const maxSize=()=>zone===8?100:45
@@ -495,7 +521,8 @@ function editor(tabs){
   $('input[type=range]').max=maxSize()
   $('#coords').textContent=chosen()?'X '+chosen()[1]+'% · Y '+chosen()[2]+'%':''
   if(zone===8)$('#second').replaceChildren(band(d))
-  root.querySelectorAll('input[type=range]').forEach((el,k)=>el.value=chosen()?.[k+3]??0)
+  root.querySelectorAll('input[type=range]').forEach((el,k)=>{el.value=chosen()?.[k+3]??0;el.nextElementSibling.textContent=el.value+(k===1?'°':'%')})
+  $('#undo').disabled=!history.length
  }
  function draw(){
   previewInk()
@@ -511,6 +538,8 @@ function editor(tabs){
    button.append(icon(i+12,d));button.onclick=()=>add(i+12)
    $('#photos').append(button)
   })
+  $('#fit').hidden=zone!==8
+  for(const [id,z] of quick)$(id).setAttribute('aria-pressed',String(zone===z))
   zoneMenu.selectedIndex=zone
   zones.forEach((name,z)=>{const count=d.items.filter(i=>area(i)===z).length;zoneMenu.options[z].textContent=name+(count?' · '+count:'')})
   context()
@@ -553,7 +582,7 @@ function editor(tabs){
   for(const i of d.items)if(i[0]>=12)i[0]=12+used.indexOf(i[0])
  }
  for(const [label,fn] of Object.entries({
-  Centralizar:()=>{chosen()[1]=50;chosen()[2]=50},
+
   Espelhar:()=>chosen()[6]^=1,Sombra:()=>chosen()[7]^=1,
   Frente:()=>move(d.items.length-1),Atrás:()=>move(0),
   Duplicar:()=>{if(d.items.length<20){const i=chosen().slice();i[1]=(i[1]+8)%100;index=d.items.push(i)-1}},
@@ -608,7 +637,9 @@ function editor(tabs){
    c.getContext('2d').drawImage(image,0,0,c.width,c.height);image.close()
    const src=c.toDataURL('image/webp',.78)
    if(!src.startsWith('data:image/webp')||src.length>48000||d.assets.length>=8||JSON.stringify(d).length+src.length>113000)throw Error()
+   if(d.items.length>=20)return msg.textContent='Limite de 20 adesivos.'
    add(12+d.assets.length,src)
+   canvas.scrollIntoView({block:'center'})
   }catch{msg.textContent='Imagem incompatível ou sem espaço. Experimente um recorte menor.'}
   finally{fields.disabled=false}
  }

@@ -26,9 +26,27 @@
   loading??=import('/nookbusiness/app.js')
   loading.then(m=>{if(host.isConnected&&me)m.mount(slot,kind,me.id)}).catch(()=>{slot.textContent='Recarregue para abrir o NookBusiness.'})
  }
+ // Standalone Worker page. Keep the normal browser navigation, even on SPA routes.
+ const writingWatch='.drawer-links,.nookdocs-shelf-heading,main header,a[href="/criar"],a[href="/minhas-historias"]'
+ function writingLinks(path){
+  function link(parent,after){
+   if(!parent||parent.querySelector('a[href="/nookme"]'))return
+   const a=document.createElement('a')
+   a.href='/nookme'
+   a.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg><strong>NookMe</strong> <small>Escrita privada</small>'
+   if(!parent.matches('.drawer-links'))a.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:8px;grid-column:1/-1;width:fit-content;max-width:100%;padding:12px 16px;margin:10px 0;border:1px solid #e481b866;border-radius:18px;background:#e481b815;color:inherit;text-decoration:none'
+   if(after)after.after(a)
+   else parent.prepend(a)
+  }
+  link(q('.drawer-links'))
+  if(path==='/escrever')link(q('main nav a[href="/criar"]')?.closest('nav')||q('main a[href="/minhas-historias"]')?.parentElement)
+  const header=path==='/nookdocs'?q('.nookdocs-shelf-heading'):path==='/minhas-historias'?q('main header'):null
+  if(header)link(header.parentElement,header)
+ }
  function scan(){
   active=false
   const path=location.pathname.replace(/\/$/,'')
+  writingLinks(path)
   profileNode=q('.profile-username')
 
   if(route!==path){
@@ -57,7 +75,7 @@
  }
  function schedule(records){
   if(active)return
-  const watch='.profile-username,.profile-editor-tabs,.profile-reference-header,.profile-header-avatar'
+  const watch=writingWatch+',.profile-username,.profile-editor-tabs,.profile-reference-header,.profile-header-avatar'
   if(route===location.pathname.replace(/\/$/,'')&&!(pages[route]&&me)&&!records.some(r=>
     r.target===profileNode||r.target.parentElement===profileNode||profileNode&&!profileNode.isConnected||
     Array.from(r.addedNodes).some(n=>n.nodeType===1&&(n.matches(watch)||n.querySelector(watch)))))return
