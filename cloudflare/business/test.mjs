@@ -55,3 +55,10 @@ assert.equal(await read('a'),null)
 assert.equal((await save({...draft,revision:2})).status,200)
 assert.equal(await read('b'),null)
 console.log('Studio OK')
+const book={...d,frame:5,paper:4,papers:[0,4,1,2,3,4,5,0],items:[...d.items,[3,90,55,22,-12,95,0,1,7,0]]}
+for(const bad of [{papers:[0]},{items:[[1,0,0,25,0,100,0,1,8,0]]},{items:[[1,0,0,25,0,100,0,1,4,9]]}]){
+ assert.equal((await save({...draft,revision:3,active:{...book,...bad}})).status,400)
+}
+assert.equal((await save({...draft,revision:3,active:book})).status,200)
+assert.deepEqual(await read('b'),book)
+console.log('NookStudio • seções, bordas e compatibilidade OK')

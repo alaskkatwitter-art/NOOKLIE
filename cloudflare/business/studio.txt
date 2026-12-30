@@ -16,6 +16,16 @@ Array.from({length:9},(_,i)=>`<ellipse fill="#fffaf0" cx="50" cy="24" rx="11" ry
 ]
 const paper=['','repeating-linear-gradient(transparent 0 23px,#aaa3cc38 23px 24px)','radial-gradient(#bea5c655 1px,transparent 1.5px)','linear-gradient(#b28aae22 1px,transparent 1px),linear-gradient(90deg,#b28aae22 1px,transparent 1px)']
 const frame=['','3px dotted #ffe1ee','3px double #e7bb75','3px solid #b6caf9']
+paper.push('radial-gradient(#efbbcd55 1.4px,transparent 1.6px),radial-gradient(#efbbcd55 1.4px,transparent 1.6px)','repeating-linear-gradient(45deg,#d2b6ed20 0 5px,transparent 5px 12px)')
+frame.push('5px double #fff8e3','4px dashed #e2b6f5')
+const zones=['Capa','Abaixo da bio','Obras','Mural','Listas','Republicados','Sobre','Bordas laterais']
+const area=i=>i[8]||0
+const stock=(n,x,y,size,angle,z)=>[n,x,y,size,angle,100,0,1,z,0]
+const models=[
+ ['Caderno azul',1,1,[[6,19,12,25,-12,0],[0,74,48,26,8,0],[4,89,28,12,6,0],[7,9,48,26,12,7],[11,90,55,28,11,7],[2,47,50,26,8,1],[6,68,43,31,-6,2],[5,18,48,28,-12,3]]],
+ ['Jardim',4,5,[[8,75,32,22,13,0],[2,13,23,20,-11,0],[2,25,37,10,7,0],[1,10,40,28,-20,7],[2,90,58,32,0,7],[1,50,48,34,0,1],[8,78,50,32,12,6]]],
+ ['Luar',2,2,[[3,78,38,26,16,0],[4,58,23,11,0,0],[9,87,66,19,-8,0],[4,10,54,31,0,7],[3,90,50,30,15,7],[10,50,50,32,0,2],[4,65,50,20,0,2]]]
+]
 const blank=()=>({paper:0,frame:0,items:[],assets:[]})
 function icon(n,d){
  const node=document.createElement('span')
@@ -27,11 +37,26 @@ function icon(n,d){
  }
  return node
 }
-function layout(node,[,x,y,w,r,a,flip,shadow]){
- Object.assign(node.style,{position:'absolute',display:'block',left:x+'%',top:y+'%',width:w+'%',maxWidth:'180px',aspectRatio:'1',transform:`translate(-50%,-50%) rotate(${r}deg) scaleX(${flip?-1:1})`,opacity:a/100,filter:shadow?'drop-shadow(1px 3px 3px #26102544)':''})
+function layout(node,[,x,y,w,r,a,flip,shadow,z=0,cut=0]){
+ Object.assign(node.style,{position:'absolute',display:'block',left:x+'%',top:y+'%',width:w+'%',maxWidth:z?'min(92px, 24%)':'180px',aspectRatio:'1',transform:`translate(-50%,-50%) rotate(${r}deg) scaleX(${flip?-1:1})`,opacity:a/100,filter:shadow?'drop-shadow(1px 3px 3px #26102544)':''})
+}
+function finish(node,item){
+ const img=node.querySelector('img'),cut=item[9]
+ if(img&&cut){
+  img.style.objectFit='cover'
+  if(cut===1)img.style.borderRadius='50%'
+  if(cut===2)node.style.background='white'
+  if(cut===2){node.style.padding='0';img.style.cssText+=';width:88%;height:76%;position:absolute;left:6%;top:6%'}
+  if(cut===3)img.style.clipPath='polygon(50% 94%,7% 50%,2% 31%,8% 15%,24% 7%,39% 10%,50% 22%,61% 10%,76% 7%,92% 15%,98% 31%,93% 50%)'
+ }
+}
+function texture(node,n){
+ node.style.backgroundImage=paper[n]
+ node.style.backgroundSize='18px 24px'
+ node.style.backgroundPosition=n===4?'0 0,9px 12px':''
 }
 function decorate(box,avatar,d){
- box.style.backgroundImage=paper[d.paper];box.style.backgroundSize='18px 24px'
+ texture(box,d.paper)
  avatar.style.outline=frame[d.frame]
 }
 let current,viewer,reset=()=>{}
@@ -44,23 +69,91 @@ async function show(header,name){
  reset=()=>controller.abort()
  const d=await fetch(api+'?name='+encodeURIComponent(name),{signal:controller.signal}).then(r=>r.ok?r.json():null).catch(()=>null)
  if(!d||controller.signal.aborted)return
- const layer=document.createElement('div')
- layer.style='position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2'
- for(const item of d.items){const node=icon(item[0],d);layout(node,item);layer.append(node)}
+ const layers=new Map()
+ for(let z=0;z<zones.length;z++){
+  const items=d.items.filter(i=>area(i)===z)
+  if(!items.length&&(z===1||z===7||!d.papers?.[z]))continue
+  const layer=document.createElement('div')
+  layer.dataset.collage=z;layer.setAttribute('aria-hidden','true')
+  layer.style='pointer-events:none;position:relative;overflow:hidden;isolation:isolate;height:clamp(88px,17vw,120px)'
+  if(!items.length&&z)continue
+  if(!z)layer.style.cssText+=';position:absolute;inset:0;height:auto;z-index:2'
+  texture(layer,d.papers?.[z]||0)
+  for(const item of items){
+   const node=icon(item[0],d);layout(node,item);finish(node,item)
+   if(z&&z!==7)node.style.top=(12+item[2]*.76)+'%'
+   layer.append(node)
+  }
+  layers.set(z,layer)
+ }
+ const side=layers.get(7)
+ function resize(){
+  if(!side)return
+  const rect=header.getBoundingClientRect()
+  const outer=Math.floor(Math.min(rect.left,document.documentElement.clientWidth-rect.right))
+  const wide=outer>=90
+  Object.assign(side.style,{height:wide?'0':'108px',overflow:wide?'visible':'hidden',zIndex:wide?'1':'auto'})
+  ;[...side.children].forEach((node,k)=>{
+   const item=d.items.filter(i=>area(i)===7)[k]
+   layout(node,item)
+   if(wide){
+    const width=Math.min(outer*1.2,168,item[3]*4)
+    node.style.maxWidth='none';node.style.width=width+'px'
+    node.style.left=item[1]<50?-width*.22+'px':'calc(100% + '+width*.22+'px)'
+    node.style.top=-Math.max(width*.6,Math.min(rect.height-width*.6,rect.height*(1-item[2]/100)))+'px'
+   }else{node.style.left=(item[1]<50?18:82)+'%';node.style.top=(25+item[2]*.5)+'%'}
+  })
+ }
+ const observer=new ResizeObserver(resize)
+ if(side){observer.observe(header);observer.observe(document.documentElement)}
+ const inner=header.parentElement
+ let visible=true,painted=null,original
+ function restore(){
+  if(painted)[painted.style.backgroundImage,painted.style.backgroundSize,painted.style.backgroundPosition]=original
+  painted=null
+ }
+ function tabs(){
+  const tabbar=inner.querySelector('.profile-reference-tabs')
+  const active=tabbar?[...tabbar.querySelectorAll('button')].findIndex(el=>el.getAttribute('aria-pressed')==='true'):-1
+  const panel=visible&&active>=0&&d.papers?.[active+2]?inner.querySelector('.profile-tab-panel:not([hidden])'):null
+  if(panel!==painted){
+   restore()
+   if(panel){
+    painted=panel;original=[panel.style.backgroundImage,panel.style.backgroundSize,panel.style.backgroundPosition]
+    texture(panel,d.papers[active+2])
+   }
+  }
+  for(let z=2;z<=6;z++){
+   const layer=layers.get(z)
+   if(!layer)continue
+   if(!visible||z!==active+2)layer.remove()
+   else if(tabbar.nextElementSibling!==layer)tabbar.after(layer)
+  }
+ }
+ const changes=new MutationObserver(tabs)
+ changes.observe(inner,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-pressed','hidden']})
  const toggle=document.createElement('button')
  toggle.type='button';toggle.style='display:block;margin:6px auto;padding:7px 12px;font:inherit;font-size:12px;color:inherit;opacity:.84'
- const old=[details.style.backgroundImage,details.style.backgroundSize,avatar.style.outline]
+ const old=[details.style.backgroundImage,details.style.backgroundSize,avatar.style.outline,details.style.backgroundPosition]
  function render(off){
-  layer.style.display=off?'none':'block'
-  if(off)[details.style.backgroundImage,details.style.backgroundSize,avatar.style.outline]=old
+  visible=!off
+  for(const z of [0,1,7]){
+   const layer=layers.get(z)
+   if(!layer)continue
+   if(off)layer.remove()
+   else if(z===0)banner.append(layer)
+   else header.after(layer)
+  }
+  tabs();resize()
+  if(off)[details.style.backgroundImage,details.style.backgroundSize,avatar.style.outline,details.style.backgroundPosition]=old
   else decorate(details,avatar,d)
   toggle.textContent=off?'Mostrar decoração':'Ocultar decoração'
  }
  let off=false
  try{off=localStorage.nookstudioOff==='1'}catch{}
  toggle.onclick=()=>{render(off=!off);try{localStorage.nookstudioOff=off?'1':'0'}catch{}}
- banner.append(layer);header.after(toggle);render(off)
- reset=()=>{render(true);layer.remove();toggle.remove()}
+ header.after(toggle);render(off)
+ reset=()=>{observer.disconnect();changes.disconnect();render(true);toggle.remove()}
 }
 function editor(tabs){
  const host=document.createElement('div');host.style.minWidth='0';host.dataset.studio='';tabs.after(host)
@@ -83,26 +176,57 @@ function editor(tabs){
  [role=status]{color:#ffd6e8}fieldset{border:0;padding:0;margin:0;min-width:0}select{max-width:63%}
  </style><details><summary>NookStudio <small>Monte uma colagem para seu perfil</small></summary>
  <section><fieldset disabled>
+ <strong>Modelos de colagem</strong><div id="models" class="row"></div>
+ <small>O modelo substitui a montagem no editor. Use Desfazer para voltar.</small>
+ <label>Decorar<select id="zone"></select></label>
+ <div class="row" id="layers"></div>
  <div class="row"><button id="mobile">Celular</button><button id="wide">Computador</button><button id="undo">Desfazer</button></div>
  <div class="card"><div class="canvas"></div><div class="identity"><div class="pic"></div><b>Seu perfil</b></div></div>
- <small>Toque num adesivo e arraste pela capa. Use dois dedos para girar e ajustar o tamanho.</small>
+ <small>Toque num adesivo e arraste pela área escolhida. Use dois dedos para girar e ajustar o tamanho.</small>
  <div class="row"><button id="upload">+ Da galeria</button><input type="file" hidden accept="image/png,image/webp,image/jpeg"><span id="count"></span></div>
- <div class="tray"></div>
+ <div class="tray"></div><div class="tray" id="photos"></div>
  <div id="tools" hidden>
+ <label id="crop">Recorte<select id="cut"><option>Original</option><option>Redondo</option><option>Polaroid</option><option>Coração</option></select></label>
  <label>Tamanho<input type="range" min="5" max="45"></label>
  <label>Rotação<input type="range" min="-180" max="180"></label>
  <label>Opacidade<input type="range" min="10" max="100"></label>
- <div class="row" id="actions"></div></div>
- <label>Papel<select><option>Liso</option><option>Pautado</option><option>Poá</option><option>Quadriculado</option></select></label>
- <label>Moldura<select><option>Sem moldura</option><option>Pérolas</option><option>Dourada</option><option>Azul</option></select></label>
+ <div class="row" id="actions"></div><label>Transferir para<select id="destination"></select></label></div>
+ <label>Papel da área<select><option>Liso</option><option>Pautado</option><option>Poá</option><option>Quadriculado</option><option>Confete</option><option>Listras</option></select></label>
+ <label>Moldura<select><option>Sem moldura</option><option>Pérolas</option><option>Dourada</option><option>Azul</option><option>Marfim</option><option>Lavanda</option></select></label>
  <div class="row"><button id="publish" class="primary">Aplicar ao perfil</button><button id="clear">Retirar do perfil</button></div>
  <div class="row"><select aria-label="Rascunho"><option></option><option></option><option></option></select><button id="save">Guardar</button><button id="open">Abrir</button></div>
  <small>Guardar mantém a colagem privada. Aplicar atualiza a decoração visível aos visitantes.</small>
  </fieldset><p role="status">Carregando…</p></section></details>`
- const $=s=>root.querySelector(s),canvas=$('.canvas'),msg=$('[role=status]'),fields=$('fieldset'),select=root.querySelectorAll('select'),slot=select[2]
- let data,d,index=-1,history=[]
+ const $=s=>root.querySelector(s),canvas=$('.canvas'),msg=$('[role=status]'),fields=$('fieldset'),select=root.querySelectorAll('select:not(#zone):not(#cut):not(#destination)'),slot=select[2]
+ let data,d,index=-1,history=[],zone=0
+ const zoneMenu=$('#zone')
+ zones.forEach(name=>zoneMenu.add(new Option(name)))
+ const dest=$('#destination')
+ zones.forEach(name=>dest.add(new Option(name)))
+ dest.onchange=()=>change(()=>{
+  if(chosen().length===8)chosen().push(0,0)
+  zone=dest.selectedIndex;chosen()[8]=zone
+  if(zone===7)chosen()[1]=chosen()[1]<50?17:83
+ })
+ zoneMenu.onchange=()=>{zone=zoneMenu.selectedIndex;index=-1;draw()}
+ for(const [name,pattern,rim,items] of models){
+  const button=document.createElement('button')
+  button.type='button';button.textContent=name
+  button.onclick=()=>change(()=>{
+   d={...blank(),paper:pattern,frame:rim,items:items.map(i=>stock(...i)),papers:Array(8).fill(pattern)}
+   d.papers[0]=0;d.papers[7]=0;zone=0;index=-1
+  })
+  $('#models').append(button)
+ }
+ $('#cut').onchange=()=>change(()=>{chosen()[8]=zone;chosen()[9]=$('#cut').selectedIndex})
+ const pattern=()=>zone===1?d.paper:d.papers?.[zone]||0
+ function setPaper(n){
+  d.papers??=Array(8).fill(0)
+  if(zone===1)d.paper=n
+  d.papers[zone]=n
+ }
  const chosen=()=>d.items[index]
- const remember=()=>{history.push([structuredClone(d),index]);if(history.length>20)history.shift()}
+ const remember=()=>{history.push([structuredClone(d),index,zone]);if(history.length>20)history.shift()}
  const change=fn=>{remember();fn();draw()}
  const clamp=(n,a,b)=>Math.min(b,Math.max(a,Math.round(n)))
  function sync(){
@@ -110,14 +234,38 @@ function editor(tabs){
  }
  function draw(){
   canvas.replaceChildren()
+  dest.selectedIndex=zone
+  $('#photos').replaceChildren()
+  d.assets.forEach((src,i)=>{
+   const button=document.createElement('button')
+   button.type='button';button.setAttribute('aria-label','Reutilizar foto '+(i+1))
+   button.append(icon(i+12,d));button.onclick=()=>add(i+12)
+   $('#photos').append(button)
+  })
+  zoneMenu.selectedIndex=zone
+  zones.forEach((name,z)=>{const count=d.items.filter(i=>area(i)===z).length;zoneMenu.options[z].textContent=name+(count?' · '+count:'')})
+  canvas.style.background=zone?'#302439':canvas.dataset.cover||''
+  canvas.style.height=zone?'110px':$('.card').style.maxWidth==='100%'?'auto':'200px'
+  canvas.style.aspectRatio=zone?'auto':'2.5'
+  const paperLayer=document.createElement('div')
+  paperLayer.style='position:absolute;inset:0;pointer-events:none';texture(paperLayer,pattern());canvas.append(paperLayer)
+  $('#layers').replaceChildren()
+  $('.identity b').textContent=zone?zones[zone]:'Seu perfil'
+  if(zone===7)$('.identity b').textContent='Arraste para a esquerda ou a direita. Em telas largas, a altura define a posição na borda.'
+  $('#crop').hidden=!chosen()||chosen()[0]<12
+  $('#cut').selectedIndex=chosen()?.[9]||0
   d.items.forEach((item,i)=>{
-   const node=icon(item[0],d);layout(node,item);node.dataset.index=i
+   if(area(item)!==zone)return
+   const button=document.createElement('button')
+   button.textContent=(i+1)+' · '+(names[item[0]]||'Foto '+(item[0]-11));button.type='button'
+   button.setAttribute('aria-pressed',String(index===i));button.onclick=()=>{index=i;draw()};$('#layers').append(button)
+   const node=icon(item[0],d);layout(node,item);finish(node,item);node.dataset.index=i
    if(i===index)node.style.outline='1px dashed white'
    canvas.append(node)
   })
   $('#count').textContent=d.items.length+' / 20'
   $('#tools').hidden=!chosen();$('#undo').disabled=!history.length
-  select[0].selectedIndex=d.paper;select[1].selectedIndex=d.frame
+  select[0].selectedIndex=pattern();select[1].selectedIndex=d.frame
   data.slots.forEach((v,i)=>slot.options[i].textContent='Rascunho '+(i+1)+(v?'':' · vazio'))
   $('#open').disabled=!data.slots[slot.selectedIndex]
   decorate($('.identity'),$('.pic'),d);sync()
@@ -125,7 +273,7 @@ function editor(tabs){
  slot.onchange=draw
  function add(n,src){
   if(d.items.length>=20)return msg.textContent='Limite de 20 adesivos.'
-  change(()=>{if(src)d.assets.push(src);index=d.items.push([n,50,45,22,0,100,0,1])-1})
+  change(()=>{if(src)d.assets.push(src);index=d.items.push([n,zone===7?17:50,45,22,0,100,0,1,zone,0])-1})
  }
  names.forEach((name,n)=>{
   const b=document.createElement('button');b.type='button';b.title=name;b.setAttribute('aria-label',name);b.append(icon(n));b.onclick=()=>add(n);$('.tray').append(b)
@@ -137,6 +285,7 @@ function editor(tabs){
   for(const i of d.items)if(i[0]>=12)i[0]=12+used.indexOf(i[0])
  }
  for(const [label,fn] of Object.entries({
+  Centralizar:()=>{chosen()[1]=50;chosen()[2]=50},
   Espelhar:()=>chosen()[6]^=1,Sombra:()=>chosen()[7]^=1,
   Frente:()=>move(d.items.length-1),Atrás:()=>move(0),
   Duplicar:()=>{if(d.items.length<20){const i=chosen().slice();i[1]=(i[1]+8)%100;index=d.items.push(i)-1}},
@@ -146,11 +295,11 @@ function editor(tabs){
  }
  root.querySelectorAll('input[type=range]').forEach((el,k)=>{
   el.onpointerdown=remember;el.onkeydown=remember
-  el.oninput=()=>{chosen()[k+3]=+el.value;layout(canvas.children[index],chosen());sync()}
+  el.oninput=()=>{chosen()[k+3]=+el.value;layout(canvas.querySelector('[data-index="'+index+'"]'),chosen());sync()}
  })
- select[0].onchange=()=>change(()=>d.paper=select[0].selectedIndex)
+ select[0].onchange=()=>change(()=>setPaper(select[0].selectedIndex))
  select[1].onchange=()=>change(()=>d.frame=select[1].selectedIndex)
- $('#undo').onclick=()=>{if(history.length){[d,index]=history.pop();draw()}}
+ $('#undo').onclick=()=>{if(history.length){[d,index,zone]=history.pop();draw()}}
  let points=new Map(),start
  function gesture(){
   const [a,b]=points.values()
@@ -172,11 +321,11 @@ function editor(tabs){
   const [[x,y,l,r],old]=start,[u,v,m,t]=gesture(),i=chosen()
   if(l){i[3]=clamp(old[3]*m/l,5,45);i[4]=Math.round(((old[4]+(t-r)*180/Math.PI+540)%360)-180)}
   else{i[1]=clamp(old[1]+100*(u-x)/canvas.clientWidth,0,100);i[2]=clamp(old[2]+100*(v-y)/canvas.clientHeight,0,100)}
-  layout(canvas.children[index],i);sync()
+  layout(canvas.querySelector('[data-index="'+index+'"]'),i);sync()
  }
  canvas.onlostpointercapture=e=>{points.delete(e.pointerId);if(points.size&&chosen())begin();$('#undo').disabled=!history.length}
- $('#mobile').onclick=()=>{$('.card').style.maxWidth='355px';canvas.style.height='200px'}
- $('#wide').onclick=()=>{$('.card').style.maxWidth='100%';canvas.style.height='auto';canvas.style.aspectRatio='2.5'}
+ $('#mobile').onclick=()=>{$('.card').style.maxWidth='355px';draw()}
+ $('#wide').onclick=()=>{$('.card').style.maxWidth='100%';draw()}
  const file=$('input[type=file]')
  $('#upload').onclick=()=>file.click()
  file.onchange=async()=>{
@@ -210,7 +359,7 @@ function editor(tabs){
  $('#publish').onclick=()=>persist('publish')
  $('#clear').onclick=()=>persist('clear')
  $('#save').onclick=()=>{if(!data.slots[slot.selectedIndex]||confirm('Substituir esse rascunho?'))persist('save')}
- $('#open').onclick=()=>change(()=>{d=structuredClone(data.slots[slot.selectedIndex]);index=-1})
+ $('#open').onclick=()=>change(()=>{d=structuredClone(data.slots[slot.selectedIndex]);zone=area(d.items[0]||[]);index=-1})
  $('details').ontoggle=async()=>{
   if(!$('details').open||data)return
   try{
@@ -218,7 +367,7 @@ function editor(tabs){
    if(!response.ok)throw Error()
    data=await response.json();d=structuredClone(data.active||blank())
    const cover=q('.editor-cover img,.profile-theme-preview .profile-banner img'),avatar=q('.editor-avatar img')
-   if(cover)canvas.style.background='center/cover url("'+cover.src+'")'
+   if(cover)canvas.dataset.cover='center/cover url("'+cover.src+'")'
    if(avatar)$('.pic').style.backgroundImage='url("'+avatar.src+'")'
    fields.disabled=false;msg.textContent='';draw()
   }catch{msg.textContent='Não foi possível abrir. Feche e tente novamente.'}
