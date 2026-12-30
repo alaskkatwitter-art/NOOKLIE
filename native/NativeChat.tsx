@@ -1,4 +1,4 @@
-import {Intro,Choices} from './NativePanels';
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Alert, Timeline } from './NativeChrome';
 import { MotionIn, useReducedMotion } from './NativeMotion';
 import React, { useEffect, useRef, useState } from 'react';
@@ -228,60 +228,78 @@ export function NativeConversation({ id, colors, back }: {id:string;colors:Color
 
 export function NativeNotices({ colors, navigate, changed }: {colors:Colors;navigate:Navigate;changed:()=>void}) {
   const [tab,setTab] = useState('Geral');
-  const [filter,setFilter] = useState('Todas');
+  const [unreadOnly,setUnreadOnly] = useState(true);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
   const section = tab==='Mensagens' ? 'messages' : 'general';
-  const entries = useResource<{notifications:Notice[]}>(queryPath('/api/notifications',{section}));
-  const items = (entries.value?.notifications ?? []).filter(item=>filter==='Todas' || !item.read_at);
+  const entries = useResource<{notifications:Notice[]}>(queryPath('/api/notifications',{section,unread:unreadOnly?'1':'0'}));
+  const items = (entries.value?.notifications ?? []).filter(item=>!unreadOnly || !item.read_at);
+  const unread = items.some(item=>!item.read_at);
+  const lock=useRef(false);
   async function mark(item?:Notice) {
-    await send('/api/notifications',item ? {id:item.id,section} : {all:true,section},'PATCH');
-    changed();
-    await entries.refresh(true);
+    if(lock.current) return;
+    lock.current=true;setBusy(true);setError('');
+    try {
+      await send('/api/notifications',item ? {id:item.id,section} : {all:true,section},'PATCH');
+      entries.setValue(old=>old && ({notifications:old.notifications.map(row=>
+        !row.read_at && (!item || row.id===item.id) ? {...row,read_at:new Date().toISOString()} : row)}));
+      changed();
+      await entries.refresh(true);
+    } catch(failure) {setError(messageOf(failure));}
+    finally {lock.current=false;setBusy(false);}
   }
-  async function all() {
-    if(busy) return;
-    setBusy(true);setError('');
-    try {await mark();}catch(error){setError(messageOf(error));}finally{setBusy(false);}
-  }
-  const unread=entries.value?.notifications.filter(item=>!item.read_at).length??0;
-  return <Timeline style={{flex:1,backgroundColor:colors.bg}} data={items} keyExtractor={item=>item.id}
-    refreshing={entries.busy && !!entries.value} onRefresh={()=>void entries.refresh()}
-    contentContainerStyle={{paddingBottom:24}}
-    ListHeaderComponent={<View style={{padding:16,gap:10,borderBottomWidth:1,borderColor:colors.border}}>
-      <View style={styles.row}>
-        <View style={{flex:1}}><Intro colors={colors} icon="notifications-outline" title="Notificações"/></View>
-        <Glyph colors={colors} label="Atualizar" icon="refresh" disabled={busy||entries.busy} onPress={()=>void entries.refresh()}/>
-      </View>
-      <View style={styles.wrap}>
-        <Action colors={colors} icon="options-outline" label="Configurar alertas" onPress={()=>navigate('/configuracoes?area=notificacoes')}/>
-        <Action colors={colors} icon="shield-outline" label="Minhas repreensões" onPress={()=>navigate('/minhas-repreensoes')}/>
-      </View>
-      <Choices colors={colors} items={['Geral','Mensagens']} value={tab} change={v=>{if(!busy){setTab(v);setError('')}}}/>
-      <View style={styles.wrap}>
-        <Tabs colors={colors} items={['Todas','Não lidas']} value={filter} change={setFilter}/>
-        {unread>0 && <Action colors={colors} icon="checkmark-done" label={'Marcar todas como lidas ('+unread+')'} disabled={busy} onPress={()=>void all()}/>}
-      </View>
-      <Status colors={colors} error={error||entries.error} retry={()=>{setError('');void entries.refresh()}}/>
-    </View>}
-    ListEmptyComponent={<View style={{padding:32,alignItems:'center'}}><Status colors={colors} busy={entries.busy} empty={entries.error?undefined:filter==='Todas'?'Nenhuma notificação por aqui.':'Você está em dia.'}/></View>}
-    renderItem={({item})=>{
-      const warning=item.notification_type==='moderation_warning'||item.href==='/minhas-repreensoes';
-      return <View style={{flexDirection:'row',gap:12,padding:16,borderBottomWidth:0.6,borderColor:colors.border,
-        borderLeftWidth:warning?4:0,borderLeftColor:'#e29335',backgroundColor:item.read_at?colors.bg:colors.surface}}>
-        {item.actor?.username && <Pressable accessibilityRole="button" accessibilityLabel={'Perfil de '+item.actor.username}
-          onPress={()=>navigate('/perfil/'+encodeURIComponent(item.actor!.username!))}><Avatar colors={colors} person={item.actor} size={44}/></Pressable>}
-        <Pressable accessibilityRole="button" accessibilityHint={item.read_at?'Lida':'Não lida'} style={{flex:1,gap:5}}
-          onPress={()=>{
-            if (!item.read_at) void mark(item).catch(failure=>setError(messageOf(failure)));
-            if (item.href) navigate(item.href);
-          }}>
-          <Text style={{color:colors.fg,fontFamily:'nkoutfit',fontSize:17}}>{item.title}</Text>
-          {!!item.body && <Label colors={colors} muted>{item.body}</Label>}
-          <Text style={{color:colors.muted,fontSize:12}}>{dateOf(item.created_at)}</Text>
-        </Pressable>
-        {!item.read_at && <Glyph colors={colors} selected label="Marcar como lida" icon="checkmark-circle-outline" disabled={busy}
-          onPress={()=>void mark(item).catch(e=>setError(messageOf(e)))}/>}
-      </View>
-    }}/>
+  return <View style={{flex:1,backgroundColor:colors.bg}}>
+    <View style={[styles.row,{paddingHorizontal:16,paddingTop:8}]}>
+      <View style={{flex:1}}><Label title colors={colors}>Notificações</Label></View>
+      <Glyph colors={colors} icon="shield-outline" label="Minhas repreensões" onPress={()=>navigate('/minhas-repreensoes')}/>
+      <Glyph colors={colors} icon="options-outline" label="Configurar alertas" onPress={()=>navigate('/configuracoes?area=notificacoes')}/>
+    </View>
+    <Tabs colors={colors} items={['Geral','Mensagens']} value={tab} change={v=>{if(!busy){setTab(v);setError('')}}}/>
+    <View style={[styles.wrap,{alignItems:'center',paddingHorizontal:14,justifyContent:'space-between'}]}>
+      <Pressable accessibilityRole="switch" accessibilityState={{checked:unreadOnly,disabled:busy}} disabled={busy}
+        style={[styles.row,{minHeight:46}]} onPress={()=>{setUnreadOnly(v=>!v);setError('')}}>
+        <Ionicons name={unreadOnly?'checkbox':'square-outline'} color={unreadOnly?colors.accent:colors.muted} size={19}/>
+        <Text style={{color:colors.fg,fontSize:14}}>Só não lidas</Text>
+      </Pressable>
+      {unread && <Action colors={colors} icon="checkmark-done" label="Ler todas" disabled={busy||entries.busy}
+        onPress={()=>Alert.alert('Marcar todas como lidas?', 'Isso vale para todas as notificações da aba '+tab+'.',[
+          {text:'Cancelar',style:'cancel'},{text:'Marcar como lidas',onPress:()=>void mark()}
+        ])}/>}
+    </View>
+    <Status colors={colors} error={error||entries.error} retry={()=>{setError('');void entries.refresh()}}/>
+    <Timeline key={section+String(unreadOnly)} style={{flex:1}} data={items} keyExtractor={item=>item.id}
+      refreshing={entries.busy && !!entries.value} onRefresh={busy?undefined:()=>void entries.refresh()}
+      contentContainerStyle={{paddingBottom:24,paddingHorizontal:12}}
+      ListEmptyComponent={<View style={{padding:36,alignItems:'center',gap:12}}>
+        {!entries.busy && !entries.error && <Ionicons name={unreadOnly?'checkmark-circle-outline':'notifications-outline'} size={42} color={colors.accent}/>}
+        <Status colors={colors} busy={entries.busy} empty={entries.error?undefined:unreadOnly?'Você está em dia.':'Nenhuma notificação por aqui.'}/>
+        {unreadOnly && !entries.busy && !entries.error && <Action colors={colors} style={{alignSelf:'center'}} label="Ver todas" onPress={()=>setUnreadOnly(false)}/>}
+      </View>}
+      renderItem={({item})=>{
+        const warning=item.notification_type==='moderation_warning'||item.href==='/minhas-repreensoes';
+        const tint=warning?'#e29335':colors.accent;
+        const stamp=new Date(item.created_at);
+        return <View style={{flexDirection:'row',gap:10,padding:12,paddingRight:6,borderRadius:18,marginBottom:8,
+          borderWidth:1,borderColor:warning?tint:colors.border,backgroundColor:item.read_at?colors.bg:colors.surface}}>
+          {item.actor?.username ? <Pressable accessibilityRole="button" accessibilityLabel={'Perfil de '+item.actor.username}
+            onPress={()=>navigate('/perfil/'+encodeURIComponent(item.actor!.username!))}><Avatar colors={colors} person={item.actor} size={40}/></Pressable>
+            : <View style={{width:40,height:40,borderRadius:20,backgroundColor:colors.bg,alignItems:'center',justifyContent:'center'}}>
+              <Ionicons name={warning?'shield-outline':section==='messages'?'chatbubble-outline':'notifications-outline'} size={21} color={tint}/>
+            </View>}
+          <Pressable accessibilityRole="button" accessibilityHint={item.read_at?'Lida':'Não lida'} style={{flex:1,gap:4}}
+            onPress={()=>{
+              if (!item.read_at) void mark(item);
+              if (item.href) navigate(item.href);
+            }}>
+            <View style={styles.row}>
+              {!item.read_at && <View style={{height:7,width:7,borderRadius:4,backgroundColor:tint}}/>}
+              <Text style={{color:colors.muted,fontSize:12}}>{dateOf(item.created_at)}{!isNaN(stamp.getTime())?' · '+stamp.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}</Text>
+            </View>
+            <Text style={{color:colors.fg,fontFamily:'nkoutfit',fontSize:16,lineHeight:21}}>{item.title}</Text>
+            {!!item.body && <Label colors={colors} muted>{item.body}</Label>}
+          </Pressable>
+          {!item.read_at && <Glyph colors={colors} label={'Marcar como lida — '+item.title} icon="close" disabled={busy||entries.busy} onPress={()=>void mark(item)}/>}
+        </View>
+      }}/>
+  </View>
 }

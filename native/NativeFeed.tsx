@@ -3,7 +3,7 @@ import {Image as StillImage} from 'expo-image';
 import {LinearGradient} from 'expo-linear-gradient';
 import { Alert, Timeline } from './NativeChrome';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Image, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert as SystemAlert, AppState, Image, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
@@ -208,7 +208,7 @@ const feedStyles=StyleSheet.create({
   control:{minWidth:44,minHeight:44,flexShrink:1,flexDirection:'row',alignItems:'center',gap:4},
 });
 
-function Compose({ colors, mode, target, close, saved }: {colors:Colors;mode:Mode;target?:Post;close:()=>void;saved:()=>void}) {
+function Compose({ colors, mode, target, close, saved, account }: {account?:Account;colors:Colors;mode:Mode;target?:Post;close:()=>void;saved:()=>void}) {
   const [body,setBody] = useState('');
   const [files,setFiles] = useState<ImagePicker.ImagePickerAsset[]>([]);
   const [storyLink,setStoryLink] = useState('');
@@ -218,17 +218,40 @@ function Compose({ colors, mode, target, close, saved }: {colors:Colors;mode:Mod
   const [error,setError] = useState('');
   const lock = useRef(false);
   const story = mode==='story';
+  const limit = story ? 180 : 5000;
+  const [picking,setPicking] = useState(false);
+  const disabled = busy || picking;
+  const incomplete = story && files.length>0 && !!poll.trim() && answers.some(a=>!a.trim());
+  function exit() {
+    if (disabled) return;
+    if (!body && !files.length && !poll && !storyLink && !answers.some(Boolean)) return close();
+    SystemAlert.alert('Descartar publicação?', 'O que você preparou será perdido.', [
+      {text:'Continuar editando',style:'cancel'}, {text:'Descartar',style:'destructive',onPress:close}
+    ]);
+  }
+  function move(index:number, delta:number) {
+    setFiles(old=>{
+      const next=[...old];
+      next.splice(index+delta,0,...next.splice(index,1));
+      return next;
+    });
+  }
   async function choose() {
+    if (disabled || files.length>=4) return;
+    setPicking(true);setError('');
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images','videos'],
-        allowsMultipleSelection: !story, selectionLimit: story ? 1 : 4, quality:1,
+        allowsMultipleSelection: !story, selectionLimit: story ? 1 : 4-files.length, quality:1,
       });
-      if (!result.canceled) setFiles(result.assets);
+      if (result.canceled) return;
+      if (!story && result.assets.length+files.length>4) return setError('Escolha até quatro anexos por post.');
+      setFiles(old=>story ? result.assets : [...old,...result.assets]);
     } catch (failure) { setError(messageOf(failure)); }
+    finally { setPicking(false); }
   }
   async function publish() {
-    if (lock.current || (!body.trim() && !files.length)) return;
+    if (lock.current || picking || incomplete || (!body.trim() && !files.length)) return;
     lock.current=true;setBusy(true);setError('');
     try {
       if (story) {
@@ -254,20 +277,54 @@ function Compose({ colors, mode, target, close, saved }: {colors:Colors;mode:Mod
     } catch (failure) { setError(messageOf(failure)); }
     finally { lock.current=false;setBusy(false); }
   }
-  return <Modal visible animationType="slide" onRequestClose={()=>{ if (!busy) close(); }}>
+  return <Modal visible animationType="slide" onRequestClose={exit}>
     <SafeAreaView style={{flex:1,backgroundColor:colors.bg}}>
+      <View style={[styles.row,{padding:10,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:colors.border}]}>
+        <Glyph colors={colors} label="Fechar" icon="close" disabled={disabled} onPress={exit}/>
+        <View style={{flex:1}}><Text accessibilityRole="header" style={{fontFamily:'nkoutfit',fontSize:19,color:colors.fg}}>
+          {story ? 'Novo story' : target ? 'Citar post' : 'Criar post'}
+        </Text></View>
+        <Action colors={colors} label={busy?'Publicando…':'Publicar'} primary onPress={()=>void publish()}
+          disabled={disabled || (!body.trim() && !files.length) || incomplete}/>
+      </View>
       <Page colors={colors}>
-        <View style={styles.row}>
-          <Glyph colors={colors} label="Fechar" icon="close" disabled={busy} onPress={close}/>
-          <Label colors={colors} title>{story ? 'Publicar story' : target ? 'Citar publicação' : 'Criar post'}</Label>
+        {account && <View style={styles.row}>
+          <Avatar colors={colors} person={account}/>
+          <View style={{flex:1}}>
+            <View style={styles.row}><Label colors={colors}>{nameOf(account)}</Label><Badge account={account}/></View>
+            <Text style={{color:colors.muted,fontSize:13}}>{story?'Seu story':'Feed'}</Text>
+          </View>
+        </View>}
+        <Field colors={colors} multiline autoFocus accessibilityLabel="Texto da publicação"
+          placeholder={story ? 'Seu pensamento…' : target ? 'Acrescente seu comentário…' : 'O que está acontecendo?'}
+          style={{paddingHorizontal:2,minHeight:136,maxHeight:280,fontSize:18,lineHeight:26,borderWidth:0,backgroundColor:colors.bg}}
+          value={body} onChangeText={setBody} maxLength={limit} editable={!busy}/>
+        {target && <View style={[styles.card,{backgroundColor:colors.surface,borderColor:colors.border,padding:14}]}>
+          <Label colors={colors}>{nameOf(target.author)}</Label>
+          <Text numberOfLines={4} style={{color:colors.muted,lineHeight:21}}>{target.body || 'Publicação com mídia'}</Text>
+        </View>}
+        <View style={[styles.wrap,{justifyContent:'space-between',alignItems:'center',borderTopWidth:StyleSheet.hairlineWidth,borderColor:colors.border}]}>
+          {!target && <Action colors={colors} icon="images-outline" label={story?(files.length?'Trocar mídia':'Foto ou vídeo'):'Mídia ('+files.length+'/4)'}
+            onPress={()=>void choose()} disabled={disabled || files.length>=4}/>}
+          <Text style={{color:body.length===limit?colors.accent:colors.muted,fontVariant:['tabular-nums']}}>{body.length} / {limit}</Text>
         </View>
-        <Field colors={colors} multiline placeholder={story ? 'Seu pensamento' : 'O que você quer compartilhar?'} value={body} onChangeText={setBody}
-          maxLength={story ? 180 : 5000} editable={!busy}/>
-        {!target && <Action colors={colors} icon="image-outline" label="Escolher mídia" onPress={()=>void choose()} disabled={busy}/>}
-        {!!files.length && <View style={styles.wrap}>{files.map(file=><Pressable key={file.uri} onPress={()=>setFiles(old=>old.filter(x=>x.uri!==file.uri))} accessibilityLabel="Remover anexo">
-          {file.type==='video' ? <Action colors={colors} icon="film-outline" label="Remover vídeo" onPress={()=>setFiles(old=>old.filter(x=>x.uri!==file.uri))}/> :
-            <Image source={{uri:file.uri}} style={{width:70,height:70,borderRadius:10}}/>}
-        </Pressable>)}</View>}
+        {!!files.length && <ScrollView horizontal keyboardShouldPersistTaps="handled" style={{flexGrow:0}} contentContainerStyle={{gap:10}}>
+          {files.map((file,index)=><View key={file.uri+index} style={{width:168,borderRadius:18,overflow:'hidden',backgroundColor:colors.surface}}>
+            {file.type==='video' ? <View style={{height:140,alignItems:'center',justifyContent:'center',padding:8}}>
+              <Ionicons name="videocam-outline" size={34} color={colors.accent}/>
+              <Text numberOfLines={1} style={{color:colors.fg}}>{file.fileName || 'Vídeo'}</Text>
+            </View> : <Image source={{uri:file.uri}} style={{width:168,height:140}}/>}
+            <View style={{flexDirection:'row',justifyContent:'space-evenly',alignItems:'center'}}>
+              <Text style={{color:colors.muted}}>{index+1}</Text>
+              {files.length>1 && <>
+                <Glyph colors={colors} icon="chevron-back" label={'Mover anexo '+(index+1)+' para antes'} disabled={disabled||!index} onPress={()=>move(index,-1)}/>
+                <Glyph colors={colors} icon="chevron-forward" label={'Mover anexo '+(index+1)+' para depois'} disabled={disabled||index===files.length-1} onPress={()=>move(index,1)}/>
+              </>}
+              <Glyph colors={colors} icon="trash-outline" label={'Remover anexo '+(index+1)} disabled={disabled}
+                onPress={()=>{setFiles(old=>old.filter((_,i)=>i!==index));if(story){setPoll('');setAnswers(['','']);setStoryLink('')}}}/>
+            </View>
+          </View>)}
+        </ScrollView>}
         {story && !!files.length && <>
           <Field colors={colors} placeholder="Link (opcional)" autoCapitalize="none" value={storyLink} onChangeText={setStoryLink}/>
           <Field colors={colors} placeholder="Pergunta da enquete (opcional)" value={poll} onChangeText={setPoll}/>
@@ -275,7 +332,7 @@ function Compose({ colors, mode, target, close, saved }: {colors:Colors;mode:Mod
             onChangeText={text=>setAnswers(old=>old.map((value,i)=>i===index ? text : value))}/>)}
         </>}
         <Status colors={colors} error={error}/>
-        <Action colors={colors} label={busy ? 'Publicando…' : 'Publicar'} primary onPress={()=>void publish()} disabled={busy || (!body.trim() && !files.length) || !!(story && poll.trim() && answers.some(a=>!a.trim()))}/>
+        {incomplete && <Label colors={colors} muted>Preencha as duas opções da enquete.</Label>}
       </Page>
     </SafeAreaView>
   </Modal>;
@@ -427,7 +484,7 @@ export function NativeFeed({ colors, navigate, account, club, search, following,
         <Ionicons name={plus ? 'close' : 'add'} size={29} color={colors.onAccent}/>
       </Pressable>
     </>}
-    {mode && <Compose colors={colors} mode={mode} close={()=>setMode(undefined)} saved={refresh}/>}
+    {mode && <Compose account={account} colors={colors} mode={mode} close={()=>setMode(undefined)} saved={refresh}/>}
     {selected && <StoryPopup item={selected} colors={colors} current={account.id} close={()=>setSelected(undefined)} update={setSelected}/>}
   </View>;
 }
