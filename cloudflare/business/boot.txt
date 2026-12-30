@@ -9,7 +9,7 @@
  let lastAccess=0,profileNode
  function loadStudio(){
   studio??=import('/nookbusiness/studio.js').catch(()=>{studio=null;return null})
-  studio.then(m=>me?.studio&&m?.scan())
+  studio.then(m=>m?.scan())
  }
  const pages={
  '/minhas-historias':['main header','report'], '/explorar':['.explore-hero','radar'],
@@ -36,13 +36,13 @@
    if(path==='/login'){generation++;me=null;studio?.then(m=>m?.dispose());document.querySelectorAll('[data-nb]').forEach(el=>el.remove())}
    if(path!=='/login'&&(me===undefined||pages[path]||path.startsWith('/configuracoes')||path==='/feed'&&(!me||Date.now()-lastAccess>60000)))refresh()
   }
-  if(!me)return
-  if(me.studio&&(studio||q('.profile-reference-header,.profile-editor-tabs')))loadStudio()
+  if(studio||q('.profile-reference-header,.profile-editor-tabs'))loadStudio()
   const tabs=q('.profile-editor-tabs')
   if(tabs&&location.hash==='#meus-temas'&&!tabs.dataset.nbOpened){
    tabs.dataset.nbOpened='yes'
    Array.from(tabs.querySelectorAll('button')).find(b=>b.textContent.trim()==='Temas')?.click()
   }
+  if(!me)return
   const page=pages[path]
   if(page&&(page[1]!=='beta'||q('nav.cv-tabs button:last-child')?.getAttribute('aria-pressed')==='true'))panel(q(page[0]),page[1])
   else document.querySelector('[data-nb="beta"]')?.remove()
@@ -53,7 +53,6 @@
   const user=await fetch(base+'access',{cache:'no-store'}).then(r=>r.json()).catch(()=>null)
   if(n!==generation)return
   if(me?.id!==user?.id)document.querySelectorAll('[data-nb],[data-nb-gallery]').forEach(el=>el.remove())
-  if(!user?.studio)studio?.then(m=>m?.dispose())
   lastAccess=Date.now();me=user;scan()
  }
  function schedule(records){

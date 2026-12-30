@@ -369,7 +369,7 @@ function editor(tabs){
  <label>Moldura<select><option>Sem moldura</option><option>Pérolas</option><option>Dourada</option><option>Azul</option><option>Marfim</option><option>Lavanda</option></select></label>
  <div class="row"><button id="publish" class="primary">Aplicar ao perfil</button><button id="clear">Retirar do perfil</button></div>
  <div class="row"><select aria-label="Rascunho"><option></option><option></option><option></option></select><button id="save">Guardar</button><button id="open">Abrir</button></div>
- <small>Teste privado. Só você vê a decoração aplicada e os rascunhos.</small>
+ <small>Aplicar ao perfil mostra a decoração a quem pode ver seu perfil. Guardar salva um rascunho privado.</small>
  </fieldset><p role="status">Carregando…</p></section></details>`
  const $=s=>root.querySelector(s),canvas=$('.canvas'),msg=$('[role=status]'),fields=$('fieldset'),select=root.querySelectorAll('select:not(#zone):not(#cut):not(#destination)'),slot=select[2]
  let data,d,index=-1,history=[],zone=0,wide=false
@@ -449,7 +449,7 @@ function editor(tabs){
  function draw(){
   $('#exe').setAttribute('aria-pressed',String(!!d.retro))
   $('.card').classList.toggle('retro',!!d.retro)
-  $('#exeMsg').textContent=d.retro?'Nooklie.exe selecionado. Use Aplicar ao perfil para testar ou toque no tema para desmarcar.':'Toque em Nooklie.exe para usar a janela retrô e a galeria do mural. Sua colagem será mantida.'
+  $('#exeMsg').textContent=d.retro?'Nooklie.exe selecionado. Use Aplicar ao perfil para publicar ou toque no tema para desmarcar.':'Toque em Nooklie.exe para usar a janela retrô e a galeria do mural. Sua colagem será mantida.'
   canvas.replaceChildren()
   dest.selectedIndex=zone
   $('#photos').replaceChildren()
@@ -566,7 +566,7 @@ function editor(tabs){
   else next.active=mode==='clear'?null:d
   fields.disabled=true;msg.textContent='Salvando…'
   try{
-   const r=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json','X-Studio':data.owner},body:JSON.stringify(next)})
+   const r=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json','X-Studio':data.owner},body:JSON.stringify({...next,mode})})
    if(!r.ok)throw Error(r.status===409?'Outra aba alterou o perfil. Recarregue.':'Não foi possível salvar. Verifique sua sessão e tente novamente.')
    next.revision=await r.json();data=structuredClone(next);draw()
    msg.textContent=mode==='save'?'Rascunho guardado.':mode==='clear'?'Decoração retirada.':'Decoração aplicada ao perfil.'
@@ -593,7 +593,7 @@ function editor(tabs){
    if(media(user?.avatar_url))$('.pic').style.backgroundImage='url("'+user.avatar_url+'")'
    if(cover)canvas.dataset.cover='center/cover url("'+cover.src+'")'
    if(avatar)$('.pic').style.backgroundImage='url("'+avatar.src+'")'
-   fields.disabled=false;msg.textContent='';draw()
+   fields.disabled=false;msg.textContent=data.active&&!data.published?'Sua colagem anterior continua privada. Toque em Aplicar ao perfil para exibi-la.':'';draw()
   }catch{msg.textContent='Não foi possível abrir. Feche e tente novamente.'}
  }
  if(location.hash==='#meus-temas')$('details').open=true
