@@ -1,3 +1,4 @@
+import exeCss from './exe.txt'
 import studio from './studio.txt'
 import {handleStudio} from './studio.mjs'
 import boot from './boot.txt'
@@ -11,6 +12,7 @@ export default {async fetch(request,{DB}){
  const token=request.headers.get('cookie')?.match(/(?:^|;\s*)toriland_session=([^;]+)/)?.[1]
  if(url.hostname!=='nooklie.app')return missing()
  if(request.method==='GET'){
+ if(path==='/exe.css')return send(exeCss,'text/css')
  if(path==='/site.js')return send(boot,'application/javascript')
  if(path==='/profile')return json(null)
  if(path.startsWith('/temas/'))return send('','text/plain',410)
@@ -65,7 +67,7 @@ export default {async fetch(request,{DB}){
    return file?send(file.manuscript,'application/json'):missing()
  }
  if(path!==''&&path!=='/')return missing()
- return send(`<!doctype html><html lang="pt-BR"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>NookBusiness · Nooklie</title><style>body{background:#15111c;color:#fff4fa;font:16px/1.55 system-ui;margin:auto;padding:32px 18px;max-width:620px}a{display:block;background:#28212f;border-radius:14px;padding:16px;margin:10px 0;color:#ffcfdf;text-decoration:none}small{color:#efd09b}</style><small>EQUIPE OFICIAL · PLANO ATIVO</small><h1>NookBusiness</h1><p>Seus benefícios estão disponíveis nas respectivas páginas do Nooklie.</p>
+ return send(`<!doctype html><html lang="pt-BR"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>NookBusiness · Nooklie</title><style>body{background:#15111c;color:#fff4fa;font:16px/1.55 system-ui;margin:auto;padding:32px 18px;max-width:620px}a{display:block;background:#28212f;border-radius:14px;padding:16px;margin:10px 0;color:#ffcfdf;text-decoration:none}small{color:#efd09b}${/(?:^|;\s*)nooklie_exe=1(?:;|$)/.test(request.headers.get('cookie')||'')?'body{background:#c4c4c4;color:#17172c;font-family:Tahoma,Arial,sans-serif}h1{background:#161960;color:white;padding:8px;font:700 20px monospace}a{background:#eee;color:#161960;border-radius:0;box-shadow:inset 2px 2px white,inset -2px -2px #222}small{color:#444456}':''}</style><small>EQUIPE OFICIAL · PLANO ATIVO</small><h1>NookBusiness</h1><p>Seus benefícios estão disponíveis nas respectivas páginas do Nooklie.</p>
  <a href="/configuracoes/perfil?aba=temas#meus-temas">Editar perfil · NookStudio</a>
  <a href="/configuracoes#temas-decorativos">Aparência · Cores</a>
  <a href="/minhas-historias">Minhas histórias · Relatório de leitura</a>

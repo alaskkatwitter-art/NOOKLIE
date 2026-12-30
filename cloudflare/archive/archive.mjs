@@ -115,7 +115,7 @@ async function render(req,env){
   ${nav(sorts,sort,'evento='+esc(event.id)+'&amp;ordem=')}
   ${rows.length?'<div class="books">'+rows.map(book).join('')+'</div>':'<p>Ainda não há obras disponíveis nesta coleção.</p>'}`;
  }
- return new Response(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Eventos Literários · Nooklie</title><style>body{background:#151019;color:#fff4fa;font:16px system-ui;margin:0;padding:0 18px 44px}${style}</style><main class="na"><div class="row" style="margin-bottom:36px"><a class="link" href="/inicio">← Início</a><a href="/eventos">Calendário e inscrições →</a></div>${body}</main></html>`,{headers});
+ return new Response(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Eventos Literários · Nooklie</title><style>body{background:#151019;color:#fff4fa;font:16px system-ui;margin:0;padding:0 18px 44px}${style}${exeStyle(req)}</style><main class="na"><div class="row" style="margin-bottom:36px"><a class="link" href="/inicio">← Início</a><a href="/eventos">Calendário e inscrições →</a></div>${body}</main></html>`,{headers});
 }
 export default {async fetch(req,env){
  try{return await render(req,env)}catch(err){console.error('Acervo',err.message);return new Response('Acervo temporariamente indisponível. Tente novamente.',{headers,status:503})}
@@ -165,3 +165,21 @@ function nookCastLink(){
  new MutationObserver(()=>{if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;add()})}}).observe(document.body,{subtree:true,childList:true})
 }
 
+
+function exeStyle(req){
+ if(!/(?:^|;\s*)nooklie_exe=1(?:;|$)/.test(req.headers.get('cookie')||''))return ''
+ return `
+:root,body{color-scheme:light;--card:#eee;--line:#888;--accent:#161960;--pink:#161960;--muted:#444456;--up:inset 2px 2px white,inset -2px -2px #222,inset -3px -3px #858585;--in:inset 2px 2px #444,inset -2px -2px white,inset 3px 3px #888}
+html{min-height:100%;background:radial-gradient(1px 1px at 23px 15px,white 99%,transparent) 0 0/81px 99px,linear-gradient(#464895,#a497d9 60%,#f9c5e2)}
+body{max-width:1060px;margin:auto;font-family:Tahoma,Arial,sans-serif;background:#c4c4c4;color:#17172c;box-shadow:var(--up);min-height:100vh}
+body header,.na>.row:first-child{padding:10px;background:#161960;color:white;font:bold 16px 'Courier New',monospace;box-shadow:var(--up)}
+body header a:not(.btn),body .na>.row:first-child a{color:white}
+body :is(.hero,.book,.edition,.empty,.slot,.answer,.member,article,dialog,.tools){background:#eee;color:#17172c;box-shadow:var(--in);border-radius:0}
+body :is(.btn,button,.chip,.na .chip){background:#c4c4c4;color:#161960;box-shadow:var(--up);border:0;border-radius:0}
+body :is(.primary,.active,button[aria-pressed=true]){background:#161960;color:white}
+body :is(input,textarea,select){background:white;color:#17172c;box-shadow:var(--in);border-radius:0}
+body :is(label,small,.intro,.meta,.eyebrow,.na p,.na small){color:#444456}
+body .na :is(.link,h1,h2,h3,.edition a),body main a:not(.btn,.chip){color:#161960}
+body .na>.row:first-child a.link{color:white}
+`
+}

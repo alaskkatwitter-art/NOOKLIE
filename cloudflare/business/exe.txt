@@ -1,0 +1,94 @@
+/* Scoped to the local interface. Leave publication, reader and profile styles alone. */
+:root[data-nooklie-exe]{
+ --exe-blue:#161960;--exe-gray:#c4c4c4;--exe-paper:#fafafa;
+ --exe-up:inset 2px 2px white,inset -2px -2px #222,inset -3px -3px #858585;
+ --exe-in:inset 2px 2px #444,inset -2px -2px white,inset 3px 3px #888;
+ --ui-bg:#dedee6!important;--ui-surface:#c4c4c4!important;--ui-surface-raised:#eee!important;
+ --ui-accent:#161960!important;--ui-accent-text:#fff!important;--ui-text:#17172c!important;
+ --ui-muted:#444456!important;--ui-border:#81818d!important;--ui-glow:transparent!important;
+ --ui-brand-color:#ff78b9;--font-nooklie-body:Tahoma,Arial,sans-serif;--font-nooklie-heading:Tahoma,Arial,sans-serif;
+ color-scheme:light;background:#7877bc;
+}
+:root[data-nooklie-exe] body{
+ background:radial-gradient(1.5px 1.5px at 23px 15px,#fff 99%,transparent) 0 0/147px 123px,
+ radial-gradient(1px 1px at 43px 52px,white 99%,transparent) 0 0/91px 87px,
+ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='410' viewBox='0 0 260 205' shape-rendering='crispEdges'%3E%3Cpath fill='%23fff' opacity='.21' d='M5 70v-6h5v-5h7v-5h5v-4h11v4h5v6h8v5h6v5zM180 175v-5h5v-5h8v-4h7v-6h10v3h6v7h7v5h5v5z'/%3E%3Cpath fill='white' d='M65 19h2v7h-2zM63 22h6v1h-6zM233 86h1v6h-1zM231 88h5v2h-5z'/%3E%3C/svg%3E"),
+ linear-gradient(#464895,#a497d9 65%,#f9c5e2) 0 0/100% 100vh no-repeat,#f9c5e2!important;
+ color:var(--ui-text);font-family:Tahoma,Arial,sans-serif
+}
+:root[data-nooklie-exe] body :is(.site-shell,.site-navigation,.site-drawer,.profile-popover,.drawer-group,.nook-dialog,.ui-theme-control,.workspace-hero,.feed-workspace-timeline,.feed-workspace-aside,.notification-row,.chat-layout,.chat-sidebar,.chat-compose,.library-filter,.explore-hero,.discovery-card,.reader-home-hero,.profile-editor-shell,.nookdocs-shelf,.nookdocs-toolbar,.community-card,.story-summary,.editorial-shortcuts){
+ background:var(--exe-gray)!important;color:var(--ui-text)!important;border:0!important;border-radius:0!important;box-shadow:var(--exe-up)!important;backdrop-filter:none!important
+}
+:root[data-nooklie-exe] body main:not(.profile-reference,.reader-surface,.nookdocs-writing):not(:has(.reader-surface,[data-profile-theme],.nookdocs-writing)){
+ background:var(--exe-gray)!important;color:var(--ui-text)!important;box-shadow:var(--exe-up);max-width:1240px;margin-inline:auto
+}
+:root[data-nooklie-exe] body main:is(.workspace-page,.feed-page):not(.profile-reference){background:transparent!important;box-shadow:none}
+:root[data-nooklie-exe] body main.workspace-page:not(.feed-page,.chat-page) > div.relative{background:var(--exe-gray);box-shadow:var(--exe-up)}
+:root[data-nooklie-exe] body :is(.site-shell-inner,.drawer-heading,.chat-header,.chat-list-heading,.workspace-hero,.notification-workspace-header,.nookdocs-shelf-heading){
+ background:var(--exe-blue)!important;color:white!important;border-radius:0!important;box-shadow:var(--exe-up)!important;
+ --ui-text:white;--ui-muted:#eee;--ui-accent:white;--interface-accent:white
+}
+:root[data-nooklie-exe] .site-shell{padding:4px}
+:root[data-nooklie-exe] .site-shell-inner{padding-inline:10px}
+:root[data-nooklie-exe] .site-shell-brand{gap:4px!important}
+:root[data-nooklie-exe] .site-shell-brand:after{content:"Nooklie.exe";font:bold clamp(14px,4vw,20px) 'Courier New',monospace;color:white}
+:root[data-nooklie-exe] .site-shell-brand svg{width:28px!important}
+:root[data-nooklie-exe] body .site-navigation{gap:3px!important;padding:5px!important}
+:root[data-nooklie-exe] body :is(.site-navigation a,.shell-icon,.drawer-links>a,.drawer-links>button,.drawer-group summary,.feed-timeline-tabs>*,.feed-search-trigger,.editorial-action,.workspace-icon-action,.editorial-shortcut,.nook-primary,.nook-secondary,.ui-theme-control button,.chat-tabs button,.library-view-options button,.chat-info-trigger,.explore-quick-links a,.home-quick-links a,.notification-header-actions button,.nookdocs-toolbar button,.reader-toolbar button,.chapter-reader-control,.chapter-reader-step,.ns-bar .ns-pill,.ns-editor.ns-button,.ns-clear.ns-button,.nook-dialog button,.library-workspace-actions a,.nook-nav-reveal,.feed-story-create){
+ color:#161960!important;background:var(--exe-gray)!important;box-shadow:var(--exe-up)!important;border-radius:0!important;border:0!important;text-shadow:none!important;--ui-text:#161960;--ui-accent:#161960;--interface-accent:#161960
+}
+:root[data-nooklie-exe] body :is(.site-navigation a[aria-current=page],.feed-timeline-tabs [aria-pressed=true],.ui-theme-control button[aria-pressed=true],.chat-tabs button[aria-pressed=true],.library-view-options button[aria-pressed=true],.site-navigation a:active,.shell-icon:active){
+ box-shadow:var(--exe-in)!important;background:repeating-conic-gradient(#ddd 0 25%,#eee 0 50%) 0/4px 4px!important;font-weight:700
+}
+:root[data-nooklie-exe] body :is(.feed-timeline-tabs [aria-pressed=true]:after,.editorial-feed-cloud,.explore-hero-cloud,.workspace-hero:before,.workspace-hero:after){display:none!important}
+:root[data-nooklie-exe] body :is(.workspace-hero,.chat-header,.chat-list-heading,.nookdocs-shelf-heading,.drawer-heading) :is(h1,h2,#site-menu-title,.nook-eyebrow){color:white!important;font:bold clamp(18px,4vw,25px)/1.3 'Courier New',monospace!important;letter-spacing:0!important}
+:root[data-nooklie-exe] body :is(.workspace-hero,.nookdocs-shelf-heading){padding:10px 14px!important;min-height:0}
+:root[data-nooklie-exe] body :is(.feed-workspace-timeline,.feed-workspace-aside){padding:6px}
+:root[data-nooklie-exe] .feed-post-list{gap:6px!important}
+:root[data-nooklie-exe] body :is(.feed-post,.feed-reply-card,.feed-comment-input-row,.chat-bubble,.chat-compose-bar,.chat-thread,.notification-row,.workspace-search,.nook-input,.nookdocs-shelf article,.ui-theme-gallery,.nook-dialog textarea,.profile-popover a,.site-drawer .drawer-account){
+ border:0!important;border-radius:0!important;background:var(--exe-paper)!important;box-shadow:var(--exe-in)!important;color:var(--ui-text)!important
+}
+:root[data-nooklie-exe] body .feed-post-content{padding:16px 14px!important}
+:root[data-nooklie-exe] body .feed-post :is(.feed-post-body,.feed-post-body p,.feed-author-line,.feed-author-line a,.feed-post-actions button,.social-action){color:#17172c!important}
+:root[data-nooklie-exe] body .feed-post :is(.feed-post-actions [aria-pressed=true],.social-action[aria-pressed=true]){color:#a0175c!important}
+:root[data-nooklie-exe] .feed-post-actions{border-top:1px solid #ccc!important;padding-top:6px}
+:root[data-nooklie-exe] .feed-author-line a:first-child{font-weight:bold}
+:root[data-nooklie-exe] body .chat-message-row.mine .chat-bubble{background:#dedffb!important}
+:root[data-nooklie-exe] body :is(.chat-thread-list,.chat-conversation,.chat-page,.chat-tabs,.chat-group-info,.feed-stories){background:#ddd!important;color:#17172c!important}
+:root[data-nooklie-exe] body :is(.chat-bubble,.chat-thread,.chat-compose-bar) :is(p,small,time,textarea){color:#17172c!important}
+:root[data-nooklie-exe] body main:not(.profile-reference,.reader-surface) :is(section.rounded-3xl,section.rounded-2xl,section[class*="rounded-["],.library-workspace article,.reader-home article,nav a[href="/criar"],nav a[href="/criar-au"],a[href="/nookme"]):not(.reader-surface *,[data-profile-theme] *){
+ background:var(--exe-paper)!important;box-shadow:var(--exe-in)!important;border-radius:0!important;border:0!important
+}
+:root[data-nooklie-exe] body .ui-theme-control{padding:12px}
+:root[data-nooklie-exe] body .ui-theme-control .ui-theme-gallery{margin-top:9px;padding:8px}
+:root[data-nooklie-exe] body .ui-theme-control legend{font-weight:bold;font-size:15px}
+@media(max-width:69.99rem){
+ :root[data-nooklie-exe] body .site-navigation{bottom:0!important;width:100%!important;padding-bottom:max(5px,env(safe-area-inset-bottom))!important;gap:1px!important}
+ :root[data-nooklie-exe] body .site-navigation a{min-width:0;padding:5px 0!important;flex-direction:column;gap:3px}
+ :root[data-nooklie-exe] body .site-navigation .site-nav-label{display:block!important;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:clamp(9px,2.75vw,13px) Arial}
+ :root[data-nooklie-exe] .feed-page>div.relative{padding-inline:5px!important}
+}
+@media(max-width:430px){
+ :root[data-nooklie-exe] body .site-shell-brand{left:44%;gap:2px!important}
+ :root[data-nooklie-exe] body .site-shell-inner{padding-inline:5px}
+ :root[data-nooklie-exe] .site-shell-brand svg{width:22px!important}
+ :root[data-nooklie-exe] .site-shell-inner a[href="/login"]{padding:7px!important}
+}
+@media(min-width:70rem){
+ :root[data-nooklie-exe] body:has(.site-shell[data-workspace]) .site-navigation{top:8px;max-width:62%;padding:4px!important}
+ :root[data-nooklie-exe] body:has(.site-shell[data-workspace]) .site-navigation a{padding:7px 10px;min-height:40px}
+}
+:root[data-nooklie-exe] body :is(.chat-thread-list .nook-muted,.feed-story>span:last-child,.chat-sidebar .nook-muted,.feed-story>p,.feed-story>small){color:#424254!important}
+:root[data-nooklie-exe] body :is(.home-search,.home-search input,.home-search svg,.home-search button){color:#161960!important;--ui-accent:#161960;--ui-text:#17172c;--ui-muted:#444456;--interface-accent:#161960}
+:root[data-nooklie-exe] body .home-search{box-shadow:var(--exe-in)!important;background:white!important;border-radius:0!important}
+:root[data-nooklie-exe] body .home-search input::placeholder{color:#555!important}
+:root[data-nooklie-exe] body :is(.home-search button,.home-search button svg){background:#161960!important;color:white!important;border-radius:0!important}
+:root[data-nooklie-exe] body .feed-timeline-tabs{display:flex;gap:3px;overflow:auto}
+:root[data-nooklie-exe] body .feed-timeline-tabs>*{flex:1 0 auto;padding-inline:10px}
+:root[data-nooklie-exe] body .workspace-page :is(.text-red-300,.text-red-200,.text-rose-300){color:#851239!important}
+:root[data-nooklie-exe] body .nook-reader-home>div:not([hidden]){background:var(--exe-gray);box-shadow:var(--exe-up)}
+:root[data-nooklie-exe] body main a[href="/minhas-historias"]{border-radius:0!important;background:var(--exe-gray)!important;box-shadow:var(--exe-up)!important}
+:root[data-nooklie-exe] body :is(.chapter-reader-toolbar,.ns-sheet,.nookdocs-studio>header){background:var(--exe-gray)!important;color:#17172c!important;box-shadow:var(--exe-up)!important;border-radius:0!important}
+:root[data-nooklie-exe] body :is(.chapter-reader-control,.chapter-reader-step) :is(span,svg){color:#161960!important}
+:root[data-nooklie-exe] body .ns-bar .ns-pill[aria-pressed=true]{background:#161960!important;color:white!important;box-shadow:var(--exe-in)!important}
+:root[data-nooklie-exe] body .site-shell .shell-icon span{background:#161960!important;color:white!important}

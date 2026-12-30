@@ -2,6 +2,62 @@
  if(window.__nbSite)return
  window.__nbSite=true
  const q=s=>document.querySelector(s),base='/nookbusiness/'
+ // Use the site's light palette as a fallback for pages with their own colors.
+ const root=document.documentElement,exeKey='nooklie_exe'
+ let selecting=false
+ function readExe(){
+  try{return document.cookie.split(';').some(v=>v.trim()===exeKey+'=1')||localStorage.getItem(exeKey)==='1'}catch{return false}
+ }
+ let retro=readExe()
+ function paintExe(){
+  root.toggleAttribute('data-nooklie-exe',retro)
+  if(retro&&!q('#nooklie-exe-css')){
+   const sheet=document.createElement('link')
+   sheet.id='nooklie-exe-css';sheet.rel='stylesheet';sheet.href=base+'exe.css'
+   document.head.append(sheet)
+  }
+  for(const el of document.querySelectorAll('.ui-theme-control')){
+   const group=el.querySelector('.ui-base-themes')
+   const light=group?.querySelector('button:nth-child(2)')
+   if(!light)continue
+   let b=el.querySelector('[data-exe-choice]')
+   if(!b){
+    b=document.createElement('button')
+    b.type='button';b.dataset.exeChoice=''
+    b.style.cssText='display:flex;width:100%;margin-top:8px;border:0;border-radius:0;padding:6px;min-height:48px;background:#c4c4c4;color:#161960;box-shadow:inset 2px 2px white,inset -2px -2px #222,inset -3px -3px #888'
+    group.after(b)
+    b.onclick=()=>{
+     selecting=true
+     try{light.click()}finally{selecting=false}
+     setExe(true);queueMicrotask(paintExe)
+     const status=el.querySelector('[role=status]')
+     if(status)status.textContent=readExe()?'Nooklie.exe salvo neste dispositivo.':'Nooklie.exe ativo nesta aba. Não foi possível salvar.'
+    }
+   }
+   const pressed=String(retro)
+   if(b.getAttribute('aria-pressed')!==pressed){
+    b.setAttribute('aria-pressed',pressed)
+    b.innerHTML='<span style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:6px 10px;background:#161960;color:white;font:bold 16px monospace">Nooklie.exe <span aria-hidden="true">'+(retro?'✓':'_ □ ×')+'</span></span>'
+   }
+   if(retro&&light.getAttribute('aria-pressed')==='true')light.setAttribute('aria-pressed','false')
+  }
+ }
+ function setExe(on){
+  retro=on
+  try{document.cookie=exeKey+'='+(on?'1':'0')+'; Path=/; SameSite=Lax; Secure; Max-Age='+(on?31536000:0)}catch{}
+  try{if(on)localStorage.setItem(exeKey,'1');else localStorage.removeItem(exeKey)}catch{}
+  paintExe()
+ }
+ // A fresh click on the normal light option can keep React's value unchanged.
+ document.addEventListener('click',event=>{
+  const b=event.target.closest?.('.ui-theme-control button:not([data-exe-choice])')
+  if(!b||selecting||!retro)return
+  setExe(false)
+  if(b.matches('.ui-base-themes button:nth-child(2)'))b.setAttribute('aria-pressed','true')
+ },true)
+ addEventListener('storage',e=>{if(e.key===exeKey||e.key===null){retro=readExe();paintExe()}})
+ addEventListener('pageshow',e=>{if(e.persisted){retro=readExe();paintExe()}})
+ paintExe()
  let me,generation=0,route=null,loading,active=false,studio
  const wallStyle=document.createElement('style')
  wallStyle.textContent='@supports(content-visibility:auto){main.profile-reference .profile-wall article.profile-themed-surface:nth-of-type(n+4):not(:focus-within):not(:has([role=dialog],[aria-expanded=true],video)){content-visibility:auto;contain-intrinsic-block-size:auto 280px}}'
@@ -46,7 +102,8 @@
  function scan(){
   active=false
   const path=location.pathname.replace(/\/$/,'')
-  writingLinks(path)
+  paintExe()
+  if(linksReady)writingLinks(path)
   profileNode=q('.profile-username')
 
   if(route!==path){
@@ -74,13 +131,16 @@
   lastAccess=Date.now();me=user;scan()
  }
  function schedule(records){
+  if(retro&&records.some(r=>r.attributeName==='aria-pressed'&&r.target.matches('.ui-base-themes button[aria-pressed=true]')))paintExe()
   if(active)return
-  const watch=writingWatch+',.profile-username,.profile-editor-tabs,.profile-reference-header,.profile-header-avatar'
+  const watch=writingWatch+',.ui-theme-control,.ui-base-themes,.profile-username,.profile-editor-tabs,.profile-reference-header,.profile-header-avatar'
   if(route===location.pathname.replace(/\/$/,'')&&!(pages[route]&&me)&&!records.some(r=>
     r.target===profileNode||r.target.parentElement===profileNode||profileNode&&!profileNode.isConnected||
     Array.from(r.addedNodes).some(n=>n.nodeType===1&&(n.matches(watch)||n.querySelector(watch)))))return
   active=true;requestAnimationFrame(scan)
  }
+ let linksReady=false
+ setTimeout(()=>{linksReady=true;writingLinks(location.pathname.replace(/\/$/,""))},750)
  new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['aria-pressed']})
  addEventListener('pageshow',e=>{if(e.persisted)refresh()})
  scan()
