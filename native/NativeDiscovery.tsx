@@ -1,6 +1,5 @@
 import { profileFontFamily } from './native-themes';
 import { Alert, Timeline, Vertical } from './NativeChrome';
-import {Backdrop} from './NativeBusiness'
 import React, { useRef, useState } from 'react';
 import { AppState, useWindowDimensions, PanResponder, Image, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -126,7 +125,7 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
   const theme=page.value?.theme;
   const fontFamily=profileFontFamily[theme?.font ?? 'dm'] ?? profileFontFamily.dm;
   const validTheme=theme && [theme.background,theme.surface,theme.text,theme.accent,theme.border,theme.gradient].every(value=>/^#[0-9a-f]{6}$/i.test(value));
-  const colors=validTheme ? {...baseColors,bg:theme.background,surface:theme.surface,fg:theme.text,border:theme.border,
+  const colors=validTheme ? {...baseColors,retro:false,bg:theme.background,surface:theme.surface,fg:theme.text,border:theme.border,
     accent:theme.accent,muted:theme.text+'CC',onAccent:profileThemeVariables(theme)['--profile-theme-accent-text']} : baseColors;
   const [working,setWorking]=useState(false);
   const [error,setError]=useState('');
@@ -213,7 +212,6 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
     void page.refresh();
   }}/>;
   return <View style={{flex:1,backgroundColor:colors.bg}}>
-    {user && !page.value?.restricted && <Backdrop username={username}/>}
     <Vertical style={{flex:1}} keyboardShouldPersistTaps="handled"
       contentContainerStyle={{paddingBottom:26}}>
     <View style={{height:immersive ? Math.min(400,Math.max(236,width*.65)) : Math.min(245,Math.max(120,width/3)),backgroundColor:validTheme ? theme.gradient : colors.surface,overflow:'hidden'}}>

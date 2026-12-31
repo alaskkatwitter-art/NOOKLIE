@@ -10,7 +10,7 @@ import { parseDocument } from 'htmlparser2';
 import { definitionAttribute } from './chapter-glossary';
 import { contentUri,api,imageUri, loadPilot, PilotError } from './pilot-api';
 
-export type PilotColors = { fg: string; bg: string; muted: string; accent: string; border: string; surface: string; error: string };
+export type PilotColors = { retro?: boolean; fg: string; bg: string; muted: string; accent: string; border: string; surface: string; error: string };
 export type Chapter = { published?:boolean|number;body?:string; id: string; title: string; chapter_number: number; entry_kind?: string };
 type ChapterContent = { title: string; body: string; author_notes?: string; banner_url?: string };
 type ChildNode = ReturnType<typeof parseDocument>['children'][number];

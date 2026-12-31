@@ -8,7 +8,7 @@ import { Action, Field, Label, Page, Status, messageOf, styles, useResource, typ
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { send } from './pilot-api';
 import type { Icon } from './NooklieShell';
-import { themes,nativePalette } from './native-themes';
+import { themes,nativePalette,bevel } from './native-themes';
 
 const policies = [
   ['Termos de uso', '/termos'],
@@ -144,11 +144,11 @@ export function NativeRegistration({ colors, recover, back, done }: {
   </Page>;
 }
 
-export function NativeSettings({ colors, theme, change, navigate, moodFirst,alertsFirst,expired }: { alertsFirst?:boolean; moodFirst?:boolean; expired:()=>void;
+export function NativeSettings({ appearanceFirst, colors, theme, change, navigate, moodFirst,alertsFirst,expired }: { appearanceFirst?:boolean; alertsFirst?:boolean; moodFirst?:boolean; expired:()=>void;
   colors: Colors; theme: string; change: (theme: string) => void; navigate: Navigate;
 }) {
   const access=useResource<{id:string}>('/nookbusiness/access');
-  const [expanded,setExpanded]=useState(false);
+  const [expanded,setExpanded]=useState(Boolean(appearanceFirst));
   function row(label:string,icon:Icon,press:()=>void,detail?:string,isExpanded?:boolean) {
     return <Pressable accessibilityRole="button" accessibilityState={isExpanded===undefined ? undefined : {expanded:isExpanded}}
       onPress={press} style={({pressed})=>[styles.row,{paddingVertical:10,minHeight:54,backgroundColor:pressed ? colors.surface : colors.bg}]}>
@@ -204,8 +204,27 @@ export function NativeSettings({ colors, theme, change, navigate, moodFirst,aler
     })}/>
     {!!notice&&<Label colors={colors}>{notice}</Label>}
   </View>)
+  const appearance=section('Aparência','color-palette-outline',<>
+      {row('Tema do aplicativo','contrast-outline',()=>setExpanded(!expanded),themes.find(item=>item.id===theme)?.label,expanded)}
+      {expanded&&<View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',padding:10,gap:10}}>{themes.map(t=>{
+        const palette=nativePalette(t.id)
+        if(palette.retro) return <Pressable key={t.id} accessibilityRole="button" accessibilityLabel="Nooklie.exe"
+          accessibilityState={{selected:theme===t.id}} onPress={()=>change(t.id)}
+          style={({pressed})=>[bevel(pressed || theme===t.id),{width:'100%',backgroundColor:palette.surface,padding:5}]}>
+          <View style={[styles.row,{backgroundColor:palette.accent,paddingHorizontal:10,minHeight:44}]}>
+            <Ionicons name="cloud" color="#ff78b9" size={22}/>
+            <Text style={{flex:1,color:'#fff',fontFamily:'monospace',fontWeight:'bold',fontSize:16}}>Nooklie.exe</Text>
+            <Ionicons name={theme===t.id?'checkmark-circle':'desktop-outline'} color="#fff" size={21}/>
+          </View>
+        </Pressable>
+        return <Pressable key={t.id} accessibilityRole="button" accessibilityState={{selected:theme===t.id}} onPress={()=>change(t.id)} style={{width:'47%',borderRadius:12,borderWidth:2,borderColor:theme===t.id?colors.accent:colors.border,backgroundColor:palette.bg,padding:12,gap:8}}>
+          <View style={{flexDirection:'row',gap:4}}>{[palette.accent,palette.surface,palette.fg].map((v,i)=><View key={i} style={{backgroundColor:v,width:20,height:20,borderRadius:10}}/>)}</View>
+          <Text style={{color:palette.fg,fontWeight:'700'}}>{t.label}</Text>
+        </Pressable>})}</View>}
+    </>);
   return <Page colors={colors}>
     <Label colors={colors} title>Configurações</Label>
+    {appearanceFirst&&appearance}
     {alertsFirst&&alerts}
     {moodFirst&&moodPanel}
     {section('Minha conta','person-outline',<>
@@ -227,15 +246,7 @@ export function NativeSettings({ colors, theme, change, navigate, moodFirst,aler
     </>)}
     <Status colors={colors} busy={prefs.busy} error={prefs.error} retry={()=>void prefs.refresh()}/>
     {!alertsFirst&&alerts}
-    {section('Aparência','color-palette-outline',<>
-      {row('Tema do aplicativo','contrast-outline',()=>setExpanded(!expanded),themes.find(item=>item.id===theme)?.label,expanded)}
-      {expanded&&<View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',padding:10,gap:10}}>{themes.map(t=>{
-        const palette=nativePalette(t.id)
-        return <Pressable key={t.id} accessibilityRole="button" accessibilityState={{selected:theme===t.id}} onPress={()=>change(t.id)} style={{width:'47%',borderRadius:12,borderWidth:2,borderColor:theme===t.id?colors.accent:colors.border,backgroundColor:palette.bg,padding:12,gap:8}}>
-          <View style={{flexDirection:'row',gap:4}}>{[palette.accent,palette.surface,palette.fg].map((v,i)=><View key={i} style={{backgroundColor:v,width:20,height:20,borderRadius:10}}/>)}</View>
-          <Text style={{color:palette.fg,fontWeight:'700'}}>{t.label}</Text>
-        </Pressable>})}</View>}
-    </>)}
+    {!appearanceFirst&&appearance}
     {section('Feed','newspaper-outline',<>
       {row('Palavras silenciadas','volume-mute-outline',()=>navigate('/configuracoes/palavras-silenciadas'))}
       {row('Fandoms favoritos','heart-outline',()=>navigate('/preferencias'))}

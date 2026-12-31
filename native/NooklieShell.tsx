@@ -1,3 +1,4 @@
+import {bevel} from './native-themes';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { BackHandler, Keyboard, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -111,21 +112,23 @@ export function NooklieTopBar({ colors, avatar, name, navigate, openMenu, back, 
   colors: PilotColors & { onAccent: string }; avatar?: string | null; name?: string; navigate: (path: string) => void;
   openMenu: () => void; openAccount: () => void; back?: () => void; unread: number;
 }) {
+  const bar=colors.retro?{...colors,fg:'#ffffff',accent:'#ff9dce',onAccent:'#161960',bg:colors.accent}:colors;
   const badge = unread > 9 ? '9+' : String(unread);
-  return <View style={[styles.topBar, { backgroundColor: colors.bg, borderColor: colors.border }]}>
+  return <View style={[styles.topBar, { backgroundColor: bar.bg, borderColor: colors.border }, colors.retro && bevel()]}>
     <View style={styles.topActions}>
-      <IconButton label={back ? "Voltar" : "Abrir menu"} icon={back ? "arrow-back" : "menu-outline"} colors={colors} onPress={back ?? openMenu} />
+      <IconButton label={back ? "Voltar" : "Abrir menu"} icon={back ? "arrow-back" : "menu-outline"} colors={bar} onPress={back ?? openMenu} />
     </View>
     <Pressable accessibilityRole="button" accessibilityLabel="Nooklie, abrir feed" onPress={() => navigate('/feed')}
-      style={({ pressed }) => [styles.brand, { opacity: pressed ? .65 : 1 }]}>
-      <Ionicons name="cloud" size={27} color={colors.accent} />
+      style={({ pressed }) => [styles.brand, colors.retro&&{flex:1,flexDirection:'row',gap:4}, { opacity: pressed ? .65 : 1 }]}>
+      <Ionicons name="cloud" size={colors.retro?21:27} color={bar.accent} />
+      {colors.retro && <Text adjustsFontSizeToFit numberOfLines={1} style={{flexShrink:1,fontFamily:'monospace',fontWeight:'bold',fontSize:17,color:bar.fg}}>Nooklie.exe</Text>}
     </Pressable>
     <View style={[styles.topActions, { justifyContent: 'flex-end' }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={unread ? 'Notificações, ' + badge + ' não lidas' : 'Notificações'}
         onPress={() => navigate('/notificacoes')} style={({ pressed })=>[styles.iconButton,{ opacity:pressed ? .65 : 1 }]}>
-        <Ionicons name={unread ? 'notifications' : 'notifications-outline'} color={unread ? colors.accent : colors.fg} size={23} />
-        {unread>0 && <View style={[styles.badge,{ backgroundColor: colors.accent, borderColor: colors.bg }]}>
-          <Text allowFontScaling={false} style={{color:colors.onAccent,fontSize:10,fontWeight:'800'}}>{badge}</Text>
+        <Ionicons name={unread ? 'notifications' : 'notifications-outline'} color={unread ? bar.accent : bar.fg} size={23} />
+        {unread>0 && <View style={[styles.badge,{ backgroundColor: bar.accent, borderColor: bar.bg }]}>
+          <Text allowFontScaling={false} style={{color:bar.onAccent,fontSize:10,fontWeight:'800'}}>{badge}</Text>
         </View>}
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Abrir menu do perfil" onPress={openAccount}
@@ -165,13 +168,13 @@ export function NooklieAccountMenu({open,close,colors,navigate,username,logout}:
 }
 
 export function NooklieDock({ active, colors, navigate }: { active: string; colors: PilotColors; navigate: (path: string) => void }) {
-  return <View accessibilityRole="tablist" style={[styles.dock,{backgroundColor:colors.bg,borderColor:colors.border}]}>
+  return <View accessibilityRole="tablist" style={[styles.dock,{backgroundColor:colors.bg,borderColor:colors.border},colors.retro&&{backgroundColor:colors.surface,gap:3}]}>
     {dock.map(section => {
       const selected = isCurrent(active,section.path) || (section.path === '/feed' && active === '/clubes')
         || (section.path === '/escrever' && ['/criar','/minhas-historias','/editar-historia','/capitulo'].some(path=>isCurrent(active,path)));
       return <Pressable key={section.path} accessibilityRole="tab" accessibilityLabel={section.label}
         accessibilityState={{ selected }} onPress={() => navigate(section.path)}
-        style={({ pressed }) => [styles.dockItem, { backgroundColor: pressed ? colors.surface : 'transparent' }]}>
+        style={({ pressed }) => [styles.dockItem, { backgroundColor: pressed ? colors.surface : 'transparent' }, colors.retro&&{...bevel(selected||pressed),backgroundColor:selected?'#eee':colors.surface}]}>
         <View style={{height:3,width:20,borderRadius:3,backgroundColor:selected?colors.accent:'transparent'}}/>
         <Ionicons name={selected ? section.filled : section.icon} color={selected ? colors.accent : colors.muted} size={23} />
         <Text numberOfLines={1} maxFontSizeMultiplier={1.2}
@@ -243,12 +246,12 @@ export function NooklieDrawer({ open, close, navigate, name, username, avatar, a
   return <View accessibilityViewIsModal style={[StyleSheet.absoluteFill,styles.scrim,{flex:undefined,zIndex:100,elevation:16}]}>
       <View style={styles.drawer}>
       <SafeAreaView style={{flex:1,backgroundColor:colors.bg,borderColor:colors.border,borderRightWidth:1}} edges={[]}>
-        <View style={styles.drawerHeader} {...swipe.panHandlers}>
+        <View style={[styles.drawerHeader,colors.retro&&{...bevel(),backgroundColor:colors.accent}]} {...swipe.panHandlers}>
           <View style={{flexDirection:'row',alignItems:'center',gap:9}}>
-            <Ionicons name="cloud" size={24} color={colors.accent}/>
-            <Text accessibilityRole="header" style={{color:colors.fg,fontSize:21,fontFamily:'nkoutfit'}}>Nooklie</Text>
+            <Ionicons name="cloud" size={24} color={colors.retro?"#ff9dce":colors.accent}/>
+            <Text accessibilityRole="header" style={{color:colors.retro?'#fff':colors.fg,fontSize:21,fontFamily:colors.retro?'monospace':'nkoutfit'}}>{colors.retro?'Nooklie.exe':'Nooklie'}</Text>
           </View>
-          <IconButton label="Fechar menu" icon="close" colors={colors} onPress={()=>closeDrawer.current()} />
+          <IconButton label="Fechar menu" icon="close" colors={colors.retro?{...colors,fg:"#fff"}:colors} onPress={()=>closeDrawer.current()} />
         </View>
         <ScrollView style={{flex:1}} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.drawerContent}>
           <Pressable accessibilityRole="button" accessibilityLabel="Meu perfil" onPress={() => navigate('/perfil')}
@@ -276,7 +279,7 @@ export function NooklieDrawer({ open, close, navigate, name, username, avatar, a
                   onPress={()=>navigate(link.path)} style={({pressed})=>({flexBasis:'46%',flexGrow:1,
                     borderRadius:18,padding:13,minHeight:86,gap:7,justifyContent:'space-between',
                     borderWidth:1,borderColor:selected?colors.accent:colors.border,
-                    backgroundColor:pressed||selected?colors.accent+'20':colors.surface})}>
+                    backgroundColor:pressed||selected?colors.accent+'20':colors.surface,...(colors.retro?bevel(pressed||selected):{})})}>
                   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
                     <Ionicons name={link.icon} size={25} color={colors.accent}/>
                     <Ionicons name={selected?'checkmark-circle':'arrow-forward'} color={selected?colors.accent:colors.muted} size={15}/>

@@ -93,6 +93,8 @@ function decodePart(value:string) {
 function PilotHome({ session, onExit }: { session: PilotSession; onExit: (message: string) => void }) {
   const [reading,setReading]=useState(false);
   const [theme,setTheme] = useState('dark');
+  const themeRevision=useRef(0);
+  const themeWrites=useRef(Promise.resolve());
   const [mutedWords,setMutedWords] = useState<string[]>([]);
   const mutedKey = 'nooklie:muted-feed:' + (session.user.id || session.user.username || '');
   const colors = nativePalette(theme);
@@ -170,7 +172,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
 
   useEffect(()=>{
     let active=true;
-    void AsyncStorage.getItem(themeKey).then(value=>{if(active && value) setTheme(value);}).catch(()=>{});
+    void AsyncStorage.getItem(themeKey).then(value=>{if(active && value && !themeRevision.current) setTheme(value);}).catch(()=>{});
     return ()=>{active=false;};
   },[]);
 
@@ -191,7 +193,10 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
 
   function changeTheme(value:string) {
     setTheme(value);
-    void AsyncStorage.setItem(themeKey,value).catch(()=>{});
+    const revision=++themeRevision.current;
+    themeWrites.current=themeWrites.current.then(()=>AsyncStorage.setItem(themeKey,value)).catch(()=>{
+      if(themeRevision.current===revision) Alert.alert('Tema aplicado','Não foi possível salvar o tema neste aparelho. Selecione novamente para tentar salvar.');
+    });
   }
 
   useEffect(()=>{
@@ -313,7 +318,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   else if (section==='capitulo' && id && query('historia')) screen = <NativeChapterEditor key={current} story={query('historia')!}
     id={id==='novo' ? undefined : id} colors={colors} navigate={navigate}/>;
   else if ((section==='perfil' || activePath==='/configuracoes/perfil') && profileName) screen = <NativeProfile key={current} back={()=>{if(!goBack()) navigate('/feed');}} openImage={setImage} startEditing={query('editar')==='1' || activePath==='/configuracoes/perfil'} colors={colors} navigate={navigate} self={session.user} username={profileName}/>;
-  else if (activePath==='/configuracoes') screen = <NativeSettings alertsFirst={query('area')==='notificacoes'} moodFirst={query('area')==='mood'} expired={()=>onExit('Senha alterada. Entre com a nova senha.')} colors={colors} theme={theme} change={changeTheme} navigate={navigate}/>;
+  else if (activePath==='/configuracoes') screen = <NativeSettings appearanceFirst={query('area')==='aparencia'} alertsFirst={query('area')==='notificacoes'} moodFirst={query('area')==='mood'} expired={()=>onExit('Senha alterada. Entre com a nova senha.')} colors={colors} theme={theme} change={changeTheme} navigate={navigate}/>;
   else if (activePath==='/configuracoes/conteudo') screen = <NativeContentSettings colors={colors}/>;
   else if (activePath==='/configuracoes/palavras-silenciadas') screen = <NativeMutedWords colors={colors} words={mutedWords} save={saveMutedWords}/>;
   else if (activePath==='/configuracoes/excluir-conta') screen = <NativeDeleteAccount colors={colors} onDeleted={()=>{

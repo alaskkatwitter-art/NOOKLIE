@@ -1,7 +1,6 @@
 import { profileFontFamily } from './native-themes';
 import {Choices,panel,Heading} from './NativePanels';
 import { Alert } from './NativeChrome';
-import {ThemePicker} from './NativeBusiness'
 import React, { useRef, useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
@@ -181,7 +180,7 @@ export function NativeProfileEditor({colors,person,close,navigate,onHeader}:{onH
     {tab==='Temas' && <>
       <View style={panel(colors)}>
 
-      <Action colors={colors} label="Tema do aplicativo" icon="color-palette-outline" onPress={()=>navigate('/configuracoes')}/>
+      <Action colors={colors} label="Tema do aplicativo" icon="color-palette-outline" onPress={()=>navigate('/configuracoes?area=aparencia')}/>
       <Heading colors={colors}>Cabeçalho</Heading>
       <View style={{borderRadius:16,overflow:'hidden',backgroundColor:colors.bg}}>
         <View style={{height:layout==='immersive'?166:88,overflow:'hidden',backgroundColor:colors.border}}>
@@ -209,7 +208,6 @@ export function NativeProfileEditor({colors,person,close,navigate,onHeader}:{onH
       {!!notice&&<Label colors={colors}>{notice}</Label>}
       </View>
       <ThemeEditor colors={colors} person={profile}/>
-      <ThemePicker colors={colors}/>
     </>}
     <Status colors={colors} busy={busy} error={error}/>
     {tab!=='Temas' && !!notice && <Text accessibilityLiveRegion="polite" style={{color:colors.accent}}>{notice}</Text>}

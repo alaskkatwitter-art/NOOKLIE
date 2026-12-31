@@ -1,3 +1,4 @@
+import {paper} from './native-themes';
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Alert, Timeline } from './NativeChrome';
 import { MotionIn, useReducedMotion } from './NativeMotion';
@@ -200,7 +201,7 @@ export function NativeConversation({ id, colors, back }: {id:string;colors:Color
         const uri = imageUri(item.media_url);
         return <Pressable accessibilityLabel={item.revoked_at ? 'Mensagem removida' : item.body || 'Mensagem com anexo'} onLongPress={()=>options(item)}
           style={{alignSelf:mine ? 'flex-end' : 'flex-start',maxWidth:'86%',borderRadius:18,borderBottomRightRadius:mine ? 5 : 18,borderBottomLeftRadius:mine ? 18 : 5,borderWidth:1,borderColor:mine ? colors.accent+'30' : colors.border,
-            padding:11,gap:5,backgroundColor:mine ? colors.accent+'22' : colors.surface}}>
+            padding:11,gap:5,backgroundColor:mine ? colors.accent+'22' : colors.surface,...(colors.retro?{...paper,borderBottomRightRadius:0,borderBottomLeftRadius:0}:{})}}>
           {item.reply_to && <Text numberOfLines={1} style={{color:colors.accent}}>{messages.find(message=>message.id===item.reply_to)?.body || 'Resposta a uma mensagem'}</Text>}
           {!!item.body && !item.revoked_at && <Text selectable style={{color:colors.fg,fontSize:15,lineHeight:21}}>{item.body}</Text>}
           {item.revoked_at && <Label colors={colors} muted>Mensagem removida</Label>}
@@ -280,7 +281,7 @@ export function NativeNotices({ colors, navigate, changed }: {colors:Colors;navi
         const tint=warning?'#e29335':colors.accent;
         const stamp=new Date(item.created_at);
         return <View style={{flexDirection:'row',gap:10,padding:12,paddingRight:6,borderRadius:18,marginBottom:8,
-          borderWidth:1,borderColor:warning?tint:colors.border,backgroundColor:item.read_at?colors.bg:colors.surface}}>
+          borderWidth:1,borderColor:warning?tint:colors.border,backgroundColor:item.read_at?colors.bg:colors.surface,...(colors.retro&&!warning?paper:{})}}>
           {item.actor?.username ? <Pressable accessibilityRole="button" accessibilityLabel={'Perfil de '+item.actor.username}
             onPress={()=>navigate('/perfil/'+encodeURIComponent(item.actor!.username!))}><Avatar colors={colors} person={item.actor} size={40}/></Pressable>
             : <View style={{width:40,height:40,borderRadius:20,backgroundColor:colors.bg,alignItems:'center',justifyContent:'center'}}>

@@ -1,3 +1,4 @@
+import {bevel,paper} from './native-themes';
 import { Vertical } from './NativeChrome';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {Image} from 'expo-image';
@@ -61,7 +62,7 @@ export function Action({ colors, label, icon, onPress, primary, disabled, style 
   colors: Colors; label: string; icon?: Icon; onPress: () => void; primary?: boolean; disabled?: boolean; style?: ViewStyle;
 }) {
   return <Pressable accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={onPress}
-    style={({pressed})=>[styles.action,{borderColor:colors.border,backgroundColor:primary ? colors.accent : pressed ? colors.surface : 'transparent',alignSelf:primary?undefined:'flex-start',paddingHorizontal:primary?18:5,opacity:disabled ? .45 : pressed ? .7 : 1},style]}>
+    style={({pressed})=>[styles.action,{borderColor:colors.border,backgroundColor:primary ? colors.accent : pressed ? colors.surface : 'transparent',alignSelf:primary?undefined:'flex-start',paddingHorizontal:primary?18:5,opacity:disabled ? .45 : pressed ? .7 : 1},style,colors.retro && {...bevel(pressed),backgroundColor:primary?colors.accent:colors.surface}]}>
     {icon && <Ionicons name={icon} size={18} color={primary ? colors.onAccent : colors.accent} />}
     <Text style={{flexShrink:1,fontWeight:'700',color:primary ? colors.onAccent : colors.accent}}>{label}</Text>
   </Pressable>;
@@ -78,7 +79,7 @@ export function Glyph({ colors, label, icon, onPress, selected, disabled }: {
 
 export function Field({ colors, style, ...props }: TextInputProps & { colors:Colors }) {
   return <TextInput {...props} placeholderTextColor={colors.muted} selectionColor={colors.accent}
-    style={[styles.input,{backgroundColor:colors.surface,color:colors.fg,borderColor:colors.border},props.multiline && {minHeight:110,textAlignVertical:'top'},style]}/>;
+    style={[styles.input,{backgroundColor:colors.surface,color:colors.fg,borderColor:colors.border},props.multiline && {minHeight:110,textAlignVertical:'top'},colors.retro && paper,style]}/>;
 }
 
 export function Tabs({ colors, items, value, change }: { colors:Colors; items:readonly string[]; value:string; change:(value:string)=>void }) {
@@ -144,7 +145,7 @@ export function RailTabs({ colors, items, value, change }: {
     {items.map(item=>{
       const active=item===value;
       return <Pressable key={item} onLayout={({nativeEvent:{layout}})=>{positions.current.set(item,layout.x+layout.width/2);if(active)center()}} accessibilityRole="tab" accessibilityState={{selected:active}} onPress={()=>change(item)}
-        style={{minHeight:46,paddingHorizontal:11,justifyContent:'center',alignItems:'center',gap:4,paddingTop:5}}>
+        style={{...(colors.retro?{...bevel(active),backgroundColor:active?'#eee':colors.surface}:{}),minHeight:46,paddingHorizontal:11,justifyContent:'center',alignItems:'center',gap:4,paddingTop:5}}>
         <Text style={{color:active ? colors.accent : colors.muted,fontSize:14,fontWeight:active ? '800' : '600'}}>{item}</Text>
         <View style={{width:active ? 16 : 0,height:3,borderRadius:3,backgroundColor:colors.accent}}/>
       </Pressable>;

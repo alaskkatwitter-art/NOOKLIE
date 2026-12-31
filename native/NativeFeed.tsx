@@ -1,3 +1,4 @@
+import {bevel,paper} from './native-themes';
 import {createVideoPlayer,type VideoThumbnail} from 'expo-video';
 import {Image as StillImage} from 'expo-image';
 import {LinearGradient} from 'expo-linear-gradient';
@@ -104,7 +105,7 @@ export function PostCard({ preview=false, fontFamily, post, colors, navigate, op
     ]);
   }
 
-  return <View style={[feedStyles.post,{borderColor:colors.border}]}>
+  return <View style={[feedStyles.post,{borderColor:colors.border},colors.retro&&{...paper,borderBottomWidth:2,margin:4}]}>
     {post.pinned && <View style={[styles.row,{paddingLeft:48}]}>
       <Ionicons name="pin-outline" size={14} color={colors.accent}/>
       <Text style={{color:colors.muted,fontSize:12,fontWeight:'700'}}>Fixado</Text>
@@ -435,9 +436,14 @@ export function NativeFeed({ colors, navigate, account, club, search, following,
   const users = [...new Map((stories.value?.stories ?? []).filter(s=>!s.expires_at || new Date(s.expires_at).getTime()>Date.now()).map(s=>[s.user_id,s])).values()];
   const selectMode = (value:Mode)=>{setPlus(false);setMode(value);};
   return <View style={{flex:1,backgroundColor:colors.bg}}>
-    <Timeline onEndReachedThreshold={0.35} onEndReached={()=>{if(!pagingError&&!term&&filtered.length)void more()}} data={filtered} keyExtractor={item=>item.repost?.id || item.id} refreshing={feed.busy && !!feed.value} onRefresh={refresh}
+    {colors.retro && <LinearGradient pointerEvents="none" colors={['#464895','#a497d9','#f9c5e2']} style={StyleSheet.absoluteFill}>
+      {[12,39,72].map((top,i)=><View key={top} style={{position:'absolute',top:(top+'%') as `${number}%`,left:i===1?'72%':'10%'}}>
+        <Ionicons name="cloud" color="#ffffff55" size={62}/>
+      </View>)}
+    </LinearGradient>}
+    <Timeline style={colors.retro?{marginHorizontal:8,backgroundColor:colors.surface}:undefined} onEndReachedThreshold={0.35} onEndReached={()=>{if(!pagingError&&!term&&filtered.length)void more()}} data={filtered} keyExtractor={item=>item.repost?.id || item.id} refreshing={feed.busy && !!feed.value} onRefresh={refresh}
       keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:86}}
-      ListHeaderComponent={<View>
+      ListHeaderComponent={<View style={colors.retro?{...bevel(),backgroundColor:colors.surface,margin:4}:undefined}>
         <View style={[styles.row,{justifyContent:'space-between',paddingHorizontal:14}]}>
           <Text style={{color:colors.fg,fontSize:21,fontWeight:'800'}}>{club ? clubInfo.value?.club.name || pins.value?.clubs.find(item=>item.id===club)?.name || 'Feed do clube' : 'Feed'}</Text>
           <View style={[styles.row,{gap:1}]}>

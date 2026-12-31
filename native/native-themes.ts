@@ -9,6 +9,7 @@ export const profileFontFamily: Record<ProfileTheme['font'],string> = {
 const presets = [
   ['dark', 'Preto e rosa', true, '#000000', '#100b0f', '#f7f2f5', '#ff82c3', '#210c17'],
   ['light', 'Branco e rosa', false, '#ffffff', '#fff9fc', '#281820', '#b91e68', '#ffffff'],
+  ['nooklie-exe', 'Nooklie.exe', false, '#dedee6', '#c4c4c4', '#17172c', '#161960', '#ffffff'],
   ['casa-dos-dragoes', 'Casa dos Dragões', true, '#140a0c', '#231316', '#f5e9e4', '#c8102e', '#000000'],
   ['escola-de-magia', 'Escola de Magia', true, '#0e1226', '#1a2040', '#eef0fa', '#e0b84c', '#000000'],
   ['biblioteca-e-cha', 'Biblioteca e Chá', false, '#f6ecdc', '#fffaf0', '#3b2a20', '#a0522d', '#ffffff'],
@@ -64,9 +65,16 @@ function mix(first: string, second: string, weight: number) {
 
 export function nativePalette(theme: string): Colors {
   const [id, , dark, bg, surface, fg, brand, ink] = presets.find(([option])=>option===theme) ?? presets[0];
+  if(id==='nooklie-exe') return {retro:true,dark,bg,surface,fg,accent:brand,onAccent:ink,muted:'#444456',border:'#81818d',error:'#8b1438'};
   const accent = [0,.15,.3,.45,.6,.75,1].map(weight=>mix(brand,fg,weight))
     .find(color=>contrast(color,surface)>=4.5) ?? fg;
   const onAccent = contrast(ink,accent)>=4.5 ? ink : contrast('#000000',accent)>contrast('#ffffff',accent) ? '#000000' : '#ffffff';
   const muted = id==='dark' ? '#bcaab5' : id==='light' ? '#66525f' : mix(fg,surface,.25);
   return { dark,bg,surface,fg,accent,onAccent,muted,border:brand+'42',error:dark ? '#ffb5c4' : '#a32d48' };
 }
+
+export function bevel(inset=false) {
+  const start=inset?'#444456':'#ffffff',end=inset?'#ffffff':'#262635';
+  return {borderRadius:0,borderWidth:2,borderLeftColor:start,borderTopColor:start,borderBottomColor:end,borderRightColor:end};
+}
+export const paper={...bevel(true),backgroundColor:'#fafafa'};

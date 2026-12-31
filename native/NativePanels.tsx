@@ -1,3 +1,4 @@
+import {bevel} from './native-themes';
 import React from 'react';
 import {Pressable, Text, View} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -6,7 +7,7 @@ import {type Colors,styles} from './NativeUI';
 
 type Base={colors:Colors};
 export function panel(c:Colors) {
-  return {backgroundColor:c.surface,borderColor:c.border,borderWidth:1,borderRadius:18,padding:16,gap:12};
+  return {backgroundColor:c.surface,borderColor:c.border,borderWidth:1,borderRadius:18,padding:16,gap:12,...(c.retro?bevel():{})};
 }
 export function Heading({colors:c,children}:React.PropsWithChildren<Base>) {
   return <Text accessibilityRole="header" style={{fontFamily:'nkoutfit',fontSize:20,lineHeight:26,color:c.fg,flexShrink:1}}>{children}</Text>;
@@ -25,6 +26,7 @@ export function Intro({colors:c,kicker,title,info,icon,children}:React.PropsWith
   </View>
 }
 export function Banner({colors:c,children}:React.PropsWithChildren<Base>) {
+  if(c.retro) return <View style={panel(c)}>{children}</View>;
   return <LinearGradient start={{x:0,y:0}} end={{x:1,y:1}} colors={c.dark?['#281523','#191219']:[c.surface,c.bg]} style={[panel(c),{padding:21,borderRadius:24}]}>{children}</LinearGradient>
 }
 export function Choices({colors:c,items,value,change}:Base & {items:readonly string[];value:string;change:(item:string)=>void}) {
