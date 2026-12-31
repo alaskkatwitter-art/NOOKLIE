@@ -23,7 +23,7 @@ export function attach(form: FormData, key: string, file: {uri: string; fileName
   form.append(key, {uri:file.uri,name:file.fileName || 'arquivo.' + type.split('/')[1].replace('jpeg','jpg'),type} as unknown as Blob);
 }
 
-export function useResource<T>(endpoint: string | null, pollMs = 0) {
+export function useResource<T>(endpoint: string | null, pollMs = 0, guest = false) {
   const [value,setValue] = useState<T>();
   const [error,setError] = useState('');
   const [busy,setBusy] = useState(Boolean(endpoint));
@@ -35,7 +35,7 @@ export function useResource<T>(endpoint: string | null, pollMs = 0) {
     loading.current = true;
     if (!quiet) { setBusy(true); setError(''); }
     try {
-      const data = await api<T>(endpoint);
+      const data = await api<T>(endpoint,{guest});
       if (request.current === id) { setValue(data); setError(''); }
       return data;
     } catch (failure) {
@@ -43,7 +43,7 @@ export function useResource<T>(endpoint: string | null, pollMs = 0) {
     } finally {
       if (request.current === id) { setBusy(false); loading.current = false; }
     }
-  }, [endpoint]);
+  }, [endpoint,guest]);
   useEffect(() => {
     setValue(undefined); setError(''); setBusy(Boolean(endpoint));
     void refresh();

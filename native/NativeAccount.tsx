@@ -1,3 +1,4 @@
+import {AuthFrame,Button,Entry,look,rose} from './AccessDesign';
 import { Alert, Sheets } from './NativeChrome';
 import {Editorial} from './NativeEditorial'
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -76,7 +77,7 @@ export function NativePolicyGate({ account, colors, children, onExit }: React.Pr
   </Page></SafeAreaView>;
 }
 
-export function NativeRegistration({ colors, recover, back, done }: {
+export function NativeRegistration({ colors, recover, back, done,login }: {login:()=>void;
   colors: Colors; recover: boolean; back: () => void; done: (username: string) => void;
 }) {
   const [username, setUsername] = useState('');
@@ -118,6 +119,20 @@ export function NativeRegistration({ colors, recover, back, done }: {
     finally { lock.current = false; setBusy(false); }
   }
 
+  if(!recover&&!newKey)return <AuthFrame signup back={back} change={login} busy={busy}>
+    <Entry label="Nome de usuário" placeholder="como vão te chamar" value={username} maxLength={30} editable={!busy} onChangeText={setUsername}/>
+    {!!username&&!/^[a-z0-9_]{3,30}$/.test(username.trim().toLowerCase())&&<Text style={look.small}>Use de 3 a 30 letras sem acentos, números ou _.</Text>}
+    <Entry label="Senha" placeholder="mínimo de 8 caracteres" secureTextEntry autoComplete="new-password" value={password} onChangeText={setPassword} editable={!busy}/>
+    <Entry label="Confirme a senha" placeholder="repita sua senha" secureTextEntry autoComplete="new-password" value={confirmation} onChangeText={setConfirmation} editable={!busy}/>
+    {!!confirmation&&password!==confirmation&&<Text style={look.small}>As senhas precisam ser iguais.</Text>}
+    <Pressable accessibilityRole="checkbox" accessibilityState={{checked:accepted}} disabled={busy} onPress={()=>setAccepted(!accepted)} style={[look.row,{minHeight:44}]}>
+      <Ionicons name={accepted?'checkbox':'square-outline'} color={accepted?rose.accent:rose.fg} size={24}/>
+      <Text style={[look.small,{flex:1}]}>Li e aceito os termos de uso e as políticas da comunidade.</Text>
+    </Pressable>
+    <Status colors={colors} busy={busy} error={error}/>
+    <Button primary round label="Criar conta" disabled={busy||!enabled} press={()=>void submit()}/>
+    <PolicyLinks colors={colors}/>
+  </AuthFrame>
   return <Page colors={colors}>
     <Label colors={colors} title>{newKey ? 'Guarde sua chave de recuperação' : recover ? 'Recuperar conta' : 'Criar conta'}</Label>
     {newKey ? <>
@@ -131,13 +146,6 @@ export function NativeRegistration({ colors, recover, back, done }: {
       <Field colors={colors} accessibilityLabel="Nova senha" placeholder="Senha com pelo menos 8 caracteres" secureTextEntry autoComplete="new-password" value={password} onChangeText={setPassword} editable={!busy}/>
       <Field colors={colors} accessibilityLabel="Confirme a senha" placeholder="Confirme a senha" secureTextEntry autoComplete="new-password" value={confirmation} onChangeText={setConfirmation} editable={!busy}/>
       {!!confirmation && password !== confirmation && <Label colors={colors} muted>As senhas precisam ser iguais.</Label>}
-      {!recover && <>
-        <PolicyLinks colors={colors}/>
-        <View style={[styles.row, { justifyContent: 'space-between' }]}>
-          <View style={{ flex: 1 }}><Label colors={colors}>Li e aceito os termos de uso e as políticas da comunidade.</Label></View>
-          <Switch accessibilityLabel="Aceitar termos e políticas" value={accepted} onValueChange={setAccepted} disabled={busy}/>
-        </View>
-      </>}
       <Status colors={colors} busy={busy} error={error}/>
       <Action colors={colors} label={recover ? 'Alterar senha' : 'Criar conta'} primary disabled={!enabled || busy} onPress={() => void submit()}/>
     </>}

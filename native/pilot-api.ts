@@ -12,16 +12,16 @@ export class PilotConnectionError extends Error {
   }
 }
 
-type RequestOptions = { reader?:string; business?:string; method?: 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: string | FormData; account?: string; timeoutMs?: number };
+type RequestOptions = { guest?:boolean; reader?:string; business?:string; method?: 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: string | FormData; account?: string; timeoutMs?: number };
 
 export async function pilotRequest(path: string, options: RequestOptions = {}) {
-  const { reader,business, account, timeoutMs = 20000, ...request } = options;
+  const { guest,reader,business, account, timeoutMs = 20000, ...request } = options;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(apiOrigin + path, {
       ...request,
-      credentials: 'include',
+      credentials: guest?'omit':'include',
       signal: controller.signal,
       headers: {
         Accept: 'application/json',

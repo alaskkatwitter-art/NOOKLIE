@@ -394,21 +394,6 @@ export function NativeFavoriteFandoms({colors}:{colors:Colors}) {
   </Page>;
 }
 
-type Event = {id:string;title:string;description?:string;starts_at?:string;ends_at?:string;cover_url?:string};
-export function NativeCalendar({ colors }: {colors:Colors}) {
-  const events=useResource<{events:Event[]}>('/api/events');
-  const [open,setOpen]=useState<string>();
-  return <Page colors={colors}>
-    <Label colors={colors} title>Calendário</Label>
-    <Status colors={colors} busy={events.busy} error={events.error} retry={()=>void events.refresh()} empty={!events.value?.events.length ? 'Nenhum evento disponível.' : undefined}/>
-    {events.value?.events.map(item=><View key={item.id} style={[styles.card,{borderColor:colors.border}]}>
-      <Label colors={colors}>{item.title}</Label>
-      {(item.starts_at || item.ends_at) && <Label colors={colors} muted>{[dateOf(item.starts_at),dateOf(item.ends_at)].filter(Boolean).join(' a ')}</Label>}
-      {open===item.id && !!item.description && <Label colors={colors}>{item.description}</Label>}
-      {!!item.description && <Action colors={colors} label={open===item.id ? 'Fechar detalhes' : 'Ver evento'} onPress={()=>setOpen(open===item.id ? undefined : item.id)}/>}
-    </View>)}
-  </Page>;
-}
 
 export function NativeFandoms({colors,navigate}:{colors:Colors;navigate:Navigate}) {
   const [name,setName]=useState('');

@@ -1,3 +1,5 @@
+import {rose} from './AccessDesign';
+import {send as saveRequest} from './pilot-api';
 import { Alert, Chrome, Sheets } from './NativeChrome';
 import {Home,History,Team,Agreement,Donations,Guides} from './NativeHome'
 import {Requests,Invites,Video,Join,Support,Jobs,Challenges,Characters,Services,Beta,Entre} from './NativeCommunity'
@@ -7,7 +9,7 @@ import {Labs,Room} from './NativeLabs'
 import {Care} from './NativeCare'
 import type {Props} from './CommunityUI'
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, BackHandler, Keyboard, PanResponder, Pressable, StatusBar, Text, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Keyboard, PanResponder, Pressable, StatusBar, Text, View } from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import { NativeLibrary } from './NativeLibrary';
 import { NooklieAccountMenu, NooklieDock, NooklieDrawer, NooklieTopBar, NativeDirectory } from './NooklieShell';
@@ -20,7 +22,8 @@ import { enableDeviceNotices, nooklieDevice } from './nooklie-device';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeFeed, NativePost } from './NativeFeed';
 import { NativeConversation, NativeInbox, NativeNewChat, NativeNotices } from './NativeChat';
-import { NativeCalendar, NativeExplore, NativeFandoms, NativeFavoriteFandoms, NativeProfile } from './NativeDiscovery';
+import { NativeCalendar } from './NativeCalendar';
+import { NativeExplore, NativeFandoms, NativeFavoriteFandoms, NativeProfile } from './NativeDiscovery';
 import { NativeChapterEditor, NativeCreateStory, NativeManageStory, NativeMyStories } from './NativeWritingFlow';
 import { NativeDocs, NativeDocument } from './NativeDocs';
 import { NativeHelp, NativeNews, NativeReadingLists, NativeReviewEditor, NativeReviews, NativeSavedPosts, NativeSavedReplies } from './NativeExtras';
@@ -45,21 +48,6 @@ function displayName(profile?: Profile | null) {
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'Ocorreu um erro. Tente novamente.';
-}
-
-function usePilotColors(): ReturnType<typeof nativePalette> {
-  const dark = useColorScheme() === 'dark';
-  return {
-    dark,
-    bg: dark ? '#19151c' : '#fff8fb',
-    fg: dark ? '#fff4fa' : '#33252e',
-    muted: dark ? '#c3aebd' : '#78636f',
-    surface: dark ? '#28212c' : '#ffffff',
-    border: dark ? '#443541' : '#f0dfe8',
-    accent: dark ? '#ffb6d9' : '#a33e70',
-    onAccent: dark ? '#21131c' : '#ffffff',
-    error: dark ? '#ffb5c4' : '#a32d48',
-  };
 }
 
 const communityScreens: Record<string,React.ComponentType<Props>> = {inicio:Home,'minhas-repreensoes':History,doacoes:Donations,'leitura-beta':Beta,'desafios':Challenges,'designers-e-servicos':Services,'conexoes':Connections,'entre-nooks':Entre,'personagens':Characters,'nookroom':Room,'labs':Labs,'oportunidades':Jobs,'ouvidoria':Support,'medidas-de-imagens':Editorial,'sobre':Editorial,'politicas':Editorial,'termos':Editorial,'privacidade':Editorial,'solicitacoes':Requests,'convites':Invites,'video':Video,'nookbusiness':Business};
@@ -90,7 +78,7 @@ function decodePart(value:string) {
   try {return decodeURIComponent(value);} catch {return undefined;}
 }
 
-function PilotHome({ session, onExit }: { session: PilotSession; onExit: (message: string) => void }) {
+function PilotHome({ session, onExit, saveStory }: { saveStory?:string;session: PilotSession; onExit: (message: string) => void }) {
   const [reading,setReading]=useState(false);
   const [theme,setTheme] = useState('dark');
   const themeRevision=useRef(0);
@@ -99,7 +87,13 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
   const mutedKey = 'nooklie:muted-feed:' + (session.user.id || session.user.username || '');
   const colors = nativePalette(theme);
   const [logoutError,setLogoutError] = useState('');
-  const [stack,setStack] = useState(['/feed']);
+  const [stack,setStack] = useState(()=>saveStory?['/feed','/historia/'+saveStory]:['/feed']);
+  const handledSave=useRef(false);
+  useEffect(()=>{
+    if(!saveStory||handledSave.current)return;
+    handledSave.current=true;
+    void saveRequest('/api/library',{story_id:saveStory}).then(()=>Alert.alert('História salva na Biblioteca.')).catch(()=>Alert.alert('Não foi possível salvar.','Tente novamente no resumo da obra.'));
+  },[saveStory]);
   const [drawer,setDrawer] = useState(false);
   const [unread,setUnread] = useState(0);
   const [noticeRevision,setNoticeRevision] = useState(0);
@@ -325,7 +319,7 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
     void nooklieDevice?.clearNotices().catch(()=>{});
     onExit('Sua conta foi excluída.');
   }}/>;
-  else if (activePath==='/calendario' || section==='eventos') screen = <NativeCalendar colors={colors}/>;
+  else if (activePath==='/calendario' || section==='eventos') screen = <NativeCalendar colors={colors} navigate={navigate} eventsFirst={section==='eventos'}/>;
   else if (activePath==='/preferencias') screen = <NativeFavoriteFandoms colors={colors}/>;
   else if (activePath==='/fandoms') screen = <NativeFandoms colors={colors} navigate={navigate}/>;
   else if (section==='noticias') screen = <NativeNews key={current} colors={colors} navigate={navigate} workspace={Boolean(staff.workspace_allowed)} id={id==='materia' ? third : id}/>;
@@ -371,7 +365,8 @@ function PilotHome({ session, onExit }: { session: PilotSession; onExit: (messag
 }
 
 export default function App() {
-  const colors = usePilotColors();
+  const colors=rose;
+  const [saveStory,setSaveStory]=useState<string>();
   const [showLogin, setShowLogin] = useState(false);
   const [accountFlow, setAccountFlow] = useState<'signup' | 'recover'>();
   const [restoring, setRestoring] = useState(Boolean(nooklieDevice));
@@ -410,7 +405,7 @@ export default function App() {
     setAuthenticatorCode('');
     setAuthenticatorRequired(false);
     setError('');
-    setShowLogin(false);
+    setSaveStory(undefined);setShowLogin(false);
   }
 
   useEffect(() => {
@@ -477,11 +472,11 @@ export default function App() {
         onExit={() => {
           void pilotRequest('/api/auth/logout', {method:'POST'}).then(response => {
             if (!response.ok && response.status!==401) throw new Error();
-            setSession(null);setShowLogin(false);setError('');
+            setSaveStory(undefined);setSession(null);setShowLogin(false);setError('');
           }).catch(()=>Alert.alert('Não foi possível encerrar a sessão. Tente novamente.'));
         }}>
-        <PilotHome session={session} onExit={message => {
-          setSession(null);
+        <PilotHome saveStory={saveStory} session={session} onExit={message => {
+          setSaveStory(undefined);setSession(null);
           setError(message);
           setShowLogin(Boolean(message));
         }}/>
@@ -490,12 +485,12 @@ export default function App() {
           <StatusBar barStyle={colors.dark ? 'light-content' : 'dark-content'} />
           {restoring ? <ActivityIndicator accessibilityLabel="Carregando o Nooklie" color={colors.accent} style={{flex:1}} /> : accountFlow ? (
             <NativeRegistration key={accountFlow} colors={colors} recover={accountFlow==='recover'}
-              back={()=>setAccountFlow(undefined)} done={name=>{
+              login={()=>{setShowLogin(true);setAccountFlow(undefined)}} back={()=>setAccountFlow(undefined)} done={name=>{
                 setUsername(name);setPassword('');setError('');setAuthenticatorCode('');
                 setAuthenticatorRequired(false);setAccountFlow(undefined);setShowLogin(true);
               }}/>
           ) : showLogin ? (
-            <SignInScreen colors={colors} username={username} password={password} busy={busy} checkingProfile={checkingProfile}
+            <SignInScreen saveStory={!!saveStory} onRegister={()=>{setPassword('');setAuthenticatorRequired(false);setAuthenticatorCode('');setError('');setAccountFlow('signup')}} colors={colors} username={username} password={password} busy={busy} checkingProfile={checkingProfile}
               pendingProfile={pendingProfile} canLogin={canLogin} error={error}
               authenticatorRequired={authenticatorRequired} authenticatorCode={authenticatorCode}
               onAuthenticatorCode={setAuthenticatorCode} onUsername={value => {
@@ -507,7 +502,7 @@ export default function App() {
                 setPendingProfile(false);
                 setError('');
               }} />
-          ) : <WelcomeScreen colors={colors} onContinue={() => setShowLogin(true)} onRegister={()=>setAccountFlow('signup')}/>}
+          ) : <WelcomeScreen onContinue={id=>{setSaveStory(id);setShowLogin(true)}} onRegister={()=>setAccountFlow('signup')}/>}
         </SafeAreaView>
       )}
     </SafeAreaProvider>

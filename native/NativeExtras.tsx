@@ -259,10 +259,10 @@ function newsDate(item:Article) {
 }
 const archive:Article[]=newsArticleSlugs.map(id=>({id,...newsArticles[id]}));
 
-export function NativeNews({colors:c,navigate,id,workspace}:{colors:Colors;navigate:Navigate;id?:string;workspace?:boolean}) {
+export function NativeNews({colors:c,navigate,id,workspace,guest=false}:{guest?:boolean;colors:Colors;navigate:Navigate;id?:string;workspace?:boolean}) {
   const local=isNewsArticle(id);
   const archived=id==='arquivo';
-  const result=useResource<News>(local || archived ? null : '/api/news/article?'+(id ? 'id='+encodeURIComponent(id) : 'list=1'));
+  const result=useResource<News>(local || archived ? null : '/api/news/article?'+(id ? 'id='+encodeURIComponent(id) : 'list=1'),0,guest);
   const [search,setSearch]=useState('');
   const term=normalizeReaderText(search);
   const items=archived?archive:local?archive.filter(a=>a.id===id):result.value?.articles??[];
@@ -295,7 +295,7 @@ export function NativeNews({colors:c,navigate,id,workspace}:{colors:Colors;navig
       <Action colors={c} label="Compartilhar matéria" icon="share-social-outline" onPress={()=>void Share.share({
         message:item.title+'\nhttps://nooklie.app'+articleHref(item.id),
       }).catch(()=>Alert.alert('Não foi possível compartilhar a matéria.'))}/>
-      <NewsComments colors={c} article={item.id}/>
+      {!guest&&<NewsComments colors={c} article={item.id}/>}
     </Page>;
   }
   const visible=term?items.filter(item=>normalizeReaderText([item.title,item.summary,item.description,newsDate(item)].join(' ')).includes(term)):items;
