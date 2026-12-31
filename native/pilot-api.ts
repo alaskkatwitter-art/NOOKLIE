@@ -12,10 +12,10 @@ export class PilotConnectionError extends Error {
   }
 }
 
-type RequestOptions = { guest?:boolean; reader?:string; business?:string; method?: 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: string | FormData; account?: string; timeoutMs?: number };
+type RequestOptions = { guest?:boolean; reader?:string; business?:string; studio?:string; method?: 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: string | FormData; account?: string; timeoutMs?: number };
 
 export async function pilotRequest(path: string, options: RequestOptions = {}) {
-  const { guest,reader,business, account, timeoutMs = 20000, ...request } = options;
+  const { guest,reader,business,studio, account, timeoutMs = 20000, ...request } = options;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -26,6 +26,7 @@ export async function pilotRequest(path: string, options: RequestOptions = {}) {
       headers: {
         Accept: 'application/json',
         ...(reader && path==='/api/reader/preferences'?{'X-Reader-Account':reader}:{}),
+        ...(studio && path==='/nookbusiness/studio'?{'X-Studio':studio}:{}),
         ...(business && path==='/nookbusiness/settings' ? {'X-Business':business} : {}),
         ...(request.method ? { Origin: apiOrigin } : {}),
         ...(typeof request.body === 'string' ? { 'Content-Type': 'application/json' } : {}),

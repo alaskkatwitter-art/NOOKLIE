@@ -25,6 +25,8 @@ import { NativeConversation, NativeInbox, NativeNewChat, NativeNotices } from '.
 import { NativeCalendar } from './NativeCalendar';
 import { NativeExplore, NativeFandoms, NativeFavoriteFandoms, NativeProfile } from './NativeDiscovery';
 import { NativeChapterEditor, NativeCreateStory, NativeManageStory, NativeMyStories } from './NativeWritingFlow';
+import {NookMe, Cast} from './PrivateWriting';
+import {Studio} from './ProfileStudio';
 import { NativeDocs, NativeDocument } from './NativeDocs';
 import { NativeHelp, NativeNews, NativeReadingLists, NativeReviewEditor, NativeReviews, NativeSavedPosts, NativeSavedReplies } from './NativeExtras';
 import { Action, Label, Page, Status, useResource } from './NativeUI';
@@ -305,11 +307,14 @@ function PilotHome({ session, onExit, saveStory }: { saveStory?:string;session: 
   else if (activePath==='/notificacoes') screen = <MotionIn y={-34} style={{flex:1}}><NativeNotices colors={colors} navigate={navigate} changed={()=>setNoticeRevision(value=>value+1)}/></MotionIn>;
   else if (activePath==='/comunidade' || activePath==='/informacoes') screen=<NativeDirectory colors={colors} navigate={navigate} section={activePath==='/comunidade' ? 'Comunidade' : 'Informações'}/>;
   else if (activePath==='/escrever') screen = <NativeWriting colors={colors} navigate={navigate}/>;
-  else if (activePath==='/criar') screen = <NativeCreateStory colors={colors} navigate={navigate}/>;
+  else if(section==='nookme') screen=<NookMe key={current} colors={colors} navigate={navigate} id={id} writing={writing}/>;
+  else if(section==='nookcast') screen=<Cast key={current} colors={colors} navigate={navigate} id={id??query('id')} tab={query('tab')} offset={Number(query('offset'))||0}/>;
+  else if(section==='nookstudio') screen=<Studio colors={colors} navigate={navigate}/>;
+  else if (activePath==='/criar') screen = <NativeCreateStory key={current} au={query('au')==='1'} colors={colors} navigate={navigate}/>;
   else if (activePath==='/minhas-historias') screen = <NativeMyStories colors={colors} navigate={navigate}/>;
   else if (section==='editar-historia' && id) screen = <NativeManageStory writing={writing} key={current} id={id} colors={colors} navigate={navigate}/>;
   else if (section==='historia' && id && third==='novo-capitulo') screen = <NativeChapterEditor key={current} story={id} colors={colors} navigate={navigate}/>;
-  else if (section==='capitulo' && id && query('historia')) screen = <NativeChapterEditor key={current} story={query('historia')!}
+  else if (section==='capitulo' && id && query('historia')) screen = <NativeChapterEditor au={query("au")==="1"} key={current} story={query('historia')!}
     id={id==='novo' ? undefined : id} colors={colors} navigate={navigate}/>;
   else if ((section==='perfil' || activePath==='/configuracoes/perfil') && profileName) screen = <NativeProfile key={current} back={()=>{if(!goBack()) navigate('/feed');}} openImage={setImage} startEditing={query('editar')==='1' || activePath==='/configuracoes/perfil'} colors={colors} navigate={navigate} self={session.user} username={profileName}/>;
   else if (activePath==='/configuracoes') screen = <NativeSettings appearanceFirst={query('area')==='aparencia'} alertsFirst={query('area')==='notificacoes'} moodFirst={query('area')==='mood'} expired={()=>onExit('Senha alterada. Entre com a nova senha.')} colors={colors} theme={theme} change={changeTheme} navigate={navigate}/>;
@@ -351,7 +356,7 @@ function PilotHome({ session, onExit, saveStory }: { saveStory?:string;session: 
         </Pressable>
       </View>}
       <Sheets colors={colors}/>
-      <Chrome dock={!reading && !thread && !(section==='nookdocs'&&(id||query('documento'))) ? <NooklieDock active={activePath} colors={colors} navigate={navigate} /> : null}>{screen}</Chrome>
+      <Chrome dock={!reading && !thread && !(section==='nookdocs'&&(id||query('documento'))) ? <NooklieDock active={activePath} colors={colors} navigate={navigate} /> : null}>{["escrever","nookstudio",'nookcast','nookme','biblioteca','explorar','criar','configuracoes'].includes(section)?<MotionIn key={current} y={7} style={{flex:1}}>{screen}</MotionIn>:screen}</Chrome>
       <NooklieDrawer open={drawer} close={()=>setDrawer(false)} navigate={navigate} colors={colors}
         name={name} username={session.user.username} staff={staff} avatar={session.user.avatar_url} active={activePath} logout={()=>{
           setDrawer(false);

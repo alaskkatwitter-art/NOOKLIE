@@ -26,6 +26,10 @@ const shortcuts: Destination[] = [
   {label:'Comunidade',path:'/comunidade',icon:'people-outline'},
   {label:'Informações',path:'/informacoes',icon:'information-circle-outline'},
   { label: 'Feed', path: '/feed', icon: 'chatbubble-outline' },
+  {label:'Criar AU',path:'/criar?au=1',icon:'chatbubbles-outline'},
+  {label:'Apply Fics',path:'/nookcast',icon:'people-outline'},
+  {label:'NookMe',path:'/nookme',icon:'lock-closed-outline'},
+  {label:'NookStudio',path:'/nookstudio',icon:'color-palette-outline'},
   { label: 'NookDocs', path: '/nookdocs', icon: 'document-text-outline' },
   { label: 'Configurações', path: '/configuracoes', icon: 'settings-outline' },
 ];
@@ -196,7 +200,7 @@ const highlights=destinations('inicio','biblioteca','nookdocs','noticias');
 type DrawerSection={label:string;icon:Icon;links:Destination[]};
 const sections:DrawerSection[]=[
   {label:'Leitura e salvos',icon:'bookmarks-outline',links:destinations('explorar','listas-de-leitura','publicacoes-salvas','respostas-salvas','personagens')},
-  {label:'Escrita',icon:'pencil-outline',links:destinations('escrever','minhas-historias','leitura-beta','desafios','designers-e-servicos')},
+  {label:'Escrita',icon:'pencil-outline',links:destinations('escrever','criar?au=1','nookcast','nookme','nookstudio','minhas-historias','leitura-beta','desafios','designers-e-servicos')},
   {label:'Comunidade',icon:'people-outline',links:destinations('comunidade','feed','chat','conexoes','clubes','fandoms','entre-nooks','calendario')},
   {label:'Mais do Nooklie',icon:'planet-outline',links:destinations('nookroom','nookview','labs','oportunidades','oportunidades/cargos')},
   {label:'Ajuda e informações',icon:'help-circle-outline',links:destinations('ajuda','informacoes','ouvidoria','medidas-de-imagens','doacoes','sobre','politicas','termos','privacidade')},

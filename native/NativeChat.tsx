@@ -24,11 +24,13 @@ function teamPhoto(thread:Thread) {
 }
 
 export function NativeInbox({ colors, navigate }: { colors:Colors; navigate:Navigate }) {
+  const [search,setSearch]=useState('');
   const [tab,setTab] = useState('Conversas');
   const inbox = useResource<Inbox>('/api/chat?previews=1',12000);
   const coversPreviews = inbox.value?.threads.some(thread=>'last_message' in thread);
   const device = useResource<{items:{section:string;body:string;href?:string}[]}>(inbox.value && !coversPreviews ? '/api/notifications?device=1' : null,30000);
   const threads = (inbox.value?.threads ?? []).filter(thread=>{
+    if(!threadName(thread).toLowerCase().includes(search.trim().toLowerCase()))return false;
     const initiated = thread.kind==='direct' && thread.initiator_id===inbox.value?.me;
     return tab==='Spam' ? thread.status==='spam' :
       tab==='Convites' ? ['pending','invited'].includes(thread.status) && !initiated :
@@ -40,6 +42,7 @@ export function NativeInbox({ colors, navigate }: { colors:Colors; navigate:Navi
         <Label colors={colors} title>Mensagens</Label>
         <Glyph colors={colors} label="Nova conversa ou grupo" icon="add" onPress={()=>navigate('/chat/novo')}/>
       </View>
+      <Field colors={colors} placeholder="Buscar conversa" value={search} onChangeText={setSearch} style={{borderRadius:24,borderWidth:0,paddingHorizontal:18}}/>
       <Tabs colors={colors} items={['Conversas','Convites','Spam']} value={tab} change={setTab}/>
     </View>
     <Timeline data={threads} keyExtractor={item=>item.id} refreshing={inbox.busy && !!inbox.value} onRefresh={()=>void inbox.refresh()}
@@ -52,7 +55,7 @@ export function NativeInbox({ colors, navigate }: { colors:Colors; navigate:Navi
         return <Pressable accessibilityRole="button" onPress={()=>navigate(threadPath(item.id))} style={({pressed})=>[styles.row,{
           minHeight:76,paddingHorizontal:16,paddingVertical:12,borderBottomWidth:0.6,borderColor:colors.border,backgroundColor:pressed ? colors.surface : colors.bg,
         }]}>
-          <Avatar colors={colors} person={item.peer} source={teamPhoto(item)} size={46}/>
+          <Avatar colors={colors} person={item.peer} source={teamPhoto(item)} size={52}/>
           <View style={{flex:1,gap:4}}>
             <Text numberOfLines={1} style={{color:colors.fg,fontWeight:'800',fontSize:16}}>{threadName(item)}</Text>
             <Text numberOfLines={1} style={{color:colors.muted}}>{preview || (item.status==='accepted' ? 'Abra a conversa' : 'Convite para conversar')}</Text>
@@ -196,20 +199,24 @@ export function NativeConversation({ id, colors, back }: {id:string;colors:Color
       scrollEventThrottle={100} onContentSizeChange={()=>{ if(autoScroll.current && messages.length) list.current?.scrollToEnd({animated:false}); }}
       ListHeaderComponent={(olderPage ?? data.value?.has_more) ? <Action colors={colors} label="Carregar mensagens anteriores" disabled={busy} onPress={older}/> : null}
       ListEmptyComponent={<Status colors={colors} busy={data.busy} error={data.error} retry={()=>void data.refresh()} empty="Ainda não há mensagens nesta conversa."/>}
-      renderItem={({item})=>{
+      renderItem={({item,index})=>{
         const mine = item.sender_id===me;
         const uri = imageUri(item.media_url);
-        return <Pressable accessibilityLabel={item.revoked_at ? 'Mensagem removida' : item.body || 'Mensagem com anexo'} onLongPress={()=>options(item)}
+        const day=new Date(item.created_at).toLocaleDateString('pt-BR');
+        const split=!index||day!==new Date(messages[index-1].created_at).toLocaleDateString('pt-BR');
+        const ink=mine&&!colors.retro?colors.onAccent:colors.fg;
+        return <View>{split&&<Text style={{textAlign:'center',marginVertical:10,color:colors.muted,fontSize:12}}>{day}</Text>}
+        <Pressable accessibilityLabel={item.revoked_at ? 'Mensagem removida' : item.body || 'Mensagem com anexo'} onLongPress={()=>options(item)}
           style={{alignSelf:mine ? 'flex-end' : 'flex-start',maxWidth:'86%',borderRadius:18,borderBottomRightRadius:mine ? 5 : 18,borderBottomLeftRadius:mine ? 18 : 5,borderWidth:1,borderColor:mine ? colors.accent+'30' : colors.border,
-            padding:11,gap:5,backgroundColor:mine ? colors.accent+'22' : colors.surface,...(colors.retro?{...paper,borderBottomRightRadius:0,borderBottomLeftRadius:0}:{})}}>
-          {item.reply_to && <Text numberOfLines={1} style={{color:colors.accent}}>{messages.find(message=>message.id===item.reply_to)?.body || 'Resposta a uma mensagem'}</Text>}
-          {!!item.body && !item.revoked_at && <Text selectable style={{color:colors.fg,fontSize:15,lineHeight:21}}>{item.body}</Text>}
-          {item.revoked_at && <Label colors={colors} muted>Mensagem removida</Label>}
+            paddingHorizontal:15,paddingVertical:10,gap:4,backgroundColor:mine ? colors.accent : colors.surface,...(colors.retro?{...paper,borderBottomRightRadius:0,borderBottomLeftRadius:0}:{})}}>
+          {item.reply_to && <Text numberOfLines={1} style={{color:ink,borderLeftWidth:2,borderColor:ink,paddingLeft:8,opacity:.85}}>{messages.find(message=>message.id===item.reply_to)?.body || 'Resposta a uma mensagem'}</Text>}
+          {!!item.body && !item.revoked_at && <Text selectable style={{color:ink,fontSize:16,lineHeight:22}}>{item.body}</Text>}
+          {item.revoked_at && <Text style={{color:ink}}>Mensagem removida</Text>}
           {uri && !item.revoked_at && (item.media_type?.startsWith('audio/') ? <View style={{width:225}}><NativeAudio source={uri}/></View> :
             <Image source={{uri}} style={{width:210,height:160,borderRadius:10}} resizeMode="contain"/>)}
-          {!!item.reactions?.length && <Text style={{color:colors.muted}}>{item.reactions.map(r=>r.emoji+' '+r.count).join('  ')}</Text>}
-          <Text style={{color:colors.muted,fontSize:10}}>{dateOf(item.created_at)}{item.edited_at ? ' · editada' : ''}</Text>
-        </Pressable>;
+          {!!item.reactions?.length && <Text style={{color:ink}}>{item.reactions.map(r=>r.emoji+' '+r.count).join('  ')}</Text>}
+          <Text style={{color:ink,opacity:.78,fontSize:11,alignSelf:'flex-end'}}>{new Date(item.created_at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}{item.edited_at ? ' · editada' : ''}</Text>
+        </Pressable></View>;
       }}/>
     {!!error && <Status colors={colors} error={error}/>}
     {thread?.status==='accepted' && !thread.blocked ? <View style={{padding:10,gap:6,borderColor:colors.border,borderTopWidth:1,backgroundColor:colors.surface}}>
@@ -217,8 +224,8 @@ export function NativeConversation({ id, colors, back }: {id:string;colors:Color
         onPress={()=>{setTarget(undefined);if(editing) setText('');setEditing(undefined);}}/>}
       <View style={styles.row}>
         {!editing && <Glyph colors={colors} label="Anexar imagem" icon="image-outline" disabled={busy} onPress={()=>void media()}/>}
-        <Field colors={colors} placeholder="Escrever mensagem" value={text} onChangeText={setText} maxLength={4000} style={{flex:1}}/>
-        <Glyph colors={colors} label="Enviar" icon="send" disabled={!text.trim() || busy} onPress={()=>sendMessage()}/>
+        <Field colors={colors} placeholder="Escrever mensagem" value={text} onChangeText={setText} multiline maxLength={4000} style={{flex:1,minHeight:44,maxHeight:128,borderRadius:23,backgroundColor:colors.bg,paddingHorizontal:16,textAlignVertical:"center"}}/>
+        <Pressable accessibilityRole="button" accessibilityLabel="Enviar" disabled={!text.trim()||busy} onPress={()=>sendMessage()} style={{width:44,height:44,borderRadius:22,backgroundColor:colors.accent,alignItems:"center",justifyContent:"center",opacity:busy||!text.trim()?0.45:1}}><Ionicons name="arrow-up" color={colors.onAccent} size={24}/></Pressable>
       </View>
     </View> : thread && !thread.blocked && (thread.status==='invited' || (thread.status==='pending' && thread.initiator_id!==me))
       ? <View style={[styles.wrap,{padding:12}]}><Action colors={colors} label="Aceitar" primary disabled={busy} onPress={()=>action('accept')}/>

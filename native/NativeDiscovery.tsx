@@ -1,4 +1,5 @@
-import { profileFontFamily } from './native-themes';
+import {Design,ExeBar,Stickers} from './ProfileStudio';
+import {nativePalette, profileFontFamily } from './native-themes';
 import { Alert, Timeline, Vertical } from './NativeChrome';
 import React, { useRef, useState } from 'react';
 import { AppState, useWindowDimensions, PanResponder, Image, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
@@ -122,10 +123,11 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
   const page=useResource<ProfileResponse>('/api/public-profile/'+encodeURIComponent(username.replace(/^@/,'')));
   const own=Boolean(page.value?.is_self || username.toLowerCase()===self.username?.toLowerCase());
   const user=page.value?.user ?? (own && self.id ? {...self,id:self.id} as Person : undefined);
-  const theme=page.value?.theme;
-  const fontFamily=profileFontFamily[theme?.font ?? 'dm'] ?? profileFontFamily.dm;
+  const design=useResource<Design>('/nookbusiness/studio?name='+encodeURIComponent(username.replace(/^@/,''))).value;
+  const theme=design?.retro?undefined:page.value?.theme;
+  const fontFamily=design?.retro?"monospace":profileFontFamily[theme?.font ?? 'dm'] ?? profileFontFamily.dm;
   const validTheme=theme && [theme.background,theme.surface,theme.text,theme.accent,theme.border,theme.gradient].every(value=>/^#[0-9a-f]{6}$/i.test(value));
-  const colors=validTheme ? {...baseColors,retro:false,bg:theme.background,surface:theme.surface,fg:theme.text,border:theme.border,
+  const colors=design?.retro?{...nativePalette('nooklie-exe'),fg:design.fontColor||'#17172c'}:validTheme ? {...baseColors,retro:false,bg:theme.background,surface:theme.surface,fg:theme.text,border:theme.border,
     accent:theme.accent,muted:theme.text+'CC',onAccent:profileThemeVariables(theme)['--profile-theme-accent-text']} : baseColors;
   const [working,setWorking]=useState(false);
   const [error,setError]=useState('');
@@ -214,10 +216,11 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
   return <View style={{flex:1,backgroundColor:colors.bg}}>
     <Vertical style={{flex:1}} keyboardShouldPersistTaps="handled"
       contentContainerStyle={{paddingBottom:26}}>
+    {design?.retro&&<ExeBar/>}
     <View style={{height:immersive ? Math.min(400,Math.max(236,width*.65)) : Math.min(245,Math.max(120,width/3)),backgroundColor:validTheme ? theme.gradient : colors.surface,overflow:'hidden'}}>
        {validTheme && <LinearGradient colors={[theme.gradient,theme.background]} style={StyleSheet.absoluteFill}/>}
       {!!cover && <ProfileMedia key={cover} uri={cover} play={playing==='cover'} framing={cover===animatedCover ? user?.cover_animation : null}/>}
-      <CoverFade background={colors.bg} immersive={immersive}/>
+      <CoverFade background={colors.bg} immersive={immersive}/><Stickers design={design}/>
       {!!animatedCover&&<Pressable accessibilityRole="button" accessibilityLabel="Alternar GIF da capa" onPress={()=>animate('cover')}
         style={{position:'absolute',top:10,alignSelf:'center',padding:9,borderRadius:18,backgroundColor:'#0009',zIndex:2}}>
         <Text style={{color:'#fff',fontSize:12}}>{playing==='cover'?'Pausar GIF':'▶ GIF'}</Text>
@@ -261,7 +264,7 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
         </View>
         <View style={{gap:5}}>
             {!!user.official_team_profile&&<Text style={{color:colors.accent,fontSize:12,fontWeight:'700'}}>Equipe oficial do Nooklie</Text>}
-            {!page.value?.restricted&&!!user.bio&&<Text style={{color:colors.fg,fontSize:14,lineHeight:21,fontFamily}}>{user.bio}</Text>}
+            {!page.value?.restricted&&!!user.bio&&<Text style={{color:colors.fg,fontSize:14,lineHeight:21,fontFamily}}>{user.bio}</Text>}<Stickers design={design} area={1}/>
             {user.staff_badges?.map((x,i)=><Text key={i} style={{color:colors.accent,fontSize:12}}>{x.title} · {x.description}</Text>)}
         </View>
         {!page.value?.restricted && !!music?.url && /^https:\/\/(?:open\.spotify\.com|(?:www\.)?youtube\.com|youtu\.be)\//i.test(music.url) &&
@@ -291,12 +294,13 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
       {page.value?.restricted ? <View style={{padding:16}}><Label colors={colors} muted>Este perfil tem acesso restrito.</Label></View> : page.value && <>
         <View {...swipe.panHandlers}>
         <RailTabs colors={colors} items={profileTabs} value={tab} change={label=>{setTab(label);setLimit(6)}}/>
+        <Stickers design={design} area={profileTabs.indexOf(tab)+2}/>
         {tab==='Mural'&&<RailTabs colors={colors} items={['Publicações','Recados']} value={wallTab} change={v=>{setWallTab(v);setLimit(6)}}/>}
         <View style={tab==='Mural'&&wallTab==='Publicações'||tab==='Republicados'?undefined:{padding:14,gap:10}}>
         {tab==='Mural'&&wallTab==='Publicações'&&<>
           {!page.value.posts?.length && <Label colors={colors} muted>Nenhuma publicação por aqui.</Label>}
-          {page.value.posts?.slice(0,limit).map(post=><PostCard preview fontFamily={fontFamily} key={post.id} post={{...post,author:staticUser}} colors={colors}
-            navigate={navigate} openImage={openImage} changed={()=>void page.refresh(true)}/>)}
+          {page.value.posts?.slice(0,limit).map(post=><View key={post.id}><Stickers design={design} area={8}/><PostCard preview fontFamily={fontFamily} post={{...post,author:staticUser}} colors={colors}
+            navigate={navigate} openImage={openImage} changed={()=>void page.refresh(true)}/></View>)}
           {(page.value.posts?.length ?? 0)>limit && <Action colors={colors} label="Ver mais publicações" onPress={()=>setLimit(value=>value+12)}/>}
         </>}
         {tab==='Republicados' && <>

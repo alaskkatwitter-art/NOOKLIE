@@ -178,6 +178,7 @@ export function NativeProfileEditor({colors,person,close,navigate,onHeader}:{onH
       })}/>
     </View>}
     {tab==='Temas' && <>
+      <Action colors={colors} primary label="NookStudio · Nooklie.exe" onPress={()=>navigate('/nookstudio')}/>
       <View style={panel(colors)}>
 
       <Action colors={colors} label="Tema do aplicativo" icon="color-palette-outline" onPress={()=>navigate('/configuracoes?area=aparencia')}/>

@@ -28,6 +28,10 @@ function Action({ label, onPress, colors, primary, disabled }: {
 
 export function NativeWriting({ colors, navigate }: { colors: Colors; navigate: (path: string) => void }) {
   const actions = [
+    {title:'Criar AU',description:'Monte uma história com posts, mensagens e perfis fictícios.',icon:'chatbubbles-outline' as const,route:'/criar?au=1'},
+    {title:'Apply Fics',description:'Abra inscrições, envie fichas e escolha seu elenco.',icon:'people-outline' as const,route:'/nookcast'},
+    {title:'NookMe',description:'Sua estante de obras privadas. Só você pode ler.',icon:'lock-closed-outline' as const,route:'/nookme'},
+    {title:'NookStudio',description:'Personalize seu perfil com adesivos e Nooklie.exe.',icon:'color-palette-outline' as const,route:'/nookstudio'},
     { title:'NookDocs', description:'Escreva, organize e compartilhe seus manuscritos.', icon:'document-text-outline' as const, route:'/nookdocs' },
     { title:'Minhas histórias', description:'Retome seus rascunhos e gerencie os capítulos publicados.', icon:'library-outline' as const, route:'/minhas-historias' },
     { title:'Leitura beta',description:'Encontre leitores para revisar sua história.',icon:'reader-outline' as const,route:'/leitura-beta' },

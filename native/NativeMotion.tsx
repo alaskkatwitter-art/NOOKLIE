@@ -21,7 +21,7 @@ export function MotionIn({ children, x = 0, y = 10, style }: React.PropsWithChil
     if (reduced) { progress.setValue(1); return; }
     progress.setValue(0);
     const animation = Animated.timing(progress, {
-      toValue: 1, duration: 230, easing: Easing.bezier(.22,.61,.36,1), useNativeDriver: true,
+      toValue: 1, duration: 180, easing: Easing.bezier(.22,.61,.36,1), useNativeDriver: true,
     });
     animation.start();
     return () => animation.stop();

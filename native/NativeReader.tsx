@@ -61,6 +61,13 @@ function blocks(nodes: ChildNode[], colors: PilotColors,prefs:ReaderPreferences,
       const uri = contentUri(node.attribs.src);
       if (uri) result.push(<Image key={key} source={{ uri }} resizeMode="contain"
         accessibilityLabel={node.attribs.alt || 'Imagem do capítulo'} style={{ width: '100%', height: 245 }} />);
+    } else if(node.name==='blockquote'&&node.attribs['data-au']&&node.attribs['data-au']!=='print'){
+      flush()
+      const kind=node.attribs['data-au']
+      const chat=kind==='out'||kind==='in'
+      result.push(<View key={key} style={{alignSelf:chat?kind==='out'?'flex-end':'flex-start':'stretch',maxWidth:chat?'87%':'100%',padding:14,gap:5,borderRadius:18,borderWidth:1,borderColor:colors.border,backgroundColor:kind==='out'?colors.accent+'22':colors.surface}}>
+        {node.children.map((el,i)=>el.type==='tag'?<Text key={i} style={{color:el.name==='i'?colors.muted:colors.fg,fontWeight:el.name==='strong'?'bold':'normal',fontSize:el.name==='i'?12:prefs.fontSize}}>{inline(el.children)}</Text>:el.type==='text'?<Text key={i} style={{color:colors.fg}}>{el.data}</Text>:null)}
+      </View>)
     } else if (containers.has(node.name)) {
       flush();
       result.push(<View key={key} style={node.name === 'blockquote' ? {

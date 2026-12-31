@@ -284,7 +284,7 @@ function Editor({initial,colors,writing,account,reload,back}:{back:()=>void;init
   const tabs=['Texto','Prévia','Notas','Comentários',...(doc.access==='owner' ? ['Compartilhar'] : []),
     ...(doc.access==='read' ? [] : ['Versões']),'Arquivo'];
   const [options,setOptions]=useState(false)
-  const [focus,setFocus]=useState(false)
+  const [focus,setFocus]=useState(editable && !!draft.title.trim())
   const [showFonts,setShowFonts]=useState(false)
 
   function switchTab(value:string){
@@ -299,7 +299,7 @@ function Editor({initial,colors,writing,account,reload,back}:{back:()=>void;init
       {doc.access==='owner'&&<Glyph colors={colors} label="Compartilhar" icon="people-outline" selected={tab==='Compartilhar'} onPress={()=>switchTab(tab==='Compartilhar'?'Texto':'Compartilhar')}/>}
       <Glyph colors={colors} label="Opções do documento" icon="ellipsis-vertical" onPress={()=>setOptions(!options)}/>
     </View>}
-    {options&&<RailTabs colors={colors} items={tabs} value={tab} change={switchTab}/>}
+    {!focus&&options&&<RailTabs colors={colors} items={tabs} value={tab} change={switchTab}/>}
     <View style={{flexDirection:'row',alignItems:'center',paddingHorizontal:10,borderBottomWidth:1,borderColor:colors.border}}>
       {tab!=='Texto'?<Action colors={colors} label="Texto" icon="arrow-back" onPress={()=>switchTab('Texto')}/>:<>
         {!focus&&<><Pressable accessibilityLabel="Fonte" style={{flex:1}} onPress={()=>setShowFonts(!showFonts)}><Text numberOfLines={1} style={{color:colors.fg,fontWeight:'600'}}>{prefs.value.font} ▾</Text></Pressable>
@@ -308,19 +308,20 @@ function Editor({initial,colors,writing,account,reload,back}:{back:()=>void;init
         <Glyph colors={colors} label="Prévia" icon="eye-outline" onPress={()=>switchTab('Prévia')}/></>}
         <Glyph colors={colors} label={focus?'Sair do foco':'Modo foco'} icon={focus?'contract':'expand'} onPress={()=>{setFocus(!focus);setOptions(false)}}/>
       </>}
-      {editable&&<Glyph colors={colors} label="Salvar documento" icon="save-outline" disabled={busy||!dirty||!draft.title.trim()} onPress={()=>void save()}/>}
+      {focus&&<Text style={{flex:1,color:colors.muted,fontSize:12}}>{wordCount} palavras · {busy?'Salvando…':dirty?'Não salvo':'Salvo'}</Text>}
+      {editable&&<Glyph colors={colors} label="Salvar documento"  icon="save-outline" disabled={busy||!dirty||!draft.title.trim()} onPress={()=>void save()}/>}
     </View>
     {!focus&&showFonts&&tab==='Texto'&&<RailTabs colors={colors} items={Object.keys(writingFonts)} value={prefs.value.font} change={font=>{prefs.save({font:font as WritingFont});setShowFonts(false)}}/>}
-    <View style={{flexDirection:'row',paddingHorizontal:15,paddingVertical:7,justifyContent:'space-between'}}>
+    {!focus&&<View style={{flexDirection:'row',paddingHorizontal:15,paddingVertical:7,justifyContent:'space-between'}}>
       <Text style={{color:colors.muted,fontSize:12}}>{wordCount} palavras{draft.word_goal?' de '+draft.word_goal:''}</Text>
       <Text accessibilityLiveRegion="polite" style={{color:error?colors.error:colors.muted,fontSize:12}}>{busy?'Aguarde…':error?'Erro':!editable?'Leitura':dirty?'Não salvo':'Salvo'}</Text>
-    </View>
-    {tab==='Texto' ? <View style={{flex:1,paddingHorizontal:12,paddingVertical:6}}>
+    </View>}
+    {tab==='Texto' ? <View style={{flex:1}}>
       {!!error && <Text accessibilityRole="alert" numberOfLines={3} style={{color:colors.error}}>{error}</Text>}
       <Field colors={colors} scrollEnabled underlineColorAndroid="transparent" accessibilityLabel="Manuscrito" value={draft.body} onChangeText={body=>change({body})} editable={editable}
         onSelectionChange={({nativeEvent:{selection:s}})=>setSelection(old=>
           old.start===old.end && s.start===s.end ? old : s)} multiline maxLength={50000}
-        style={{flex:1,minHeight:0,fontSize:18,lineHeight:29,padding:18,borderWidth:0,fontFamily:fonts[prefs.value.font],textAlign:draft.alignment}}/>
+        style={{flex:1,minHeight:0,borderRadius:0,backgroundColor:colors.bg,color:colors.fg,textAlignVertical:"top",fontSize:18,lineHeight:29,padding:18,borderWidth:0,fontFamily:fonts[prefs.value.font],textAlign:draft.alignment}}/>
     </View> : <Vertical key={tab} style={{flex:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:14,gap:12}}>
     {tab==='Prévia' && <Manuscript body={draft.body} colors={colors} font={prefs.value.font} alignment={draft.alignment}/>}
     {tab==='Notas' && <>

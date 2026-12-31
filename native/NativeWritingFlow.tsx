@@ -22,7 +22,7 @@ const permissionLabels = {
   allows_download:'Permito baixar a obra',
 };
 
-export function NativeCreateStory({colors,navigate}:{colors:Colors;navigate:Navigate}) {
+export function NativeCreateStory({colors,navigate,au}:{au?:boolean;colors:Colors;navigate:Navigate}) {
   const [step,setStep]=useState(0);
   const [title,setTitle]=useState('');
   const [description,setDescription]=useState('');
@@ -51,17 +51,18 @@ export function NativeCreateStory({colors,navigate}:{colors:Colors;navigate:Navi
     setError('');setBusy(true);
     try {
       const form=new FormData();
-      for(const [key,value] of Object.entries({title:title.trim(),description:description.trim(),status,genre,rating,tags,
+      for(const [key,value] of Object.entries({title:title.trim(),description:description.trim(),status,genre,rating,tags:au?['NookAU',...tags.split(',').filter(t=>t.trim()&&t.trim().toLowerCase()!=='nookau')].join(','):tags,
         content_warnings:warnings,has_content_warnings:Boolean(warnings.trim()),fandom,story_kind:kind,
         story_format:kind==='original' ? format ?? '' : '',cover_orientation:'portrait',...permissions})) form.append(key,String(value));
       if (cover) attach(form,'cover',cover);
       const result=await send<{story:{id:string}}>('/api/stories/create',form);
-      navigate('/editar-historia/'+result.story.id);
+      navigate(au?queryPath('/capitulo/novo',{historia:result.story.id,au:'1'}):'/editar-historia/'+result.story.id);
     } catch (failure) {setError(messageOf(failure));}
     finally {setBusy(false);}
   }
   return <Page colors={colors}>
-    <Label colors={colors} title>Nova história</Label>
+    <Label colors={colors} title>{au?'Criar AU':'Nova história'}</Label>
+    {au&&<Label colors={colors} muted>A tag NookAU será adicionada automaticamente. Em seguida, monte a primeira parte.</Label>}
     <Tabs colors={colors} items={stages} value={stages[step]} change={value=>{
       if (value===stages[0] || (title.trim() && description.trim())) setStep(stages.indexOf(value));
       else setError('Preencha o título e a sinopse primeiro.');
@@ -264,7 +265,7 @@ function Studio({work,chapters,colors:c,navigate,writing}:{writing:React.RefObje
     return ()=>{writing.current=false};
   },[writing,dirty]);
   function openChapter(id:string){
-    navigate(queryPath('/capitulo/'+id,{historia:work.id}));
+    navigate(queryPath('/capitulo/'+id,{historia:work.id,au:draft.tags.split(',').some(t=>t.trim().toLowerCase()==='nookau')?'1':undefined}));
   }
   return <Page colors={c}>
     <View style={styles.row}>
@@ -332,21 +333,33 @@ function toHtml(value:string) {
   return value.split(/\n{2,}/).map(paragraph=>'<p>'+escapeHtml(paragraph).replace(/\n/g,'<br>')+'</p>').join('');
 }
 
-function ChapterEditor({id,story,initial,colors,navigate}: {id?:string;story:string;initial?:Chapter;colors:Colors;navigate:Navigate}) {
+function ChapterEditor({id,story,initial,colors,navigate,au}: {au?:boolean;id?:string;story:string;initial?:Chapter;colors:Colors;navigate:Navigate}) {
   const [title,setTitle]=useState(initial?.title || '');
   const [preview,setPreview]=useState(false);
   const [body,setBody]=useState(initial?.body || '');
+  const social=au||!!initial?.body?.includes('data-au=')
+  const [author,rename]=useState(''),[message,compose]=useState(''),[time,stamp]=useState('')
+  const formats=['Post','Recebida','Enviada','Perfil','Resposta','Notificação','Narração']
+  const [kind,select]=useState('Post')
+  const [parts,update]=useState<string[]>([])
+  const type=['post','in','out','profile','reply','notice','narration'][formats.indexOf(kind)]
+  const pending=!!message.trim()
+  const insert=()=>{if(!pending)return
+    const block=type==='narration'?toHtml(message):'<blockquote data-au="'+type+'">'+(author.trim()?'<strong>'+escapeHtml(author.trim())+'</strong>':'')+'<span>'+escapeHtml(message.trim()).replaceAll('\n','<br>')+'</span>'+(time?'<i>'+escapeHtml(time)+'</i>':'')+'</blockquote>'
+    update([...parts,block]);setBody(body+block);compose('');stamp('')
+  }
   const [notes,setNotes]=useState(initial?.author_notes || '');
   const [term,setTerm]=useState('');
   const [meaning,setMeaning]=useState('');
   const [definitions,setDefinitions]=useState<{term:string;meaning:string}[]>([]);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
+  const ready=!!title.trim()&&!!body.trim()&&!pending&&!busy;
   async function save(status?:string) {
-    if (busy || !title.trim() || !body.trim()) return;
+    if (!ready) return;
     setBusy(true);setError('');
     try {
-      let html=initial ? body : toHtml(body);
+      let html=initial||social ? body : toHtml(body);
       for (const definition of definitions) {
         const marked=markChapterTerm(html,definition.term,definition.meaning);
         if (!marked) throw new Error('Confira o termo grifado “'+definition.term+'”. Ele precisa aparecer no capítulo.');
@@ -370,7 +383,16 @@ function ChapterEditor({id,story,initial,colors,navigate}: {id?:string;story:str
     <Field colors={colors} placeholder="Título do capítulo" value={title} onChangeText={setTitle} maxLength={150} editable={!busy}/>
     <Label colors={colors}>{initial ? 'Conteúdo e formatação do capítulo' : 'Capítulo'}</Label>
     <Choices colors={colors} items={['Escrever','Prévia']} value={preview?'Prévia':'Escrever'} change={v=>setPreview(v==='Prévia')}/>
-    {preview?<ChapterPreview html={initial?body:toHtml(body)} colors={colors}/>:<Field colors={colors} multiline placeholder="Escreva seu capítulo" value={body} onChangeText={setBody} style={{minHeight:280,backgroundColor:colors.bg,lineHeight:25}} editable={!busy}/>}
+    {preview?<ChapterPreview html={initial||social?body:toHtml(body)} colors={colors}/>:social?<View style={{gap:12}}>
+      {!!body&&<ChapterPreview html={body} colors={colors}/>}
+      {parts.length>0&&<Action colors={colors} label="Desfazer último bloco" disabled={busy} onPress={()=>{setBody(body.slice(0,-parts[parts.length-1].length));update(parts.slice(0,-1))}}/>}
+      <Tabs colors={colors} items={formats} value={kind} change={select}/>
+      {type!=='narration'&&<Field colors={colors} placeholder="Nome ou @ do personagem" value={author} onChangeText={rename}/>}
+      <Field colors={colors} multiline placeholder={kind+' · Escreva ou cole o texto'} value={message} onChangeText={compose}/>
+      {type!=='narration'&&<Field colors={colors} placeholder="Horário ou interações (opcional)" value={time} onChangeText={stamp}/>}
+      <Action colors={colors} primary label="Adicionar à AU" disabled={busy||!pending} onPress={insert}/>
+      {pending&&<Label colors={colors} muted>Adicione o bloco antes de salvar ou publicar.</Label>}
+    </View>:<Field colors={colors} multiline placeholder="Escreva seu capítulo" value={body} onChangeText={setBody} style={{minHeight:280,backgroundColor:colors.bg,lineHeight:25}} editable={!busy}/>}
     </View>
     <View style={panel(colors)}>
     <Heading colors={colors}>Grifos com significado</Heading>
@@ -393,15 +415,15 @@ function ChapterEditor({id,story,initial,colors,navigate}: {id?:string;story:str
     <Field colors={colors} multiline value={notes} onChangeText={setNotes} maxLength={5000} editable={!busy}/></View>
     <Status colors={colors} error={error}/>
     <View style={styles.wrap}>
-      <Action colors={colors} primary icon="save-outline" label={busy ? 'Salvando…' : initial ? 'Salvar alterações' : 'Salvar rascunho'} disabled={busy || !title.trim() || !body.trim()} onPress={()=>void save()}/>
-      {!initial?.published && <Action colors={colors} primary label="Publicar agora" disabled={busy || !title.trim() || !body.trim()}
+      <Action colors={colors} primary icon="save-outline" label={busy ? 'Salvando…' : initial ? 'Salvar alterações' : 'Salvar rascunho'} disabled={!ready} onPress={()=>void save()}/>
+      {!initial?.published && <Action colors={colors} primary label="Publicar agora" disabled={!ready}
         onPress={()=>Alert.alert('Publicar este capítulo agora?','',[{text:'Voltar',style:'cancel'},{text:'Publicar',onPress:()=>void save('published')}])}/>}
     </View>
   </Page>;
 }
 
-export function NativeChapterEditor({id,story,colors,navigate}:{id?:string;story:string;colors:Colors;navigate:Navigate}) {
+export function NativeChapterEditor({id,story,colors,navigate,au}:{au?:boolean;id?:string;story:string;colors:Colors;navigate:Navigate}) {
   const data=useResource<{chapter:Chapter}>(id ? queryPath('/api/chapters/'+id,{editor:'1'}) : null);
-  if (!id || data.value?.chapter) return <ChapterEditor colors={colors} navigate={navigate} id={id} story={story} initial={data.value?.chapter}/>;
+  if (!id || data.value?.chapter) return <ChapterEditor au={au} colors={colors} navigate={navigate} id={id} story={story} initial={data.value?.chapter}/>;
   return <Page colors={colors}><Status colors={colors} busy={data.busy} error={data.error} retry={()=>void data.refresh()}/></Page>;
 }
