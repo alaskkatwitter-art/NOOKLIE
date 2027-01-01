@@ -10,10 +10,22 @@ export type Design={retro?:boolean;fontColor?:string;paper:number;frame:number;a
 type State={owner:string;revision:number;active:Design|null;slots:(Design|null)[]}
 const url='/nookbusiness/studio'
 export function Stickers({design,area=0}:{design?:Design;area?:number}){
- const items=design?.items.filter(i=>(i[8]||0)===area&&i[0]>=12)
+ const [box,measure]=useState({width:0,height:0})
+ const items=design?.items.filter(i=>(i[8]||0)===area&&i[0]>=12&&design.assets[i[0]-12])
  if(!items?.length)return null
- return <View pointerEvents="none" style={{height:area===0? '100%':90,width:'100%',overflow:'hidden',position:area===0?'absolute':'relative'}}>
- {items.map(([n,x,y,w,angle,a,flip],i)=><Image key={i} source={{uri:design!.assets[n-12]}} contentFit="contain" style={{position:'absolute',width:w+'%' as `${number}%`,height:'100%',left:`${x-w/2}%`,top:`${y-50}%`,opacity:a/100,transform:[{rotate:angle+'deg'},{scaleX:flip?-1:1}]}}/>)}
+ return <View pointerEvents="none" onLayout={({nativeEvent:{layout:{width,height}}})=>measure({width,height})}
+   style={{height:area===0?'100%':88,width:'100%',overflow:'hidden',position:area===0?'absolute':'relative'}}>
+ {box.width>0&&items.map(([n,x,y,w,angle,a,flip,shadow,,cut,full],i)=>{
+   const strip=area===8&&full===1
+   const size=Math.min(box.width*w/100,strip?box.width:area?Math.min(92,box.width*.24):180)
+   const height=strip&&!cut?Math.min(size,box.height):size
+   return <View key={i} style={{position:'absolute',width:size,height,left:box.width*x/100-size/2,top:box.height*y/100-height/2,
+     opacity:a/100,transform:[{rotate:angle+'deg'},{scaleX:flip?-1:1}],backgroundColor:cut===2?'white':'transparent',
+     elevation:shadow?3:0}}>
+     <Image source={{uri:design!.assets[n-12]}} contentFit={cut?'cover':strip?'fill':'contain'}
+       style={cut===2?{width:'88%',height:'76%',left:'6%',top:'6%'}:{width:'100%',height:'100%',borderRadius:cut===1?size/2:0}}/>
+   </View>
+ })}
  </View>
 }
 export function Studio({colors:c,navigate}:{colors:Colors;navigate:Navigate}){
@@ -65,8 +77,9 @@ export function Studio({colors:c,navigate}:{colors:Colors;navigate:Navigate}){
  <Action colors={c} label="Adicionar adesivo" disabled={d.assets.length>=8||d.items.length>=20} onPress={()=>void add()}/>
  <View style={styles.wrap}>{d.items.map((a,i)=><Pressable key={i} accessibilityLabel={'Adesivo '+(i+1)} onPress={()=>pick(i)}><Image source={{uri:d.assets[a[0]-12]}} style={{width:52,height:52,borderWidth:2,borderColor:i===selected?c.accent:c.border}} contentFit="contain"/></Pressable>)}</View>
  {item&&<>
- <Tabs colors={c} items={areas.filter(a=>a!=='Laterais')} value={areas[item[8]||0]} change={a=>change({items:d.items.map((v,i)=>i===selected?[...v.slice(0,3),Math.min(45,v[3]),...v.slice(4,8),areas.indexOf(a),0,...(a===areas[8]?[1]:[])]:v)})}/>
+ <Tabs colors={c} items={areas} value={areas[item[8]||0]} change={a=>change({items:d.items.map((v,i)=>i===selected?[...v.slice(0,3),Math.min(45,v[3]),...v.slice(4,8),areas.indexOf(a),v[9]||0,...(a===areas[8]?[1]:[])]:v)})}/>
  <View style={styles.wrap}>{['Esquerda','Direita','Subir','Descer','Menor','Maior'].map((label,i)=>{const k=1+Math.floor(i/2);return <Action key={label} colors={c} label={label} onPress={()=>adjust(k,Math.max(k===3?5:0,Math.min(k===3&&item[10]!==1?45:100,item[k]+(i%2?5:-5))))}/>})}</View>
+ <Tabs colors={c} items={['Original','Redondo','Polaroid']} value={['Original','Redondo','Polaroid'][item[9]||0]||'Coração'} change={label=>adjust(9,['Original','Redondo','Polaroid'].indexOf(label))}/>
  <Action colors={c} label="Remover adesivo" onPress={()=>{const left=d.items.filter((_,i)=>i!==selected),used=left.some(v=>v[0]===item[0]);change(used?{items:left}:{items:left.map(v=>v[0]>item[0]?[v[0]-1,...v.slice(1)]:v),assets:d.assets.filter((_,i)=>i!==item[0]-12)});pick(-1)}}/></>}
  {!!note&&<Label colors={c}>{note}</Label>}
  {data.value.slots.map((s,i)=><View key={i} style={styles.wrap}><Action colors={c} label={'Salvar no espaço '+(i+1)} onPress={()=>void save('save',i)}/>{s&&<Action colors={c} label="Carregar" onPress={()=>{set(s);pick(-1)}}/>}</View>)}

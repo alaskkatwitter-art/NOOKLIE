@@ -220,15 +220,15 @@ export function NativeLibrary({ reading, colors, onExit, onBack, queue, initialS
       {!!error&&<><Text style={{color:colors.error}}>{error}</Text><Action colors={colors} label="Tentar novamente" onPress={retry}/></>}
       {story&&detail&&<>
         <View style={{gap:18}}>
-          <View style={{alignItems:'center',gap:14,paddingTop:18}}>
-            {cover&&<Image source={{uri:cover}} blurRadius={20} style={{position:'absolute',width:'100%',height:245,opacity:.36}}/>}
-            <LinearGradient pointerEvents="none" colors={[colors.bg+'36',colors.bg]} style={{position:'absolute',width:'100%',height:246}}/>
-            <View style={{width:landscape?'90%':width>=650?180:142,aspectRatio:landscape?1.5:2/3,borderRadius:12,overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:colors.surface}}>
+          <View style={{alignItems:'center',gap:16,paddingTop:24,marginHorizontal:-16}}>
+            {cover&&<Image source={{uri:cover}} blurRadius={26} style={{position:'absolute',width:'100%',height:300,opacity:.58}}/>}
+            <LinearGradient pointerEvents="none" colors={[colors.bg+'18',colors.bg+'66',colors.bg]} style={{position:'absolute',width:'100%',height:302}}/>
+            <View style={{width:landscape?'82%':width>=650?180:150,maxWidth:390,aspectRatio:landscape?1.5:2/3,borderRadius:14,overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:colors.surface,borderWidth:1,borderColor:'#ffffff36'}}>
               {cover?<Image source={{uri:cover}} style={{width:'100%',height:'100%'}} accessibilityLabel={'Capa de '+story.title}/>:<Ionicons name="book-outline" color={colors.accent} size={32}/>}
             </View>
-            <View style={{width:'100%',alignItems:'center',gap:8}}>
-              <Text style={{color:colors.accent,fontSize:12,fontWeight:'700'}}>{[story.story_kind&&storyKinds[story.story_kind],story.fandom||story.genre].filter(Boolean).join(' · ')}</Text>
-              <Text accessibilityRole="header" style={{color:colors.fg,fontFamily:'nkoutfit',textAlign:'center',fontSize:25,lineHeight:30,letterSpacing:-.6}}>{story.title}</Text>
+            <View style={{width:'100%',paddingHorizontal:18,alignItems:'center',gap:8}}>
+              <Text style={{color:colors.accent,fontSize:12,fontWeight:'700'}}>{[story.story_kind&&storyKinds[story.story_kind],story.fandom?.split(',').map(f=>f.trim()).join(', ')||story.genre].filter(Boolean).join(' · ')}</Text>
+              <Text accessibilityRole="header" style={{color:colors.fg,fontFamily:'nkoutfit',textAlign:'center',fontSize:23,lineHeight:28,letterSpacing:-.4}}>{story.title}</Text>
               {story.coauthors?.map(a=><Text key={a.username} style={{color:colors.accent}} onPress={()=>navigate('/perfil/'+encodeURIComponent(a.username||''))}>Com @{a.username}</Text>)}
               <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,alignItems:'center'}}>
                 {!!story.status&&<Text style={{color:colors.dark?'#a7f3d0':'#126542',backgroundColor:'#34d39922',padding:6,borderRadius:15,fontSize:12}}>{story.status}</Text>}
@@ -240,26 +240,33 @@ export function NativeLibrary({ reading, colors, onExit, onBack, queue, initialS
               </Pressable>}
             </View>
           </View>
-          <View style={{flexDirection:'row',flexWrap:'wrap',gap:16}}>
-            {Object.entries({'Visitas registradas':story.views_count,'Leitores únicos':story.readers_count,'Palavras publicadas':words}).map(([k,v])=>v!=null&&<View key={k}><Text style={{color:colors.accent,fontSize:12}}>{k}</Text><Text style={{color:colors.fg,fontWeight:'700'}}>{v.toLocaleString('pt-BR')}</Text></View>)}
+          <View style={{flexDirection:'row',backgroundColor:colors.surface,borderRadius:18,paddingVertical:14}}>
+            {Object.entries({'Visitas':story.views_count,'Leitores únicos':story.readers_count,'Palavras':words}).map(([k,v])=>v!=null&&<View key={k} style={{flex:1,alignItems:'center',gap:3}}>
+              <Text style={{color:colors.fg,fontFamily:'nkoutfit',fontSize:18}}>{v.toLocaleString('pt-BR')}</Text>
+              <Text style={{color:colors.muted,fontSize:12,textAlign:'center'}}>{k}</Text>
+            </View>)}
           </View>
-          <View style={{borderTopWidth:1,borderColor:colors.border,gap:9,paddingTop:15}}>
+          <View style={{gap:12}}>
             <Text style={{fontFamily:'nkoutfit',fontSize:19,color:colors.fg}}>Sinopse</Text>
             <Text style={{color:colors.fg,lineHeight:24,fontFamily:'nkdmsans',fontSize:15}}>{story.description||'Sem sinopse.'}</Text>
-            <View style={{flexDirection:'row',gap:6,flexWrap:'wrap'}}>{story.tags?.map(t=><Text key={t.id||t.name} style={{color:colors.accent,backgroundColor:colors.accent+'13',paddingHorizontal:10,paddingVertical:5,borderRadius:14,fontSize:12}}>#{t.name}</Text>)}</View>
+            {!!story.tags?.length&&<View style={{flexDirection:'row',gap:7,flexWrap:'wrap',alignItems:'flex-start'}}>
+              {story.tags.map(t=><View key={t.id||t.name} style={{maxWidth:'100%',borderRadius:12,paddingHorizontal:10,paddingVertical:5,backgroundColor:colors.accent+'15'}}>
+                <Text style={{fontSize:12,lineHeight:17,color:colors.accent}}>#{t.name}</Text>
+              </View>)}
+            </View>}
           </View>
           {warn&&<View style={{padding:14,gap:8,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:14}}>
             <Text style={{color:colors.accent,fontWeight:'700'}}>Aviso de conteúdo</Text>
             <Text style={{color:colors.fg}}>{story.content_warnings||(story.has_content_warnings?'A obra contém temas sensíveis.':'A obra é indicada para maiores de 18 anos.')}</Text>
-            {!canRead&&<Button colors={colors} label="Continuar para o sumário" onPress={()=>setAcknowledged(true)}/>}
+            {!canRead&&<Button colors={colors} primary style={{borderRadius:20}} label="Continuar para o sumário" onPress={()=>setAcknowledged(true)}/>}
           </View>}
           {canRead&&first&&<Button colors={colors} label={resume?'Continuar leitura':'Começar a ler'} icon="book-outline" primary style={{borderRadius:28}} onPress={()=>setChapter(first)}/>}
           {canRead&&preview&&<Text style={{fontFamily:'nklora',color:colors.fg,lineHeight:25}}>{sample}</Text>}
           <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>
-            <Button colors={colors} icon={story.liked?'heart':'heart-outline'} label={(story.liked?'Curtida':'Curtir história')+' · '+(story.likes||0)} disabled={liking} onPress={()=>void like()}/>
+            <Button colors={colors} icon={story.liked?'heart':'heart-outline'} label={(story.liked?'Curtida':'Curtir')+' · '+(story.likes||0)} disabled={liking} onPress={()=>void like()}/>
             {canRead&&!!sample&&<Button colors={colors} label={preview?'Fechar prévia':'Ler prévia'} onPress={()=>setPreview(!preview)}/>}
             {initialStory&&bookFeedback!=='História salva na Biblioteca.'&&<Button colors={colors} icon="bookmark-outline" label="Salvar na Biblioteca" disabled={savingBook} onPress={()=>void saveBook()}/>}
-            <Button colors={colors} icon="list-outline" label="Adicionar a uma lista" onPress={()=>navigate(queryPath('/listas-de-leitura',{story:story.id}))}/>
+            <Button colors={colors} icon="list-outline" label="Adicionar à lista" onPress={()=>navigate(queryPath('/listas-de-leitura',{story:story.id}))}/>
             <Button colors={colors} icon="star-outline" label="NookView" onPress={()=>navigate(queryPath('/nookview/editar',{historia:story.id}))}/>
             <Glyph colors={colors} icon="share-social-outline" label="Compartilhar obra" onPress={()=>void Share.share({message:'https://nooklie.app/historia/'+encodeURIComponent(story.id)}).catch(()=>{})}/>
             <Glyph colors={colors} icon="flag-outline" label="Denunciar história" onPress={()=>setReport(true)}/>

@@ -27,6 +27,8 @@ export function Cover({ book, colors, height = 150 }: {book:Book;colors:Colors;h
 }
 
 export function NativeExplore({ colors, navigate, fandom, tag, initialSearch='' }: {initialSearch?:string;colors:Colors;navigate:Navigate;fandom?:string;tag?:string}) {
+  const {width:screenWidth}=useWindowDimensions();
+  const columns=Math.max(2,Math.min(5,Math.floor((screenWidth-16)/166)));
   const [input,setInput] = useState(initialSearch);
   const [term,setTerm] = useState(initialSearch);
   const [page,setPage] = useState(1);
@@ -37,8 +39,8 @@ export function NativeExplore({ colors, navigate, fandom, tag, initialSearch='' 
   const active = featured[index % Math.max(1,featured.length)];
   const link = (book:Book)=>navigate('/historia/'+book.id);
   function search() {setTerm(input.trim());setPage(1);setIndex(0);}
-  return <Timeline style={{flex:1,backgroundColor:colors.bg}} data={featured.length ? books.slice(1) : books} numColumns={2} keyExtractor={book=>book.id}
-    contentContainerStyle={{padding:14,paddingBottom:25,gap:10}} columnWrapperStyle={{gap:10}}
+  return <Timeline style={{flex:1,backgroundColor:colors.bg}} key={columns} data={books} numColumns={columns} keyExtractor={book=>book.id}
+    contentContainerStyle={{padding:16,paddingBottom:32,gap:18}} columnWrapperStyle={{gap:12}}
     refreshing={result.busy && !!result.value} onRefresh={()=>void result.refresh()} keyboardShouldPersistTaps="handled"
     ListHeaderComponent={<View style={{gap:12}}>
       <MotionIn y={8} style={{gap:10,paddingBottom:10,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:colors.border}}>
@@ -93,7 +95,7 @@ export function NativeExplore({ colors, navigate, fandom, tag, initialSearch='' 
           </Pressable>
         </MotionIn>
       </View>}
-      {!!books.length && <Text accessibilityRole="header" style={{color:colors.fg,fontSize:20,fontWeight:'800'}}>{term ? 'Resultados' : 'Histórias'}</Text>}
+      {!!books.length && <Text accessibilityRole="header" style={{color:colors.fg,fontSize:22,fontFamily:'nkoutfit'}}>{term ? 'Resultados' : 'Histórias'}</Text>}
     </View>}
     ListEmptyComponent={<Status colors={colors} busy={result.busy} error={result.error} retry={()=>void result.refresh()} empty="Nenhuma obra encontrada."/>}
     ListFooterComponent={page>1 || result.value?.has_more ? <View style={styles.row}>
@@ -101,11 +103,16 @@ export function NativeExplore({ colors, navigate, fandom, tag, initialSearch='' 
       <Text style={{color:colors.muted}}>Página {page}</Text>
       <Action colors={colors} label="Próxima" disabled={!result.value?.has_more} onPress={()=>setPage(value=>value+1)}/>
     </View> : null}
-    renderItem={({item})=><Pressable accessibilityRole="button" style={{flex:1,maxWidth:'49%',gap:6,paddingBottom:7}}
+    renderItem={({item})=><Pressable accessibilityRole="button" style={({pressed})=>({width:(screenWidth-32-12*(columns-1))/columns,gap:5,opacity:pressed?.72:1})}
       onPress={()=>link(item)}>
-      <Cover book={item} colors={colors}/>
-      <Text numberOfLines={2} style={{color:colors.fg,fontWeight:'800',fontSize:16}}>{item.title}</Text>
-      {item.author && <Text numberOfLines={1} style={{color:colors.muted}}>{nameOf(item.author)}</Text>}
+      <View style={{aspectRatio:2/3,width:'100%',borderRadius:14,overflow:'hidden',backgroundColor:colors.surface,marginBottom:4}}>
+        {contentUri(item.cover_url) ? <Image source={{uri:contentUri(item.cover_url)}} style={StyleSheet.absoluteFill}
+          resizeMode={item.cover_orientation==='landscape'?'contain':'cover'}/> :
+          <Ionicons style={{margin:'auto'}} name="book-outline" size={32} color={colors.accent}/>}
+        {!!item.rating && <Text style={{position:'absolute',right:8,top:8,paddingHorizontal:7,paddingVertical:3,borderRadius:8,backgroundColor:'#100b14dc',color:'white',fontWeight:'700',fontSize:11}}>{item.rating}{/^\d+$/.test(item.rating)?'+':''}</Text>}
+      </View>
+      <Text numberOfLines={2} style={{color:colors.fg,fontFamily:'nkoutfit',fontSize:16,lineHeight:20}}>{item.title}</Text>
+      {item.author && <Text numberOfLines={1} style={{color:colors.muted,fontSize:13}}>{nameOf(item.author)}</Text>}
     </Pressable>}/>;
 }
 
@@ -264,7 +271,7 @@ export function NativeProfile({ colors:baseColors, navigate, username, self, ope
         </View>
         <View style={{gap:5}}>
             {!!user.official_team_profile&&<Text style={{color:colors.accent,fontSize:12,fontWeight:'700'}}>Equipe oficial do Nooklie</Text>}
-            {!page.value?.restricted&&!!user.bio&&<Text style={{color:colors.fg,fontSize:14,lineHeight:21,fontFamily}}>{user.bio}</Text>}<Stickers design={design} area={1}/>
+            {!page.value?.restricted&&!!user.bio&&<Text style={{color:colors.fg,fontSize:14,lineHeight:21,fontFamily}}>{user.bio}</Text>}<Stickers design={design} area={1}/><Stickers design={design} area={7}/>
             {user.staff_badges?.map((x,i)=><Text key={i} style={{color:colors.accent,fontSize:12}}>{x.title} · {x.description}</Text>)}
         </View>
         {!page.value?.restricted && !!music?.url && /^https:\/\/(?:open\.spotify\.com|(?:www\.)?youtube\.com|youtu\.be)\//i.test(music.url) &&

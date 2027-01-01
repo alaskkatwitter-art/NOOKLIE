@@ -1,7 +1,7 @@
 import { Alert } from './NativeChrome';
 import {ReaderControls,paper,family,Engagement} from './ReaderControls'
 import type {Colors} from './NativeUI'
-import {LinearGradient} from 'expo-linear-gradient'
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import {DEFAULT_READER_PREFERENCES,isReaderPreferences,ReaderPreferences} from '../lib/reader/preferences'
 import {readingLabels,countChapterWords} from './reading-labels'
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -43,13 +43,13 @@ function inline(nodes: ChildNode[]): React.ReactNode[] {
   });
 }
 
-function blocks(nodes: ChildNode[], colors: PilotColors,prefs:ReaderPreferences, prefix = ''): React.ReactNode[] {
+function blocks(nodes: ChildNode[], colors: PilotColors,prefs:ReaderPreferences & {justify:boolean}, prefix = ''): React.ReactNode[] {
   const result: React.ReactNode[] = [];
   let pending: ChildNode[] = [];
   function flush() {
     if (pending.some(node => node.type !== 'text' || node.data.trim())) {
       result.push(<Text key={`${prefix}t${result.length}`} selectable={false}
-        style={{ color: colors.fg, fontFamily:family(prefs),fontSize:prefs.fontSize,lineHeight:prefs.fontSize*prefs.lineHeight }}>{inline(pending)}</Text>);
+        style={{ textAlign:prefs.justify?'justify':undefined,color: colors.fg, fontFamily:family(prefs),fontSize:prefs.fontSize,lineHeight:prefs.fontSize*prefs.lineHeight }}>{inline(pending)}</Text>);
     }
     pending = [];
   }
@@ -78,9 +78,11 @@ function blocks(nodes: ChildNode[], colors: PilotColors,prefs:ReaderPreferences,
       result.push(<View key={key} style={{ height: 1, backgroundColor: colors.border, marginVertical: 10 }} />);
     } else if (blockTags.has(node.name)) {
       flush();
+      if(node.name==='p'&&!inlineText(node.children).replace(/[\s\u200b]/g,'')&&!node.children.some(n=>n.type==='tag'&&n.name!=='br'))return;
       const heading = /^h[1-4]$/.test(node.name);
       const alignment = node.attribs.style?.match(/text-align:\s*(left|right|center|justify)/)?.[1];
-      const textAlign = alignment === 'left' || alignment === 'right' || alignment === 'center' || alignment === 'justify' ? alignment : undefined;
+      const textAlign = prefs.justify && !heading && node.name==='p' && alignment!=='center' && alignment!=='right'
+        ? 'justify' : alignment === 'left' || alignment === 'right' || alignment === 'center' || alignment === 'justify' ? alignment : undefined;
       const numbered = node.parent?.type === 'tag' && node.parent.name === 'ol';
       const listPrefix = node.name === 'li' ? numbered
         ? `${nodes.slice(0, index).filter(item => item.type === 'tag' && item.name === 'li').length + 1}. ` : '• ' : '';
@@ -99,7 +101,7 @@ function blocks(nodes: ChildNode[], colors: PilotColors,prefs:ReaderPreferences,
 }
 
 export function ChapterPreview({html,colors}:{html:string;colors:PilotColors}) {
-  return <View style={{gap:12}}>{blocks(parseDocument(html).children,colors,DEFAULT_READER_PREFERENCES)}</View>
+  return <View style={{gap:12}}>{blocks(parseDocument(html).children,colors,{...DEFAULT_READER_PREFERENCES,justify:false})}</View>
 }
 
 // Scroll events update the indicators without reconciling chapter paragraphs.
@@ -148,7 +150,22 @@ export function NativeReader({ chapter, storyId, colors:base, onExit, queue, tit
   const show=indicators.show
   const user=useRef('')
   const colors=useMemo(()=>paper(base,prefs.theme),[base,prefs.theme])
-  const paragraphs=useMemo(()=>blocks(body,colors,prefs),[body,colors.fg,colors.border,prefs])
+  const [justify,setJustify]=useState(false)
+  const changedAlignment=useRef(false)
+  useEffect(()=>{
+    let active=true
+    AsyncStorage.getItem('nooklie.reader.justify').then(value=>{
+      if(active&&!changedAlignment.current)setJustify(value==='yes')
+    }).catch(()=>{})
+    return ()=>{active=false}
+  },[])
+  function toggleJustify(){
+    changedAlignment.current=true
+    progress.current.restored=false
+    setJustify(!justify)
+    AsyncStorage.setItem('nooklie.reader.justify',justify?'no':'yes').catch(()=>setStatus('Alinhamento alterado só neste capítulo.'))
+  }
+  const paragraphs=useMemo(()=>blocks(body,colors,{...prefs,justify}),[body,colors,prefs,justify])
   const label=useMemo(()=>readingLabels(chapters).get(chapter.id)?.label,[chapters,chapter.id])
   const words=useMemo(()=>countChapterWords(content?.body||''),[content])
   async function apply(value:ReaderPreferences){
@@ -156,7 +173,7 @@ export function NativeReader({ chapter, storyId, colors:base, onExit, queue, tit
     await api('/api/reader/preferences',{method:'PUT',reader:user.current,body:JSON.stringify(value)})
     progress.current.restored=false;setPrefs(value)
   }
-  useEffect(()=>{const timer=setTimeout(restorePosition,120);return ()=>clearTimeout(timer)},[prefs,wide])
+  useEffect(()=>{const timer=setTimeout(restorePosition,120);return ()=>clearTimeout(timer)},[prefs,wide,justify])
 
   function restorePosition() {
     const current = progress.current;
@@ -275,8 +292,8 @@ export function NativeReader({ chapter, storyId, colors:base, onExit, queue, tit
   return <View style={{flex:1,backgroundColor:colors.bg}}>
     <ReadingProgress store={indicators} colors={colors} bar/>
     <FlatList ref={scroll} data={paragraphs} keyExtractor={(_item,index)=>String(index)}
-      renderItem={({item})=><View style={{marginBottom:15}}>{item}</View>} initialNumToRender={12} maxToRenderPerBatch={12} windowSize={11}
-      onScrollBeginDrag={()=>{touched.current=true;restoreTarget.current=undefined;progress.current.restored=true}} contentContainerStyle={{paddingHorizontal:(wide?8:18)+prefs.margin,paddingVertical:20,gap:15,width:'100%',maxWidth:wide?1100:740,alignSelf:'center'}}
+      renderItem={({item})=><View style={{marginBottom:12}}>{item}</View>} initialNumToRender={12} maxToRenderPerBatch={12} windowSize={11}
+      onScrollBeginDrag={()=>{touched.current=true;restoreTarget.current=undefined;progress.current.restored=true}} contentContainerStyle={{paddingHorizontal:(wide?8:18)+prefs.margin,paddingVertical:10,width:'100%',maxWidth:wide?1100:740,alignSelf:'center'}}
       onLayout={event => { sizes.current.viewport = event.nativeEvent.layout.height; restorePosition(); }}
       onContentSizeChange={(_, height) => { sizes.current.content = height; restorePosition(); }}
       scrollEventThrottle={150} onScroll={event => {
@@ -287,14 +304,13 @@ export function NativeReader({ chapter, storyId, colors:base, onExit, queue, tit
         progress.current.position = Math.round(Math.max(0, Math.min(1, contentOffset.y / distance)) * 10000);
         show(Math.round(progress.current.position/100));clearTimeout(debounce.current);
         debounce.current = setTimeout(() => saveProgress.current(), 2500);
-      }} ListHeaderComponent={<View style={{gap:15,marginBottom:15}}>
-      <LinearGradient pointerEvents="none" colors={[colors.accent+'18','transparent']} style={{position:'absolute',height:310,left:0,right:0,top:0}}/>
+      }} ListHeaderComponent={<View style={{gap:10,marginBottom:20}}>
       <Pressable onPress={back} accessibilityRole="button" style={{minHeight:40,justifyContent:'center'}}><Text numberOfLines={2} style={{fontFamily:'nkdmsans',fontSize:15,color:colors.accent}}>‹  {title}</Text></Pressable>
       <View style={{gap:7,marginBottom:6}}>
-        <Text style={{fontSize:14,fontWeight:'700',letterSpacing:1,color:colors.accent}}>{label} · {words.toLocaleString('pt-BR')} palavras</Text>
-        <Text accessibilityRole="header" style={{color:colors.fg,fontFamily:'nkoutfit',fontSize:27,lineHeight:34,letterSpacing:-.5}}>{content.title}</Text>
+        <Text style={{fontSize:12,fontWeight:'600',letterSpacing:.3,color:colors.muted}}>{label} · {words.toLocaleString('pt-BR')} palavras</Text>
+        {!!content.title.trim()&&!/^novo capítulo$/i.test(content.title.trim())&&<Text accessibilityRole="header" style={{color:colors.fg,fontFamily:'nkoutfit',fontSize:24,lineHeight:30}}>{content.title}</Text>}
       </View>
-      <ReaderControls colors={colors} chapters={chapters} id={chapter.id} go={go} prefs={prefs} save={apply} wide={wide} toggle={()=>{progress.current.restored=false;W(!wide)}}/>
+      <ReaderControls justify={justify} toggleJustify={toggleJustify} colors={colors} chapters={chapters} id={chapter.id} go={go} prefs={prefs} save={apply} wide={wide} toggle={()=>{progress.current.restored=false;W(!wide)}}/>
       {banner&&<Image source={{uri:banner}} resizeMode="contain" style={{width:'100%',height:188,borderRadius:12}}/>}
       </View>} ListFooterComponent={<View style={{gap:15}}>
       {!!content.author_notes?.trim() && <View style={{ padding: 14, gap: 8, backgroundColor: colors.surface }}>

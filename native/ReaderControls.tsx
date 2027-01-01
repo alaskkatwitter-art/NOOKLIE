@@ -49,10 +49,11 @@ type Props = {
   go: (c: Chapter) => void;
   prefs: ReaderPreferences;
   save: (p: ReaderPreferences) => Promise<void>;
+  justify:boolean; toggleJustify:()=>void;
   wide: boolean;
   toggle: () => void;
 };
-export function ReaderControls({ colors: c, chapters, id, go, prefs, save, wide, toggle }: Props) {
+export function ReaderControls({ colors: c, chapters, id, go, prefs, save, wide, toggle, justify, toggleJustify }: Props) {
   const [panel, P] = useState(''),
     [d, D] = useState(prefs),
     [busy, B] = useState(false);
@@ -66,20 +67,21 @@ export function ReaderControls({ colors: c, chapters, id, go, prefs, save, wide,
     return (
       <Pressable
         accessibilityRole="button"
+        accessibilityState={{selected:active}}
         onPress={fn}
         style={{
-          flexDirection: 'row',
+          flexDirection: 'column',flexGrow:1,flexBasis:56,
           alignItems: 'center',
           justifyContent: 'center',
           minHeight: 44,
           gap: 5,
-          paddingHorizontal: 6,
+          paddingHorizontal: 2,
           borderRadius: 8,
           backgroundColor: active ? c.border : 'transparent',
         }}
       >
         <Ionicons name={icon} size={17} color={c.accent} />
-        <Text style={{ fontFamily: 'nkdmsans', fontSize: 14, color: c.fg }}>{label}</Text>
+        <Text style={{ fontFamily: 'nkdmsans', fontSize: 12, color:active?c.accent:c.fg }}>{label}</Text>
       </Pressable>
     );
   }
@@ -106,8 +108,7 @@ export function ReaderControls({ colors: c, chapters, id, go, prefs, save, wide,
   return (
     <View
       style={{
-        borderTopWidth: 1,
-        borderBottomWidth: 1,
+        backgroundColor:c.surface,borderRadius:16,paddingHorizontal:4,
         borderColor: c.border,
         flexDirection: 'row',
         justifyContent: 'center',
@@ -118,6 +119,7 @@ export function ReaderControls({ colors: c, chapters, id, go, prefs, save, wide,
     >
       {button('list', 'Sumário', () => P('Sumário'))}
       {button(wide ? 'contract' : 'expand', 'Ampliar', toggle, wide)}
+      {button('reorder-four', 'Justificar', toggleJustify, justify)}
       {button('text', 'Leitura', () => {
         D(prefs);
         P('Leitura');
@@ -200,6 +202,7 @@ export function ReaderControls({ colors: c, chapters, id, go, prefs, save, wide,
                       />
                       <Text
                         style={{
+                          textAlign:justify?'justify':undefined,
                           fontFamily: family(d),
                           backgroundColor: preview.bg,
                           color: preview.fg,

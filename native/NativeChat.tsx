@@ -13,7 +13,7 @@ type Thread = { id:string; kind:'direct'|'group'; initiator_id:string; recipient
 type Message = { id:string; sender_id:string; body:string; media_url?:string; media_type?:string; created_at:string;
   revoked_at?:string; edited_at?:string; reply_to?:string; reactions?:{ emoji:string;count:number;mine:boolean }[] };
 type Inbox = { threads:Thread[]; me:string };
-type Conversation = {thread:Thread;messages:Message[];changes?:Message[];me:string;has_more:boolean};
+type Conversation = {members?:{profile_id:string;profile:Account|null}[];thread:Thread;messages:Message[];changes?:Message[];me:string;has_more:boolean};
 type Notice = {notification_type?:string;id:string;title:string;body?:string;href?:string;read_at?:string;created_at:string;actor?:Account};
 
 function threadName(thread:Thread) { return thread.kind==='group' ? thread.name || 'Grupo' : nameOf(thread.peer); }
@@ -123,6 +123,7 @@ export function NativeConversation({ id, colors, back }: {id:string;colors:Color
   const thread = data.value?.thread;
   const display = {...thread,...inbox.value?.threads.find(item=>item.id===id)} as Thread;
   const me = data.value?.me;
+  const members = React.useMemo(() => new Map(data.value?.members?.map(m => [m.profile_id,m.profile])), [data.value?.members]);
   useEffect(()=>{
     const value = data.value;
     if (!value) return;
@@ -201,11 +202,18 @@ export function NativeConversation({ id, colors, back }: {id:string;colors:Color
       ListEmptyComponent={<Status colors={colors} busy={data.busy} error={data.error} retry={()=>void data.refresh()} empty="Ainda não há mensagens nesta conversa."/>}
       renderItem={({item,index})=>{
         const mine = item.sender_id===me;
+        const group = display.kind === 'group';
+        const sender = members.get(item.sender_id);
+        const byline = sender ? nameOf(sender) : mine ? 'Você' : 'Participante';
         const uri = imageUri(item.media_url);
         const day=new Date(item.created_at).toLocaleDateString('pt-BR');
         const split=!index||day!==new Date(messages[index-1].created_at).toLocaleDateString('pt-BR');
         const ink=mine&&!colors.retro?colors.onAccent:colors.fg;
         return <View>{split&&<Text style={{textAlign:'center',marginVertical:10,color:colors.muted,fontSize:12}}>{day}</Text>}
+        {group && <View style={{alignSelf:mine?'flex-end':'flex-start',flexDirection:mine?'row-reverse':'row',alignItems:'center',gap:7,marginTop:6,marginBottom:4,maxWidth:'90%'}}>
+          <Avatar person={sender} colors={colors} size={28}/>
+          <Text numberOfLines={1} style={{color:colors.accent,fontWeight:'700',fontSize:13,flexShrink:1}}>{byline}</Text>
+        </View>}
         <Pressable accessibilityLabel={item.revoked_at ? 'Mensagem removida' : item.body || 'Mensagem com anexo'} onLongPress={()=>options(item)}
           style={{alignSelf:mine ? 'flex-end' : 'flex-start',maxWidth:'86%',borderRadius:18,borderBottomRightRadius:mine ? 5 : 18,borderBottomLeftRadius:mine ? 18 : 5,borderWidth:1,borderColor:mine ? colors.accent+'30' : colors.border,
             paddingHorizontal:15,paddingVertical:10,gap:4,backgroundColor:mine ? colors.accent : colors.surface,...(colors.retro?{...paper,borderBottomRightRadius:0,borderBottomLeftRadius:0}:{})}}>
